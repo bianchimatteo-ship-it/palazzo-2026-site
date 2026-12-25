@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 export const REGISTER_SQL = 'CREATE TABLE IF NOT EXISTS d1_migrations(\n\t\tid         INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\tname       TEXT UNIQUE,\n\t\tapplied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL\n)';
 export const migrationFiles = (dir = join(root, 'migrations')) => readdirSync(dir).filter(name => /^\d{4}_.+\.sql$/.test(name)).sort();
 export const statementsOf = sql => sql.split('\n').map(line => line.replace(/^\s*--.*$/, '')).join('\n').split(';').reduce((out, part) => { const open = out.at(-1); if (open && /^\s*CREATE TRIGGER/i.test(open) && !/\bEND\s*$/i.test(open)) out[out.length - 1] = `${open};${part}`; else out.push(part); return out; }, []).map(part => part.trim()).filter(Boolean);   // (a trigger holds statements of its own, up to END)
-// A statement that changes rows (UPDATE) leaves nothing in the schema: the file says how to see that it was done, with a line «-- @verify SELECT COUNT(*) AS n …» before it, whose answer must be 0.
+// A statement that changes or adds rows (UPDATE, INSERT) leaves nothing in the schema: the file says how to see that it was done, with a line «-- @verify SELECT COUNT(*) AS n …» before it, whose answer must be 0.
 export const readMigrations = (dir = join(root, 'migrations')) => migrationFiles(dir).map(name => { const text = readFileSync(join(dir, name), 'utf8'); return { name, statements: statementsOf(text), verify: [...text.matchAll(/^-- @verify (.+)$/gm)].map(match => match[1].trim()) }; });
 
 const squash = sql => String(sql ?? '').replace(/["`\[\]]/g, '').replace(/IF NOT EXISTS/gi, '').replace(/\s+/g, ' ').replace(/\s*([(),])\s*/g, '$1').trim().toLowerCase();
@@ -55,7 +55,7 @@ export function expectedEffects(migrations = readMigrations()) {
       if (effect.kind === 'column') effect.facts = now.tables.get(effect.name).get(effect.column);
       if (effect.kind === 'index') effect.text = now.indexes.get(effect.name);
       if (effect.kind === 'trigger') effect.text = now.triggers.get(effect.name);
-      if (/^UPDATE /i.test(sql) && questions.length) { effect.kind = 'rows'; effect.verify = questions.shift(); }
+      if (/^(UPDATE|INSERT) /i.test(sql) && questions.length) { effect.kind = 'rows'; effect.verify = questions.shift(); }
       effects.push(effect);
     }
     out.push({ name: migration.name, effects });
@@ -66,7 +66,7 @@ export function expectedEffects(migrations = readMigrations()) {
 // state: 'applicata' (everything there), 'parziale', 'assente', 'diversa' (something is there but not as described: a person has to look), 'non verificabile'.
 // `ask(sql)` answers a @verify question with a number (only for the migrations whose tables are all there).
 export function compare(schema, expected = expectedEffects(), registered = [], ask = () => null) {
-  const tableOf = sql => /(?:UPDATE (?:OR \w+ )?|FROM )(\w+)/i.exec(sql)?.[1];
+  const tableOf = sql => /(?:^\s*INSERT (?:OR \w+ )?INTO |UPDATE (?:OR \w+ )?|FROM )(\w+)/i.exec(sql)?.[1];
   return expected.map(({ name, effects }) => {
     const missing = [], different = [];
     for (const effect of effects) {

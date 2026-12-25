@@ -6,6 +6,7 @@ import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { PROFILE_SCHEMA, PROFILE_TABLES, handleProfile } from './worker-profile.js';
 import { CHESTS_SCHEMA, CHESTS_TABLES, weeklyChests } from './worker-chests.js';
+import { JOBS_SCHEMA, runJob } from './worker-jobs.js';
 import { WHEEL_SCHEMA, WHEEL_TABLES, handleWheel, wheelEnabled } from './worker-wheel.js';
 import { BUNDLE_SCHEMA, BUNDLE_TABLES, handleBundle } from './worker-bundle.js';
 import { PROMO_SCHEMA, PROMO_TABLES, handlePromo, purgePromos } from './worker-promo.js';
@@ -217,7 +218,9 @@ const SCHEMA = [
   // The chests (migrations/0023_chests_chat.sql has the same text; worker-chests.js).
   ...CHESTS_SCHEMA,
   // The wheel and the bundle «Compra tutto» (migrations/0031_wheel_and_bundle.sql has the same text; worker-wheel.js, worker-bundle.js).
-  ...WHEEL_SCHEMA, ...BUNDLE_SCHEMA
+  ...WHEEL_SCHEMA, ...BUNDLE_SCHEMA,
+  // The heartbeat of the periodic jobs (migrations/0033_recovery_and_jobs.sql has the same text; worker-jobs.js).
+  ...JOBS_SCHEMA
 ];
 let schemaReady = null;
 // Migration «0006-rewards»: the columns that tables made by an earlier version of the rewards lack. The tables are read with PRAGMA table_info and a column is added ONLY when it is missing; any other error
@@ -1464,9 +1467,20 @@ export default {
   async scheduled(event, env, ctx) {
     if (!env.ACCOUNTS) return;
     // Every minute ("* * * * *"): only the weeks of the LIVE matches, on time (worker-mp-career.js, liveTick). One read when nobody plays live; no housekeeping, no notifications, no schema.
-    if (String(event?.cron ?? '') === '* * * * *') { if (multiplayerEnabled(env)) ctx.waitUntil(tickLive(env, env.ACCOUNTS).catch(() => 0)); return; }
+    const cron = String(event?.cron ?? ''), db = env.ACCOUNTS, job = (name, work) => runJob(db, name, work, { cron }), now = () => new Date().toISOString();
+    if (cron === '* * * * *') { if (multiplayerEnabled(env)) ctx.waitUntil(job('live', async () => { const errors = [], moved = await tickLive(env, db, { errors }); return { seen: moved + errors.length, moved, errors }; })); return; }
     // A timetable of every few minutes (it starts with "*/") only moves the Multiplayer and the notifications on: a search goes on, a turn expires and the message leaves with the game closed. The housekeeping stays daily.
-    const often = String(event?.cron ?? '').startsWith('*/');
-    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); if (!often) { await cleanupExpired(env.ACCOUNTS); await runRetention(env); } try { await settlePass(env, env.ACCOUNTS); } catch (error) { console.error('settlePass', String(error?.message ?? error).slice(0, 120)); } if (multiplayerEnabled(env)) { try { await ensureMultiplayerSchema(env.ACCOUNTS); await sweepMultiplayer(env.ACCOUNTS, new Date().toISOString(), { force: true, pairing: searchPairing }); await sweepRunningMatches(env, env.ACCOUNTS, new Date().toISOString()); } catch { /* the next run tries again */ } } if (env.PUSH_ENABLED === '1') { try { if (!often) await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
+    // Every job writes when it starts and when it ends (worker-jobs.js): one that fails is told in the admin area and does not stop the next.
+    const often = cron.startsWith('*/');
+    ctx.waitUntil((async () => {
+      await ensureSchema(db);
+      if (!often) await job('pulizie', async () => { await cleanupExpired(db); await runRetention(env); return {}; });
+      await job('pass', async () => { await settlePass(env, db); return {}; });
+      if (multiplayerEnabled(env)) {
+        await job('ricerche', async () => { await ensureMultiplayerSchema(db); const out = await sweepMultiplayer(db, now(), { force: true, pairing: searchPairing }); return { seen: out.lobbies + out.ready + out.queue + (out.paired ?? 0), moved: out.lobbies + out.ready + out.queue + (out.paired ?? 0), errors: out.errors }; });
+        for (const part of ['turni', 'club', 'duelli']) await job(part, () => sweepRunningMatches(env, db, now(), null, part));
+      }
+      if (env.PUSH_ENABLED === '1') await job('notifiche', async () => { if (!often) await cleanupPush(db); await pushSweep(env, db); await deliverPending(env, db); return {}; });
+    })());
   }
 };

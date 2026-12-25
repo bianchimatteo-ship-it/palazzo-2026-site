@@ -178,7 +178,7 @@ async function playOut(h, id, a, b, { max = 40 } = {}) {
   // worker.js really calls it
   const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
   is(/async function deleteAccountData[\s\S]*?purgeMultiplayerUser\(db, userId/.test(worker), 'worker.js: deleteAccountData cancella anche i dati del multiplayer');
-  is(/sweepMultiplayer\(env\.ACCOUNTS/.test(worker) && /scheduled\(/.test(worker), 'worker.js: la pulizia periodica gira nel cron del Worker');
+  is(/await job\('ricerche'/.test(worker), 'worker.js: la pulizia periodica gira nel cron del Worker');
   // idempotent
   const twice = await purgeMultiplayerUser(h.db, 'u-anna', h.now()); is(twice.matches === 0, 'cancellare di nuovo non fa nulla');
   // an account that never used the multiplayer

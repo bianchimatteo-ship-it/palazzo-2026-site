@@ -206,8 +206,9 @@ export async function afterMatchFinished(db, matchId, at) {
   if (match.status === 'finished' && humans.length === 2 && players.length === 2) {
     const [a, b] = players;
     const season = seasonOf(match.finished_at ?? at);
-    const first = await db.prepare('INSERT OR IGNORE INTO mp_rating_log (match_id, season, a_user, b_user, delta_a, delta_b, counted, reason, at) VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?)').bind(matchId, season, a.user_id, b.user_id, 'in-corso', at).run();
-    if (!first?.meta?.changes) return { counted: false, reason: 'already' };
+    // everything is computed first and written in ONE transaction, the line of the log last: a statement counts only if that line is not there yet, so a call repeated (or two together) counts once, and one cut half way counts nothing
+    if (await db.prepare('SELECT 1 AS yes FROM mp_rating_log WHERE match_id = ?').bind(matchId).first()) { await tournamentAfterMatch(db, matchId, match, players, at); return { counted: false, reason: 'already' }; }
+    const writes = [], NEW = 'NOT EXISTS (SELECT 1 FROM mp_rating_log WHERE match_id = ?)';
     // «inattivita»: the one who never played a week of a match of tracks is a quitter like the one who forfeits
     const quitters = ['abbandono', 'forfait', 'inattivita'].includes(reason);
     const scopes = [season, SEASON_WORLD];
@@ -216,7 +217,7 @@ export async function afterMatchFinished(db, matchId, at) {
     // counters (every human match, friendly or competitive), in the season and in the permanent ranking
     for (const scope of scopes) for (const player of [a, b]) {
       const quit = quitters && player.seat === loserSeat;
-      await db.prepare('UPDATE mp_ratings SET played = played + 1, won = won + ?, lost = lost + ?, completed = completed + ?, abandoned = abandoned + ?, updated_at = ? WHERE user_id = ? AND season = ?').bind(match.winner_seat === player.seat ? 1 : 0, match.winner_seat && match.winner_seat !== player.seat ? 1 : 0, quit ? 0 : 1, quit ? 1 : 0, at, player.user_id, scope).run();
+      writes.push(db.prepare(`UPDATE mp_ratings SET played = played + 1, won = won + ?, lost = lost + ?, completed = completed + ?, abandoned = abandoned + ?, updated_at = ? WHERE user_id = ? AND season = ? AND ${NEW}`).bind(match.winner_seat === player.seat ? 1 : 0, match.winner_seat && match.winner_seat !== player.seat ? 1 : 0, quit ? 0 : 1, quit ? 1 : 0, at, player.user_id, scope, matchId));
     }
     let why = null;
     if (!config.rules?.ranked) why = 'amichevole';
@@ -243,12 +244,12 @@ export async function afterMatchFinished(db, matchId, at) {
         let da = Math.round(SOCIAL.rating.k * weight * (scoreA - expectedScore(ra, rb)));
         let dbb = -da;
         if (quitters) { if (a.seat === loserSeat) da -= SOCIAL.rating.abandonPenalty; else dbb -= SOCIAL.rating.abandonPenalty; }
-        await db.prepare('UPDATE mp_ratings SET rating = rating + ?, ranked = ranked + 1, updated_at = ? WHERE user_id = ? AND season = ?').bind(da, at, a.user_id, scope).run();
-        await db.prepare('UPDATE mp_ratings SET rating = rating + ?, ranked = ranked + 1, updated_at = ? WHERE user_id = ? AND season = ?').bind(dbb, at, b.user_id, scope).run();
+        for (const [player, delta] of [[a, da], [b, dbb]]) writes.push(db.prepare(`UPDATE mp_ratings SET rating = rating + ?, ranked = ranked + 1, updated_at = ? WHERE user_id = ? AND season = ? AND ${NEW}`).bind(delta, at, player.user_id, scope, matchId));
         if (scope === season) { deltaA = da; deltaB = dbb; }
       }
     }
-    await db.prepare('UPDATE mp_rating_log SET delta_a = ?, delta_b = ?, counted = ?, reason = ? WHERE match_id = ?').bind(deltaA, deltaB, why ? 0 : 1, why ?? 'valida', matchId).run();
+    writes.push(db.prepare('INSERT OR IGNORE INTO mp_rating_log (match_id, season, a_user, b_user, delta_a, delta_b, counted, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(matchId, season, a.user_id, b.user_id, deltaA, deltaB, why ? 0 : 1, why ?? 'valida', at));
+    await db.batch(writes);
     outcome = { counted: !why, reason: why ?? 'valida', deltaA, deltaB };
   }
   await tournamentAfterMatch(db, matchId, match, players, at);
@@ -404,11 +405,12 @@ async function startTournament(db, tournament, at) {
 // A match of the bracket is over: its winner goes to the next tie, which becomes a real match as soon as both its feeders are decided.
 async function tournamentAfterMatch(db, matchId, match, players, at) {
   const tie = await db.prepare('SELECT * FROM mp_tournament_matches WHERE match_id = ?').bind(matchId).first();
-  if (!tie || tie.status === 'finished') return;
+  if (!tie) return;   // (a tie already closed goes on from where it had stopped: every step below may be repeated)
   const tournament = await db.prepare('SELECT * FROM mp_tournaments WHERE id = ?').bind(tie.tournament_id).first();
   if (!tournament || tournament.status !== 'running') return;
   let winnerSlot = null;
-  if (match.winner_seat) winnerSlot = match.winner_seat === 'A' ? tie.a_slot : tie.b_slot;
+  if (tie.status === 'finished') winnerSlot = tie.winner_slot;
+  else if (match.winner_seat) winnerSlot = match.winner_seat === 'A' ? tie.a_slot : tie.b_slot;
   else {
     // a match that closed without a result (a lobby that never began, an account that left): the player still there goes on; if neither is, the seed decides
     const present = players.filter(item => item.user_id && item.kind === 'human');
@@ -725,7 +727,12 @@ export async function sweepMultiplayer(db, at, { force = false, pairing = null }
   if (!force && last?.value && secondsBetween(at, last.value) < 300) return { skipped: true };
   await db.prepare("INSERT INTO mp_requests (user_id, key, route, status, body, at) VALUES ('_sweep', 'last', 'sweep', 0, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET body = excluded.body, at = excluded.at").bind(at, at).run().catch(() => null);
   const out = { lobbies: 0, ready: 0, invites: 0, challenges: 0, queue: 0, walkovers: 0, awards: 0, purged: {} };
-  out.awards = await awardSeasons(db, at).catch(() => 0);
+  out.errors = []; const attempt = async (name, work) => { try { return await work(); } catch (error) { out.errors.push(`${name}: ${String(error?.message ?? error).slice(0, 160)}`); return null; } };
+  out.awards = await attempt('premi della stagione', () => awardSeasons(db, at)) ?? 0;
+  // the ends left half way: a match between two accounts without its line in the log, a tie of a tournament whose match is over, a tie with its two players and no match
+  const open = (await db.prepare("SELECT m.id FROM mp_matches m WHERE m.status = 'finished' AND m.mode = 'human' AND m.finished_at > ? AND NOT EXISTS (SELECT 1 FROM mp_rating_log l WHERE l.match_id = m.id) AND (SELECT COUNT(*) FROM mp_players p WHERE p.match_id = m.id AND p.kind = 'human' AND p.user_id IS NOT NULL) = 2 UNION SELECT t.match_id FROM mp_tournament_matches t JOIN mp_matches m ON m.id = t.match_id WHERE t.status = 'running' AND m.status IN ('finished', 'abandoned') LIMIT 40").bind(plusH(at, -24 * 30)).all()).results ?? [];
+  for (const row of open) { await attempt(`fine ${row.id}`, () => afterMatchFinished(db, row.id, at)); out.ended = (out.ended ?? 0) + 1; }
+  for (const tie of (await db.prepare("SELECT t.* FROM mp_tournament_matches t JOIN mp_tournaments o ON o.id = t.tournament_id WHERE o.status = 'running' AND t.status = 'waiting' AND t.match_id IS NULL AND t.a_slot IS NOT NULL AND t.b_slot IS NOT NULL LIMIT 20").all()).results ?? []) await attempt(`torneo ${tie.tournament_id}`, async () => createTieMatch(db, await db.prepare('SELECT * FROM mp_tournaments WHERE id = ?').bind(tie.tournament_id).first(), tie.round, tie.pos, tie.a_slot, tie.b_slot, at));
   const R = SOCIAL.retention;
   // 1. lobbies waiting for an opponent too long, matches ready but never confirmed by both: closed, slots freed (an «abandoned» match no longer counts as open), the players told by the match chronicle (and a push)
   const stale = (await db.prepare("SELECT id, status FROM mp_matches WHERE ((status = 'ready' AND updated_at < ?) OR (status = 'lobby' AND updated_at < ?) OR (status IN ('ready', 'lobby') AND config LIKE '%\"format\":\"live\"%' AND updated_at < ?)) AND id NOT IN (SELECT match_id FROM mp_tournament_matches WHERE match_id IS NOT NULL AND status = 'running') LIMIT 200").bind(plusH(at, -SOCIAL.readyExpireHours), plusH(at, -SOCIAL.lobbyExpireHours), plusH(at, -LIVE_LOBBY_MINUTES / 60)).all()).results ?? [];
@@ -737,7 +744,7 @@ export async function sweepMultiplayer(db, at, { force = false, pairing = null }
       db.prepare("UPDATE mp_challenges SET status = 'expired', updated_at = ? WHERE match_id = ? AND status = 'pending'").bind(at, row.id),
       db.prepare('DELETE FROM mp_invites WHERE match_id = ? AND used_at IS NULL').bind(row.id)
     ]);
-    if (done[0]?.meta?.changes) { if (row.status === 'ready') out.ready++; else out.lobbies++; await afterMatchFinished(db, row.id, at).catch(() => null); }
+    if (done[0]?.meta?.changes) { if (row.status === 'ready') out.ready++; else out.lobbies++; await attempt(`scaduta ${row.id}`, () => afterMatchFinished(db, row.id, at)); }
   }
   // 2. invitations and challenges that were never used
   out.invites = Number((await db.prepare('DELETE FROM mp_invites WHERE expires_at < ?').bind(plusH(at, -24 * SOCIAL.inviteGraceDays)).run())?.meta?.changes ?? 0);

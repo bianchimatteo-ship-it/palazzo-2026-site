@@ -31,6 +31,12 @@ export const CAREER_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS mp_room_invites_user ON mp_room_invites (user_id, status)',
   'CREATE TABLE IF NOT EXISTS mp_room_turns (room_id TEXT NOT NULL, seat TEXT NOT NULL, since TEXT NOT NULL, late INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (room_id, seat))',
   'CREATE INDEX IF NOT EXISTS mp_room_turns_since ON mp_room_turns (since)',
+  // (migrations/0033_recovery_and_jobs.sql has the same text)
+  'CREATE TABLE IF NOT EXISTS mp_room_due (room_id TEXT PRIMARY KEY, due_at TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, error TEXT)',
+  'CREATE INDEX IF NOT EXISTS mp_room_due_at ON mp_room_due (due_at)',
+  'CREATE TABLE IF NOT EXISTS mp_room_endings (room_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, next_at TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, error TEXT, done_at TEXT)',
+  'CREATE INDEX IF NOT EXISTS mp_room_endings_open ON mp_room_endings (next_at) WHERE done_at IS NULL',
+  'CREATE TABLE IF NOT EXISTS mp_room_snapshots (room_id TEXT PRIMARY KEY, body TEXT NOT NULL, print TEXT NOT NULL, created_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS mp_room_ratings (holder TEXT NOT NULL, season TEXT NOT NULL, ladder TEXT NOT NULL, rating INTEGER NOT NULL DEFAULT 1000, played INTEGER NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (holder, season, ladder))',
   'CREATE INDEX IF NOT EXISTS mp_room_ratings_board ON mp_room_ratings (season, ladder, rating)',
   'CREATE TABLE IF NOT EXISTS mp_room_rating_log (room_id TEXT NOT NULL, holder TEXT NOT NULL, ladder TEXT NOT NULL, delta INTEGER NOT NULL, counted INTEGER NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (room_id, holder))'
@@ -45,7 +51,8 @@ const ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 const newCode = () => { const b = crypto.getRandomValues(new Uint8Array(8)); const raw = [...b].map(x => ALPHABET[x % 30]).join(''); return `${raw.slice(0, 4)}-${raw.slice(4)}`; };
 const normCode = value => { const raw = String(value ?? '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null; };
 const ROOM_ID = /^[a-f0-9]{16}$/;
-const event = (db, room, seat, audience, kind, text, at, payload = null) => db.prepare('INSERT INTO mp_room_events (room_id, seat, audience, kind, text, payload, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(room, seat, audience, kind, text, payload ? JSON.stringify(payload) : null, at);
+// `when`: { sql, args }, a condition the row depends on (it is written only if the write it goes with really happened, in the same transaction)
+const event = (db, room, seat, audience, kind, text, at, payload = null, when = null) => db.prepare(`INSERT INTO mp_room_events (room_id, seat, audience, kind, text, payload, at) SELECT ?, ?, ?, ?, ?, ?, ?${when ? ` WHERE ${when.sql}` : ''}`).bind(room, seat, audience, kind, text, payload ? JSON.stringify(payload) : null, at, ...(when?.args ?? []));
 const effect = (db, room, seat, value, at) => db.prepare('INSERT INTO mp_room_effects (room_id, seat, effect, at) VALUES (?, ?, ?, ?)').bind(room, seat, JSON.stringify(value), at);
 
 // ---------- a career in the database: compressed text (a career of five years weighs a few hundred kilobytes, a tenth once compressed) ----------
@@ -69,7 +76,9 @@ export async function engineOf(env) {
 }
 
 // ---------- reading ----------
-const roomRow = (db, id) => db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(id).first();
+// a room as it is read everywhere: with the instant it must be looked at again (mp_room_due), the first debate that waits, and its ending when something of it is still to be written (mp_room_endings)
+const ROOM = "SELECT r.*, (SELECT due_at FROM mp_room_due d WHERE d.room_id = r.id) AS next_due, (SELECT MIN(due_at) FROM mp_room_debates b WHERE b.room_id = r.id AND b.status IN ('proposto', 'aperto')) AS debate_due, (SELECT 1 FROM mp_room_endings e WHERE e.room_id = r.id AND e.done_at IS NULL) AS ending FROM mp_rooms r";
+const roomRow = (db, id) => db.prepare(`${ROOM} WHERE r.id = ?`).bind(id).first();
 const LIGHT = 's.room_id, s.seat, team, role, user_id, name, step, revision, week, status, print, card, score, history, pauses, auto, reached_at, joined_at, last_play_at, seen_at, updated_at';
 async function seatsOf(db, id) {
   const rows = (await db.prepare(`SELECT ${LIGHT}, s.draft IS NOT NULL AS ready, t.since AS turn_since, t.late AS turn_late FROM mp_room_seats s LEFT JOIN mp_room_turns t ON t.room_id = s.room_id AND t.seat = s.seat WHERE s.room_id = ? ORDER BY s.seat`).bind(id).all()).results ?? [];
@@ -85,12 +94,28 @@ async function load(db, id, userId, { need = true } = {}) {
 }
 // the turn of a player in an asynchronous match: since when he is on this week (a match begun before this count starts from his last move), until when he may close it
 const turnOf = (room, config, row) => (config.format === 'async' && room.status === 'running' && row.status === 'running' && !row.auto ? turnDue({ since: row.turn_since ?? row.last_play_at ?? room.started_at, pauses: parse(row.pauses) ?? [], end: room.deadline_at }) : null);
-const turnStmt = (db, room, seat, since, late = 0) => db.prepare('INSERT INTO mp_room_turns (room_id, seat, since, late) VALUES (?, ?, ?, ?) ON CONFLICT(room_id, seat) DO UPDATE SET since = excluded.since, late = excluded.late').bind(room, seat, since, late);
+const turnStmt = (db, room, seat, since, late = 0, when = null) => db.prepare(`INSERT INTO mp_room_turns (room_id, seat, since, late) SELECT ?, ?, ?, ? WHERE ${when?.sql ?? '1 = 1'} ON CONFLICT(room_id, seat) DO UPDATE SET since = excluded.since, late = excluded.late`).bind(room, seat, since, late, ...(when?.args ?? []));
+// WHEN A ROOM MUST BE LOOKED AT AGAIN, whoever is in front of a screen: the first of the turns that end (each with its own pauses: turnDue, the same rule of the pages), of the debates that wait, of the week of a live match, of the end of
+// the match. The sweep asks only for the rooms whose instant has come, the oldest first: a match in pause does not stand in front of the others, and none is read again for nothing.
+const NEVER = '9999-12-31T00:00:00.000Z';
+const complete = ({ room, config, seats }) => room.status === 'lobby' && seats.length === config.teamSize * 2 && seats.every(item => item.ready);
+export function nextDue({ room, config, seats }) {
+  if (complete({ room, config, seats })) return room.updated_at;   // everybody is there: if the start was cut, the sweep makes it
+  if (room.status === 'lobby') return room.cup_id ? NEVER : new Date(Date.parse(room.created_at) + (config.format === 'live' ? LIMITS.liveLobbyMinutes * 60000 : hours(LIMITS.lobbyHours)) + 1).toISOString();
+  if (room.status !== 'running') return null;
+  return [room.deadline_at, matchLimit(room.started_at), parse(room.clock)?.endsAt, room.debate_due, ...seats.map(row => turnOf(room, config, row))].filter(Boolean).sort()[0];
+}
+async function noteDue(db, ctx) {
+  const { room } = ctx; if (room.debate_due) room.debate_due = (await db.prepare("SELECT MIN(due_at) AS at FROM mp_room_debates WHERE room_id = ? AND status IN ('proposto', 'aperto')").bind(room.id).first())?.at ?? null;
+  const next = nextDue(ctx); if (next === (room.next_due ?? null)) return;
+  await (next ? db.prepare('INSERT INTO mp_room_due (room_id, due_at, tries, error) VALUES (?, ?, 0, NULL) ON CONFLICT(room_id) DO UPDATE SET due_at = excluded.due_at, tries = 0, error = NULL').bind(room.id, next) : db.prepare('DELETE FROM mp_room_due WHERE room_id = ?').bind(room.id)).run();
+  room.next_due = next;
+}
 const activeIn = async (db, user) => Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_room_seats s JOIN mp_rooms r ON r.id = s.room_id WHERE s.user_id = ? AND r.status IN ('lobby', 'running') AND s.status <> 'uscito'").bind(user).first())?.n ?? 0);
 const publicSeat = (row, { full = true } = {}) => { const card = parse(row.card); return { seat: row.seat, team: row.team, role: row.role, name: row.name, ready: Boolean(row.ready), status: row.status, week: row.week, score: row.score, auto: Boolean(row.auto), lastPlay: row.last_play_at, reachedAt: row.reached_at, pauses: parse(row.pauses) ?? [], card: full ? card : card && { leader: card.leader, party: card.party, role: card.role, poll: card.poll, power: card.power }, history: full ? parse(row.history) ?? [] : undefined }; };
 // what a player published on the social networks of the game stays inside the match, and inside the team when the profile asks for it: a spectator never receives it
 const within = (seat, mine) => { const social = seat.card?.social; if (!social || (mine && (social.reach === 'partita' || seat.team === mine.team))) return seat; return { ...seat, card: { ...seat.card, social: null } }; };
-const summary = (room, seats, userId) => { const config = parse(room.config), mine = seats.find(item => item.user_id === userId); return { id: room.id, status: room.status, config, ladder: room.ladder, ladderLabel: ladderLabel(room.ladder), seat: mine?.seat ?? null, team: mine?.team ?? null, created: room.created_at, started: room.started_at, deadline: room.deadline_at, finished: room.finished_at, clock: parse(room.clock), result: parse(room.result), turnDue: mine ? turnOf(room, config, mine) : null, seats: seats.map(item => publicSeat(item, { full: false })), places: config.teamSize * 2, cup: room.cup_id ?? null, toPlay: room.status === 'running' && mine?.status === 'running' && (config.format === 'async' || mine.week <= (parse(room.clock)?.week ?? 0)) }; };
+const summary = (room, seats, userId) => { const config = parse(room.config), mine = seats.find(item => item.user_id === userId); return { id: room.id, status: room.status, config, ladder: room.ladder, ladderLabel: ladderLabel(room.ladder), seat: mine?.seat ?? null, team: mine?.team ?? null, created: room.created_at, started: room.started_at, deadline: room.deadline_at, finished: room.finished_at, clock: parse(room.clock), result: parse(room.result), settling: Boolean(room.ending), turnDue: mine ? turnOf(room, config, mine) : null, seats: seats.map(item => publicSeat(item, { full: false })), places: config.teamSize * 2, cup: room.cup_id ?? null, toPlay: room.status === 'running' && mine?.status === 'running' && (config.format === 'async' || mine.week <= (parse(room.clock)?.week ?? 0)) }; };
 const totalsOf = (seats, config) => [1, 2].map(team => { const list = seats.filter(item => item.team === team); return list.length ? Math.round(list.reduce((sum, item) => sum + item.score, 0) / config.teamSize) : 0; });
 // the terms of a pact as they stand (a pact written before the counter-proposals has none: its ordinary length, no exchange, the other side answers)
 const termsOf = row => { const saved = parse(row.terms) ?? {}; return { weeks: saved.weeks ?? PACTS[row.kind].weeks, capital: saved.capital ?? 0, pays: saved.pays ?? null, guarantee: Boolean(saved.guarantee), turn: saved.turn ?? row.to_seat, round: saved.round ?? 1, log: saved.log ?? [] }; };
@@ -144,14 +169,18 @@ async function startRoom(env, db, ctx, at) {
     // a live match opens on the eve of a vote: the calendar runs, entrusted to the staff and with the same rules for everybody, up to the day the candidacies for the general election open: one date for the whole country, so every player starts from the same day
     if (live && config.scenario === 'repubblica') { made = engine.reachElection({ state: made.state, type: 'politiche', salt: saltOf(room.id, row.seat), secret: room.secret, startedAt: at }) ?? made; }
     const score = scoreOf(made.card, config, config.teamSize > 1 ? row.role : null).total, week = made.card.week;
-    writes.push(db.prepare("UPDATE mp_room_seats SET state = ?, step = 1, revision = 1, week = 1, status = 'running', print = ?, card = ?, score = ?, history = ?, updated_at = ?, last_play_at = ? WHERE room_id = ? AND seat = ?").bind(await pack({ ...made.state, matchBase: week }), made.print, JSON.stringify({ ...made.card, base: week }), score, JSON.stringify([point(1, score, made.card)]), at, at, room.id, row.seat));
+    const values = [await pack({ ...made.state, matchBase: week }), made.print, JSON.stringify({ ...made.card, base: week }), score, JSON.stringify([point(1, score, made.card)]), at, at, room.id, row.seat];
+    writes.push(when => db.prepare(`UPDATE mp_room_seats SET state = ?, step = 1, revision = 1, week = 1, status = 'running', print = ?, card = ?, score = ?, history = ?, updated_at = ?, last_play_at = ? WHERE room_id = ? AND seat = ? AND ${when.sql}`).bind(...values, ...when.args));
   }
   const deadline = live ? liveEnd(config, 1, plusMs(at, (config.seconds + LIVE.firstExtraSeconds) * 1000)) : matchEnd({ startedAt: at, days: config.days });
   const clock = live ? JSON.stringify({ week: 1, endsAt: plusMs(at, (config.seconds + LIVE.firstExtraSeconds) * 1000) }) : null;
-  const [first] = await db.batch([db.prepare("UPDATE mp_rooms SET status = 'running', started_at = ?, updated_at = ?, deadline_at = ?, clock = ?, revision = revision + 1 WHERE id = ? AND status = 'lobby' AND (SELECT COUNT(*) FROM mp_room_seats WHERE room_id = ? AND draft IS NOT NULL) = ?").bind(at, at, deadline, clock, room.id, room.id, config.teamSize * 2)]);
-  if (!changed(first)) return false;
-  await db.batch([...writes, ...(live ? [] : seats.map(row => turnStmt(db, room.id, row.seat, at))), event(db, room.id, null, 'tutti', 'inizio', live ? 'La partita live comincia adesso.' : 'La partita comincia: ognuno gioca con i propri tempi.', at)]);
-  return true;
+  // one transaction: the room starts together with every career, every turn and the news of the start, or nothing of it is written. Whoever arrives second finds the room started and writes nothing (`mine`: this very start)
+  const mine = { sql: "EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND status = 'running' AND started_at = ? AND revision = ?) AND NOT EXISTS (SELECT 1 FROM mp_room_events WHERE room_id = ? AND kind = 'inizio')", args: [room.id, at, room.revision + 1, room.id] };
+  const [first] = await db.batch([
+    db.prepare("UPDATE mp_rooms SET status = 'running', started_at = ?, updated_at = ?, deadline_at = ?, clock = ?, revision = revision + 1 WHERE id = ? AND status = 'lobby' AND revision = ? AND (SELECT COUNT(*) FROM mp_room_seats WHERE room_id = ? AND draft IS NOT NULL) = ?").bind(at, at, deadline, clock, room.id, room.revision, room.id, config.teamSize * 2),
+    ...writes.map(write => write(mine)), ...(live ? [] : seats.map(row => turnStmt(db, room.id, row.seat, at, 0, mine))), event(db, room.id, null, 'tutti', 'inizio', live ? 'La partita live comincia adesso.' : 'La partita comincia: ognuno gioca con i propri tempi.', at, null, mine)
+  ]);
+  return changed(first) > 0;
 }
 // the end of a live match follows its clock: the weeks still to play and a margin, so that a service that stopped for a while never cuts the match short; never beyond the limit of every match (settle)
 const liveEnd = (config, week, endsAt) => plusMs(endsAt, Math.max(0, config.weeks - week) * config.seconds * 1000 + LIVE.marginMinutes * 60000);
@@ -173,7 +202,7 @@ function newsOf(before, after, name) {
   return out;
 }
 const lastWeek = (config, room) => (config.format === 'live' ? Math.min(config.weeks, parse(room.clock)?.week ?? 0) : config.weeks);
-export async function runSeat(env, db, { room, config, seats }, row, commands, at, { since = at, late = 0 } = {}) {
+export async function runSeat(env, db, { room, config, seats }, row, commands, at, { since = at, late = 0, note = null } = {}) {
   const engine = await engineOf(env), full = await db.prepare('SELECT state, step, revision FROM mp_room_seats WHERE room_id = ? AND seat = ?').bind(room.id, row.seat).first();
   if (full.step !== row.step || full.revision !== row.revision) return { conflict: true };
   const state = await unpack(full.state), base = state.matchBase ?? 1; delete state.matchBase;
@@ -183,26 +212,35 @@ export async function runSeat(env, db, { room, config, seats }, row, commands, a
   const done = run.results.filter(item => item.ok).length, step = row.step + done, week = row.week + run.weeks, before = parse(row.card), over = week > config.weeks || Boolean(run.card.ended);
   const score = scoreOf(run.card, config, config.teamSize > 1 ? row.role : null).total, reached = config.game === 'corsa' && run.card.premier && !row.reached_at ? at : row.reached_at;
   const history = parse(row.history) ?? []; if (run.weeks || !history.length) history.push(point(Math.min(week, config.weeks), score, run.card));
-  const writes = [db.prepare('UPDATE mp_room_seats SET state = ?, step = ?, revision = revision + 1, week = ?, status = ?, print = ?, card = ?, score = ?, history = ?, reached_at = ?, last_play_at = ?, updated_at = ? WHERE room_id = ? AND seat = ? AND revision = ?').bind(await pack({ ...run.state, matchBase: base }), step, week, over ? 'finito' : row.status, run.print, JSON.stringify({ ...run.card, base }), score, JSON.stringify(history.slice(-280)), reached, at, at, room.id, row.seat, row.revision)];
-  const [written] = await db.batch(writes); if (!changed(written)) return { conflict: true };
-  const after = [...(run.usedEvents ? waiting.map(item => db.prepare('UPDATE mp_room_effects SET used_step = ? WHERE id = ?').bind(step, item.id)) : []), ...newsOf(before, run.card, row.name).map(([kind, text]) => event(db, room.id, row.seat, 'tutti', kind, text, at))];
-  if (run.weeks && config.format === 'async') { after.push(turnStmt(db, room.id, row.seat, since, late)); Object.assign(row, { turn_since: since, turn_late: late }); }
-  if (after.length) await db.batch(after);
+  // ONE transaction: the career, what the opponents had done to it (used now, never again), the news, the clock of the next week. Everything after the first write depends on it: on a revision already passed nothing is written
+  const print = run.print, mine = { sql: 'EXISTS (SELECT 1 FROM mp_room_seats WHERE room_id = ? AND seat = ? AND revision = ? AND step = ? AND print = ? AND last_play_at = ?)', args: [room.id, row.seat, row.revision + 1, step, print, at] }, turn = Boolean(run.weeks) && config.format === 'async';
+  const [written] = await db.batch([
+    db.prepare('UPDATE mp_room_seats SET state = ?, step = ?, revision = revision + 1, week = ?, status = ?, print = ?, card = ?, score = ?, history = ?, reached_at = ?, last_play_at = ?, updated_at = ? WHERE room_id = ? AND seat = ? AND revision = ?').bind(await pack({ ...run.state, matchBase: base }), step, week, over ? 'finito' : row.status, print, JSON.stringify({ ...run.card, base }), score, JSON.stringify(history.slice(-280)), reached, at, at, room.id, row.seat, row.revision),
+    ...(run.usedEvents ? waiting.map(item => db.prepare(`UPDATE mp_room_effects SET used_step = ? WHERE id = ? AND used_step IS NULL AND ${mine.sql}`).bind(step, item.id, ...mine.args)) : []),
+    ...newsOf(before, run.card, row.name).map(([kind, text]) => event(db, room.id, row.seat, 'tutti', kind, text, at, null, mine)), ...(note && run.weeks ? [event(db, room.id, row.seat, 'tutti', 'tempo', note, at, null, mine)] : []),
+    ...(turn ? [turnStmt(db, room.id, row.seat, since, late, mine)] : [])
+  ]);
+  if (!changed(written)) return { conflict: true };
+  if (turn) Object.assign(row, { turn_since: since, turn_late: late });
   Object.assign(row, { step, revision: row.revision + 1, week, status: over ? 'finito' : row.status, print: run.print, card: JSON.stringify({ ...run.card, base }), score, reached_at: reached, last_play_at: at });
   return { run, step, week, over, score, reached };
 }
 
 // ---------- the clock ----------
 // Live: the week closes for everybody when all have closed it or when its time is over; whoever is late, or has lost the connection, has the week closed by his staff.
-async function settle(env, db, ctx, at) {
+// Everything a room owes at this instant, then the instant it must be looked at again.
+async function settle(env, db, ctx, at) { await settleRoom(env, db, ctx, at); await noteDue(db, ctx); return ctx; }
+async function settleRoom(env, db, ctx, at) {
   const { room, config } = ctx;
+  if (complete(ctx)) { await startRoom(env, db, ctx, at); Object.assign(ctx, await load(db, room.id, null, { need: false })); return ctx; }
   if (room.status === 'lobby') { const age = Date.parse(at) - Date.parse(room.created_at), max = config.format === 'live' ? LIMITS.liveLobbyMinutes * 60000 : hours(LIMITS.lobbyHours); if (age > max && !room.cup_id) { await db.prepare("UPDATE mp_rooms SET status = 'expired', updated_at = ?, code = NULL WHERE id = ? AND status = 'lobby'").bind(at, room.id).run(); room.status = 'expired'; } return ctx; }
   if (room.status !== 'running') return ctx;
   await settleDebates(db, ctx, at);
   for (const row of ctx.seats) if (row.auto && row.status === 'running' && config.format === 'async') { const mates = ctx.seats.filter(item => item !== row && !item.auto && item.status !== 'uscito').map(item => item.week), goal = Math.min(config.weeks + 1, mates.length ? Math.min(...mates) : config.weeks + 1); let guard = 0; while (row.week < goal && row.status === 'running' && guard++ < 6) if ((await runSeat(env, db, ctx, row, [STAFF_WEEK], at)).conflict) break; }
   // Asynchronous: a week left open for TURN_DAYS is closed by the staff, for that player only; the next one starts counting from when the first should have ended, so an absence found late is not a gift nor a double penalty
-  if (config.format === 'async') for (const row of ctx.seats) { let closed = 0; for (let guard = 0; guard < 4; guard++) { const due = turnOf(room, config, row); if (!due || at < due || at >= room.deadline_at) break; const out = await runSeat(env, db, ctx, row, [STAFF_WEEK], at, { since: due, late: Number(row.turn_late ?? 0) + 1 }); if (out.conflict || !out.run?.weeks) break; closed++; }
-    if (closed) await event(db, room.id, row.seat, 'tutti', 'tempo', `${row.name}: ${TURN_DAYS} giorni senza chiudere la settimana. La chiude lo staff.`, at).run(); }
+  // (a match opened before the turns were counted: its first instant is written once, so that it no longer moves with every command)
+  if (config.format === 'async') { const bare = ctx.seats.filter(row => row.status === 'running' && !row.turn_since && (row.last_play_at ?? room.started_at)); if (bare.length) await db.batch(bare.map(row => { row.turn_since = row.last_play_at ?? room.started_at; return db.prepare('INSERT OR IGNORE INTO mp_room_turns (room_id, seat, since, late) VALUES (?, ?, ?, 0)').bind(room.id, row.seat, row.turn_since); })); }
+  if (config.format === 'async') for (const row of ctx.seats) { let closed = 0; for (let guard = 0; guard < 4; guard++) { const due = turnOf(room, config, row); if (!due || at < due || at >= room.deadline_at) break; const out = await runSeat(env, db, ctx, row, [STAFF_WEEK], at, { since: due, late: Number(row.turn_late ?? 0) + 1, note: closed ? null : `${row.name}: ${TURN_DAYS} giorni senza chiudere la settimana. La chiude lo staff.` }); if (out.conflict || !out.run?.weeks) break; closed++; } }
   if (config.format === 'live') {
     for (let guard = 0; guard < 3; guard++) {
       const clock = parse(room.clock), playing = ctx.seats.filter(item => item.status === 'running'); if (!clock || !playing.length) break;
@@ -214,7 +252,8 @@ async function settle(env, db, ctx, at) {
       const [won] = await db.batch([db.prepare('UPDATE mp_rooms SET clock = ?, deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND status = \'running\'').bind(text, end, at, room.id, room.revision)]);
       if (!changed(won)) { const fresh = await load(db, room.id, null, { need: false }); Object.assign(room, fresh.room); ctx.seats = fresh.seats; break; }
       room.deadline_at = end; await closeDebates(db, ctx, at);   // a debate never outlives its week: it ends now, and its consequences enter the week that closes
-      for (const row of late) for (let tries = 0; tries < 2; tries++) { const out = await runSeat(env, db, ctx, row, [STAFF_WEEK], at); if (!out.conflict) break; const again = (await seatsOf(db, room.id)).find(item => item.seat === row.seat); Object.assign(row, again); if (row.week > clock.week || row.status !== 'running') break; }
+      // (more than one week when a service cut half way had left somebody behind)
+      for (const row of late) for (let tries = 0; tries < 6; tries++) { const out = await runSeat(env, db, ctx, row, [STAFF_WEEK], at); if (!out.conflict) { if (!out.run?.weeks || row.week > clock.week || row.status !== 'running') break; continue; } const again = (await seatsOf(db, room.id)).find(item => item.seat === row.seat); Object.assign(row, again); if (row.week > clock.week || row.status !== 'running') break; }
       Object.assign(room, { clock: text, revision: room.revision + 1 });
       if (late.length) await event(db, room.id, null, 'tutti', 'tempo', `Tempo scaduto: ${late.length === 1 ? 'una settimana è stata chiusa' : `${late.length} settimane sono state chiuse`} dallo staff.`, at).run();
       if (next.closing) break;
@@ -238,17 +277,39 @@ async function conclude(db, ctx, at, { first = null, gone = [] } = {}) {
   else if (totals[0] !== totals[1]) winner = totals[0] > totals[1] ? 1 : 2;
   else why = 'pareggio';
   const result = { winner, why, totals, seats: seats.map(row => ({ seat: row.seat, team: row.team, name: row.name, score: row.score, week: Math.min(row.week, config.weeks), role: parse(row.card)?.role ?? null })) };
-  const done = await db.prepare("UPDATE mp_rooms SET status = 'finished', finished_at = ?, updated_at = ?, result = ?, clock = NULL, revision = revision + 1 WHERE id = ? AND status = 'running'").bind(at, at, JSON.stringify(result), room.id).run();
+  // the match ends together with the note of what is still to be written (mp_room_endings): ladders, clubs and cups may fail and be tried again, and nobody loses them
+  const mine = { sql: "EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND status = 'finished' AND finished_at = ? AND revision = ?)", args: [room.id, at, room.revision + 1] };
+  const [done] = await db.batch([
+    db.prepare("UPDATE mp_rooms SET status = 'finished', finished_at = ?, updated_at = ?, result = ?, clock = NULL, revision = revision + 1 WHERE id = ? AND status = 'running' AND revision = ?").bind(at, at, JSON.stringify(result), room.id, room.revision),
+    db.prepare(`INSERT OR IGNORE INTO mp_room_endings (room_id, created_at, next_at) SELECT ?, ?, ? WHERE ${mine.sql}`).bind(room.id, at, at, ...mine.args),
+    event(db, room.id, null, 'tutti', 'fine', winner ? 'La partita è finita: il risultato è nella pagina della sfida.' : why === 'nessuno' ? 'La partita si chiude senza vincitore: nessuno ha giocato abbastanza.' : 'La partita finisce in parità.', at, null, mine)
+  ]);
   if (!changed(done)) { Object.assign(room, await roomRow(db, room.id)); return; }
-  Object.assign(room, { status: 'finished', finished_at: at, result: JSON.stringify(result) });
-  await event(db, room.id, null, 'tutti', 'fine', winner ? 'La partita è finita: il risultato è nella pagina della sfida.' : why === 'nessuno' ? 'La partita si chiude senza vincitore: nessuno ha giocato abbastanza.' : 'La partita finisce in parità.', at).run();
-  await rate(db, ctx, result, at);
-  await _hooks.finished?.(db, ctx, result, at);
+  Object.assign(room, { status: 'finished', finished_at: at, result: JSON.stringify(result), clock: null, revision: room.revision + 1, ending: 1 });
+  if (await finalise(db, room.id, at).catch(() => false)) room.ending = null;   // (what fails here is written in the note and tried again by the sweep)
 }
+// WHAT FOLLOWS THE END of a match: the ladder of its players, the one of the clubs, the tie of the cup. Every step writes itself once (a line of mp_room_rating_log, a tie already closed), so it may be repeated from the beginning as many
+// times as needed; only when all of them have come to the end the note is closed, and until then the match says that its result is still being recorded.
+export async function finalise(db, id, at) {
+  const note = await db.prepare('SELECT * FROM mp_room_endings WHERE room_id = ?').bind(id).first(); if (!note || note.done_at) return true;
+  try {
+    const ctx = await load(db, id, null, { need: false }), result = parse(ctx.room.result), when = ctx.room.finished_at ?? at;
+    await rate(db, ctx, result, when);
+    await _hooks.finished?.(db, ctx, result, when);
+    await db.prepare('UPDATE mp_room_endings SET done_at = ?, error = NULL WHERE room_id = ? AND done_at IS NULL').bind(at, id).run();
+    return true;
+  } catch (error) {
+    await db.prepare('UPDATE mp_room_endings SET tries = tries + 1, next_at = ?, error = ? WHERE room_id = ? AND done_at IS NULL').bind(retryAt(at, note.tries), String(error?.message ?? error).slice(0, 200), id).run().catch(() => null);
+    throw error;
+  }
+}
+// tried again after five minutes, then ten, twenty … six hours at most: a room that cannot be moved never stands in front of the others
+const retryAt = (at, tries) => plusMs(at, Math.min(hours(6), 5 * 60000 * 2 ** Math.min(10, Number(tries) || 0)));
 export const _hooks = { finished: null };
 
 // ---------- the ladders ----------
 async function rate(db, { room, config, seats }, result, at) {
+  if (await db.prepare("SELECT 1 AS yes FROM mp_room_rating_log WHERE room_id = ? AND holder LIKE 'u:%'").bind(room.id).first()) return;   // (written by one transaction: one line is all of them)
   const players = seats.filter(item => item.user_id), season = seasonOf(at), log = (row, delta, counted, reason) => db.prepare('INSERT OR IGNORE INTO mp_room_rating_log (room_id, holder, ladder, delta, counted, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(room.id, `u:${row.user_id}`, room.ladder, delta, counted, reason, at);
   let refuse = !config.ranked ? 'amichevole' : result.why === 'nessuno' ? 'non-giocata' : null;
   if (!refuse && result.why === 'ritiro' && !seats.some(row => (row.week - 1) / config.weeks >= LIMITS.minShare)) refuse = 'troppo-breve';
@@ -264,7 +325,8 @@ async function rate(db, { room, config, seats }, result, at) {
   const writes = [];
   for (const row of players) {
     const mine = mean(row.team), theirs = mean(row.team === 1 ? 2 : 1), outcome = result.winner === null ? 0.5 : result.winner === row.team ? 1 : 0, delta = eloDelta(mine, theirs, outcome);
-    writes.push(log(row, delta, 1, result.why), db.prepare('INSERT INTO mp_room_ratings (holder, season, ladder, rating, played, won, lost, best, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?) ON CONFLICT(holder, season, ladder) DO UPDATE SET rating = MAX(?, rating + ?), played = played + 1, won = won + excluded.won, lost = lost + excluded.lost, best = MAX(best, excluded.best), updated_at = excluded.updated_at').bind(`u:${row.user_id}`, season, room.ladder, Math.max(ELO.floor, ELO.start + delta), outcome === 1 ? 1 : 0, outcome === 0 ? 1 : 0, row.score, at, ELO.floor, delta));
+    // the rating moves only if this match is not in the log yet, then the log says it: two calls together, or one repeated, count once
+    writes.push(db.prepare('INSERT INTO mp_room_ratings (holder, season, ladder, rating, played, won, lost, best, updated_at) SELECT ?, ?, ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM mp_room_rating_log WHERE room_id = ? AND holder = ?) ON CONFLICT(holder, season, ladder) DO UPDATE SET rating = MAX(?, rating + ?), played = played + 1, won = won + excluded.won, lost = lost + excluded.lost, best = MAX(best, excluded.best), updated_at = excluded.updated_at').bind(`u:${row.user_id}`, season, room.ladder, Math.max(ELO.floor, ELO.start + delta), outcome === 1 ? 1 : 0, outcome === 0 ? 1 : 0, row.score, at, room.id, `u:${row.user_id}`, ELO.floor, delta), log(row, delta, 1, result.why));
   }
   await db.batch(writes);
 }
@@ -312,16 +374,28 @@ async function closeDebates(db, ctx, at) {
 }
 
 // ---------- the sweep: rooms nobody is looking at also reach their end ----------
+// First the endings left half way, then the rooms whose instant has come (mp_room_due; a room without a row, opened before it existed, is read once and gets one), the oldest first, page after page. `max` counts only the rooms that really
+// moved: the ones that had nothing to do cost a read and go back to their place. What fails is reported, waits longer each time and does not stop the others.
 export async function sweepCareers(env, db, at, max = 12) {
-  const rows = (await db.prepare("SELECT id FROM mp_rooms WHERE (status = 'running' AND (deadline_at <= ?1 OR (clock IS NOT NULL AND json_extract(clock, '$.endsAt') <= ?1) OR (clock IS NULL AND EXISTS (SELECT 1 FROM mp_room_turns t JOIN mp_room_seats s ON s.room_id = t.room_id AND s.seat = t.seat WHERE t.room_id = mp_rooms.id AND t.since <= ?2 AND s.status = 'running' AND s.auto = 0)))) OR (status = 'lobby' AND (created_at < ?3 OR (created_at < ?5 AND json_extract(config, '$.format') = 'live'))) ORDER BY updated_at LIMIT ?4").bind(at, plusMs(at, -hours(TURN_DAYS * 24)), plusMs(at, -hours(LIMITS.lobbyHours)), max, plusMs(at, -LIMITS.liveLobbyMinutes * 60000)).all()).results ?? [];
-  for (const { id } of rows) { try { await settle(env, db, await load(db, id, null, { need: false }), at); } catch { /* the next sweep tries again */ } }
-  await db.batch([db.prepare('DELETE FROM mp_room_watchers WHERE seen_at < ?').bind(plusMs(at, -hours(24))), db.prepare("DELETE FROM mp_room_events WHERE at < ? AND room_id IN (SELECT id FROM mp_rooms WHERE status <> 'running')").bind(plusMs(at, -hours(24 * 180))), db.prepare("UPDATE mp_room_seats SET state = NULL WHERE state IS NOT NULL AND room_id IN (SELECT id FROM mp_rooms WHERE status IN ('finished', 'expired', 'cancelled') AND updated_at < ?)").bind(plusMs(at, -hours(24 * 90)))]);
-  return rows.length;
+  const out = { seen: 0, moved: 0, errors: [] }, mark = c => [c.room.status, c.room.revision, ...c.seats.map(row => row.revision)].join();
+  for (const { room_id: id } of (await db.prepare('SELECT room_id FROM mp_room_endings WHERE done_at IS NULL AND next_at <= ? ORDER BY next_at LIMIT ?').bind(at, max * 2).all()).results ?? []) { out.seen++; try { await finalise(db, id, at); out.moved++; } catch (error) { out.errors.push(`fine ${id}: ${error.message}`); } }
+  const done = new Set(); let moved = 0;
+  for (let page = 0; page < 20 && moved < max; page++) {
+    const rows = ((await db.prepare("SELECT r.id, d.tries FROM mp_rooms r LEFT JOIN mp_room_due d ON d.room_id = r.id WHERE r.status IN ('running', 'lobby') AND (d.due_at IS NULL OR d.due_at <= ?) ORDER BY COALESCE(d.due_at, r.updated_at), r.id LIMIT ?").bind(at, max + done.size).all()).results ?? []).filter(row => !done.has(row.id)); if (!rows.length) break;
+    for (const { id, tries } of rows) {
+      if (moved >= max) break; done.add(id); out.seen++;
+      try { const c = await load(db, id, null, { need: false }), before = mark(c); await settle(env, db, c, at); if (mark(c) !== before) moved++; if (c.room.next_due && c.room.next_due <= at) await db.prepare('UPDATE mp_room_due SET due_at = ? WHERE room_id = ? AND due_at <= ?').bind(plusMs(at, 60000), id, at).run(); }
+      catch (error) { out.errors.push(`${id}: ${error.message}`); await db.prepare('INSERT INTO mp_room_due (room_id, due_at, tries, error) VALUES (?, ?, 1, ?) ON CONFLICT(room_id) DO UPDATE SET due_at = excluded.due_at, tries = tries + 1, error = excluded.error').bind(id, retryAt(at, tries), String(error.message).slice(0, 200)).run().catch(() => null); }
+    }
+  }
+  out.moved += moved;
+  await db.batch([db.prepare('DELETE FROM mp_room_watchers WHERE seen_at < ?').bind(plusMs(at, -hours(24))), db.prepare("DELETE FROM mp_room_events WHERE at < ? AND room_id IN (SELECT id FROM mp_rooms WHERE status <> 'running')").bind(plusMs(at, -hours(24 * 180))), db.prepare("UPDATE mp_room_seats SET state = NULL WHERE state IS NOT NULL AND room_id IN (SELECT id FROM mp_rooms WHERE status IN ('finished', 'expired', 'cancelled') AND updated_at < ?)").bind(plusMs(at, -hours(24 * 90))), db.prepare("DELETE FROM mp_room_due WHERE room_id IN (SELECT id FROM mp_rooms WHERE status IN ('finished', 'expired', 'cancelled'))")]);
+  return out;
 }
 // LIVE, on time and without anybody looking: a week lasts minutes, a timetable of a quarter of an hour would leave it still. Called every minute (worker.js, cron «* * * * *»): ONE read tells which live matches have something due within
 // this minute; none, and it is over. Otherwise it waits for each instant and moves that match only: the week closes at its second, the debate goes on, the end is written. Two calls together cannot close a week twice (settle: revision).
 // `also`: other live matches with a clock of their own (the duels, worker-multiplayer.js): { due: until => [{ id, at }], run: (id, at) => … }.
-export async function liveTick(env, db, { now = () => Date.now(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), windowMs = 55_000, max = 40, also = null } = {}) {
+export async function liveTick(env, db, { now = () => Date.now(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), windowMs = 55_000, max = 40, also = null, errors = [] } = {}) {
   const until = now() + windowMs, iso = value => new Date(value).toISOString(), seen = new Map(); let moved = 0;
   const rooms = async () => ((await db.prepare("SELECT id, MIN(COALESCE(json_extract(clock, '$.endsAt'), deadline_at), deadline_at, COALESCE((SELECT MIN(due_at) FROM mp_room_debates d WHERE d.room_id = mp_rooms.id AND d.status IN ('proposto', 'aperto')), deadline_at)) AS at FROM mp_rooms WHERE status = 'running' AND clock IS NOT NULL ORDER BY at LIMIT ?").bind(max).all()).results ?? []).map(row => ({ ...row, run: async at => settle(env, db, await load(db, row.id, null, { need: false }), at) }));
   const others = async () => (also ? ((await also.due(iso(until), max)) ?? []).map(row => ({ ...row, run: at => also.run(row.id, at) })) : []);
@@ -331,7 +405,7 @@ export async function liveTick(env, db, { now = () => Date.now(), sleep = ms => 
     const wait = Date.parse(next.at) - now(); if (wait > 0) await sleep(wait + 50);
     if (now() > until + 5000) break;
     seen.set(next.id, next.at);
-    try { await next.run(iso(now())); moved++; } catch { /* the next minute tries again */ }
+    try { await next.run(iso(now())); moved++; } catch (error) { errors.push(`${next.id}: ${error.message}`); /* the next minute tries again */ }
   }
   return moved;
 }
@@ -355,7 +429,7 @@ export async function careerRoutes(ctx) {
   const tell = async (seats, except, eventName, dedupe, roomId) => { if (notify) for (const row of seats) if (row.user_id && row.user_id !== except) await notify(row.user_id, eventName, dedupe, `multiplayer:career:${roomId}`).catch(() => null); };
 
   if (!rest.length && get) {
-    const mine = (await db.prepare("SELECT r.* FROM mp_rooms r JOIN mp_room_seats s ON s.room_id = r.id WHERE s.user_id = ? AND r.status <> 'cancelled' ORDER BY CASE r.status WHEN 'running' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END, r.updated_at DESC LIMIT 40").bind(me).all()).results ?? [], out = [];
+    const mine = (await db.prepare(`${ROOM} JOIN mp_room_seats s ON s.room_id = r.id WHERE s.user_id = ? AND r.status <> 'cancelled' ORDER BY CASE r.status WHEN 'running' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END, r.updated_at DESC LIMIT 40`).bind(me).all()).results ?? [], out = [];
     for (const room of mine) { let c = { room, config: parse(room.config), seats: await seatsOf(db, room.id) }; if (['running', 'lobby'].includes(room.status)) c = await settle(env, db, c, at); out.push(summary(c.room, c.seats, me)); }
     const open = ((await db.prepare("SELECT * FROM mp_rooms WHERE status = 'lobby' AND visibility = 'public' AND created_at > ? ORDER BY created_at DESC LIMIT 30").bind(plusMs(at, -hours(LIMITS.lobbyHours))).all()).results ?? []).filter(room => !mine.some(item => item.id === room.id)), rooms = [];
     for (const room of open) { const seats = await seatsOf(db, room.id); if (seats.some(item => item.user_id) && !(await Promise.all(seats.map(item => isBlocked(db, me, item.user_id)))).some(Boolean)) rooms.push(summary(room, seats, me)); }
@@ -457,7 +531,7 @@ export async function careerRoutes(ctx) {
   }
   await limit('career-act', 60, 60);
   c = fresh(await settle(env, db, c, at), me);
-  const { room, config, seats, mine } = c, rivals = seats.filter(item => item.team !== mine.team), done = async (extra = {}) => ok({ ...extra, room: await view(db, fresh(await load(db, id, me), me), at) });
+  const { room, config, seats, mine } = c, rivals = seats.filter(item => item.team !== mine.team), done = async (extra = {}) => { const next = await load(db, id, me); await noteDue(db, next); return ok({ ...extra, room: await view(db, fresh(next, me), at) }); };
   if (act === 'draft') {
     if (room.status !== 'lobby') fail(409, 'La partita è già cominciata.');
     const draft = await readyDraft(env, body.draft, config, at);
@@ -497,12 +571,17 @@ export async function careerRoutes(ctx) {
   if (act === 'pause') {
     const list = parse(mine.pauses) ?? [];
     if (config.format === 'live') {
-      if (list.length >= PAUSE.livePerMatch) fail(409, 'Hai già usato la pausa di questa partita.');
+      if (seats.reduce((n, item) => n + (parse(item.pauses) ?? []).length, 0) >= PAUSE.livePerMatch) fail(409, 'La pausa di questa partita è già stata usata: ce n’è una sola, per tutti.', { code: 'pause-used' });   // one for the match, whoever asks for it
       if (parse(room.clock)?.pausedBy) fail(409, 'Questa settimana ha già avuto la sua pausa: riprova nella prossima.');
       const clock = parse(room.clock), until = plusMs(clock.endsAt, PAUSE.liveSeconds * 1000);
-      const moved = await db.batch([db.prepare('UPDATE mp_rooms SET clock = ?, deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(JSON.stringify({ ...clock, endsAt: until, pausedBy: mine.seat }), plusMs(room.deadline_at, PAUSE.liveSeconds * 1000), at, id, room.revision)]);
-      if (!changed(moved[0])) fail(409, 'La settimana è appena cambiata: riprova.');
-      await db.batch([db.prepare('UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ?').bind(JSON.stringify([...list, { from: at, to: until }]), id, mine.seat), event(db, id, mine.seat, 'tutti', 'pausa', `${mine.name} chiede una pausa: due minuti in più per tutti.`, at)]);
+      // the clock, the pause of who asked and the news are one write; two requests in the same moment read the same revision and only one of them passes
+      const text = JSON.stringify({ ...clock, endsAt: until, pausedBy: mine.seat }), ours = { sql: 'EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND revision = ? AND clock = ?)', args: [id, room.revision + 1, text] };
+      const moved = await db.batch([db.prepare("UPDATE mp_rooms SET clock = ?, deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND status = 'running' AND (SELECT COALESCE(SUM(json_array_length(pauses)), 0) FROM mp_room_seats WHERE room_id = ?) < ?").bind(text, [plusMs(room.deadline_at, PAUSE.liveSeconds * 1000), matchLimit(room.started_at)].sort()[0], at, id, room.revision, id, PAUSE.livePerMatch),
+        db.prepare(`UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ? AND ${ours.sql}`).bind(JSON.stringify([...list, { from: at, to: until }]), id, mine.seat, ...ours.args), event(db, id, mine.seat, 'tutti', 'pausa', `${mine.name} chiede una pausa: due minuti in più per tutti.`, at, null, ours)]);
+      if (!changed(moved[0])) {
+        const used = (await seatsOf(db, id)).some(item => (parse(item.pauses) ?? []).length);
+        fail(409, used ? 'La pausa di questa partita è già stata usata: ce n’è una sola, per tutti.' : 'La settimana è appena cambiata: riprova.', used ? { code: 'pause-used' } : {});
+      }
       return done();
     }
     const from = Date.parse(body.from ?? ''), to = Date.parse(body.to ?? ''), now = Date.parse(at);
@@ -514,9 +593,9 @@ export async function careerRoutes(ctx) {
     if (list.some(item => from < Date.parse(item.to) + hours(PAUSE.gapHours) && to > Date.parse(item.from) - hours(PAUSE.gapHours))) fail(409, 'Fra una pausa e l’altra serve almeno un giorno.');
     // the shared end moves by the hours in which somebody is away, each hour once (match-rules.js, matchEnd), and never beyond the sixtieth day; a match begun with the old rule keeps the end it already had
     const all = [...seats.flatMap(item => parse(item.pauses) ?? []), { from: new Date(from).toISOString(), to: new Date(to).toISOString() }], end = [[matchEnd({ startedAt: room.started_at, days: config.days, pauses: all }), room.deadline_at].sort()[1], matchLimit(room.started_at)].sort()[0], added = Math.round((Date.parse(end) - Date.parse(room.deadline_at)) / 3600000);
-    const moved = await db.prepare('UPDATE mp_rooms SET deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(end, at, id, room.revision).run();
+    const ours = { sql: 'EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND revision = ? AND deadline_at = ? AND updated_at = ?)', args: [id, room.revision + 1, end, at] };
+    const [moved] = await db.batch([db.prepare('UPDATE mp_rooms SET deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(end, at, id, room.revision), db.prepare(`UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ? AND ${ours.sql}`).bind(JSON.stringify([...list, { from: new Date(from).toISOString(), to: new Date(to).toISOString() }]), id, mine.seat, ...ours.args), event(db, id, mine.seat, 'tutti', 'pausa', added > 0 ? `${mine.name} annuncia un’assenza: la scadenza si sposta di ${added} ore per tutti.` : `${mine.name} annuncia un’assenza: la fine della partita non cambia, il suo turno sì.`, at, null, ours)]);
     if (!changed(moved)) fail(409, 'La partita è appena cambiata: riprova.');
-    await db.batch([db.prepare('UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ?').bind(JSON.stringify([...list, { from: new Date(from).toISOString(), to: new Date(to).toISOString() }]), id, mine.seat), event(db, id, mine.seat, 'tutti', 'pausa', added > 0 ? `${mine.name} annuncia un’assenza: la scadenza si sposta di ${added} ore per tutti.` : `${mine.name} annuncia un’assenza: la fine della partita non cambia, il suo turno sì.`, at)]);
     await tell(seats, me, 'career_pause', `career-pause:${id}:${mine.seat}:${list.length}`, id);
     return done();
   }
@@ -623,7 +702,8 @@ export async function careerRoutes(ctx) {
 const fresh = (c, userId) => ({ ...c, mine: c.seats.find(item => item.user_id === userId) ?? null });
 async function opened(env, db, id, userId, at) {
   let c = await load(db, id, userId);
-  if (c.room.status === 'lobby' && c.seats.length === c.config.teamSize * 2 && c.seats.every(item => item.ready)) { await startRoom(env, db, c, at); c = await load(db, id, userId); }
+  if (complete(c)) { await noteDue(db, c); await startRoom(env, db, c, at); c = await load(db, id, userId); }
+  await noteDue(db, c);
   return view(db, c, at);
 }
 // The people of the computer: training matches only (never ranked), with careers entrusted to the staff.

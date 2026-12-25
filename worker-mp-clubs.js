@@ -77,17 +77,26 @@ async function openTies(db, cup, round, pairs, at, notify) {
     if (changed(first)) for (const [user] of invited) await notify?.(user, 'career_invite', `cup:${room}:${user}`, `multiplayer:career:${room}`).catch(() => null);
   }
 }
+// Every step of a cup may be repeated: a tie already closed keeps its winner, and what was to follow it (the club that goes out, the next round) is done if it is not there yet.
 async function closeTie(db, tie, winner, why, at, notify) {
-  const loser = winner === tie.a_club ? tie.b_club : tie.a_club;
-  const done = await db.prepare("UPDATE mp_club_cup_ties SET status = 'conclusa', winner = ?, why = ? WHERE cup_id = ? AND round = ? AND slot = ? AND status <> 'conclusa'").bind(winner, why, tie.cup_id, tie.round, tie.slot).run();
-  if (!changed(done)) return;
-  await db.prepare('UPDATE mp_club_cup_entries SET out_round = ? WHERE cup_id = ? AND club_id = ?').bind(tie.round, tie.cup_id, loser).run();
-  const cup = await db.prepare('SELECT * FROM mp_club_cups WHERE id = ?').bind(tie.cup_id).first(), round = await many(db.prepare('SELECT * FROM mp_club_cup_ties WHERE cup_id = ? AND round = ? ORDER BY slot'), tie.cup_id, tie.round);
-  if (cup.status !== 'in-corso' || cup.round !== tie.round || round.some(item => item.status !== 'conclusa')) return;
-  if (round.length === 1) { await db.prepare("UPDATE mp_club_cups SET status = 'conclusa', winner = ?, updated_at = ? WHERE id = ? AND status = 'in-corso'").bind(round[0].winner, at, cup.id).run(); return; }
-  const moved = await db.prepare('UPDATE mp_club_cups SET round = round + 1, updated_at = ? WHERE id = ? AND round = ?').bind(at, cup.id, tie.round).run(); if (!changed(moved)) return;
-  const pairs = []; for (let i = 0; i < round.length; i += 2) pairs.push([round[i].winner, round[i + 1].winner]);
-  await openTies(db, cup, tie.round + 1, pairs, at, notify);
+  await db.prepare("UPDATE mp_club_cup_ties SET status = 'conclusa', winner = ?, why = ? WHERE cup_id = ? AND round = ? AND slot = ? AND status <> 'conclusa'").bind(winner, why, tie.cup_id, tie.round, tie.slot).run();
+  await advanceCup(db, tie.cup_id, at, notify);
+}
+export async function advanceCup(db, cupId, at, notify = null) {
+  const cup = await db.prepare('SELECT * FROM mp_club_cups WHERE id = ?').bind(cupId).first(); if (cup?.status !== 'in-corso') return;
+  await db.prepare("UPDATE mp_club_cup_entries SET out_round = (SELECT t.round FROM mp_club_cup_ties t WHERE t.cup_id = mp_club_cup_entries.cup_id AND t.status = 'conclusa' AND t.winner <> mp_club_cup_entries.club_id AND mp_club_cup_entries.club_id IN (t.a_club, t.b_club) LIMIT 1) WHERE cup_id = ? AND out_round IS NULL").bind(cupId).run();
+  const roundOf = n => many(db.prepare('SELECT * FROM mp_club_cup_ties WHERE cup_id = ? AND round = ? ORDER BY slot'), cupId, n), pairsOf = list => { const out = []; for (let i = 0; i < list.length; i += 2) out.push([list[i].winner, list[i + 1].winner]); return out; };
+  const now = await roundOf(cup.round);
+  if (cup.round === 1 && now.length < cup.size / 2) {   // started and not drawn: the order of the draw is the one written on the entries
+    const order = (await many(db.prepare('SELECT club_id FROM mp_club_cup_entries WHERE cup_id = ? ORDER BY seed IS NULL, seed, created_at, club_id'), cupId)).map(row => ({ winner: row.club_id }));
+    return openTies(db, cup, 1, pairsOf(order), at, notify);
+  }
+  // the round was opened on the cup but its ties are not all there: they are drawn from the winners of the one before
+  const before = cup.round > 1 ? await roundOf(cup.round - 1) : []; if (before.length && now.length < before.length / 2) return openTies(db, cup, cup.round, pairsOf(before), at, notify);
+  if (!now.length || now.some(item => item.status !== 'conclusa')) return;
+  if (now.length === 1) { await db.prepare("UPDATE mp_club_cups SET status = 'conclusa', winner = ?, updated_at = ? WHERE id = ? AND status = 'in-corso'").bind(now[0].winner, at, cup.id).run(); return; }
+  await db.prepare('UPDATE mp_club_cups SET round = round + 1, updated_at = ? WHERE id = ? AND round = ?').bind(at, cup.id, cup.round).run();
+  await openTies(db, cup, cup.round + 1, pairsOf(now), at, notify);
 }
 // The end of a room: a tie of a cup is decided, and a match between the teams of two clubs moves the ladder of the clubs.
 export async function clubFinished(db, { room, config, seats }, result, at) {
@@ -101,9 +110,10 @@ export async function clubFinished(db, { room, config, seats }, result, at) {
   if (clubs && config.teamSize > 1 && result.why !== 'nessuno') {
     const season = seasonOf(at), ladder = `club:${room.ladder}`, rows = await Promise.all(clubs.map(id => db.prepare('SELECT rating FROM mp_room_ratings WHERE holder = ? AND season = ? AND ladder = ?').bind(`c:${id}`, season, ladder).first())), rating = rows.map(row => row?.rating ?? ELO.start);
     const again = Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_room_rating_log x JOIN mp_room_rating_log y ON y.room_id = x.room_id WHERE x.holder = ? AND y.holder = ? AND x.counted = 1 AND x.at > ?').bind(`c:${clubs[0]}`, `c:${clubs[1]}`, plusHours(at, -168)).first())?.n ?? 0);
+    // (each rating moves only if this match is not in its log yet, and the log is written after it in the same transaction: repeated, it counts once)
     if (tie || again < 2) await db.batch(clubs.flatMap((id, i) => { const outcome = result.winner === null ? 0.5 : result.winner === i + 1 ? 1 : 0, delta = eloDelta(rating[i], rating[1 - i], outcome); return [
-      db.prepare('INSERT OR IGNORE INTO mp_room_rating_log (room_id, holder, ladder, delta, counted, reason, at) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(room.id, `c:${id}`, ladder, delta, result.why, at),
-      db.prepare('INSERT INTO mp_room_ratings (holder, season, ladder, rating, played, won, lost, best, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?) ON CONFLICT(holder, season, ladder) DO UPDATE SET rating = MAX(?, rating + ?), played = played + 1, won = won + excluded.won, lost = lost + excluded.lost, best = MAX(best, excluded.best), updated_at = excluded.updated_at').bind(`c:${id}`, season, ladder, Math.max(ELO.floor ?? 100, ELO.start + delta), outcome === 1 ? 1 : 0, outcome === 0 ? 1 : 0, result.totals[i], at, ELO.floor ?? 100, delta)
+      db.prepare('INSERT INTO mp_room_ratings (holder, season, ladder, rating, played, won, lost, best, updated_at) SELECT ?, ?, ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM mp_room_rating_log WHERE room_id = ? AND holder = ?) ON CONFLICT(holder, season, ladder) DO UPDATE SET rating = MAX(?, rating + ?), played = played + 1, won = won + excluded.won, lost = lost + excluded.lost, best = MAX(best, excluded.best), updated_at = excluded.updated_at').bind(`c:${id}`, season, ladder, Math.max(ELO.floor ?? 100, ELO.start + delta), outcome === 1 ? 1 : 0, outcome === 0 ? 1 : 0, result.totals[i], at, room.id, `c:${id}`, ELO.floor ?? 100, delta),
+      db.prepare('INSERT OR IGNORE INTO mp_room_rating_log (room_id, holder, ladder, delta, counted, reason, at) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(room.id, `c:${id}`, ladder, delta, result.why, at)
     ]; }));
   }
   if (tie) {
@@ -115,11 +125,13 @@ export async function clubFinished(db, { room, config, seats }, result, at) {
 // The ties nobody (or only one team) showed up for.
 export async function sweepClubs(db, at, notify = null) {
   for (const tie of await many(db.prepare("SELECT t.*, r.status AS room_status, r.config FROM mp_club_cup_ties t JOIN mp_rooms r ON r.id = t.room_id WHERE t.status = 'attesa' AND t.due_at <= ? LIMIT 10"), at)) {
-    if (tie.room_status !== 'lobby') continue;
+    if (!['lobby', 'expired'].includes(tie.room_status)) continue;   // (expired and still waiting: closed half way by a call before this one)
     const seats = await many(db.prepare('SELECT team FROM mp_room_seats WHERE room_id = ?'), tie.room_id), here = [1, 2].map(team => seats.filter(item => item.team === team).length);
-    const shut = await db.prepare("UPDATE mp_rooms SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'lobby'").bind(at, tie.room_id).run(); if (!changed(shut)) continue;
+    const shut = await db.prepare("UPDATE mp_rooms SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'lobby'").bind(at, tie.room_id).run(); if (tie.room_status === 'lobby' && !changed(shut)) continue;
     await closeTie(db, tie, here[1] > here[0] ? tie.b_club : tie.a_club, here[0] === here[1] ? 'sorteggio' : 'assenza', at, notify);
   }
+  // a cup whose round is over, or has no ties, and did not go on
+  for (const cup of await many(db.prepare("SELECT c.id FROM mp_club_cups c WHERE c.status = 'in-corso' AND NOT EXISTS (SELECT 1 FROM mp_club_cup_ties t WHERE t.cup_id = c.id AND t.round = c.round AND t.status <> 'conclusa') LIMIT 10"))) await advanceCup(db, cup.id, at, notify);
 }
 async function leaveClub(db, user, at) {
   const mine = await memberOf(db, user); if (!mine) return;
@@ -167,10 +179,12 @@ export async function clubRoutes({ db, account, path, method, body, at, limit, n
       if (!changed(added)) fail(409, 'Il club è già iscritto o i posti sono finiti.');
       const entries = await many(db.prepare('SELECT club_id FROM mp_club_cup_entries WHERE cup_id = ?'), cup.id);
       if (entries.length === cup.size) {
-        const started = await db.prepare("UPDATE mp_club_cups SET status = 'in-corso', round = 1, updated_at = ? WHERE id = ? AND status = 'iscrizioni'").bind(at, cup.id).run();
+        const drawn = entries.map(row => [row.club_id, crypto.getRandomValues(new Uint32Array(1))[0]]).sort((a, b) => a[1] - b[1]).map(item => item[0]);
+        // the draw and the start are one write: a cup never starts without knowing who meets whom (what follows is done again by advanceCup if it is cut)
+        const written = await db.batch([...drawn.map((id, seed) => db.prepare("UPDATE mp_club_cup_entries SET seed = ? WHERE cup_id = ? AND club_id = ? AND EXISTS (SELECT 1 FROM mp_club_cups WHERE id = ? AND status = 'iscrizioni')").bind(seed + 1, cup.id, id, cup.id)), db.prepare("UPDATE mp_club_cups SET status = 'in-corso', round = 1, updated_at = ? WHERE id = ? AND status = 'iscrizioni'").bind(at, cup.id)]), started = written.at(-1);
         if (changed(started)) {
-          const drawn = entries.map(row => [row.club_id, crypto.getRandomValues(new Uint32Array(1))[0]]).sort((a, b) => a[1] - b[1]).map(item => item[0]), pairs = []; for (let i = 0; i < drawn.length; i += 2) pairs.push([drawn[i], drawn[i + 1]]);
-          await db.batch(drawn.map((id, seed) => db.prepare('UPDATE mp_club_cup_entries SET seed = ? WHERE cup_id = ? AND club_id = ?').bind(seed + 1, cup.id, id))); await openTies(db, cup, 1, pairs, at, notify);
+          const pairs = []; for (let i = 0; i < drawn.length; i += 2) pairs.push([drawn[i], drawn[i + 1]]);
+          await openTies(db, cup, 1, pairs, at, notify);
         }
       }
       return seen();

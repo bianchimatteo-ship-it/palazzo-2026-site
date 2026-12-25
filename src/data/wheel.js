@@ -3,8 +3,10 @@
 //   · only resources of a career, always as a voucher of the Reward Center: no objects, no chests, no products, no modes;
 //   · `weight` is in thousandths: the draw is an integer from 0 to 999, the same for every account; each table adds up to exactly 1000 (100 %);
 //   · the amounts come from the prizes the game already gives (data/rewards-center.js): the daily prize is 500 € or +4 points, a rewarded video 1.000 € or 1.200 € of treasury or +4. One free spin is worth on average
-//     about 290 € and 1,3 points, less than the daily prize; the whole Premium day (four spins) about 4.700 € and 10 points, less than the smallest pack of funds. Reasoning and expected values: docs/ruota-politicando.md.
-export const WHEEL_VERSION = 2;
+//     about 290 € and 1,3 points, less than the daily prize; the whole Premium day (four spins) about 5.200 € and 11 points, less than the smallest pack of funds (6.000 €). Reasoning and expected values: docs/ruota-politicando.md.
+//   · version 3: every Premium amount of money is 10 % higher and the middle prize of the two kinds of points goes from +7 to +9 (+9,9 %); the odds and the free table are the ones of version 2. The ids are names, kept as they were
+//     (the spins already made are read by their id): the amount is the number beside them.
+export const WHEEL_VERSION = 3;
 export const WHEEL_TOTAL = 1000;
 export const PREMIUM_SPINS = 4;
 export const WHEEL_PRODUCT = 'politicando_wheel_day';
@@ -18,10 +20,10 @@ export const WHEEL = Object.freeze({
     prize('f-treasury-400', 'treasury', 400, 120), prize('f-prep-2', 'prep', 2, 170)
   ]),
   premium: Object.freeze([
-    prize('p-funds-1000', 'funds', 1000, 170), prize('p-capital-4', 'capital', 4, 150), prize('p-funds-3000', 'funds', 3000, 70), prize('p-treasury-2500', 'treasury', 2500, 50),
-    prize('p-prep-7', 'prep', 7, 60), prize('p-funds-6000', 'funds', 6000, 25), prize('p-capital-12', 'capital', 12, 16), prize('p-treasury-5000', 'treasury', 5000, 20),
-    prize('p-funds-15000', 'funds', 15000, 8), prize('p-prep-12', 'prep', 12, 16), prize('p-capital-7', 'capital', 7, 60), prize('p-funds-1500', 'funds', 1500, 90),
-    prize('p-treasury-1500', 'treasury', 1500, 115), prize('p-prep-4', 'prep', 4, 150)
+    prize('p-funds-1000', 'funds', 1100, 170), prize('p-capital-4', 'capital', 4, 150), prize('p-funds-3000', 'funds', 3300, 70), prize('p-treasury-2500', 'treasury', 2750, 50),
+    prize('p-prep-7', 'prep', 9, 60), prize('p-funds-6000', 'funds', 6600, 25), prize('p-capital-12', 'capital', 12, 16), prize('p-treasury-5000', 'treasury', 5500, 20),
+    prize('p-funds-15000', 'funds', 16500, 8), prize('p-prep-12', 'prep', 12, 16), prize('p-capital-7', 'capital', 9, 60), prize('p-funds-1500', 'funds', 1650, 90),
+    prize('p-treasury-1500', 'treasury', 1650, 115), prize('p-prep-4', 'prep', 4, 150)
   ])
 });
 export const wheelOf = kind => WHEEL[kind] ?? null;

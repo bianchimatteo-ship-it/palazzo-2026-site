@@ -1,7 +1,8 @@
 // THE WHEEL OF POLITICANDO on the Worker (tables and odds: src/data/wheel.js). One free spin a day for each account, four more on the day a Premium day is active. The day is the one of Italy (Europe/Rome).
 //   GET  /api/account/wheel            the day, the spins made and left, the instant of the next midnight, the tokens waiting, the last results
 //   POST /api/account/wheel/spin       { kind: 'free' | 'premium', requestId }   decides, writes and answers. The same requestId (a retry, a refresh, a lost answer) gives the same result, never a second draw
-//   POST /api/account/wheel/activate   { requestId }   turns a token into the Premium day of today
+//   POST /api/account/wheel/activate   { requestId }   turns a token into the Premium day of today: the same requestId, even asked again tomorrow, never uses a second one
+//   POST /api/account/wheel/can-buy    { requestId }   may this account buy a Premium day now? One purchase a day
 //   POST /api/account/wheel/test-buy   { requestId }   private TEST site only: a Premium day without a purchase
 // What makes a spin happen once: a row of wheel_spins is unique for (account, day, kind, number) and for (account, requestId). Two devices that ask for the same free spin write one row: the first wins, the other is told it was used. The
 // prize is a voucher of the ledger that already exists (credit_ledger, source «ruota»), written by the same transaction as the spin, with an id made from the day and the number of the spin: there is no other balance.
@@ -15,9 +16,12 @@ export const WHEEL_SCHEMA = [
   'CREATE UNIQUE INDEX IF NOT EXISTS wheel_spins_request ON wheel_spins (user_id, request_id)',
   "CREATE TABLE IF NOT EXISTS wheel_days (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, source TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'gettone', day TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE UNIQUE INDEX IF NOT EXISTS wheel_days_once ON wheel_days (user_id, day) WHERE state = 'attivo'",
-  'CREATE INDEX IF NOT EXISTS wheel_days_user ON wheel_days (user_id, state, created_at)'
+  'CREATE INDEX IF NOT EXISTS wheel_days_user ON wheel_days (user_id, state, created_at)',
+  // (migrations/0033_recovery_and_jobs.sql has the same text) which request used which token on which day, and the one purchase each account may make in a day
+  'CREATE TABLE IF NOT EXISTS wheel_activations (user_id TEXT NOT NULL, request_id TEXT NOT NULL, day TEXT NOT NULL, token_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, request_id))',
+  'CREATE TABLE IF NOT EXISTS wheel_purchase_days (user_id TEXT NOT NULL, day TEXT NOT NULL, token_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, PRIMARY KEY (user_id, day))'
 ];
-export const WHEEL_TABLES = ['wheel_spins', 'wheel_days'];
+export const WHEEL_TABLES = ['wheel_spins', 'wheel_days', 'wheel_activations', 'wheel_purchase_days'];
 export const wheelEnabled = env => env?.WHEEL_ENABLED === '1';
 // TEST only: the private site (password gate on) at an address named «test», with its own flag. Production has none of the three.
 export function testSite(env, flag) {
@@ -30,17 +34,18 @@ const spinView = (row, doubled = null) => ({ id: row.id, day: row.day, kind: row
 
 export async function wheelState(env, db, userId, now = Date.now()) {
   const day = wheelDay(now);
-  const [today, before, days, doubled] = await Promise.all([
+  const [today, before, days, doubled, bought] = await Promise.all([
     all(db.prepare('SELECT * FROM wheel_spins WHERE user_id = ? AND day = ? ORDER BY id').bind(userId, day)),
     all(db.prepare('SELECT * FROM wheel_spins WHERE user_id = ? AND day < ? ORDER BY id DESC LIMIT 30').bind(userId, day)),
     all(db.prepare("SELECT id, source, state, day FROM wheel_days WHERE user_id = ? AND (state = 'gettone' OR (state = 'attivo' AND day = ?)) ORDER BY created_at, id").bind(userId, day)),
-    all(db.prepare("SELECT source_id AS id FROM credit_ledger WHERE user_id = ? AND source = 'raddoppio' ORDER BY created_at DESC LIMIT 60").bind(userId))
+    all(db.prepare("SELECT source_id AS id FROM credit_ledger WHERE user_id = ? AND source = 'raddoppio' ORDER BY created_at DESC LIMIT 60").bind(userId)),
+    db.prepare('SELECT 1 AS yes FROM wheel_purchase_days WHERE user_id = ? AND day = ?').bind(userId, day).first()
   ]);
   const twice = new Set(doubled.map(row => row.id)), free = today.find(row => row.kind === 'free') ?? null, used = today.filter(row => row.kind === 'premium').length, active = days.some(row => row.state === 'attivo'), tokens = days.filter(row => row.state === 'gettone').length;
   return {
     ok: true, enabled: true, version: WHEEL_VERSION, day, now, resetAt: nextMidnight(now),
     free: { left: free ? 0 : 1, spin: free ? spinView(free, twice) : null },
-    premium: { active, spins: PREMIUM_SPINS, used, left: active ? Math.max(0, PREMIUM_SPINS - used) : 0, tokens, test: testSite(env, 'WHEEL_TEST_PURCHASES') },
+    premium: { active, spins: PREMIUM_SPINS, used, left: active ? Math.max(0, PREMIUM_SPINS - used) : 0, tokens, canBuy: !active && !tokens && !bought, bought: Boolean(bought), test: testSite(env, 'WHEEL_TEST_PURCHASES') },
     today: today.map(row => spinView(row, twice)).reverse(), history: before.map(row => spinView(row, twice))
   };
 }
@@ -77,15 +82,41 @@ export async function activateWheelDay(db, userId, { id = null, now = Date.now()
   const out = await db.prepare(`UPDATE wheel_days SET state = 'attivo', day = ?, updated_at = ? WHERE id = (SELECT id FROM wheel_days WHERE user_id = ? AND state = 'gettone'${id ? ' AND id = ?' : ''} ORDER BY created_at, id LIMIT 1) AND NOT EXISTS (SELECT 1 FROM wheel_days WHERE user_id = ? AND day = ? AND state = 'attivo')`).bind(day, at, userId, ...(id ? [id] : []), userId, day).run().catch(() => null);   // (two at once: the unique index stops the second)
   return out?.meta?.changes > 0;
 }
+// The same, for a request of the page: the request, the account, the day, the token and what came of it are ONE row, written together with the change of the token. The same request asked again (an answer lost on the way, a page
+// reloaded, midnight in the middle) finds its row and changes nothing: it can never use a second token. A day already active is also written, so that the retry of the next day does not start another.
+export async function activateForRequest(db, userId, requestId, { now = Date.now() } = {}) {
+  const day = wheelDay(now), at = new Date(now).toISOString(), row = () => db.prepare('SELECT day, token_id AS token FROM wheel_activations WHERE user_id = ? AND request_id = ?').bind(userId, requestId).first();
+  const before = await row(); if (before) return { ...before, repeated: true };
+  const running = "SELECT id FROM wheel_days WHERE user_id = ? AND day = ? AND state = 'attivo'", waiting = "SELECT id FROM wheel_days WHERE user_id = ? AND state = 'gettone' ORDER BY created_at, id LIMIT 1";
+  const out = await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO wheel_activations (user_id, request_id, day, token_id, created_at) SELECT ?, ?, ?, x.id, ? FROM (SELECT COALESCE((${running}), (${waiting})) AS id) x WHERE x.id IS NOT NULL`).bind(userId, requestId, day, at, userId, day, userId),
+    db.prepare("UPDATE wheel_days SET state = 'attivo', day = ?, updated_at = ? WHERE state = 'gettone' AND id = (SELECT token_id FROM wheel_activations WHERE user_id = ? AND request_id = ? AND day = ?)").bind(day, at, userId, requestId, day)
+  ]);
+  const done = await row(); return done ? { ...done, repeated: !(out[1]?.meta?.changes > 0) } : null;
+}
+// ONE PURCHASE A DAY for each account: a row of wheel_purchase_days, unique for (account, day). The page asks before it opens the store (premium.canBuy, POST …/wheel/can-buy), but a payment may arrive all the same: two devices, a store that
+// answers late, a purchase that was waiting. What was paid is never lost and never given twice: its token takes the first free day after, and waits. A refund frees the day it had taken.
+async function reserveDay(db, userId, id, now) {
+  const [y, m, d] = wheelDay(now).split('-').map(Number), at = new Date(now).toISOString();
+  for (let i = 0; i < 60; i++) {
+    const day = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
+    await db.prepare('INSERT OR IGNORE INTO wheel_purchase_days (user_id, day, token_id, created_at) VALUES (?, ?, ?, ?)').bind(userId, day, id, at).run();
+    const mine = await db.prepare('SELECT day FROM wheel_purchase_days WHERE token_id = ?').bind(id).first(); if (mine) return mine.day;
+  }
+  return null;
+}
 // A verified purchase (worker-billing.js). `live`: the player is there, in the shop or at the wheel, so the day starts now; a payment confirmed later by the store waits as a token instead of being lost in the night.
 export async function buyWheelDay(db, userId, hash, { live = true, now = Date.now() } = {}) {
   const id = wheelDayId('negozio', hash), fresh = (await wheelTokenStatement(db, userId, { source: 'negozio', ref: hash }, { at: new Date(now).toISOString() }).run())?.meta?.changes > 0;
-  if (fresh && live) await activateWheelDay(db, userId, { id, now });
+  if (fresh) { const day = await reserveDay(db, userId, id, now); if (live && day === wheelDay(now)) await activateWheelDay(db, userId, { id, now }); }
   return purchasedWheelDay(db, userId, hash);
 }
 export async function purchasedWheelDay(db, userId, hash) { const row = await db.prepare('SELECT state, day FROM wheel_days WHERE id = ? AND user_id = ?').bind(wheelDayId('negozio', hash), userId).first(); return row ? { state: row.state, day: row.day ?? null } : null; }
 // Refunded: a token is closed, a day that is running stops. What the spins already gave stays.
-export const refundWheelDay = (db, userId, source, ref, at) => db.prepare("UPDATE wheel_days SET state = 'rimborsato', updated_at = ? WHERE id = ? AND user_id = ? AND state IN ('gettone', 'attivo')").bind(at, wheelDayId(source, ref), userId).run();
+export const refundWheelDay = (db, userId, source, ref, at) => db.batch([
+  db.prepare("UPDATE wheel_days SET state = 'rimborsato', updated_at = ? WHERE id = ? AND user_id = ? AND state IN ('gettone', 'attivo')").bind(at, wheelDayId(source, ref), userId),
+  db.prepare('DELETE FROM wheel_purchase_days WHERE user_id = ? AND token_id = ?').bind(userId, wheelDayId(source, ref))
+]);
 
 export async function handleWheel(request, env, path, { json, account, db, tools }) {
   if (!wheelEnabled(env)) return json(request, { error: 'La ruota non è attiva.', code: 'disabled' }, 404);
@@ -95,14 +126,25 @@ export async function handleWheel(request, env, path, { json, account, db, tools
   if (path === '/api/account/wheel/spin') { const [status, out] = await spinWheel(env, db, account.id, body, tools); return json(request, out, status); }
   if (!REQUEST.test(requestId)) return json(request, { error: 'Richiesta non valida.', code: 'invalid' }, 400);
   if (path === '/api/account/wheel/activate') {
-    const done = await activateWheelDay(db, account.id), wheel = await wheelState(env, db, account.id);
-    return done || wheel.premium.active ? json(request, { ok: true, repeated: !done, wheel }) : json(request, { error: 'Non hai gettoni da usare.', code: 'no-token', wheel }, 409);
+    const done = await activateForRequest(db, account.id, requestId), wheel = await wheelState(env, db, account.id);
+    return done ? json(request, { ok: true, repeated: done.repeated, day: done.day, wheel }) : json(request, { error: 'Non hai gettoni da usare.', code: 'no-token', wheel }, 409);
+  }
+  // asked right before the store opens: one purchase a day, and none while a token waits or a day is running
+  if (path === '/api/account/wheel/can-buy') {
+    const wheel = await wheelState(env, db, account.id), p = wheel.premium;
+    return p.canBuy ? json(request, { ok: true, wheel }) : json(request, p.active ? { error: 'La giornata Premium di oggi è già attiva.', code: 'active', wheel } : p.tokens ? { error: 'Hai già un gettone: usalo prima di comprarne un altro.', code: 'token', wheel } : { error: 'Oggi hai già comprato una giornata Premium: puoi comprarne un’altra domani.', code: 'bought', wheel }, 409);
   }
   if (path === '/api/account/wheel/test-buy') {
     if (!testSite(env, 'WHEEL_TEST_PURCHASES')) return json(request, { error: 'Servizio non trovato.' }, 404);
-    if ((await wheelState(env, db, account.id)).premium.active) return json(request, { error: 'La giornata Premium di oggi è già attiva.', code: 'active' }, 409);
-    await wheelTokenStatement(db, account.id, { source: 'prova', ref: requestId }, { at: new Date().toISOString() }).run();
-    await activateWheelDay(db, account.id, { id: wheelDayId('prova', requestId) });
+    const id = wheelDayId('prova', requestId), known = await db.prepare('SELECT 1 AS yes FROM wheel_days WHERE id = ? AND user_id = ?').bind(id, account.id).first();
+    if (!known) {
+      const { premium } = await wheelState(env, db, account.id);
+      if (premium.active) return json(request, { error: 'La giornata Premium di oggi è già attiva.', code: 'active' }, 409);
+      if (premium.bought) return json(request, { error: 'Oggi hai già comprato una giornata Premium: puoi comprarne un’altra domani.', code: 'bought' }, 409);
+      const at = new Date().toISOString(), day = wheelDay();   // the day is taken and the token born in one write: two calls together make one
+      await db.batch([db.prepare('INSERT OR IGNORE INTO wheel_purchase_days (user_id, day, token_id, created_at) VALUES (?, ?, ?, ?)').bind(account.id, day, id, at), wheelTokenStatement(db, account.id, { source: 'prova', ref: requestId }, { at, when: { sql: 'EXISTS (SELECT 1 FROM wheel_purchase_days WHERE user_id = ? AND day = ? AND token_id = ?)', params: [account.id, day, id] } })]);
+      await activateWheelDay(db, account.id, { id });
+    }
     return json(request, { ok: true, wheel: await wheelState(env, db, account.id) });
   }
   return json(request, { error: 'Non trovato.' }, 404);

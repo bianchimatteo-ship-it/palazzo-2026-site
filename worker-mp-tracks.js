@@ -330,10 +330,10 @@ export async function settleTracks(h, env, db, id, clock) {
 
 // cron and opportunistic sweep: every running match whose clock has passed is closed, even if nobody opens the screen
 export async function sweepRunning(h, env, db, at, clock) {
-  const due = (await db.prepare("SELECT id FROM mp_matches WHERE status = 'running' AND deadline_at IS NOT NULL AND deadline_at <= ? LIMIT 40").bind(at).all()).results ?? [];
-  let settled = 0;
-  for (const row of due) { try { const m = await h.settleLegacy(env, db, row.id, clock); void m; settled++; } catch { /* the next sweep tries again */ } }
-  return settled;
+  const due = (await db.prepare("SELECT id FROM mp_matches WHERE status = 'running' AND deadline_at IS NOT NULL AND deadline_at <= ? ORDER BY deadline_at LIMIT 40").bind(at).all()).results ?? [];
+  const out = { seen: due.length, moved: 0, errors: [] };
+  for (const row of due) { try { await h.settleLegacy(env, db, row.id, clock); out.moved++; } catch (error) { out.errors.push(`${row.id}: ${error.message}`); /* the next sweep tries again */ } }
+  return out;
 }
 
 // ---------- the other routes of a match in tracks ----------

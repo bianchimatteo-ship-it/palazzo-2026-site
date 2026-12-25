@@ -267,7 +267,14 @@ export const tickLive = (env, db, options = {}) => liveTick(env, db, { ...option
   due: async (until, max) => (await db.prepare("SELECT id, deadline_at AS at FROM mp_matches WHERE status = 'running' AND deadline_at <= ? AND json_extract(config, '$.format') = 'live' ORDER BY deadline_at LIMIT ?").bind(until, max).all()).results ?? [],
   run: (id, at) => settleWeeks(env, db, id, () => new Date(at))
 } });
-export async function sweepRunningMatches(env, db, at, clock = null) { await sweepCareers(env, db, at).catch(() => null); await sweepClubs(db, at).catch(() => null); return sweepRunning(H, env, db, at, clock); }
+// `part`: each one is a job of its own for the timetable (worker.js, runJob); without it, all of them, one after the other, and the errors of one never stop the others
+const PARTS = { turni: (env, db, at) => sweepCareers(env, db, at), club: async (env, db, at) => { await sweepClubs(db, at); return {}; }, duelli: (env, db, at, clock) => sweepRunning(H, env, db, at, clock) };
+export async function sweepRunningMatches(env, db, at, clock = null, part = null) {
+  if (part) return PARTS[part](env, db, at, clock);
+  const out = { seen: 0, moved: 0, errors: [] };
+  for (const [name, run] of Object.entries(PARTS)) try { const r = await run(env, db, at, clock); out.seen += r.seen ?? 0; out.moved += r.moved ?? 0; out.errors.push(...(r.errors ?? [])); } catch (error) { out.errors.push(`${name}: ${error.message}`); }
+  return out;
+}
 // ---------- the API ----------
 export async function handleMultiplayer(request, env, url, { json, accountOf, ensureSchema, clock = null, levels = null }) {
   const path = url.pathname.replace(/\/+$/, '');
