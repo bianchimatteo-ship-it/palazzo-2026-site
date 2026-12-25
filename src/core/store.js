@@ -200,7 +200,8 @@ const round2 = value => Math.round(value * 100) / 100;
 const clampTo = (value, min, max) => Math.max(min, Math.min(max, value));
 const deepCopy = value => value == null ? value : jsonClone(value);
 const hashText = value => [...String(value)].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, 2166136261) || 1;
-const seedOf = s => { const player = playerOf(s); return `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`; };
+// (a Multiplayer match gives every player the same seed, `matchStart`, written by the server only: the name and the age of a person never change the world he starts in)
+const seedOf = s => { const player = playerOf(s); return s.career.matchStart?.seed ?? `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`; };
 const indicatorLabel = id => INDICATORS.find(item => item.id === id)?.label ?? id;
 
 // Verified deputies of the player's own circoscrizione, from different groups, as campaign opponents.
@@ -232,7 +233,7 @@ function buildGame(s, { partyLabel = null, founder = null, funds = null } = {}) 
   const partyId = player ? player.partyId : s.career.partyId;
   const partyRecord = s.dataset.parties.find(item => item.id === partyId);
   return createGameState({
-    seedText: `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`,
+    seedText: seedOf(s),
     currentDate: s.clock.currentDate, level: s.career.initialLevel,
     party: partyId ? { id: partyId, label: partyLabel ?? partyRecord?.officialName ?? partyRecord?.name ?? null, founder: founder ?? partyRecord?.source === DATA_SOURCES.USER } : null,
     place: placeOf(s),
@@ -430,16 +431,33 @@ export function openingScenario(raw) {
   if (scenario.mode === 'realistico' || !rows.length) return null;
   return { scenario, label: POLL_SCENARIOS[scenario.mode].label, poll: scenarioPoll(scenario, { rows, seedText: 'politicando' }), base: realPollStart };
 }
+// THE SAME STRENGTH FOR EVERY PLAYER OF A MATCH (core/mp-engine.js). The parties the players chose share what they are worth together in the latest real poll, half each (a new party or one no poll measures counts zero, and nobody
+// starts under MATCH_FLOOR): every other force keeps its real figure in every career of the match. What a chosen party loses in the career where the other one does not exist goes to «Altri».
+const MATCH_FLOOR = 3;
+export function matchPicture(partyIds) {
+  const real = new Map(scenarioRows().map(row => [row.partyId, row.share])), forces = [...new Set(partyIds.map(id => (real.has(pollForceOf(id)) ? pollForceOf(id) : id)))];
+  const share = Math.max(MATCH_FLOOR, Math.round(partyIds.reduce((sum, id) => sum + (real.get(pollForceOf(id)) ?? 0), 0) / Math.max(1, partyIds.length) * 10) / 10);
+  return { share, shares: Object.fromEntries(forces.filter(id => real.has(id)).map(id => [id, share])) };
+}
+function matchOpening(match, ownId) {
+  const rows = scenarioRows().map(row => ({ ...row, share: match.shares[row.partyId] ?? row.share, delta: 0 })), own = pollForceOf(ownId);
+  if (!rows.some(row => row.partyId === own)) rows.push({ partyId: own, share: match.share, delta: 0 });
+  // never more than a hundred: what is too much leaves the forces nobody chose, in proportion
+  const sum = rows.reduce((n, row) => n + row.share, 0), chosen = row => row.partyId === own || match.shares[row.partyId] !== undefined, free = rows.filter(row => !chosen(row)).reduce((n, row) => n + row.share, 0), over = sum - 99;
+  if (over > 0 && free > 0) for (const row of rows) if (!chosen(row)) row.share = Math.round((row.share - over * row.share / free) * 10) / 10;
+  return { scenario: { mode: 'personalizzato', seed: null }, label: 'Partenza alla pari', poll: { rows }, base: realPollStart, own };
+}
 function buildWorld(s, record = null) {
   const player = playerOf(s);
-  const opening = openingScenario(s.career?.pollScenario);
+  const equal = s.career?.matchStart && realPollStart ? matchOpening(s.career.matchStart, player?.partyId ?? s.career.partyId) : null;
+  const opening = equal ?? openingScenario(s.career?.pollScenario);
   const shares = opening ? new Map(opening.poll.rows.map(row => [row.partyId, row.share])) : null;
   const forces = shares ? realForces.map(force => shares.has(force.id) ? { ...force, share: shares.get(force.id) } : force) : realForces;
   const realPoll = opening ? { ...opening.base, results: opening.poll.rows, scenario: { mode: opening.scenario.mode, seed: opening.scenario.seed, label: opening.label, basedOn: { id: opening.base.id, label: opening.base.label, publishedAt: opening.base.publishedAt, referenceDate: opening.base.referenceDate ?? null } } } : realPollStart;
   return createWorld({
-    seedText: `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`,
+    seedText: seedOf(s),
     date: s.clock.currentDate, week: s.game?.week.index ?? 1, place: { region: player?.region ?? null, municipality: player?.municipality ?? null },
-    playerParty: worldPartyOf(s, record), forces, stats: statsOf(s), realPoll, pollNoise: difficultyOf(s.career?.difficulty).pollNoise, latent: realLatent
+    playerParty: worldPartyOf(s, record), forces, stats: statsOf(s), realPoll, pollNoise: difficultyOf(s.career?.difficulty).pollNoise, latent: realLatent, equalShare: equal ? s.career.matchStart.share : null
   });
 }
 // The demo protagonist used to carry a realistic invented name: it becomes an explicit demo label.
@@ -8927,7 +8945,8 @@ export const store = {
       // The starting conditions in force (null for an ordinary start) and the way the career began, for the Hall of Fame.
       start: hasStart(plan) ? plan : null, startProfile: hasStart(plan) ? plan.profile : 'ordinaria',
       // The legacy of a concluded career this one started from (the Hall of Fame keeps the original).
-      legacyFrom: legacyEntry ? { id: legacyEntry.id, name: legacyEntry.name } : null
+      legacyFrom: legacyEntry ? { id: legacyEntry.id, name: legacyEntry.name } : null,
+      ...(draft.matchStart ? { matchStart: draft.matchStart } : {})
     };
     let parliament = chamber || externalPremier || directPresident ? createParliamentState({ career, player, groups: realGroups, currentDate: today, politicalCapital: statistics.influence, referenceGovernment }) : null;
     if (parliament) {
@@ -8940,8 +8959,8 @@ export const store = {
       clock: { ...state.clock, currentDate: today }, dataset,
       ui: { activePage: 'panoramica', saveName: 'Salvataggio locale', toast: 'Carriera iniziata: la tua prima settimana è in agenda' }
     };
-    const startingRole = draft.partyMode === 'existing' ? STARTING_ROLES[draft.startingRole] ?? STARTING_ROLES.militante : null;
-    const game = buildGame(base, { partyLabel: partyRecord ? partyRecord.officialName ?? partyRecord.name : null, founder: draft.partyMode === 'new' });
+    const startingRole = draft.matchStart && draft.partyMode === 'new' ? STARTING_ROLES.segretarioNazionale : draft.partyMode === 'existing' ? STARTING_ROLES[draft.startingRole] ?? STARTING_ROLES.militante : null;
+    const game = buildGame(base, { partyLabel: partyRecord ? partyRecord.officialName ?? partyRecord.name : null, founder: draft.partyMode === 'new' && !draft.matchStart });   // (in a match everybody leads a party of the same strength: a new one is not smaller nor richer)
     let startingOfficeId = null;
     if (game.party && startingRole) {
       const rank = PARTY_RANKS[startingRole.partyRank] ?? PARTY_RANKS[0];

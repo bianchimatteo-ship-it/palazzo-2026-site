@@ -39,15 +39,15 @@ try {
     // ZIP52: the Multiplayer is a place of the game: the shell of the career (sidebar, topbar, page container, bar of the phone), never a pop-up or a second application on top of it
     ok(await evaluate(`(() => { const e = document.querySelector('politicando-multiplayer'); return !e.closest('.menu-popup, .report-modal, .menu-popup-body') && !!e.querySelector('.mp-shell .mpn') && !e.querySelector('.sidebar, .nav-item, .topbar') && !!e.querySelector('.page-wrap') && getComputedStyle(e.querySelector('.app-shell')).position !== 'fixed'; })()`), 'Multiplayer usa la cornice della carriera: barra laterale, testata e pagina, senza finestre sovrapposte');
     ok(await evaluate(`document.querySelectorAll('.sidebar').length === 0 && document.querySelectorAll('.mpn').length === 1`), 'una navigazione sola, quella del Multiplayer');
-    await waitFor(() => evaluate(`Boolean(document.querySelector('.mc-entry [data-mc-new]'))`)).catch(() => null);
-    ok(await evaluate(`document.querySelectorAll('.mp-hub.is-quick .mp-game').length === 2 && document.querySelectorAll('.mc-entry [data-mc-new]').length === 3`), 'hub: tre carriere e due duelli rapidi in primo piano');
+    await waitFor(() => evaluate(`Boolean(document.querySelector('.mp-hub [data-mp-lobby]'))`)).catch(() => null);
+    ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && !document.querySelector('.mp-hub [data-mc-new]') && !/carriera multiplayer/i.test(document.querySelector('.mp-hub').innerText)`), 'hub: due modalità e nessun’altra');
     ok(await evaluate(`(() => { const c = id => getComputedStyle(document.querySelector('.mp-game.is-' + id)).getPropertyValue('--mpg').trim().toLowerCase(); return c('partito') === '#3d78c9' && c('corsa') === '#c8423b'; })()`), 'hub: Partito contro partito in blu istituzionale, la Corsa in rosso');
     ok(await evaluate(`['home','games','friends','invites','tournaments','stats','settings'].every(v => document.querySelector('.mpn [data-mp-view="' + v + '"]'))`), 'navigazione: Gioca, Le mie partite, Amici, Inviti e codici, Tornei, Classifiche, Privacy');
     ok(await evaluate(`Boolean(document.querySelector('.mp-shell [data-menu="multiplayer"]'))`), 'dalla cornice si torna al menu principale');
     await measure('hub');
 
     // --- the guided path and a full match against the AI, through the buttons
-    await click('[data-mp-game="partito"]'); await W.opened();
+    await click('[data-mp-lobby="partito"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.mpl-ways [data-mp-game="partito"]'))`)); await click('.mpl-ways [data-mp-game="partito"]'); await W.opened();
     ok((await W.steps()).join('|') === 'avversario|regole|politico|partito|riepilogo', `percorso guidato: cinque passaggi (${(await W.steps()).join('|')})`);
     ok(!/comune di partenza|scenario/i.test(await W.body()), 'percorso guidato: nessuna scelta di scenario o Comune (avversario)');
     await measure('nuova-sfida-passo1'); await W.pick('opponent', 'ai'); await W.next();
@@ -62,7 +62,7 @@ try {
     await measure('nuova-sfida');
     const saves = () => evaluate(`Object.keys(localStorage).filter(k => /career|carriera|save|slot/i.test(k)).map(k => k + ':' + (localStorage.getItem(k) ?? '').length).sort().join('|')`);
     const savesBefore = await saves();
-    await click('[data-mp-create]'); await waitFor(() => text().then(t => /conferma le regole/.test(t)));
+    await click('[data-mp-create]'); await waitFor(() => text().then(t => /conferma le regole/.test(t)), 12000).catch(async e => { console.log('FERMO:', (await W.body()).slice(-600), '|', (await text()).slice(0, 600)); throw e; });
     ok(await saves() === savesBefore, 'creare una partita non crea né tocca nessuna carriera');
     ok(/Partito contro partito · Asincrona/i.test(await text()) && /Vincere le elezioni/.test(await text()) && /non conta/.test(await text()), 'allenamento con l’AI: partita di seconda versione, asincrona, obiettivo deciso dal server e fuori classifica');
     await measure('regole-ai');
@@ -122,7 +122,7 @@ try {
       await scan('risultato');
       await page('home'); await pause(800); await scan('hub');
       for (const view of ['games', 'friends', 'invites', 'stats', 'tournaments', 'settings']) { await page(view); await pause(900); await scan(view); }
-      await page('home'); await pause(400); await click('[data-mp-game="partito"]'); await W.opened(); await scan('creazione-avversario'); await W.next(); await scan('creazione-regole'); await W.next(); await W.leader('Giulia', 'Ferri'); await scan('creazione-politico'); await W.next(); await W.newParty('Patto Civico', 'PC'); await scan('creazione-partito'); await W.next(); await scan('creazione-riepilogo'); await click('[data-mpw-cancel]'); await pause(400);
+      await page('home'); await pause(400); await click('[data-mp-lobby="partito"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.mpl-ways [data-mp-game="partito"]'))`)); await click('.mpl-ways [data-mp-game="partito"]'); await W.opened(); await scan('creazione-avversario'); await W.next(); await scan('creazione-regole'); await W.next(); await W.leader('Giulia', 'Ferri'); await scan('creazione-politico'); await W.next(); await W.newParty('Patto Civico', 'PC'); await scan('creazione-partito'); await W.next(); await scan('creazione-riepilogo'); await click('[data-mpw-cancel]'); await pause(400);
       ok(left.size === 0, `Multiplayer in inglese: nessun italiano residuo (${[...left].map(([t, w]) => `«${t}» ${w}`).join(' | ')})`);
       await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('it')).then(() => true)`); await pause(700);
     }

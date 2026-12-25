@@ -75,7 +75,7 @@ function rulesStep(d, ctx) {
   if (d.opponent === 'join') {
     if (!preview) return '<p class="wizard-hint">Le regole le ha scelte chi ti ha invitato.</p>';
     const c = preview.config, host = preview.host ?? {};
-    return hostCard(host, preview) + section('REGOLE', 'Le ha scelte chi ti ha invitato', facts(termsOf(c, rules)) + '<small>Prima di cominciare le confermate entrambi. Dopo la conferma non cambiano più.</small>') + (isEndless(c) ? endlessBox(rules) : goalBox(c.game, rules, c.objective)) + howWon(c, rules);
+    return hostCard(host, preview) + section('REGOLE', preview.lobby ? 'Le ha scelte chi cerca' : 'Le ha scelte chi ti ha invitato', facts(termsOf(c, rules)) + '<small>Prima di cominciare le confermate entrambi. Dopo la conferma non cambiano più.</small>') + (isEndless(c) ? endlessBox(rules) : goalBox(c.game, rules, c.objective)) + howWon(c, rules);
   }
   const live = d.format === 'live' && !ownPace(d), corsa = d.game === 'corsa', endless = !live && d.weeks === 0;
   const lengths = [...(corsa ? v2.corsaDurations : rules.durations).map(id => ({ id, label: `${id} settimane`, detail: { 6: 'Rapida', 12: 'Equilibrata', 20: 'Lunga' }[id] ?? '' })), ...(v2.endless && d.opponent !== 'tournament' ? [{ id: v2.endless.weeks, label: 'Illimitata', detail: 'Nessuna settimana finale' }] : [])];
@@ -88,7 +88,7 @@ function rulesStep(d, ctx) {
 // who invites: his leader and his party, as the server shows them
 function hostCard(host, preview) {
   const logo = logoOf(host);
-  return `<section class="mpw-host" style="--party:${esc(host.color ?? '#c4a66a')}">${host.avatar ? `<div class="mpw-host-figure">${avatarFullSvg(avatarForGender(host.avatar, host.gender), { size: 150, label: 'Il leader avversario' })}</div>` : ''}<div class="mpw-host-copy"><span class="section-kicker">TI HA INVITATO</span><strong>${esc(host.name ?? 'Un giocatore')}</strong><p>${logo ? `<img src="${esc(logo)}" alt="" width="34" height="34" />` : `<b class="mpw-mark">${esc(host.abbr ?? '?')}</b>`}<span>${esc(host.party ?? '—')}</span></p>${host.leader ? `<small>Il leader dell’host: ${esc(host.leader)}</small>` : ''}<small>${preview.inherits ? 'Nella Corsa a Palazzo Chigi giocate con lo stesso partito: tu scegli il tuo politico.' : 'Tu scegli il tuo partito e il tuo politico: partite alla pari.'}</small></div></section>`;
+  return `<section class="mpw-host" style="--party:${esc(host.color ?? '#c4a66a')}">${host.avatar ? `<div class="mpw-host-figure">${avatarFullSvg(avatarForGender(host.avatar, host.gender), { size: 150, label: 'Il leader avversario' })}</div>` : ''}<div class="mpw-host-copy"><span class="section-kicker">${preview.lobby ? 'CERCA UN AVVERSARIO' : 'TI HA INVITATO'}</span><strong>${esc(host.name ?? 'Giocatore riservato')}</strong>${preview.lobby ? '' : `<p>${logo ? `<img src="${esc(logo)}" alt="" width="34" height="34" />` : `<b class="mpw-mark">${esc(host.abbr ?? '?')}</b>`}<span>${esc(host.party ?? '—')}</span></p>`}${host.leader ? `<small>Il leader dell’host: ${esc(host.leader)}</small>` : ''}<small>${preview.inherits ? 'Nella Corsa a Palazzo Chigi giocate con lo stesso partito: tu scegli il tuo politico.' : 'Tu scegli il tuo partito e il tuo politico: partite alla pari.'}</small></div></section>`;
 }
 function leaderStep(d, ctx) {
   const corsaGuest = inheritsParty(d, ctx.preview);

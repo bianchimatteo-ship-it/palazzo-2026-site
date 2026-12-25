@@ -1,6 +1,6 @@
 // CLUBS AND TEAM CUPS in the pages of the Multiplayer: the club of the player (members, roles, messages, results), the clubs one may enter, the ladder of the clubs, the cups with their bracket. Real data only (worker-mp-clubs.js).
 import { mpCall } from '../core/mp-client.js?v=20261225-6';
-import { GAMES, LENGTHS } from '../data/match-rules.js?v=20261225-6';
+import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261225-6';
 import { modeText } from './mp-career-view.js?v=20261225-6';
 import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-6';
 const K = { data: null, cups: null, error: '', form: null, open: null, lineup: [], sent: '' };
@@ -42,9 +42,9 @@ function cupCard(c) {
 }
 export function cupsBlock() {
   if (!K.data) return '';
-  const lead = ['capitano', 'vice'].includes(K.data.club?.role), f = K.form ?? { size: 4, teamSize: 2, game: 'carriera', weeks: LENGTHS.async[0].weeks };
+  const lead = ['capitano', 'vice'].includes(K.data.club?.role), f = K.form ?? { size: 4, teamSize: 2, game: 'partito', weeks: LENGTHS.async[0].weeks };
   const select = (name, label, list) => `<label class="mc-field"><span>${label}</span><select data-cl-cup="${name}">${list.map(([id, text]) => `<option value="${id}"${String(f[name]) === String(id) ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
-  return `<div class="mc-root" data-cl-root>${note()}${K.cups?.map(cupCard).join('') ?? ''}${card({ title: 'Coppe a squadre', body: !K.data.club ? `<p class="mc-note">Le coppe a squadre si giocano fra club, 2 contro 2 o 3 contro 3.</p>${button('secondary-button', 'data-mp-view="clubs"', 'Entra in un club o fondane uno')}` : !lead ? '<p class="mc-note">Il capitano e i vice del club creano le coppe e scelgono le squadre.</p>' : `<form class="mc-form" data-cl-form="cup"><label class="mc-field"><span>Nome della coppa</span><input type="text" name="name" minlength="3" maxlength="50" required /></label>${select('size', 'Club', [[4, '4 club'], [8, '8 club']])}${select('teamSize', 'Squadre', [[2, '2 contro 2'], [3, '3 contro 3']])}${select('game', 'Partita', Object.values(GAMES).map(g => [g.id, g.label]))}${select('weeks', 'Durata', LENGTHS.async.map(x => [x.weeks, `${x.weeks} settimane`]))}${picker(f.teamSize)}<button type="submit" class="primary-button">Crea la coppa</button></form><p class="mc-note">Ogni sfida è una carriera Multiplayer vera. Le due squadre hanno 72 ore per presentarsi: chi non c’è perde a tavolino.</p>` })}</div>`;
+  return `<div class="mc-root" data-cl-root>${note()}${K.cups?.map(cupCard).join('') ?? ''}${card({ title: 'Coppe a squadre', body: !K.data.club ? `<p class="mc-note">Le coppe a squadre si giocano fra club, 2 contro 2 o 3 contro 3.</p>${button('secondary-button', 'data-mp-view="clubs"', 'Entra in un club o fondane uno')}` : !lead ? '<p class="mc-note">Il capitano e i vice del club creano le coppe e scelgono le squadre.</p>' : `<form class="mc-form" data-cl-form="cup"><label class="mc-field"><span>Nome della coppa</span><input type="text" name="name" minlength="3" maxlength="50" required /></label>${select('size', 'Club', [[4, '4 club'], [8, '8 club']])}${select('teamSize', 'Squadre', [[2, '2 contro 2'], [3, '3 contro 3']])}${select('game', 'Partita', MATCH_GAMES.map(id => [id, GAMES[id].label]))}${select('weeks', 'Durata', LENGTHS.async.map(x => [x.weeks, `${x.weeks} settimane`]))}${picker(f.teamSize)}<button type="submit" class="primary-button">Crea la coppa</button></form><p class="mc-note">Ogni sfida è una carriera Multiplayer vera. Le due squadre hanno 72 ore per presentarsi: chi non c’è perde a tavolino.</p>` })}</div>`;
 }
 
 // ---------- the answers ----------
@@ -68,12 +68,12 @@ export async function submitClubs(event) {
   const data = Object.fromEntries(new FormData(form)), kind = form.dataset.clForm;
   if (kind === 'create') return run(() => post('/clubs', data)); if (kind === 'update') return run(() => post('/clubs/update', data)); if (kind === 'join') return run(() => post('/clubs/join', { code: data.code }));
   if (kind === 'invite') return run(() => post('/clubs/invite', { name: data.name }), 'Invito inviato.'); if (kind === 'say') return run(() => post('/clubs/say', { text: data.text }));
-  const f = K.form ?? { size: 4, teamSize: 2, game: 'carriera', weeks: LENGTHS.async[0].weeks };
+  const f = K.form ?? { size: 4, teamSize: 2, game: 'partito', weeks: LENGTHS.async[0].weeks };
   return run(async () => { await post('/cups', { name: data.name, size: Number(f.size), lineup: K.lineup, config: { game: f.game, weeks: Number(f.weeks), teamSize: Number(f.teamSize), start: 'comunale' } }); K.form = null; K.lineup = []; });
 }
 export function changeClubs(event) {
   const el = event.target;
   if (el.matches('[data-cl-line]')) { K.lineup = el.checked ? [...new Set([...K.lineup, el.dataset.clLine])] : K.lineup.filter(x => x !== el.dataset.clLine); return true; }
-  if (el.matches('[data-cl-cup]')) { K.form = { size: 4, teamSize: 2, game: 'carriera', weeks: LENGTHS.async[0].weeks, ...K.form, [el.dataset.clCup]: el.value }; if (el.dataset.clCup === 'teamSize') { const name = el.form.elements.name.value; redraw(); const again = document.querySelector('[data-cl-form="cup"]'); if (again) again.elements.name.value = name; } return true; }
+  if (el.matches('[data-cl-cup]')) { K.form = { size: 4, teamSize: 2, game: 'partito', weeks: LENGTHS.async[0].weeks, ...K.form, [el.dataset.clCup]: el.value }; if (el.dataset.clCup === 'teamSize') { const name = el.form.elements.name.value; redraw(); const again = document.querySelector('[data-cl-form="cup"]'); if (again) again.elements.name.value = name; } return true; }
   return false;
 }

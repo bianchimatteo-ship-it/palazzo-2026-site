@@ -45,12 +45,13 @@ export async function sweepSearches(db, at, { newMatchConfig, pairing = null } =
 // ---------- the meeting of two requests ----------
 // The oldest compatible request first. The transaction creates the match only if BOTH requests are still open, and everything else of it depends on that match: when two people answer the same request in the same
 // moment one of the two transactions finds it closed, creates nothing, and its request looks for somebody else.
-export async function pairSearch(db, id, at, { isBlocked, partiesClash, activeCount, maxActive, nameOf, randomHex }) {
+export async function pairSearch(db, id, at, { isBlocked, partiesClash, activeCount, maxActive, nameOf, randomHex }, { only = null } = {}) {
   const mine = await db.prepare("SELECT * FROM mp_searches WHERE id = ? AND status = 'searching'").bind(id).first(); if (!mine) return null;
   if (await activeCount(db, mine.user_id) >= maxActive) return null;
   const config = parse(mine.config), myParty = parse(mine.setup)?.party;
   const others = (await db.prepare(`SELECT * FROM mp_searches WHERE ${ALIVE} AND key = ?3 AND user_id <> ?4 ORDER BY created_at LIMIT 20`).bind(...aliveArgs(at), mine.key, mine.user_id).all()).results ?? [];
   for (const rival of others) {
+    if (only && rival.id !== only) continue;   // the search the player chose in the lobby
     if (await isBlocked(db, mine.user_id, rival.user_id)) continue;
     const party = parse(rival.setup)?.party; if (config.game !== 'corsa' && party && myParty && partiesClash(myParty, party)) continue;
     if (await activeCount(db, rival.user_id) >= maxActive) continue;   // he has no room now: his request waits
@@ -69,26 +70,40 @@ export async function pairSearch(db, id, at, { isBlocked, partiesClash, activeCo
   return null;
 }
 
+// ---------- the lobby ----------
+// WHO IS LOOKING FOR A MATCH NOW: the same open requests the pairing reads (no second queue), as a list. Of each one the others read the public name (never the login, the e-mail or an id of the account), the rules and since when; who hides
+// his presence is «Giocatore riservato», without a portrait. A live request is listed only while its page is open. Blocked in either direction: neither sees the other.
+export async function lobbyList(db, userId, at, { game = '', blockedAmong, settingsOfMany, nameOf, limit = 30 }) {
+  const rows = ((await db.prepare(`SELECT * FROM mp_searches WHERE ${ALIVE} AND user_id <> ?3 ORDER BY live DESC, created_at LIMIT 120`).bind(...aliveArgs(at), userId).all()).results ?? []).map(row => ({ row, config: parse(row.config) ?? {} })).filter(item => item.config.game && (!game || item.config.game === game));
+  const ids = rows.map(item => item.row.user_id), [blocked, settings] = await Promise.all([blockedAmong(db, userId, ids), settingsOfMany(db, ids)]), out = [];
+  for (const { row, config } of rows) {
+    if (blocked.has(row.user_id)) continue; if (out.length >= limit) break;
+    const hidden = settings.get(row.user_id)?.presence === 'nobody';
+    out.push({ id: row.id, name: hidden ? null : await nameOf(db, row.user_id) ?? null, config: { game: config.game, format: config.format, weeks: config.weeks, asyncHours: config.asyncHours, liveSeconds: config.liveSeconds, turnHours: config.turnHours, endless: config.endless, ranked: config.rules?.ranked !== false }, live: Boolean(row.live), since: row.created_at, until: row.expires_at });
+  }
+  return out;
+}
+
 // ---------- the routes ----------
 // What is waiting to be read: the last requests that ended by themselves, and the match found while the player was away (until he opens it).
 export async function searchNotices(db, userId) {
   const rows = (await db.prepare("SELECT s.*, m.status AS match_status FROM mp_searches s LEFT JOIN mp_matches m ON m.id = s.match_id WHERE s.user_id = ? AND s.status IN ('matched', 'expired', 'invalid') AND s.seen_at IS NULL ORDER BY s.updated_at DESC LIMIT 5").bind(userId).all()).results ?? [];
   return rows.filter(row => row.status !== 'matched' || ['ready', 'abandoned'].includes(row.match_status)).map(row => ({ id: row.id, kind: row.status === 'matched' ? (row.match_status === 'abandoned' ? 'match-expired' : 'found') : row.status, reason: row.reason ?? null, match: row.match_id ?? null, config: parse(row.config), at: row.updated_at }));
 }
-export async function searchRoutes({ path, method, account, db, body, at, clock, helpers }) {
+export async function searchRoutes({ path, method, account, db, body, url, at, clock, helpers }) {
   const { ok, fail, limit, newMatchConfig, normalizePlayer, activeCount, maxActive, onlineCount, pairing } = helpers, get = method === 'GET';
   const open = () => db.prepare("SELECT * FROM mp_searches WHERE user_id = ? AND status = 'searching'").bind(account.id).first();
   const crowd = async () => ({ online: await onlineCount(db, at), searching: await searchingCount(db, at) });
   const presence = () => db.prepare("INSERT INTO mp_presence (user_id, state, match_id, seen_at) VALUES (?, 'online', NULL, ?) ON CONFLICT(user_id) DO UPDATE SET seen_at = excluded.seen_at").bind(account.id, at).run();
-  const answer = async (row, code = 200) => {
+  const answer = async (row, code = 200, missed = null) => {
     const compatible = Number((await db.prepare(`SELECT COUNT(*) AS n FROM mp_searches WHERE ${ALIVE} AND key = ?3 AND user_id <> ?4`).bind(...aliveArgs(at), row.key, account.id).first())?.n ?? 0);
-    return ok({ state: 'searching', ...publicSearch(row, at), persistent: !row.live, compatible, waits: SEARCH.waits, days: SEARCH.days, ...await crowd() }, code);
+    return ok({ state: 'searching', ...(missed ? { missed: true } : {}), ...publicSearch(row, at), persistent: !row.live, compatible, waits: SEARCH.waits, days: SEARCH.days, ...await crowd() }, code);
   };
-  // the request and the immediate attempt to meet somebody
-  const start = async (config, player, prefs) => {
+  // the request and the immediate attempt to meet somebody (`only`: the search picked in the lobby)
+  const start = async (config, player, prefs, only = null) => {
     const key = searchKey(config), live = config.format === 'live', same = await open();
     // the same request sent twice (a double click, a second device) is the request that already exists; a different one replaces it
-    if (same && same.key === key && same.setup === JSON.stringify(player)) { const met = await pairSearch(db, same.id, at, pairing); return met ? ok({ state: 'matched', id: met.id, opponent: met.opponent }) : answer(await open() ?? same); }
+    if (same && same.key === key && same.setup === JSON.stringify(player)) { const met = await pairSearch(db, same.id, at, pairing, { only }); return met ? ok({ state: 'matched', id: met.id, opponent: met.opponent }) : answer(await open() ?? same, 200, only); }
     if (await activeCount(db, account.id) >= maxActive) fail(409, `Hai già ${maxActive} partite aperte: concludine una prima.`, { code: 'too-many' });
     const days = SEARCH.days.includes(Number(prefs.days)) ? Number(prefs.days) : SEARCH.defaultDays, id = helpers.randomHex(10);
     const until = live ? plusS(at, SEARCH.liveMaxMinutes * 60) : plusS(at, days * 86400);
@@ -98,9 +113,28 @@ export async function searchRoutes({ path, method, account, db, body, at, clock,
       db.prepare("INSERT OR IGNORE INTO mp_searches (id, user_id, key, config, setup, prefs, live, status, created_at, expires_at, refreshed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'searching', ?, ?, ?, ?)").bind(id, account.id, key, JSON.stringify(config), JSON.stringify(player), JSON.stringify({ days: live ? null : days, wait }), live ? 1 : 0, at, until, at, at)
     ]);
     await presence();
-    const met = await pairSearch(db, id, at, pairing); if (met) return ok({ state: 'matched', id: met.id, opponent: met.opponent }, 201);
-    return answer(await open() ?? await db.prepare('SELECT * FROM mp_searches WHERE id = ?').bind(id).first(), 201);
+    const met = await pairSearch(db, id, at, pairing, { only }) ?? (only ? await pairSearch(db, id, at, pairing) : null); if (met) return ok({ state: 'matched', id: met.id, opponent: met.opponent }, 201);
+    return answer(await open() ?? await db.prepare('SELECT * FROM mp_searches WHERE id = ?').bind(id).first(), 201, only);
   };
+  if (path === '/api/mp/lobby' && get) {
+    const game = String(url?.searchParams.get('game') ?? ''), row = await open(), alive = row && row.expires_at > at ? row : null;
+    if (alive?.live) { await db.prepare("UPDATE mp_searches SET refreshed_at = ? WHERE id = ? AND status = 'searching'").bind(at, alive.id).run(); await presence(); }   // the lobby is a page of the search too: a live request stays alive while it is open
+    if (alive) { const met = await pairSearch(db, alive.id, at, pairing); if (met) return ok({ state: 'matched', id: met.id, request: alive.id, searches: [], mine: null, ...await crowd() }); }
+    const notices = await searchNotices(db, account.id), found = notices.find(item => item.kind === 'found');
+    return ok({ state: alive ? 'searching' : found ? 'matched' : 'idle', id: found && !alive ? found.match : null, mine: alive ? { ...publicSearch(alive, at), persistent: !alive.live } : null, searches: await lobbyList(db, account.id, at, { ...helpers.lobby, game }), rooms: await helpers.openRooms?.(game) ?? [], notices, at, ...await crowd() });
+  }
+  // the search of somebody else, picked in the lobby: its rules, my character. When it is gone in the same moment the player is told so and his own request with the same rules stays open: nothing is filled in twice.
+  if (path === '/api/mp/lobby/join' && method === 'POST') {
+    await limit(db, account.id, 'queue', 20, 3600, clock);
+    const target = await db.prepare(`SELECT * FROM mp_searches WHERE ${ALIVE} AND id = ?3`).bind(...aliveArgs(at), String(body.id ?? '')).first();
+    if (!target || target.user_id !== account.id && await pairing.isBlocked(db, account.id, target.user_id)) fail(409, 'Questa ricerca si è appena chiusa: scegline un’altra o creane una tua.', { code: 'gone' });
+    if (target.user_id === account.id) fail(422, 'Questa ricerca è la tua.', { code: 'own' });
+    const cfg = newMatchConfig(parse(target.config) ?? {}); if (!cfg.ok) fail(422, 'Le regole di quella partita non sono più disponibili.', { code: 'rules-changed' });
+    if (body.preview) return ok({ preview: { id: target.id, config: { ...cfg.config, rules: { rewards: false, ranked: !cfg.config.endless } }, live: Boolean(target.live), until: target.expires_at } });
+    const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+    if (cfg.config.game !== 'corsa' && me.player.party && parse(target.setup)?.party && pairing.partiesClash(me.player.party, parse(target.setup).party)) fail(422, 'Chi cerca ha già scelto questo partito: scegline un altro.', { code: 'party-taken' });
+    return start({ ...cfg.config, rules: { rewards: false, ranked: !cfg.config.endless } }, me.player, body.prefs ?? {}, target.id);
+  }
   if (path === '/api/mp/queue' && get) {
     let row = await open();
     if (row && (row.expires_at <= at)) { await sweepSearches(db, at); row = null; }

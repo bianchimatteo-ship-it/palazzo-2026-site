@@ -369,7 +369,7 @@ export function supporterIncome(game, stats, rand = () => 0.5) {
 // ---------- transfers between the politician's funds and the party's treasury ----------
 // Two separate pots: the funds of the politician (game.resources.funds, with the committee budget) and the treasury of the party (game.party.org.treasury). A transfer is written in both registers
 // (the same amount, once each side), never creates money, never leaves a balance below zero. The membership fees are income of the party and never pass through here.
-const log = game => (game.finance.transfers ??= []);
+const log = game => game.finance.transfers ?? [];   // reading never writes: a page that shows the register must not change the career (in a match the server would see another state)
 function addTransfer(game, entry) {
   game.finance.transfers = [entry, ...log(game)].slice(0, TRANSFERS.historyKept);
   return entry;

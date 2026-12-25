@@ -20,7 +20,7 @@ import { cardsOf, nameOf, namesOfMany, PROFILE_SCHEMA, publicProfile, searchName
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
 import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, actNow as actTrack, conclude as concludeTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
-import { CAREER_SCHEMA, careerRoutes, liveTick, sweepCareers, _hooks as careerHooks } from './worker-mp-career.js';
+import { CAREER_SCHEMA, careerRoutes, openRooms, liveTick, sweepCareers, _hooks as careerHooks } from './worker-mp-career.js';
 import { CLUB_SCHEMA, clubFinished, clubRoutes, sweepClubs } from './worker-mp-clubs.js';
 careerHooks.finished = clubFinished;   // the end of a room decides the tie of a cup and moves the ladder of the clubs
 import { ENDLESS, ENDLESS_CRITERIA } from './duel/duel-endless.js';
@@ -576,7 +576,7 @@ async function route(request, env, db, account, url, path, body, clock, levels =
     if (!path.startsWith('/api/mp/careers')) return clubRoutes({ db, account, path, method, body, at, limit: (bucket, max, seconds) => limit(db, account.id, bucket, max, seconds, clock), notify: say });
     return careerRoutes({ env, db, account, path, method, body, url, at, limit: (bucket, max, seconds) => limit(db, account.id, bucket, max, seconds, clock), notify: say });
   }
-  const extra = await socialRoutes({ db, account, path, method, body, url, at, clock, limit, ok, helpers: { loadMatch, activeCount, MAX_ACTIVE, AI_LEVELS, aiSetup: aiPlayerSetup } });
+  const extra = await socialRoutes({ db, account, path, method, body, url, at, clock, limit, ok, helpers: { loadMatch, activeCount, MAX_ACTIVE, AI_LEVELS, aiSetup: aiPlayerSetup, openRooms: game => openRooms(db, account.id, at, game) } });
   if (extra) return extra;
   // ----- lists
   if (path === '/api/mp/matches' && method === 'GET') {
@@ -589,7 +589,7 @@ async function route(request, env, db, account, url, path, body, clock, levels =
   if (path === '/api/mp/open' && method === 'GET') {
     const rows = (await db.prepare("SELECT * FROM mp_matches WHERE status = 'lobby' AND visibility = 'open' AND owner_id <> ? ORDER BY created_at DESC LIMIT 20").bind(account.id).all()).results ?? [];
     const out = [];
-    for (const match of rows) { const players = await playersOf(db, match.id); out.push({ id: match.id, config: parse(match.config), owner: players[0]?.name ?? 'Giocatore', party: parse(players[0]?.setup)?.party?.name ?? null, created: match.created_at }); }
+    for (const match of rows) { if (await isBlocked(db, account.id, match.owner_id)) continue; const players = await playersOf(db, match.id); out.push({ id: match.id, config: parse(match.config), owner: players[0]?.name ?? 'Giocatore', party: parse(players[0]?.setup)?.party?.name ?? null, created: match.created_at }); }
     return ok({ matches: out });
   }
   // ----- creation

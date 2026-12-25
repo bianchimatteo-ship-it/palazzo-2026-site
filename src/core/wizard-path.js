@@ -10,7 +10,10 @@ export const WIZARD_STEPS = Object.freeze([
 // situation you start in, the place you come from (Rome is proposed, any comune can be chosen: it is the region where you count more), the advanced settings and the summary. A step is [short, title, icon, view]: the view is the screen drawn (and checked).
 const CLASSIC_STEPS = Object.freeze(WIZARD_STEPS.map((step, index) => [...step, index + 1]));
 const ALT_STEPS = Object.freeze([['Identità', 'Identità e avatar', 'person', 1], ['Scenario', 'Carica e situazione', 'route', 'scenario'], ['Territorio', 'Da dove vieni', 'pin', 2], ['Avanzate', 'Impostazioni avanzate', 'gauge', 5], ['Riepilogo', 'Riepilogo e avvio', 'summary', 6]]);
-export const wizardStepsOf = draft => draft?.modeFamily === 'alternativa' ? ALT_STEPS : CLASSIC_STEPS;
+// In a Multiplayer match everybody starts from the same point: the office, the role in the party, the difficulty, the poll and the situation are the ones of the match (worker-mp-career.js cleanDraft), so they are not asked. The town is chosen
+// by who opens the match; who enters finds it already set (`draft.match.place`).
+const MATCH_STEPS = Object.freeze([['Identità', 'Identità e avatar', 'person', 1], ['Partito', 'Il partito che guidi', 'party', 4], ['Riepilogo', 'Pronti a cominciare', 'summary', 'match']]), OPENER_STEPS = Object.freeze([MATCH_STEPS[0], ['Territorio', 'Il comune della partita', 'pin', 2], ...MATCH_STEPS.slice(1)]);
+export const wizardStepsOf = draft => draft?.match ? (draft.match.place ? MATCH_STEPS : OPENER_STEPS) : draft?.modeFamily === 'alternativa' ? ALT_STEPS : CLASSIC_STEPS;
 export { PARTY_ROLES };
 // An alternative career lives in the institutions of its scenario: the start comes from the office (core/game-modes.js altStartOf, the same rule the store applies), the draft
 // keeps what the checks of the wizard read. Rome is proposed until the player chooses another place; a region chosen without its comune waits for the comune.

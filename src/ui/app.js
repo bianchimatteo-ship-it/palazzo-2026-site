@@ -1278,6 +1278,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const wizardStepErrors = step => {
     const view = wizardStepsOf(wizard)[step - 1]?.[3];
     if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard, realDatabase.parliamentaryGroups ?? []);
+    if (view === 'match') return [];
+    // a match has no position in the party to choose: the server makes everybody the leader of theirs; the draft only carries the value the shared checks expect
+    if (wizard.match && view === 4) wizard.startingRole = wizard.partyMode === 'existing' ? wizard.startingRole ?? 'militante' : null;
+    if (wizard.match && view === 4 && wizard.partyMode === 'independent') return ['Scegli un partito o fondane uno: in Multiplayer ognuno ne guida uno.'];
     if (view === 'scenario') return [...(rolesOfScenario(wizard.scenario).some(item => item.id === wizard.regimeRole) ? [] : ['Scegli la carica che ricopri nello scenario.']), ...(wizard.regimeRole === 'dirigente' && !wizard.altParty ? ['Scegli il partito che dirigi nel Regno.'] : []), ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)];
     if (wizard.modeFamily === 'alternativa' && view === 6) return [];
     return [...(view === 5 ? [startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean) : []), ...validateWizardStep(wizard, view, selectableParties(), realDatabase.parliamentaryGroups ?? [], wizardTerritory(), { requireTerritory: true }), ...(view === 5 && wizard.modeFamily !== 'alternativa' ? [...store.pollScenarioView(pollScenarioOf(wizard)).problems, ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)] : [])];
@@ -1618,9 +1622,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   };
   // The same creator makes the character of a Multiplayer career: at the end it hands the draft to the page of the Multiplayer (ui/mp-career.js) and nothing is created here.
   globalThis.addEventListener?.('politicando:match-wizard', async event => {
-    const { preset, done, cancel } = event.detail;
+    const { preset, place = null, done, cancel } = event.detail;
     askBackground(); wizard = { ...(await loadView('career-wizard')).makeCareerDraft(store.startDate(), store.getState().dataset.parties, []), ...preset };
-    Object.defineProperty(wizard, 'match', { value: { done, cancel }, enumerable: false });
+    Object.defineProperty(wizard, 'match', { value: { done, cancel, place }, enumerable: false });
     render(store.getState(), store.getLastSaved()); await loadWizardData();
   });
   const finishWizard = async () => {

@@ -39,12 +39,12 @@ try {
     await goto(); await pause(1500);
     ok(await click('.menu-multiplayer[data-menu="multiplayer"]'), 'ingresso Multiplayer');
     await waitFor(() => evaluate(`Boolean(document.querySelector('.mp-hub'))`));
-    ok(await evaluate(`[...document.querySelectorAll('.mp-hub.is-quick .mp-game strong')].map(b => b.innerText).join('|')`) === 'Partito contro partito|Corsa a Palazzo Chigi', 'hub: presenta i due duelli rapidi');
+    ok(await evaluate(`[...document.querySelectorAll('.mp-hub .mp-game strong')].map(b => b.innerText).join('|')`) === 'Partito contro partito|Corsa a Palazzo Chigi', 'hub: presenta le due modalità');
     await measure('v2-hub');
 
     // --- the creation: opponent, rules, politician, party, summary. Nothing is the AI unless chosen; the scenario and the Comune are the server's and are never asked
     const NOPLACE = `!document.querySelector('.career-wizard [name=mp_scenario], .career-wizard [data-wizard-region], .career-wizard [data-wizard-municipality-search], .career-wizard [data-municipality-code]')`;
-    await click('[data-mp-game="partito"]'); await W.opened();
+    await page('home'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-lobby]'))`)); await click('[data-mp-lobby="partito"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.mpl-ways [data-mp-game="partito"]'))`)); await click('.mpl-ways [data-mp-game="partito"]'); await W.opened();
     ok(await evaluate(`document.querySelector('.career-wizard input[name="mp_opponent"]:checked')?.value === 'queue' && document.querySelectorAll('.career-wizard input[name="mp_opponent"]').length === 5`), 'avversario: ricerca rapida già scelta, altre quattro vie, l’AI è una scelta a parte');
     await measure('v2-creazione-avversario'); await W.next();
     ok(await evaluate(`document.querySelectorAll('.career-wizard input[name="mp_format"]').length === 2 && document.querySelector('.career-wizard input[name="mp_format"][value="async"]').checked && !document.querySelector('.career-wizard input[name="mp_game"]')`), 'regole: due formati, si parte dall’asincrona, e la modalità già scelta non si richiede');
@@ -54,12 +54,12 @@ try {
     await W.pick('format', 'live');
     ok(await evaluate(`document.querySelectorAll('.career-wizard input[name="mp_liveSeconds"]').length === 3 && document.querySelectorAll('.career-wizard input[name="mp_weeks"]').length === 0`), 'live: tre orologi (60/90/120 s) e durata fissa');
     await measure('v2-creazione-live'); await click('[data-mpw-cancel]'); await pause(400);
-    await click('[data-mp-game="corsa"]'); await W.opened(); await W.next();
+    await page('home'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-lobby]'))`)); await click('[data-mp-lobby="corsa"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.mpl-ways [data-mp-game="corsa"]'))`)); await click('.mpl-ways [data-mp-game="corsa"]'); await W.opened(); await W.next();
     ok(await evaluate(`[...document.querySelectorAll('.career-wizard input[name="mp_weeks"]')].map(b => b.value).join(',') === '12,20,0' && ${NOPLACE}`), 'Corsa: durate 12, 20 e illimitata, nessuno scenario e nessun Comune');
     ok(/Governo/i.test(await W.body()), 'Corsa: il traguardo è il Governo');
     await measure('v2-creazione-corsa'); await english('creazione-corsa'); await click('[data-mpw-cancel]'); await pause(400);
     // a real party and then the match itself: «Partito contro partito», asynchronous, private
-    await click('[data-mp-game="partito"]'); await W.opened(); await W.pick('opponent', 'human'); await W.next(); await W.pick('weeks', '6'); await W.next(); await W.leader('Giulia', 'Ferri');
+    await page('home'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-lobby]'))`)); await click('[data-mp-lobby="partito"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.mpl-ways [data-mp-game="partito"]'))`)); await click('.mpl-ways [data-mp-game="partito"]'); await W.opened(); await W.pick('opponent', 'human'); await W.next(); await W.pick('weeks', '6'); await W.next(); await W.leader('Giulia', 'Ferri');
     // the editors of the career: the complete avatar editor (and the photo one) and the whole catalog of real parties
     ok(await evaluate(`document.querySelectorAll('.career-wizard [data-wizard-avatar], .career-wizard [data-avatar-key], .career-wizard [data-avatar-edit], .career-wizard [class*=avatar] button').length > 0`), 'avatar: l’editor della carriera è nel passaggio');
     await measure('v2-politico'); await W.next();

@@ -551,8 +551,8 @@ export async function socialRoutes(ctx) {
     return ok({ messages: rows.reverse().map(row => ({ id: row.id, mine: row.seat === seat, from: players.find(item => item.seat === row.seat)?.name ?? '', text: QUICK_MESSAGES[row.code] ?? QUICK_REACTIONS[row.code] ?? '', code: row.code, at: row.at })), catalog: { messages: QUICK_MESSAGES, reactions: QUICK_REACTIONS }, reactions: await reactionsOf(db, account.id) });
   }
   // ----- the queue (quick match)
-  if (path.startsWith('/api/mp/queue') && path !== '/api/mp/queue/ai') {
-    const answer = await searchRoutes({ path, method, account, db, body, at, clock, helpers: { ok, fail, limit, newMatchConfig, normalizePlayer, activeCount: helpers.activeCount, maxActive: helpers.MAX_ACTIVE, onlineCount, randomHex, pairing: pairingOf(helpers) } });
+  if (path.startsWith('/api/mp/queue') && path !== '/api/mp/queue/ai' || path.startsWith('/api/mp/lobby')) {
+    const answer = await searchRoutes({ path, method, account, db, body, url, at, clock, helpers: { lobby: { blockedAmong, settingsOfMany, nameOf }, openRooms: helpers.openRooms, ok, fail, limit, newMatchConfig, normalizePlayer, activeCount: helpers.activeCount, maxActive: helpers.MAX_ACTIVE, onlineCount, randomHex, pairing: pairingOf(helpers) } });
     if (answer) return answer;
   }
   // the player's own choice, after waiting: the same search turns into a match against the AI (never automatic)

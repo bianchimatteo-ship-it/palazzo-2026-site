@@ -123,11 +123,11 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   const activeStep = steps[draft.step - 1] ?? steps[0];
   const view = activeStep[3];
   const place = chosenPlace(draft, territory);
-  const body = view === 1 ? profileStep(state, draft) : view === 'scenario' ? scenarioStep(draft, parties, parliamentaryGroups) : view === 2 ? startingPoint(draft, territory) : view === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : view === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : view === 5 ? advancedStep(draft, pollView) : alt ? altSummaryStep(draft, parties) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
+  const body = view === 1 ? profileStep(state, draft) : view === 'scenario' ? scenarioStep(draft, parties, parliamentaryGroups) : view === 2 ? startingPoint(draft, territory) : view === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : view === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : view === 5 ? advancedStep(draft, pollView) : view === 'match' ? matchSummary(draft, place, level, parties, steps) : alt ? altSummaryStep(draft, parties) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
   // «Annulla» is there at every step (and the × in the header): it always goes back to the initial menu, without creating or loading anything.
   const backButton = `${draft.step > 1 ? `<button type="button" class="secondary-button wizard-back" data-wizard-action="back">${ico('back', 16)} Indietro</button>` : ''}<button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>`;
   const actionButton = draft.step === LAST_STEP
-    ? `<button type="button" class="primary-button" data-wizard-action="finish">Inizia carriera ${ico('arrow', 16)}</button>`
+    ? `<button type="button" class="primary-button" data-wizard-action="finish">${draft.match ? draft.match.place ? 'Entra nella partita' : 'Crea la partita' : 'Inizia carriera'} ${ico('arrow', 16)}</button>`
     : `<button type="button" class="primary-button" data-wizard-action="next">Continua ${ico('arrow', 16)}</button>`;
   // When the career in progress cannot be kept, the new one does not start: the box says why and offers the file of the career in progress.
   const exportBox = draft.blocked ? `<div class="wizard-errors wizard-blocked" role="alert"><button type="button" class="secondary-button" data-wizard-action="export-current">Esporta la carriera in corso su file</button>${draft.exported ? '<span>File scaricato: controlla che sia nella cartella dei download prima di liberare spazio.</span>' : ''}</div>` : '';
@@ -135,10 +135,10 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   // Real data that did not arrive (parties, groups, people): the wizard goes on with the rest and offers a new attempt.
   const dataBox = data?.failed?.length ? `<div class="wizard-data-alert" role="alert"><span>Non è stato possibile caricare: ${esc(data.failed.join(', '))}. Le scelte che ne dipendono restano vuote finché i dati non arrivano.</span><button type="button" class="secondary-button" data-wizard-retry-data>Riprova</button></div>` : '';
   return wizardShell({
-    step: draft.step, steps, label: 'NUOVA CARRIERA', headline: 'Una storia<br/>da scrivere.', chipsLabel: 'Passaggi della nuova carriera', closeLabel: 'Annulla nuova carriera', cancel: 'data-wizard-action="cancel"', backdrop: 'data-wizard-backdrop',
-    about: alt ? 'Chi sei, quale carica ricopri nello scenario, quando e in quale situazione entri in scena: quattro passaggi.' : 'Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.',
-    foot: 'Il salvataggio avviene solo quando inizi la carriera.', title: activeStep[1], intro: stepIntro(view, alt), body: `${legacyBanner(draft)}${errorBox}${dataBox}${body}`,
-    footer: `${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : `Avvio della carriera il ${esc(fmtDay(draft.currentDate ?? state.clock.currentDate))}.`}</span>${actionButton}`
+    step: draft.step, steps, label: draft.match ? 'MULTIPLAYER' : 'NUOVA CARRIERA', headline: draft.match ? 'Stesso punto<br/>di partenza.' : 'Una storia<br/>da scrivere.', chipsLabel: draft.match ? 'Passaggi della partita' : 'Passaggi della nuova carriera', closeLabel: draft.match ? 'Annulla la partita' : 'Annulla nuova carriera', cancel: 'data-wizard-action="cancel"', backdrop: 'data-wizard-backdrop',
+    about: draft.match ? 'Scegli chi sei e quale partito guidi. Comune, risorse, peso del partito, calendario e sondaggi sono uguali per tutti.' : alt ? 'Chi sei, quale carica ricopri nello scenario, quando e in quale situazione entri in scena: quattro passaggi.' : 'Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.',
+    foot: draft.match ? 'La partita vive sul server: le tue carriere non cambiano.' : 'Il salvataggio avviene solo quando inizi la carriera.', title: activeStep[1], intro: draft.match ? matchIntro(view) : stepIntro(view, alt), body: `${legacyBanner(draft)}${errorBox}${dataBox}${body}`,
+    footer: `${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : draft.match ? 'La partita comincia quando tutti i posti sono pieni.' : `Avvio della carriera il ${esc(fmtDay(draft.currentDate ?? state.clock.currentDate))}.`}</span>${actionButton}`
   });
 }
 // The frame of a guided path: side panel with the steps, progress, chips, title, body, footer. ONE frame for the two places that ask the player to build something: the new career (above) and a Multiplayer
@@ -154,6 +154,14 @@ export function wizardShell({ step, steps, label, headline, about, foot, title, 
   </section></div>`;
 }
 
+const matchIntro = view => view === 1 ? 'Nome, età, lavoro e volto raccontano chi sei: non danno vantaggi.' : view === 2 ? 'Vale per tutti i giocatori: chi entra comincia da qui, con le stesse istituzioni.' : view === 4 ? 'Guidi un partito esistente o ne fondi uno. In partita tutti partono con lo stesso peso nei sondaggi.' : 'Quello che hai scelto tu e quello che è uguale per tutti.';
+// The summary of a match: what is mine, and what is the same for everybody.
+function matchSummary(d, place, level, parties, steps) {
+  const party = d.partyMode === 'new' ? { officialName: d.partyName } : parties.find(item => item.id === d.partyId), fixed = d.match.place, step = view => steps.findIndex(item => item[3] === view) + 1;
+  const row = (kicker, title, text, view) => `<section class="summary-section"><div class="summary-section-heading"><div><span>${kicker}</span><strong>${title}</strong></div>${view ? `<button type="button" data-wizard-goto="${step(view)}">Modifica</button>` : ''}</div><small>${text}</small></section>`;
+  const town = fixed ? `Comune di ${esc(fixed.municipality)}` : place ? `Comune di ${esc(place.municipality.name)}` : 'Comune da scegliere';
+  return `<div class="summary-sheet">${row('CHI SEI', esc(`${d.firstName} ${d.lastName}`.trim() || 'Senza nome'), esc(d.previousProfession || 'Professione da scegliere'), 1)}${row('IL TUO PARTITO', esc(party?.officialName || 'Da scegliere'), d.partyMode === 'new' ? 'Lo fondi tu e lo guidi.' : 'Lo guidi da segretario nazionale.', 4)}${row('DOVE SI GIOCA', town, fixed ? 'Lo ha scelto chi ha aperto la partita.' : 'Vale per tutti i giocatori.', fixed ? null : 2)}<section class="summary-section"><div class="summary-section-heading"><div><span>UGUALE PER TUTTI</span><strong>${esc(level?.label ?? 'Consiglio comunale')}</strong></div></div><div class="summary-facts"><span>Stesse risorse e stessi punti azione</span><span>Stesso peso dei partiti nel primo sondaggio</span><span>Stesse statistiche, stessa difficoltà, stesso calendario</span><span>Scenario Classica realistica</span></div></section></div>`;
+}
 function stepIntro(step, alt = false) {
   if (step === 'scenario') return 'La carica che ricopri decide poteri, mosse e prima pagina della carriera. Scegli anche in quale situazione trovi il Paese: la data di inizio è una sola per tutti.';
   if (alt && step === 2) return 'Il comune da cui vieni. Il potere si gioca in tutto lo Stato, ma nella tua regione ti conoscono: lì ogni mossa vale di più. Roma è proposta, puoi cambiarla.';
@@ -502,8 +510,8 @@ function partyStep(d, parties, logoFor, parliamentaryGroups, partyLeaderships, p
   if (d.partyMode === 'new') detail = renderNewPartyFields(d);
   const group = parliamentaryGroups.find(item => item.id === d.parliamentaryGroupId);
   const parliamentaryNote = CAREER_LEVELS[d.initialLevel]?.chamber ? '<div class="wizard-data-note wizard-context-note"><strong>Contesto parlamentare scelto:</strong> ' + esc(group?.officialName || 'gruppo non selezionato') + '. Partito e gruppo rimangono dati separati.</div>' : '';
-  const availableModes = d.startingOffice === 'presidenteRepubblica' ? modes.filter(([key]) => key === 'independent') : modes;
-  const position = d.partyMode === 'independent'
+  const availableModes = d.match ? modes.filter(([key]) => key !== 'independent') : d.startingOffice === 'presidenteRepubblica' ? modes.filter(([key]) => key === 'independent') : modes;
+  const position = d.match ? (d.partyMode === 'independent' ? '<div class="wizard-data-note">Scegli come entrare in partita: con un partito che esiste o con uno tuo.</div>' : '') : d.partyMode === 'independent'
     ? '<div class="wizard-data-note">Carriera indipendente: nessuna posizione di partito.</div>'
     : d.partyMode === 'new'
       ? '<div class="wizard-data-note wizard-party-position"><strong>Posizione: Fondatore e leader</strong><small>La guida usa lo stato di fondatore del partito; non viene creato un incarico di segreteria duplicato.</small></div>'

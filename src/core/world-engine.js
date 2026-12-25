@@ -319,7 +319,7 @@ function stirOutside(world, partyIds, delta) {
 // realPoll: the real poll the career opens with ({ id, label, publishedAt, sourceUrl, sourceName, results: [{ partyId, share, delta }] }).
 // latent: the other forces of the database, not measured by the opening poll ({ id, label, abbreviation, position, weight, regional }):
 // they start outside the polls and can enter them later (see PRESENCE).
-export function createWorld({ seedText, date, week = 1, place = {}, playerParty = null, forces = [], stats = {}, realPoll = null, pollNoise = 1, latent = [] }) {
+export function createWorld({ seedText, date, week = 1, place = {}, playerParty = null, forces = [], stats = {}, realPoll = null, pollNoise = 1, latent = [], equalShare = null }) {
   const seed = hash(`${seedText}|mondo`);
   const world = {
     version: 3, source: SIM, seed, rngState: seed, createdAt: date, week, place, playerPartyId: playerParty?.id ?? null, pollNoise,
@@ -330,6 +330,9 @@ export function createWorld({ seedText, date, week = 1, place = {}, playerParty 
   world.others = round2(Math.max(realPoll ? 1 : 4, 100 - included));
   for (const force of forces) addParty(world, { id: force.id, label: force.label, officialName: force.officialName, abbreviation: force.abbreviation, baseline: force.share, reference: force.reference, pollReference: force.pollReference, position: force.position, governing: force.governing, brandColor: force.brandColor ?? null, refSource: force.refSource ?? 'real' }, week);
   if (playerParty) attachPlayerParty(world, playerParty, week);
+  // `equalShare` (a Multiplayer match): the party of the player starts from this figure whatever it is in reality, measured by the polls and without a region of its own; the same for every player of the match
+  const own = equalShare == null ? null : world.parties.find(item => item.isPlayer);
+  if (own) { own.baseline = own.anchor = round2(equalShare); delete own.floor; own.presence = presenceFor(PRESENCE.CONSOLIDATED, week); own.regional = Object.fromEntries(ITALIAN_REGIONS.map(region => [region, 0])); world.others = round2(Math.max(1, 100 - world.parties.reduce((sum, party) => sum + party.baseline, 0))); }
   for (let i = 0; i < world.parties.length; i++) for (let j = i + 1; j < world.parties.length; j++) world.ties[tieKey(world.parties[i].id, world.parties[j].id)] = initialTie(world, world.parties[i], world.parties[j]);
   world.residual = world.others;
   seedLatent(world, latent);

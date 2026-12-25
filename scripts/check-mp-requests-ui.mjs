@@ -56,12 +56,12 @@ try {
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
     await waitFor(async () => !await has('[data-mp-fr-accept="carla"]'), 5000).catch(() => {}); ok(!await has('[data-mp-fr-accept="carla"]'), 'tastiera: Invio esegue come il clic');
     await view('home'); await pause(500);
-    const box = await evaluate(`(() => { const e = document.querySelector('.mp-root [data-mp-game="partito"]'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    const box = await evaluate(`(() => { const e = document.querySelector('.mp-root [data-mp-lobby="partito"]'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     await api('dario', 'POST', '/friends/request', { username: 'giulia' });
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...box, button: 'left', clickCount: 1 });
     await evaluate(`import(document.querySelector('script[type=module]').src.replace('main.js', 'ui/mp-state.js')).then(m => { m.S.notice = 'Novità dalla rete'; }).then(() => true)`); await evaluate(`document.dispatchEvent(new Event('visibilitychange')), true`); await pause(300);
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...box, button: 'left', clickCount: 1 });
-    await waitFor(() => has('.career-wizard'), 4000).catch(() => {}); ok(await has('.career-wizard'), 'un aggiornamento arrivato mentre il dito è sul pulsante non perde il tocco');
+    await waitFor(() => has('.mpl'), 4000).catch(() => {}); ok(await has('.mpl'), 'un aggiornamento arrivato mentre il dito è sul pulsante non perde il tocco');
     // no answer at all: after the limit it is said (the limit of the client, 15 s, is brought down here by cutting the request)
     ok(errors.length === 0, `nessun errore non gestito (${errors.slice(0, 2).join(' | ').slice(0, 200)})`);
   }, { serverPort: port, language: 'it' });

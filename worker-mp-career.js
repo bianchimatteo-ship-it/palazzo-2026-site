@@ -4,13 +4,13 @@
 //   · a seat is written only on the revision it was read at: two devices, or a request sent twice, can never both count;
 //   · what one player does to another waits in mp_room_effects and enters his career when his week closes, so nobody's plan is ever interrupted;
 //   · the other players read the PUBLIC card (match-metrics.js) and the public events, never a state.
-import { fail, isBlocked, QUICK_MESSAGES, seasonOf } from './worker-mp-social.js';
+import { fail, isBlocked, QUICK_MESSAGES, seasonOf, settingsOfMany } from './worker-mp-social.js';
 import { entitlementLive } from './worker-billing.js';
 import { MODE_PRODUCTS, modeOfScenario } from './src/data/mode-access.js';
 import { assertReaction, messageProblem, reactionsOf } from './worker-mp-chat.js';
 import { qaUsers } from './worker-qa-mark.js';
 import { namesOfMany, userByName } from './worker-profile.js';
-import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, LIVE, liveAnswerMs, MATCH_DAYS, matchEnd, matchLimit, TURN_DAYS, turnDue, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
+import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, LIVE, liveAnswerMs, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_SCENARIO, WALKOUT_TURNS, matchEnd, matchLimit, TURN_DAYS, turnDue, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
 
 export const CAREER_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mp_rooms (id TEXT PRIMARY KEY, owner_id TEXT, status TEXT NOT NULL, visibility TEXT NOT NULL, config TEXT NOT NULL, key TEXT NOT NULL, ladder TEXT NOT NULL, code TEXT, secret TEXT NOT NULL, clock TEXT, revision INTEGER NOT NULL DEFAULT 1, cup_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, deadline_at TEXT, finished_at TEXT, result TEXT)",
@@ -98,7 +98,9 @@ const turnStmt = (db, room, seat, since, late = 0, when = null) => db.prepare(`I
 // WHEN A ROOM MUST BE LOOKED AT AGAIN, whoever is in front of a screen: the first of the turns that end (each with its own pauses: turnDue, the same rule of the pages), of the debates that wait, of the week of a live match, of the end of
 // the match. The sweep asks only for the rooms whose instant has come, the oldest first: a match in pause does not stand in front of the others, and none is read again for nothing.
 const NEVER = '9999-12-31T00:00:00.000Z';
-const complete = ({ room, config, seats }) => room.status === 'lobby' && seats.length === config.teamSize * 2 && seats.every(item => item.ready);
+// a room opened with the rules of before and never begun (the ties of a cup keep the rules of their cup)
+const stale = (room, config) => room.status === 'lobby' && !room.cup_id && !(config.v >= 2);
+const complete = ({ room, config, seats }) => !stale(room, config) && room.status === 'lobby' && seats.length === config.teamSize * 2 && seats.every(item => item.ready);
 export function nextDue({ room, config, seats }) {
   if (complete({ room, config, seats })) return room.updated_at;   // everybody is there: if the start was cut, the sweep makes it
   if (room.status === 'lobby') return room.cup_id ? NEVER : new Date(Date.parse(room.created_at) + (config.format === 'live' ? LIMITS.liveLobbyMinutes * 60000 : hours(LIMITS.lobbyHours)) + 1).toISOString();
@@ -130,8 +132,10 @@ async function view(db, { room, config, seats, mine }, at, { watcher = false } =
   const deals = watcher ? [] : ((await db.prepare('SELECT * FROM mp_room_deals WHERE room_id = ? ORDER BY created_at DESC LIMIT 20').bind(room.id).all()).results ?? []).filter(row => row.status === 'attivo' || row.from_seat === mine?.seat || row.to_seat === mine?.seat).map(row => ({ id: row.id, kind: row.kind, from: row.from_seat, to: row.to_seat, status: pactOver(row, mine?.week ?? row.week) ? 'concluso' : row.status, week: row.week, at: row.created_at, ...([row.from_seat, row.to_seat].includes(mine?.seat) ? { terms: publicTerms(row) } : {}) }));
   const debates = ((await db.prepare('SELECT * FROM mp_room_debates WHERE room_id = ? ORDER BY created_at DESC LIMIT 6').bind(room.id).all()).results ?? []).map(row => publicDebate(row, mine?.seat ?? null));
   const watchers = Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_room_watchers WHERE room_id = ? AND seen_at > ?').bind(room.id, plusMs(at, -90000)).first())?.n ?? 0);
-  const totals = totalsOf(seats, config);
-  return { ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => ({ ...within(publicSeat(row), mine), turnDue: turnOf(room, config, row) })), limit: room.started_at && config.format === 'async' ? matchLimit(room.started_at) : null, mine: mine ? { turnDue: turnOf(room, config, mine), late: Number(mine.turn_late ?? 0), seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, talk, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
+  const totals = totalsOf(seats, config), kept = config.v >= 2 && room.started_at ? parse((await db.prepare('SELECT body FROM mp_room_snapshots WHERE room_id = ?').bind(room.id).first())?.body ?? 'null') : null;
+  // what everybody started from (mp_room_snapshots): shown to who plays and to who watches, without the seed
+  const equal = kept ? { place: kept.place, date: kept.date, partyShare: kept.partyShare, stats: kept.stats, resources: kept.resources, turnDays: kept.turnDays } : null;
+  return { equal, ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => ({ ...within(publicSeat(row), mine), turnDue: turnOf(room, config, row) })), limit: room.started_at && config.format === 'async' ? matchLimit(room.started_at) : null, mine: mine ? { turnDue: turnOf(room, config, mine), late: Number(mine.turn_late ?? 0), seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, talk, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
 }
 
 // ---------- the beginning ----------
@@ -140,7 +144,8 @@ const draftProblem = draft => { if (!draft || typeof draft !== 'object' || Array
 async function readyDraft(env, raw, config, at) {
   const problem = draftProblem(raw); if (problem) fail(422, problem);
   const draft = cleanDraft(raw, config), engine = await engineOf(env);
-  try { engine.createMatchCareer({ draft, id: 'mc-prova', salt: 'prova', startedAt: at, config }); } catch (error) { fail(422, error.message, { code: 'draft' }); }
+  if (config.v >= 2 && !['existing', 'new'].includes(draft.partyMode)) fail(422, 'In Multiplayer ognuno guida un partito: scegline uno o fondane uno.', { code: 'party' });
+  try { engine.createMatchCareer({ draft, id: 'mc-prova', salt: 'prova', startedAt: at, config, terms: config.v >= 2 ? engine.matchTerms({ seed: 'prova', parties: [draft.partyId] }) : null }); } catch (error) { fail(422, error.message, { code: 'draft' }); }
   return draft;
 }
 // Two scenarios are modes of their own (data/mode-access.js): whoever opens a match in one of them needs its right, and so does whoever enters it, by code, invitation, cup or as a substitute: an invitation never opens a closed mode.
@@ -152,25 +157,42 @@ async function modeRight(db, userId, config, joining = false) {
   if (!entitlementLive(row)) fail(403, joining ? 'Per entrare in questa partita serve la modalità del suo scenario.' : 'Per aprire una partita in questo scenario serve la sua modalità.', { code: 'mode', mode });
 }
 // (what a career of the device may bring and a match may not: an inheritance, a difficulty of one's own, a different start or a poll written by hand)
+// The same start for everybody (version 2): the place is the one of the match, the role the leader of his party, no office of one's own; the seed and the strength of the party are written when the match begins (startRoom).
+const PLACE = ['region', 'municipality', 'municipalityCode', 'provinceCode', 'provinceName', 'provinceType'];
+export const placeOf = draft => Object.fromEntries(PLACE.map(key => [key, draft?.[key] ?? null]));
 export function cleanDraft(raw, config) {
-  const { legacyId, difficulty, gameMode, pollScenario, pollMode, pollSeed, pollCustom, start, modeFamily, scenario, currentDate, ...rest } = raw;
+  if (config.v >= 2) { const { startingRole, startingOffice, matchStart, ...own } = raw; const draft = cleanDraft({ ...own, ...(config.place ?? MATCH_PLACE) }, { ...config, v: 1 }); return { ...draft, startingOffice: null, startingRole: draft.partyMode === 'existing' ? 'segretarioNazionale' : null, ...(draft.partyMode === 'new' ? { partyId: '' } : {}) }; }
+  const { matchStart: _own, legacyId, difficulty, gameMode, pollScenario, pollMode, pollSeed, pollCustom, start, modeFamily, scenario, currentDate, ...rest } = raw;
   const country = config.scenario === 'repubblica';
   return JSON.parse(JSON.stringify({ ...rest, initialLevel: country ? config.start : rest.initialLevel ?? config.start, start: { situation: 'ordinaria' }, startingOffice: country && ['iscritto', 'segretarioPartito'].includes(rest.startingOffice) && !(rest.startingOffice === 'iscritto' && config.game === 'partito') ? rest.startingOffice : country ? null : rest.startingOffice ?? 'scenario', ...(country && ['deputato', 'senatore'].includes(config.start) ? { parliamentStartMode: 'real-context' } : {}) }));
 }
-const saltOf = (room, seat) => `${room}|${seat}`;
-const careerId = (room, seat) => `mc-${room}-${seat.toLowerCase()}`;
+const saltOf = (room, seat, config) => (config.v >= 2 ? `${room}|pari` : `${room}|${seat}`);
+const careerId = (room, seat, config) => (config.v >= 2 ? `mc-${room}` : `mc-${room}-${seat.toLowerCase()}`);
 async function startRoom(env, db, ctx, at) {
   const { room, config, seats } = ctx, engine = await engineOf(env), writes = [], live = config.format === 'live';
   const drafts = (await db.prepare('SELECT seat, draft FROM mp_room_seats WHERE room_id = ?').bind(room.id).all()).results ?? [];
+  const draftOfSeat = seat => parse(drafts.find(item => item.seat === seat)?.draft), equal = config.v >= 2 ? engine.matchTerms({ seed: `partita-${room.id}`, parties: seats.map(row => { const d = draftOfSeat(row.seat); return d?.partyMode === 'existing' ? d.partyId : ''; }) }) : null, prints = [], born = [];
   for (const row of seats) {
     let made;
-    try { made = engine.createMatchCareer({ draft: parse(drafts.find(item => item.seat === row.seat)?.draft), id: careerId(room.id, row.seat), salt: saltOf(room.id, row.seat), startedAt: at, config }); }
+    try { made = engine.createMatchCareer({ draft: draftOfSeat(row.seat), id: careerId(room.id, row.seat, config), salt: saltOf(room.id, row.seat, config), startedAt: at, config, terms: equal }); }
     catch (error) { fail(422, `La carriera di ${row.name} non può cominciare: ${error.message}`, { code: 'draft', seat: row.seat }); }
     // a live match opens on the eve of a vote: the calendar runs, entrusted to the staff and with the same rules for everybody, up to the day the candidacies for the general election open: one date for the whole country, so every player starts from the same day
-    if (live && config.scenario === 'repubblica') { made = engine.reachElection({ state: made.state, type: 'politiche', salt: saltOf(room.id, row.seat), secret: room.secret, startedAt: at }) ?? made; }
-    const score = scoreOf(made.card, config, config.teamSize > 1 ? row.role : null).total, week = made.card.week;
+    if (live && config.scenario === 'repubblica') { made = engine.reachElection({ state: made.state, type: 'politiche', salt: saltOf(room.id, row.seat, config), secret: room.secret, startedAt: at }) ?? made; }
+    born.push(made);
+  }
+  if (equal && live) born.splice(0, born.length, ...engine.equalStart(born));
+  for (const [i, row] of seats.entries()) {
+    const made = born[i], score = scoreOf(made.card, config, config.teamSize > 1 ? row.role : null).total, week = made.card.week;
+    if (equal) prints.push({ print: engine.matchPrint(made), made });
     const values = [await pack({ ...made.state, matchBase: week }), made.print, JSON.stringify({ ...made.card, base: week }), score, JSON.stringify([point(1, score, made.card)]), at, at, room.id, row.seat];
     writes.push(when => db.prepare(`UPDATE mp_room_seats SET state = ?, step = 1, revision = 1, week = 1, status = 'running', print = ?, card = ?, score = ?, history = ?, updated_at = ?, last_play_at = ? WHERE room_id = ? AND seat = ? AND ${when.sql}`).bind(...values, ...when.args));
+  }
+  // what the match starts from, the same for everybody, kept as it was: the seed, the place, the calendar, the poll and the numbers every player had in the first week. Two different prints would be a different start: the match does not begin
+  let snapshot = null;
+  if (equal) {
+    if (new Set(prints.map(item => item.print)).size > 1) fail(500, 'La partenza non è uguale per tutti: la partita non comincia.', { code: 'unequal' });
+    const { state, card } = prints[0].made, picked = new Set(Object.keys(equal.shares));
+    snapshot = JSON.stringify({ v: 1, seed: equal.seed, place: config.place ?? MATCH_PLACE, date: state.clock.currentDate, game: config.game, scenario: config.scenario, format: config.format, start: config.start, weeks: config.weeks, difficulty: config.difficulty, turnDays: live ? null : TURN_DAYS, partyShare: equal.share, polls: (state.world.polls?.[0]?.results ?? []).filter(item => !picked.has(item.partyId)).map(item => [item.partyId, item.share]), stats: card.stats, resources: state.game.resources, rank: card.partyRank, support: card.partySupport, committees: card.committees });
   }
   const deadline = live ? liveEnd(config, 1, plusMs(at, (config.seconds + LIVE.firstExtraSeconds) * 1000)) : matchEnd({ startedAt: at, days: config.days });
   const clock = live ? JSON.stringify({ week: 1, endsAt: plusMs(at, (config.seconds + LIVE.firstExtraSeconds) * 1000) }) : null;
@@ -178,6 +200,7 @@ async function startRoom(env, db, ctx, at) {
   const mine = { sql: "EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND status = 'running' AND started_at = ? AND revision = ?) AND NOT EXISTS (SELECT 1 FROM mp_room_events WHERE room_id = ? AND kind = 'inizio')", args: [room.id, at, room.revision + 1, room.id] };
   const [first] = await db.batch([
     db.prepare("UPDATE mp_rooms SET status = 'running', started_at = ?, updated_at = ?, deadline_at = ?, clock = ?, revision = revision + 1 WHERE id = ? AND status = 'lobby' AND revision = ? AND (SELECT COUNT(*) FROM mp_room_seats WHERE room_id = ? AND draft IS NOT NULL) = ?").bind(at, at, deadline, clock, room.id, room.revision, room.id, config.teamSize * 2),
+    ...(snapshot ? [db.prepare(`INSERT OR IGNORE INTO mp_room_snapshots (room_id, body, print, created_at) SELECT ?, ?, ?, ? WHERE ${mine.sql}`).bind(room.id, snapshot, prints[0].print, at, ...mine.args)] : []),
     ...writes.map(write => write(mine)), ...(live ? [] : seats.map(row => turnStmt(db, room.id, row.seat, at, 0, mine))), event(db, room.id, null, 'tutti', 'inizio', live ? 'La partita live comincia adesso.' : 'La partita comincia: ognuno gioca con i propri tempi.', at, null, mine)
   ]);
   return changed(first) > 0;
@@ -208,7 +231,7 @@ export async function runSeat(env, db, { room, config, seats }, row, commands, a
   const state = await unpack(full.state), base = state.matchBase ?? 1; delete state.matchBase;
   const waiting = commands.some(item => ['advanceTurn', 'advanceToDate', 'fastForwardToElection'].includes(item.name)) ? (await db.prepare('SELECT id, effect FROM mp_room_effects WHERE room_id = ? AND seat = ? AND used_step IS NULL ORDER BY id LIMIT 20').bind(room.id, row.seat).all()).results ?? [] : [];
   const left = Math.max(0, lastWeek(config, room) - row.week + 1);
-  const run = await engine.runMatchCommands({ state, commands: commands.map((item, i) => ({ name: item.name, args: item.args ?? [], step: row.step + i })), salt: saltOf(room.id, row.seat), secret: room.secret, startedAt: room.started_at, weeks: left, events: waiting.map(item => parse(item.effect)) });
+  const run = await engine.runMatchCommands({ state, commands: commands.map((item, i) => ({ name: item.name, args: item.args ?? [], step: row.step + i })), salt: saltOf(room.id, row.seat, config), secret: room.secret, startedAt: room.started_at, weeks: left, events: waiting.map(item => parse(item.effect)) });
   const done = run.results.filter(item => item.ok).length, step = row.step + done, week = row.week + run.weeks, before = parse(row.card), over = week > config.weeks || Boolean(run.card.ended);
   const score = scoreOf(run.card, config, config.teamSize > 1 ? row.role : null).total, reached = config.game === 'corsa' && run.card.premier && !row.reached_at ? at : row.reached_at;
   const history = parse(row.history) ?? []; if (run.weeks || !history.length) history.push(point(Math.min(week, config.weeks), score, run.card));
@@ -233,7 +256,7 @@ async function settle(env, db, ctx, at) { await settleRoom(env, db, ctx, at); aw
 async function settleRoom(env, db, ctx, at) {
   const { room, config } = ctx;
   if (complete(ctx)) { await startRoom(env, db, ctx, at); Object.assign(ctx, await load(db, room.id, null, { need: false })); return ctx; }
-  if (room.status === 'lobby') { const age = Date.parse(at) - Date.parse(room.created_at), max = config.format === 'live' ? LIMITS.liveLobbyMinutes * 60000 : hours(LIMITS.lobbyHours); if (age > max && !room.cup_id) { await db.prepare("UPDATE mp_rooms SET status = 'expired', updated_at = ?, code = NULL WHERE id = ? AND status = 'lobby'").bind(at, room.id).run(); room.status = 'expired'; } return ctx; }
+  if (room.status === 'lobby') { const age = stale(room, config) ? Infinity : Date.parse(at) - Date.parse(room.created_at), max = config.format === 'live' ? LIMITS.liveLobbyMinutes * 60000 : hours(LIMITS.lobbyHours); if (age > max && !room.cup_id) { await db.prepare("UPDATE mp_rooms SET status = 'expired', updated_at = ?, code = NULL WHERE id = ? AND status = 'lobby'").bind(at, room.id).run(); room.status = 'expired'; } return ctx; }
   if (room.status !== 'running') return ctx;
   await settleDebates(db, ctx, at);
   for (const row of ctx.seats) if (row.auto && row.status === 'running' && config.format === 'async') { const mates = ctx.seats.filter(item => item !== row && !item.auto && item.status !== 'uscito').map(item => item.week), goal = Math.min(config.weeks + 1, mates.length ? Math.min(...mates) : config.weeks + 1); let guard = 0; while (row.week < goal && row.status === 'running' && guard++ < 6) if ((await runSeat(env, db, ctx, row, [STAFF_WEEK], at)).conflict) break; }
@@ -261,7 +284,8 @@ async function settleRoom(env, db, ctx, at) {
   }
   const alive = ctx.seats.filter(item => item.status === 'running'), first = ctx.seats.filter(item => item.reached_at).sort((a, b) => a.reached_at.localeCompare(b.reached_at) || a.seat.localeCompare(b.seat))[0];
   const gone = [1, 2].filter(team => ctx.seats.filter(item => item.team === team).every(item => item.status === 'uscito' || (item.auto && !item.user_id && !config.computer)));
-  if (first || !alive.length || gone.length || Date.parse(at) >= Math.min(Date.parse(room.deadline_at), Date.parse(matchLimit(room.started_at)))) await conclude(db, ctx, at, { first, gone });
+  const left = config.format === 'async' && config.v >= 2 && alive.length < ctx.seats.length && alive.every(item => !item.auto && Number(item.turn_late ?? 0) >= WALKOUT_TURNS);
+  if (first || !alive.length || gone.length || left || Date.parse(at) >= Math.min(Date.parse(room.deadline_at), Date.parse(matchLimit(room.started_at)))) await conclude(db, ctx, at, { first, gone });
   return ctx;
 }
 const STAFF_WEEK = Object.freeze({ name: 'advanceTurn', args: [1, { mode: 'delega', delegate: true }] });
@@ -422,7 +446,18 @@ export async function purgeCareers(db, userId, at) {
 }
 
 // ---------- the routes ----------
-export const careerRules = () => ({ games: Object.values(GAMES), scenarios: Object.values(SCENARIOS), starts: STARTS, formats: Object.values(FORMATS), lengths: LENGTHS, teamSizes: TEAM_SIZES, roles: Object.values(ROLES), pause: PAUSE, pacts: Object.values(PACTS), jabs: Object.values(JABS), limits: LIMITS, debate: DEBATE, matchDays: MATCH_DAYS, turnDays: TURN_DAYS });
+export const careerRules = () => ({ games: MATCH_GAMES.map(id => GAMES[id]), scenarios: [SCENARIOS[MATCH_SCENARIO]], starts: STARTS, formats: Object.values(FORMATS), lengths: LENGTHS, teamSizes: TEAM_SIZES, roles: Object.values(ROLES), pause: PAUSE, pacts: Object.values(PACTS), jabs: Object.values(JABS), limits: LIMITS, debate: DEBATE, matchDays: MATCH_DAYS, turnDays: TURN_DAYS });
+// The public rooms that still wait for somebody, for whoever may enter them: the rules of today, the time not over, nobody blocked with him. A live room is listed for the half hour it lives.
+export async function openRooms(db, me, at, game = '') {
+  const rows = (await db.prepare("SELECT * FROM mp_rooms r WHERE status = 'lobby' AND visibility = 'public' AND created_at > ? AND NOT EXISTS (SELECT 1 FROM mp_room_seats s WHERE s.room_id = r.id AND s.user_id = ?) ORDER BY created_at DESC LIMIT 60").bind(plusMs(at, -hours(LIMITS.lobbyHours)), me).all()).results ?? [], out = [];
+  for (const room of rows) {
+    const config = parse(room.config); if (stale(room, config) || game && config.game !== game || config.format === 'live' && Date.parse(at) - Date.parse(room.created_at) > LIMITS.liveLobbyMinutes * 60000) continue; if (out.length >= 30) break;
+    const seats = await seatsOf(db, room.id); if (seats.length >= config.teamSize * 2 || !seats.some(item => item.user_id) || (await Promise.all(seats.map(item => isBlocked(db, me, item.user_id)))).some(Boolean)) continue;
+    const settings = await settingsOfMany(db, seats.map(item => item.user_id)), seen = summary(room, seats, me);
+    out.push({ ...seen, since: room.created_at, until: config.format === 'live' ? plusMs(room.created_at, LIMITS.liveLobbyMinutes * 60000) : plusMs(room.created_at, hours(LIMITS.lobbyHours)), seats: seen.seats.map((item, i) => (settings.get(seats[i].user_id)?.presence === 'nobody' ? { ...item, name: 'Giocatore riservato', leader: null, avatar: null, hidden: true } : item)) });
+  }
+  return out;
+}
 export async function careerRoutes(ctx) {
   const { env, db, account, path, method, body, url, at, limit, notify = null } = ctx, me = account.id, ok = (data, status = 200) => ({ status, body: { ok: true, ...data } });
   const rest = path.slice('/api/mp/careers'.length).split('/').filter(Boolean), get = method === 'GET';
@@ -431,8 +466,7 @@ export async function careerRoutes(ctx) {
   if (!rest.length && get) {
     const mine = (await db.prepare(`${ROOM} JOIN mp_room_seats s ON s.room_id = r.id WHERE s.user_id = ? AND r.status <> 'cancelled' ORDER BY CASE r.status WHEN 'running' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END, r.updated_at DESC LIMIT 40`).bind(me).all()).results ?? [], out = [];
     for (const room of mine) { let c = { room, config: parse(room.config), seats: await seatsOf(db, room.id) }; if (['running', 'lobby'].includes(room.status)) c = await settle(env, db, c, at); out.push(summary(c.room, c.seats, me)); }
-    const open = ((await db.prepare("SELECT * FROM mp_rooms WHERE status = 'lobby' AND visibility = 'public' AND created_at > ? ORDER BY created_at DESC LIMIT 30").bind(plusMs(at, -hours(LIMITS.lobbyHours))).all()).results ?? []).filter(room => !mine.some(item => item.id === room.id)), rooms = [];
-    for (const room of open) { const seats = await seatsOf(db, room.id); if (seats.some(item => item.user_id) && !(await Promise.all(seats.map(item => isBlocked(db, me, item.user_id)))).some(Boolean)) rooms.push(summary(room, seats, me)); }
+    const rooms = await openRooms(db, me, at);
     const invites = [];
     for (const row of (await db.prepare("SELECT i.*, r.status AS room_status FROM mp_room_invites i JOIN mp_rooms r ON r.id = i.room_id WHERE i.user_id = ? AND i.status = 'aperto' AND r.status IN ('lobby', 'running') ORDER BY i.created_at DESC LIMIT 20").bind(me).all()).results ?? []) { const room = await roomRow(db, row.room_id); invites.push({ ...summary(room, await seatsOf(db, room.id), me), from: (await namesOfMany(db, [row.from_user]).then(n => n.get?.(row.from_user) ?? n[row.from_user])) ?? (row.from_user === 'coppa' ? 'La coppa del tuo club' : 'Giocatore'), substitute: Boolean(row.seat) && row.room_status === 'running' }); }
     const live = ((await db.prepare("SELECT * FROM mp_rooms WHERE status = 'running' ORDER BY updated_at DESC LIMIT 30").all()).results ?? []).filter(room => parse(room.config).watch && !mine.some(item => item.id === room.id)), watch = [];
@@ -442,7 +476,7 @@ export async function careerRoutes(ctx) {
   if (rest[0] === 'rules' && get) return ok({ rules: careerRules() });
   if (rest[0] === 'ladders' && get) {
     const wanted = url.searchParams.get('ladder'), season = seasonOf(at), all = (await db.prepare('SELECT ladder, COUNT(*) AS n FROM mp_room_ratings WHERE season = ? GROUP BY ladder ORDER BY n DESC').bind(season).all()).results ?? [];
-    const known = [...new Set([...all.map(row => row.ladder), 'singolo:carriera:async', 'singolo:partito:async', 'singolo:corsa:async', 'squadre2:carriera:async', 'singolo:carriera:live'])], id = known.includes(wanted) ? wanted : known[0];
+    const known = [...new Set([...all.map(row => row.ladder), 'singolo:partito:async', 'singolo:corsa:async', 'singolo:partito:live', 'singolo:corsa:live', 'squadre2:partito:async'])], id = known.includes(wanted) ? wanted : known[0];
     return ok({ ...await ladder(db, id, me, at), ladders: known.map(item => ({ id: item, label: ladderLabel(item), players: Number(all.find(row => row.ladder === item)?.n ?? 0) })) });
   }
   // a new room, or the first room that is waiting for somebody with the same rules
@@ -459,6 +493,7 @@ export async function careerRoutes(ctx) {
       }
     }
     const bots = body.computer === true && rest[0] !== 'quick'; if (bots) Object.assign(config, { ranked: false, computer: true });
+    if (config.v >= 2) config.place = placeOf(draft);   // the place of the match is the one of who opens it, and it is the same for everybody
     const id = hex(8), visibility = bots ? 'private' : rest[0] === 'quick' ? 'public' : body.visibility === 'public' ? 'public' : 'private', code = visibility === 'public' ? null : newCode();
     await db.batch([
       db.prepare("INSERT INTO mp_rooms (id, owner_id, status, visibility, config, key, ladder, code, secret, created_at, updated_at) VALUES (?, ?, 'lobby', ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, me, visibility, JSON.stringify(config), key, ladderOf(config), code, hex(16), at, at),
@@ -486,6 +521,7 @@ export async function careerRoutes(ctx) {
       return ok({ room: await opened(env, db, room.id, me, at) });
     }
     if (room.status !== 'lobby') fail(409, 'La partita è già cominciata.');
+    if (stale(room, config)) fail(409, 'Le regole di questa partita non sono più disponibili: aprine una nuova.', { code: 'rules-changed' });
     if (body.preview === true) return ok({ preview: { ...summary(room, seats, me), locked: Boolean(modeOfScenario(config.scenario)) && !(await modesOf(db, me))[modeOfScenario(config.scenario)] } });
     if (await activeIn(db, me) >= LIMITS.open) fail(409, `Hai già ${LIMITS.open} partite aperte.`, { code: 'too-many' });
     const draft = await readyDraft(env, body.draft, config, at);
@@ -512,7 +548,7 @@ export async function careerRoutes(ctx) {
     c = fresh(await settle(env, db, c, at), me); if (!['running', 'finished'].includes(c.room.status)) fail(409, 'La partita non è ancora cominciata.', { code: 'not-started' });
     const row = await db.prepare('SELECT state FROM mp_room_seats WHERE room_id = ? AND seat = ?').bind(id, c.mine.seat).first(), state = await unpack(row?.state); if (!state) fail(410, 'Questa carriera non è più conservata.');
     delete state.matchBase;
-    return ok({ room: await view(db, c, at), save: state, step: c.mine.step, print: c.mine.print, salt: saltOf(id, c.mine.seat), startedAt: c.room.started_at });
+    return ok({ room: await view(db, c, at), save: state, step: c.mine.step, print: c.mine.print, salt: saltOf(id, c.mine.seat, c.config), startedAt: c.room.started_at });
   }
   if (get) fail(404, 'Pagina non trovata.');
 
@@ -708,9 +744,10 @@ async function opened(env, db, id, userId, at) {
 }
 // The people of the computer: training matches only (never ranked), with careers entrusted to the staff.
 const COMPUTER = [['Marta', 'Ferri', 'donna', 'Lombardia', 'Bergamo', '016024', '016'], ['Paolo', 'Rinaldi', 'uomo', 'Toscana', 'Siena', '052032', '052'], ['Irene', 'Conti', 'donna', 'Lombardia', 'Bergamo', '016024', '016'], ['Luca', 'Sarti', 'uomo', 'Toscana', 'Siena', '052032', '052'], ['Nadia', 'Greco', 'donna', 'Lombardia', 'Bergamo', '016024', '016']];
+const COMPUTER_PARTIES = ['party-registro-p1-2015-29-ir', 'party-registro-p1-2014-04-ir', 'party-registro-p1-2022-63-ir'];
 function computerDraft(seat, config) {
   const [firstName, lastName, gender, region, municipality, municipalityCode, provinceCode] = COMPUTER[SEATS.indexOf(seat) - 1];
-  return { firstName, lastName, gender, region, municipality, municipalityCode, provinceCode, provinceName: municipality, provinceType: 'Provincia', birthDate: '1979-03-12', previousProfession: 'Insegnante', partyMode: 'independent', policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 }, initialLevel: config.start };
+  return { firstName, lastName, gender, region, municipality, municipalityCode, provinceCode, provinceName: municipality, provinceType: 'Provincia', birthDate: '1979-03-12', previousProfession: 'Insegnante', ...(config.v >= 2 ? { partyMode: 'existing', partyId: COMPUTER_PARTIES[(SEATS.indexOf(seat) - 1) % COMPUTER_PARTIES.length] } : { partyMode: 'independent' }), policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 }, initialLevel: config.start };
 }
 async function takeSeat(db, room, config, seats, account, draft, at, team, only = null) {
   for (const seat of SEATS.slice(0, config.teamSize * 2)) {

@@ -1,4 +1,5 @@
 // CLUBS AND TEAM CUPS on the real handler: birth, invitations, roles, secrecy, line-ups, a whole cup of four clubs with a tie played, one won for absence and the final, the ladder of the clubs, an account that is closed.
+import { matchConfig } from '../src/data/match-rules.js';
 import { createHarness } from './lib/mp-harness.mjs';
 import { purgeClubs } from '../worker-mp-clubs.js';
 import { sweepRunningMatches } from '../worker-multiplayer.js';
@@ -20,9 +21,11 @@ check('un membro non invita', (await h.call(p('a2'), 'POST', `${K}/invite`, { na
 await h.call(p('a2'), 'POST', `${K}/say`, { text: 'Ci vediamo in piazza' }); const see = await h.call(p('fuori'), 'GET', `${K}/${a.data.club.id}`); check('chi è fuori non legge messaggi né codice', see.status === 200 && !see.data.club.messages.length && see.data.club.code === null); check('chi è dentro li legge', (await h.call(p('a1'), 'GET', K)).data.club.messages[0]?.text === 'Ci vediamo in piazza');
 check('nessun identificativo interno esce', !see.text.includes('u-socio')); check('la nomina a vice', (await h.call(p('a1'), 'POST', `${K}/member`, { name: p('a2'), act: 'vice' })).data.club.members[1].role === 'vice');
 // ---- the cup
-const cfg = { game: 'carriera', weeks: 26, teamSize: 2, start: 'comunale' };
+const cfg = { game: 'partito', weeks: 26, teamSize: 2, start: 'comunale' }; check('una coppa con un’altra modalità o un altro scenario non nasce', (await h.call(p('a1'), 'POST', U, { name: 'Coppa', size: 4, config: { ...cfg, game: 'carriera' }, lineup: [p('a1'), p('a2')] })).status === 422 && (await h.call(p('a1'), 'POST', U, { name: 'Coppa', size: 4, config: { ...cfg, scenario: 'dittatura' }, lineup: [p('a1'), p('a2')] })).status === 422);
 check('la formazione deve essere del club', (await h.call(p('a1'), 'POST', U, { name: 'Coppa', size: 4, config: cfg, lineup: [p('a1'), p('b1')] })).status === 422);
 const cup = await h.call(p('a1'), 'POST', U, { name: 'Coppa di prova', size: 4, config: cfg, lineup: [p('a1'), p('a2')] }); check('la coppa nasce', cup.status === 201 && cup.data.cup.clubs.length === 1, cup.text.slice(0, 200)); const id = cup.data.cup.id;
+// --past: the same cup with the rules of version 1 (a cup already open when the rules changed): its ties are still played to the end
+if (process.argv.includes('--past')) h.db.sqlite.prepare('UPDATE mp_club_cups SET config = ? WHERE id = ?').run(JSON.stringify(matchConfig({ ...cfg, game: 'carriera', format: 'async', ranked: true, watch: true }, { past: true }).config), id);
 check('un membro semplice non iscrive il club', (await h.call(p('b2'), 'POST', `${U}/${id}/enter`, { lineup: [p('b1'), p('b2')] })).status === 403);
 let last; for (const x of ['b', 'c', 'd']) last = await h.call(p(`${x}1`), 'POST', `${U}/${id}/enter`, { lineup: [p(`${x}1`), p(`${x}2`)] });
 check('con quattro club la coppa comincia', last.data?.cup?.status === 'in-corso' && last.data.cup.ties.length === 2, last.text.slice(0, 300)); check('nessuno entra due volte', (await h.call(p('b1'), 'POST', `${U}/${id}/enter`, { lineup: [p('b1'), p('b2')] })).status === 409);

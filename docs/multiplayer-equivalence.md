@@ -167,7 +167,7 @@ Ogni pagina è stata aperta due volte sullo stesso stato, dentro una partita e i
 
 ## Scenari
 
-- **Repubblica**: Incarichi, voti, leggi e reputazione nella Repubblica parlamentare.
+- **Classica realistica**: Incarichi, voti, leggi e reputazione nella Repubblica parlamentare.
 - **Monarchia costituzionale**: Il prestigio della Corona o la guida del Governo, senza perdere il Paese.
 - **Monarchia assoluta**: Il favore della Corte, l’ordine nel Regno e una successione sicura.
 - **Dittatura**: Il controllo dell’apparato e la tenuta del regime, o la sua caduta se si è all’opposizione.

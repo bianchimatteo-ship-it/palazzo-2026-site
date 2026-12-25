@@ -3,7 +3,7 @@
 //   · every command runs SEALED (sealed-run.js): the browser can repeat it and see the same result at once, but what counts is the state that comes out here;
 //   · what makes time pass runs with dice mixed with the SECRET of the match: the browser cannot foresee a week.
 // The data come from the files of the game through `read(file)` (the assets of the Worker, the disk in the tests).
-import { store } from './store.js?v=20261225-6';
+import { matchPicture, store } from './store.js?v=20261225-6';
 import { ensureEngines } from './late-engines.js?v=20261225-6';
 import { argsProblem, classOf, weekOptions } from './mp-commands.js?v=20261225-6';
 import { publicCard } from './match-metrics.js?v=20261225-6';
@@ -46,11 +46,15 @@ function takeOut() { const state = { ...store.getState(), ui: { activePage: 'pan
 
 // ---------- a new career ----------
 // `draft` is the one of the creator of careers: the engine checks it with the same rules. `id` is the public identity of the career in the match.
-export function createMatchCareer({ draft, id, salt, startedAt, config }) {
+// `terms` (matchTerms): what is the same for everybody in the match. Every player gets the same seed, the same identity of the career (the dice are drawn from both), the same place, the same role in a party of the same strength: with
+// the same decisions two players get the same results, whatever their names, their parties and the seat they took.
+export const matchTerms = ({ seed, parties }) => ({ seed, ...matchPicture(parties.map(id => id || 'nuovo')) });
+export const matchPrint = ({ state, card }) => fingerprint({ date: state.clock.currentDate, week: state.game.week.index, resources: state.game.resources, stats: card.stats, rank: card.partyRank, support: card.partySupport, committees: card.committees, poll: card.poll, office: card.office?.value ?? null, funds: state.game.party?.org?.treasury ?? null, members: state.game.party?.org?.members ?? null, actions: state.game.week.actions ?? state.game.actions ?? null });
+export function createMatchCareer({ draft, id, salt, startedAt, config, terms = null }) {
   if (!ready) throw new Error('Motore non pronto.');
   cleanMemory();
   return sealed(commandSeed(salt, 0, 'inizio'), Date.parse(startedAt), () => {
-    store.createCareer({ ...draft, legacyId: null, ...(config.scenario === 'repubblica' ? { modeFamily: 'classica', scenario: null } : { modeFamily: 'alternativa', scenario: config.scenario }), gameMode: 'realistica', difficulty: config.difficulty, pollScenario: null }, politicalForces(realDatabase), realDatabase.parliamentaryGroups ?? []);
+    store.createCareer({ ...draft, legacyId: null, ...(config.scenario === 'repubblica' ? { modeFamily: 'classica', scenario: null } : { modeFamily: 'alternativa', scenario: config.scenario }), gameMode: 'realistica', difficulty: config.difficulty, pollScenario: null, matchStart: terms }, politicalForces(realDatabase), realDatabase.parliamentaryGroups ?? []);
     provideAll();
     const fresh = store.getState(), from = fresh.career.id;
     let state = JSON.parse(JSON.stringify(takeOut()).split(from).join(id));
@@ -113,6 +117,26 @@ const plain = value => { try { return value === undefined ? null : JSON.parse(JS
 async function runLoaded(seed, now, work) { let open; const gate = new Promise(resolve => { open = resolve; }); let out; sealedAsync(seed, now, work).then(value => { out = { value }; open(); }, error => { out = { error }; open(); }); await gate; if (out.error) throw out.error; return out.value; }
 async function sealedAsync(seed, now, work) { const { sealOpen } = await import('./sealed-run.js?v=20261225-6'); const close = sealOpen(seed, now); try { return await work(); } finally { close(); } }
 
+// Live matches begin after many weeks entrusted to the staff, and in those weeks two careers of the same strength go two different ways (one party answers a crisis, the other does not). Before the first week played by the players they
+// are brought back to the same numbers: the statistics, the money, the party, the relations, the mood of the country, the dice and the weight of every force are the ones of ONE run (the first by name of the party, whatever the seat),
+// the weight of the chosen parties the mean of all. Who each one is, his place in the institutions and his own story stay his. The desk is empty for everybody.
+const OWN = ['timeline', 'log', 'social', 'party'];
+export function equalStart(list) {
+  const states = list.map(item => item.state), first = [...states].sort((a, b) => String(a.world.playerPartyId).localeCompare(String(b.world.playerPartyId)) || JSON.stringify(a.game.resources).localeCompare(JSON.stringify(b.game.resources)))[0], copy = value => JSON.parse(JSON.stringify(value));
+  const r2 = value => Math.round(value * 100) / 100, chosen = new Set(states.map(s => s.world.playerPartyId)), force = (s, id) => s.world.parties.find(item => item.id === id), share = r2(states.reduce((sum, s) => sum + force(s, s.world.playerPartyId).baseline, 0) / states.length);
+  const statsOf = s => new Map(s.dataset.statistics.filter(item => item.subjectId === s.career.playerId).map(item => [item.metric, item.value])), stats = statsOf(first), from = copy(first);
+  return states.map(state => {
+    const s = copy(state), own = Object.fromEntries(OWN.map(key => [key, s.game[key]]));
+    s.game = { ...copy(from.game), ...own, inbox: [], party: { ...copy(from.game.party), partyId: own.party.partyId, label: own.party.label } };
+    s.society = copy(from.society);
+    for (const item of s.dataset.statistics) if (item.subjectId === s.career.playerId && stats.has(item.metric)) item.value = stats.get(item.metric);
+    for (const party of s.world.parties) { const like = chosen.has(party.id) ? null : force(from, party.id); if (chosen.has(party.id)) party.baseline = party.anchor = share; else if (like) Object.assign(party, { baseline: like.baseline, anchor: like.anchor, regional: copy(like.regional), active: like.active, presence: copy(like.presence) }); if (party.isPlayer) party.regional = Object.fromEntries(Object.keys(party.regional).map(region => [region, 0])); }
+    Object.assign(s.world, { rngState: from.world.rngState, effects: [], residual: r2(Math.max(0.5, 100 - s.world.parties.filter(item => item.active).reduce((sum, item) => sum + item.baseline, 0) - (s.world.latent ?? []).reduce((sum, item) => sum + (item.support ?? 0), 0))) });
+    // the last poll shows the same picture
+    const poll = s.world.polls.at(-1), shown = from.world.polls.at(-1); if (poll && shown) { for (const row of poll.results) row.share = chosen.has(row.partyId) ? Math.round(share * 10) / 10 : shown.results.find(item => item.partyId === row.partyId)?.share ?? row.share; poll.others = Math.round(Math.max(0, 100 - poll.results.reduce((sum, row) => sum + row.share, 0)) * 10) / 10; }
+    cleanMemory(); store.openMatch(s); const after = takeOut(); return { state: after, print: fingerprint(after), card: publicCard(after) };
+  });
+}
 // The eve of a vote (live matches): the weeks run entrusted to the staff until the candidacies for that vote open, or for a year at most. A blocked calendar leaves the career where it is.
 export function reachElection({ state, type, salt, secret, startedAt }) {
   if (!ready) throw new Error('Motore non pronto.');

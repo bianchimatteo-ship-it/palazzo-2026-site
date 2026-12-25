@@ -93,6 +93,8 @@ export function normalizeConfig(raw = {}) {
 export function newMatchConfig(raw = {}) {
   if (!(raw?.v === CONFIG_VERSION || raw?.game !== undefined || raw?.format !== undefined)) return normalizeConfig(raw ?? {});
   const { scenario, objective, place, reform, ...rest } = raw;
+  // the scenarios of the career (a monarchy, a regime, a crisis) do not exist here: a request that names one is refused, not turned into another match
+  if (scenario !== undefined && scenario !== null && scenario !== 'repubblica' && !SCENARIOS[scenario]) { const base = normalizeConfig(rest); return { ...base, ok: false, errors: ['In Multiplayer si gioca solo nello scenario «Classica realistica».', ...base.errors] }; }
   const checked = normalizeConfig(rest);
   // a clock nobody offers is a mistake of the request, not something to correct in silence
   const wrong = rest.format === 'async' && rest.asyncHours != null && !ASYNC_HOURS.includes(Number(rest.asyncHours)) ? `Il tempo massimo per turno deve essere uno tra ${ASYNC_HOURS.map(hours => hours / 24).join(', ')} giorni.`

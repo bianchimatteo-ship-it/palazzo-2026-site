@@ -1,14 +1,19 @@
 // THE RULES OF A MULTIPLAYER CAREER: games, scenarios, lengths, clocks, teams, pauses and how two careers are compared. Data only, the same file for the game and for the server.
 // Every player has a whole career of his own (his world, his party, his offices): what is compared at the end are public results, never private choices. A ladder groups only matches with the same
 // rules: a race in the Republic never moves the ranking of a dictatorship, nor a match in pairs the one of a single player.
-export const MATCH_VERSION = 1;
+// Version 2 (December 2026): two games and one scenario for the matches that begin now (MATCH_GAMES, MATCH_SCENARIO), the same start for every player (place, seed, role, strength of the party: core/mp-engine.js), sixty days for every
+// asynchronous match. The matches, cups and ladders of version 1 keep their rules and can still be read and played to their end.
+export const MATCH_VERSION = 2;
+export const MATCH_GAMES = Object.freeze(['partito', 'corsa']), MATCH_SCENARIO = 'repubblica';
+// where a match is played when nobody chose it (the ties of a cup): a town with every level of institutions
+export const MATCH_PLACE = Object.freeze({ region: 'Toscana', municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia' });
 export const GAMES = Object.freeze({
   carriera: { id: 'carriera', label: 'Carriera', short: 'Carriera', icon: 'route', text: 'Dal territorio alle istituzioni: conta tutto il percorso, dagli incarichi alle leggi, dal partito alla reputazione.', goal: 'Il percorso più solido alla fine del calendario' },
   partito: { id: 'partito', label: 'Partito contro partito', short: 'Partito', icon: 'flag', text: 'Ciascuno guida il proprio partito: contano sondaggi, elezioni, organizzazione e alleanze.', goal: 'Il partito più forte alla fine del calendario' },
   corsa: { id: 'corsa', label: 'Corsa a Palazzo Chigi', short: 'Corsa', icon: 'target', text: 'Vince chi diventa per primo Presidente del Consiglio. Se nessuno ci arriva, decide il percorso fatto fin lì.', goal: 'Arrivare per primo a Palazzo Chigi' }
 });
 export const SCENARIOS = Object.freeze({
-  repubblica: { id: 'repubblica', label: 'Repubblica', group: 'classica', win: 'Incarichi, voti, leggi e reputazione nella Repubblica parlamentare.' },
+  repubblica: { id: 'repubblica', label: 'Classica realistica', group: 'classica', win: 'Incarichi, voti, leggi e reputazione nella Repubblica parlamentare.' },
   'monarchia-costituzionale': { id: 'monarchia-costituzionale', label: 'Monarchia costituzionale', group: 'monarchia', win: 'Il prestigio della Corona o la guida del Governo, senza perdere il Paese.' },
   'monarchia-assoluta': { id: 'monarchia-assoluta', label: 'Monarchia assoluta', group: 'monarchia', win: 'Il favore della Corte, l’ordine nel Regno e una successione sicura.' },
   dittatura: { id: 'dittatura', label: 'Dittatura', group: 'autoritario', win: 'Il controllo dell’apparato e la tenuta del regime, o la sua caduta se si è all’opposizione.' },
@@ -24,9 +29,9 @@ export const FORMATS = Object.freeze({
   async: { id: 'async', label: 'Con i propri tempi', text: 'Ognuno gioca quando vuole, entro la scadenza. Nessuna settimana aspetta l’altro.' },
   live: { id: 'live', label: 'Live', text: 'Tutti insieme, con un tempo per ogni settimana. Le stesse pagine, meno settimane e passaggi più rapidi.' }
 });
-// weeks → the days the whole match may last (asynchronous), or the seconds of each week (live)
+// weeks → the days the whole match may last (asynchronous: always the sixty of MATCH_DAYS, because each week has seven days of its own and a shorter limit would take them away), or the seconds of each week (live)
 export const LENGTHS = Object.freeze({
-  async: Object.freeze([{ weeks: 26, days: 7 }, { weeks: 52, days: 14 }, { weeks: 104, days: 28 }, { weeks: 260, days: 60 }]),
+  async: Object.freeze([{ weeks: 26, days: 60 }, { weeks: 52, days: 60 }, { weeks: 104, days: 60 }, { weeks: 260, days: 60 }]),
   live: Object.freeze([{ weeks: 8, seconds: 240 }, { weeks: 12, seconds: 180 }, { weeks: 20, seconds: 150 }])
 });
 export const TEAM_SIZES = Object.freeze([1, 2, 3]);
@@ -48,6 +53,7 @@ export const MATCH_DAYS = 60, TURN_DAYS = 7;
 const HOUR = 3_600_000, ms = value => Date.parse(value);
 const spans = pauses => (pauses ?? []).map(item => [ms(item.from), ms(item.to)]).filter(([from, to]) => to > from).sort((a, b) => a[0] - b[0]);
 export function awayMs(pauses) { let total = 0, end = -Infinity; for (const [from, to] of spans(pauses)) { total += Math.max(0, to - Math.max(from, end)); end = Math.max(end, to); } return total; }
+export const WALKOUT_TURNS = 2;   // everybody else has finished and who is left has let the staff close his last two weeks: the match ends without waiting for the sixtieth day
 export const matchLimit = startedAt => new Date(ms(startedAt) + MATCH_DAYS * 24 * HOUR).toISOString();
 export const matchEnd = ({ startedAt, days, pauses = [] }) => new Date(Math.min(ms(startedAt) + days * 24 * HOUR + Math.min(PAUSE.addedHours * HOUR, awayMs(pauses)), ms(startedAt) + MATCH_DAYS * 24 * HOUR)).toISOString();
 // when the week of a player must be closed: his own pauses stop the count (a pause that begins inside the turn lengthens it, one after another), the end of the match closes it in any case
@@ -82,13 +88,16 @@ export const LIVE = Object.freeze({ firstExtraSeconds: 60, closingSeconds: 60, m
 
 export const ladderOf = config => [config.teamSize > 1 ? `squadre${config.teamSize}` : 'singolo', config.scenario === 'repubblica' ? config.game : config.scenario, config.format].join(':');
 export const ladderLabel = ladder => { const [size, what, format] = String(ladder).split(':'); return `${GAMES[what]?.label ?? SCENARIOS[what]?.label ?? what} · ${size === 'singolo' ? '1 contro 1' : size === 'squadre2' ? '2 contro 2' : '3 contro 3'} · ${FORMATS[format]?.label ?? format}`; };
-export function matchConfig(raw = {}) {
-  const game = GAMES[raw.game] ? raw.game : 'carriera', format = FORMATS[raw.format] ? raw.format : 'async', scenario = SCENARIOS[raw.scenario] ? raw.scenario : 'repubblica';
+// The rules of a match that begins now. A game or a scenario that is not offered is REFUSED, never replaced in silence. `past`: the rules of version 1, for the matches that already exist (their engine is the same) and for the tests of it.
+export function matchConfig(raw = {}, { past = false } = {}) {
+  if (!past && raw.game != null && !MATCH_GAMES.includes(raw.game)) return { ok: false, code: 'game', error: 'In Multiplayer si gioca a «Partito contro partito» o alla «Corsa a Palazzo Chigi».' };
+  if (!past && raw.scenario != null && raw.scenario !== MATCH_SCENARIO) return { ok: false, code: 'scenario', error: 'In Multiplayer si gioca solo nello scenario «Classica realistica»: gli altri restano nella carriera.' };
+  const game = GAMES[raw.game] ? raw.game : past ? 'carriera' : 'partito', format = FORMATS[raw.format] ? raw.format : 'async', scenario = SCENARIOS[raw.scenario] ? raw.scenario : MATCH_SCENARIO;
   const length = LENGTHS[format].find(item => item.weeks === Number(raw.weeks)) ?? LENGTHS[format][0];
   const teamSize = TEAM_SIZES.includes(Number(raw.teamSize)) ? Number(raw.teamSize) : 1, start = STARTS.some(item => item.id === raw.start) ? raw.start : 'comunale';
   // the race to Palazzo Chigi needs a Government that answers to a Parliament
   if (game === 'corsa' && !['repubblica', 'monarchia-costituzionale'].includes(scenario)) return { ok: false, error: 'La Corsa a Palazzo Chigi si gioca dove c’è un Governo che risponde al Parlamento: Repubblica o Monarchia costituzionale.' };
-  return { ok: true, config: { v: MATCH_VERSION, game, scenario, format, start, weeks: length.weeks, ...(format === 'live' ? { seconds: length.seconds } : { days: length.days }), teamSize, difficulty: 'normale', ranked: raw.ranked !== false, watch: raw.watch !== false } };
+  return { ok: true, config: { v: past ? 1 : MATCH_VERSION, game, scenario, format, start, weeks: length.weeks, ...(format === 'live' ? { seconds: length.seconds } : { days: length.days }), teamSize, difficulty: 'normale', ranked: raw.ranked !== false, watch: raw.watch !== false } };
 }
 export const configKey = c => [c.v, c.game, c.scenario, c.format, c.start, c.weeks, c.teamSize, c.ranked ? 1 : 0].join('|');
 

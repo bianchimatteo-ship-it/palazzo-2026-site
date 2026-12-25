@@ -101,7 +101,7 @@ const mp = async () => {
       // the wizard, one step after the other: what is pressed on a step stays on it, or is brought back
       const steps = ['avversario', 'regole', 'politico', 'partito', 'riepilogo'];
       if (!PAGES.length || PAGES.includes('wizard')) {
-        const start = async () => { await onView('home')(); await evaluate(`document.querySelector('[data-mp-game="partito"]')?.click(), true`); await W.opened(); await W.pick('opponent', 'ai').catch(() => {}); };
+        const start = async () => { await onView('home')(); await evaluate(`document.querySelector('[data-mp-lobby="partito"]')?.click(), true`); await pause(900); await evaluate(`document.querySelector('.mpl-ways [data-mp-game="partito"]')?.click(), true`); await W.opened(); await W.pick('opponent', 'ai').catch(() => {}); };
         for (let at = 0; at < steps.length; at++) {
           const reach = async () => { if (await evaluate(`!!document.querySelector('.mp-shell.wizard-open')`) && await evaluate('window.__audStep') === at && await evaluate(`[...document.querySelectorAll('.career-wizard .wizard-chips li')].findIndex(l => l.classList.contains('current'))`) === at) { await settle(); return; } await start(); for (let i = 0; i < at; i++) { if (i === 2) await W.leader('Giulia', 'Ferri'); if (i === 3) await W.newParty('Patto Civico', 'PC'); await W.next(); } await evaluate(`window.__audStep = ${at}; true`); };
           await reach(); await audit(browser, `mp:wizard-${steps[at]}`, { back: reach });

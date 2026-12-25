@@ -8,8 +8,8 @@ export const draftOf = (first, extra = {}) => ({ firstName: first, lastName: 'Pr
 const make = (user, config, more = {}) => h.call(user, 'POST', P, { config, draft: draftOf(user), ...more });
 const WEEK = { name: 'advanceTurn', args: [1, { mode: 'delega', delegate: true }] };
 
-const list = await h.call('anna', 'GET', P); check('elenco vuoto con le regole', list.status === 200 && list.data.rooms.length === 0 && list.data.rules.scenarios.length === 6, list.text.slice(0, 200));
-const a = await make('anna', { game: 'carriera', weeks: 26, start: 'comunale' }); check('stanza privata con codice', a.status === 201 && /^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(a.data?.room?.code ?? ''), a.text.slice(0, 300));
+const list = await h.call('anna', 'GET', P); check('elenco vuoto con le regole', list.status === 200 && list.data.rooms.length === 0 && list.data.rules.scenarios.length === 1 && list.data.rules.games.length === 2, list.text.slice(0, 200));
+const a = await make('anna', { game: 'partito', weeks: 26, start: 'comunale' }); check('stanza privata con codice', a.status === 201 && /^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(a.data?.room?.code ?? ''), a.text.slice(0, 300));
 const id = a.data.room.id;
 check('una stanza privata non è nell’elenco', !(await h.call('bruno', 'GET', P)).data.open.length);
 check('chi non c’entra non la vede', (await h.call('bruno', 'GET', `${P}/${id}`)).status === 404);
@@ -18,7 +18,7 @@ const look = await h.call('bruno', 'POST', `${P}/join`, { code: a.data.room.code
 const b = await h.call('bruno', 'POST', `${P}/join`, { code: a.data.room.code, draft: draftOf('bruno', { municipality: 'Bergamo', municipalityCode: '016024', provinceCode: '016', provinceName: 'Bergamo', region: 'Lombardia' }) });
 check('con tutti i posti pieni la partita comincia', b.status === 200 && b.data.room.status === 'running', b.text.slice(0, 400));
 const sa = (await h.call('anna', 'GET', `${P}/${id}/state`)).data, sb = (await h.call('bruno', 'GET', `${P}/${id}/state`)).data;
-check('ognuno ha la sua carriera', sa.save?.career?.id !== sb.save?.career?.id && sa.save.game.place.region === 'Toscana' && sb.save.game.place.region === 'Lombardia');
+check('ognuno ha il suo personaggio, nello stesso comune', sa.save.dataset.politicians[0].firstName !== sb.save.dataset.politicians[0].firstName && sa.save.game.place.region === 'Toscana' && sb.save.game.place.region === 'Toscana', JSON.stringify([sa.save.game.place, sb.save.game.place]));
 check('il segreto non esce mai', !JSON.stringify(sa).includes('secret') && !/"secret"/.test(b.text));
 check('dell’avversario si vede solo la scheda pubblica', !JSON.stringify(b.data.room.seats).match(/funds|politicalCapital|inbox|diary/));
 let step = sa.step;
@@ -58,9 +58,9 @@ for (let phase = 0; phase < PHASES.length; phase++) {
 }
 const ended = (await h.call('anna', 'GET', `${P}/${id}`)).data.room.debates[0]; check('il dibattito arriva alla fine, anche con una risposta mancata', ended.status === 'concluso' && ended.rounds.length === PHASES.length && ended.outcome, JSON.stringify(ended).slice(0, 300));
 // ---- pauses ----
-const inH = n => new Date(Date.parse(h.now()) + n * 3600000).toISOString(), before = (await h.call('anna', 'GET', `${P}/${id}`)).data.room.deadline;
+const inH = n => new Date(Date.parse(h.now()) + n * 3600000).toISOString(), beforeRoom = (await h.call('anna', 'GET', `${P}/${id}`)).data.room, before = beforeRoom.deadline;
 check('una pausa senza preavviso no', (await h.call('anna', 'POST', `${P}/${id}/pause`, { from: inH(1), to: inH(30) })).status === 422);
-const p1 = await h.call('anna', 'POST', `${P}/${id}/pause`, { from: inH(8), to: inH(32) }); check('una pausa annunciata sposta la scadenza per tutti', p1.status === 200 && Date.parse(p1.data.room.deadline) - Date.parse(before) === 24 * 3600000, p1.text.slice(0, 200));
+const p1 = await h.call('anna', 'POST', `${P}/${id}/pause`, { from: inH(8), to: inH(32) }); check('una pausa annunciata allunga il turno di chi la chiede, mai oltre i sessanta giorni', p1.status === 200 && Date.parse(p1.data.room.seats[0].turnDue) - Date.parse(beforeRoom.seats[0].turnDue) === 24 * 3600000 && p1.data.room.seats[1].turnDue === beforeRoom.seats[1].turnDue && p1.data.room.deadline === before && p1.data.room.limit === before, p1.text.slice(0, 200));
 check('una pausa troppo lunga no', (await h.call('anna', 'POST', `${P}/${id}/pause`, { from: inH(80), to: inH(300) })).status === 422);
 // ---- who watches ----
 const w = await h.call('carla', 'GET', `${P}/${id}/watch`); check('uno spettatore vede la partita', w.status === 200 && w.data.room.watcher && !w.data.room.mine && !w.data.room.code, w.text.slice(0, 200));
@@ -69,7 +69,7 @@ check('uno spettatore non può muovere', (await h.call('carla', 'POST', `${P}/${
 const play = async (user, weeks) => { let s = (await h.call(user, 'GET', `${P}/${id}/state`)).data.step, last; for (let i = 0; i < weeks; i++) { last = await send(user, [WEEK], s); if (last.status !== 200) break; s = last.data.step; } return last; };
 await play('anna', 30); await play('bruno', 30);
 const end = (await h.call('anna', 'GET', `${P}/${id}`)).data.room; check('finite le settimane di tutti la partita si chiude', end.status === 'finished' && end.result?.seats.length === 2, JSON.stringify(end.result));
-const lad = (await h.call('anna', 'GET', `${P}/ladders?ladder=singolo:carriera:async`)).data; check('la classifica dedicata si muove', lad.rows.length === 2 && lad.trend.length === 1, JSON.stringify(lad).slice(0, 300));
+const lad = (await h.call('anna', 'GET', `${P}/ladders?ladder=singolo:partito:async`)).data; check('la classifica dedicata si muove', lad.rows.length === 2 && lad.trend.length === 1, JSON.stringify(lad).slice(0, 300));
 check('dopo la fine non si gioca più', (await send('anna', [WEEK], 999)).status === 409);
 
 // ---- quick meeting, live clock ----
@@ -84,7 +84,7 @@ const lp = await h.call('bruno', 'POST', `${P}/${live}/pause`, {}); check('la pa
 await h.call('bruno', 'POST', `${P}/${live}/leave`); const lf = (await h.call('anna', 'GET', `${P}/${live}`)).data.room; check('chi si ritira perde', lf.status === 'finished' && lf.result.winner === 1 && lf.result.why === 'ritiro', JSON.stringify(lf.result));
 
 // ---- pairs, with a substitution ----
-const t = await make('anna', { game: 'carriera', weeks: 26, teamSize: 2 }); for (const u of ['bruno', 'carla', 'dario']) await h.call(u, 'POST', `${P}/join`, { code: t.data.room.code, draft: draftOf(u), team: u === 'bruno' ? 1 : 2 });
+const t = await make('anna', { game: 'partito', weeks: 26, teamSize: 2 }); for (const u of ['bruno', 'carla', 'dario']) await h.call(u, 'POST', `${P}/join`, { code: t.data.room.code, draft: draftOf(u), team: u === 'bruno' ? 1 : 2 });
 const tv = (await h.call('anna', 'GET', `${P}/${t.data.room.id}`)).data.room; check('due contro due, con ruoli diversi', tv.status === 'running' && tv.seats.length === 4 && tv.seats.filter(s => s.team === 1).map(s => s.role).join() === 'guida,partito', JSON.stringify(tv.seats?.map(s => [s.seat, s.role, s.name])));
 await h.call('anna', 'POST', `${P}/${tv.id}/say`, { text: 'Tu pensi al partito?' });
 check('la chat resta alla squadra', (await h.call('bruno', 'GET', `${P}/${tv.id}`)).data.room.events.some(e => e.kind === 'messaggio') && !(await h.call('carla', 'GET', `${P}/${tv.id}`)).data.room.events.some(e => e.kind === 'messaggio'));
@@ -101,13 +101,9 @@ const inv = (await h.call('elena', 'GET', P)).data.invites; check('il sostituto 
   let last = 200; for (let i = 0; i < 12 && last === 200; i++) last = (await react('anna', 'applauso')).status; check('dopo dieci di fila si aspetta', last === 429, String(last)); }
 // ---- alternative scenarios ----
 await h.db.prepare('CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT, entitlement TEXT, active INTEGER, expires_at INTEGER, state TEXT)').run();
-check('uno scenario a parte chiede il suo diritto a chi apre', (await make('carla', { scenario: 'monarchia-assoluta', weeks: 26 })).status === 403);
 for (const key of ['mode_monarchia', 'mode_crisi']) h.db.sqlite.prepare('INSERT INTO entitlements (user_id, entitlement, active, expires_at, state, updated_at) VALUES (?, ?, 1, NULL, NULL, ?)').run('u-carla', key, h.now());
-{ const s = await make('carla', { scenario: 'monarchia-assoluta', weeks: 26 }), look = await h.call('dario', 'POST', `${P}/join`, { code: s.data.room.code, preview: true }), j = await h.call('dario', 'POST', `${P}/join`, { code: s.data.room.code, draft: draftOf('dario') });
-  check('un invito o un codice non aprono una modalità chiusa', j.status === 403 && j.data.code === 'mode' && look.data.preview.locked === true, j.text.slice(0, 200)); check('l’elenco dice quali modalità si hanno', JSON.stringify([(await h.call('carla', 'GET', P)).data.modes, (await h.call('dario', 'GET', P)).data.modes]) === '[{"monarchia":true,"crisi":true},{"monarchia":false,"crisi":false}]'); await h.call('carla', 'POST', `${P}/${s.data.room.id}/leave`); }
-for (const key of ['mode_monarchia', 'mode_crisi']) h.db.sqlite.prepare('INSERT INTO entitlements (user_id, entitlement, active, expires_at, state, updated_at) VALUES (?, ?, 1, NULL, NULL, ?)').run('u-dario', key, h.now());
-for (const scenario of ['monarchia-costituzionale', 'monarchia-assoluta', 'dittatura', 'regime-autoritario', 'crisi-di-regime']) { const s = await make('carla', { scenario, weeks: 26 }, { visibility: 'private' }), j = await h.call('dario', 'POST', `${P}/join`, { code: s.data?.room?.code, draft: draftOf('dario') }); check(`${scenario}: si comincia`, j.data?.room?.status === 'running' && j.data.room.ladder.includes(scenario), j.text.slice(0, 200)); if (j.data?.room) { const x = (await h.call('dario', 'GET', `${P}/${j.data.room.id}/state`)).data, r = await h.call('dario', 'POST', `${P}/${j.data.room.id}/commands`, { step: x.step, commands: [WEEK, WEEK, WEEK] }); check(`${scenario}: tre settimane`, r.data?.weeks === 3 && r.data.save.regime, r.text.slice(0, 200)); await h.call('dario', 'POST', `${P}/${j.data.room.id}/leave`); } }
-check('la Corsa non si gioca in dittatura', (await make('carla', { game: 'corsa', scenario: 'dittatura' })).status === 422);
+for (const scenario of ['monarchia-costituzionale', 'monarchia-assoluta', 'dittatura', 'regime-autoritario', 'crisi-di-regime']) { const r = await make('carla', { game: 'partito', scenario, weeks: 26 }); check(`${scenario}: rifiutato anche a chi possiede la modalità`, r.status === 422 && !r.data.room, r.text.slice(0, 200)); }
+check('la terza modalità non si apre più', (await make('carla', { game: 'carriera', weeks: 26 })).status === 422);
 const cb = await make('elena', { game: 'partito', weeks: 26 }, { computer: true }); check('contro il computer si comincia subito, senza classifica', cb.data?.room?.status === 'running' && cb.data.room.config.ranked === false && cb.data.room.seats[1].auto, cb.text.slice(0, 300));
 if (cb.data?.room) { let s = (await h.call('elena', 'GET', `${P}/${cb.data.room.id}/state`)).data.step; for (let i = 0; i < 4; i++) s = (await h.call('elena', 'POST', `${P}/${cb.data.room.id}/commands`, { step: s, commands: [WEEK] })).data.step; const v = (await h.call('elena', 'GET', `${P}/${cb.data.room.id}`)).data.room; check('… e il computer tiene il passo', v.seats[1].week === 5, JSON.stringify(v.seats.map(x => x.week))); }
 for (const f of failures) console.log(`FAIL ${f}`);
