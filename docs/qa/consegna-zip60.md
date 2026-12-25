@@ -197,4 +197,20 @@ Le altre differenze sono quasi tutte il numero di versione nelle righe di import
 
 ## Stato di TEST e Production
 
-@@DEPLOY@@
+| | TEST | Production |
+|---|---|---|
+| Versione del server | `9e593684-2cd6-4c3f-854c-9ba3a2cfc36d`, codice `de083c03` | `393bff42-ef48-46f4-9b7d-da75aa9cae0a` del 07/12/2026: invariata |
+| Versione del gioco | 20261225-6 | invariata |
+| Database | migrazioni fino alla 0032 | non toccato |
+
+**Prima del deploy**: copia del database in `backup-politicando-test/politicando-accounts-test-20261225-prima-zip60.sql`; righe identiche fra copia e database in tutte le 99 tabelle; migrazioni provate due volte sulla copia.
+
+**Migrazioni**: 0031 e 0032 creano quattro tabelle vuote (`wheel_days`, `wheel_spins`, `bundle_deliveries`, `mp_room_turns`). La 0030 non aveva righe da spostare ed è stata solo registrata. Secondo controllo: nessuna istruzione mancante.
+
+**Dati**: dopo il deploy il numero di righe è uguale in tutte le tabelle che esistevano; cambia solo il registro delle migrazioni, da 29 a 32.
+
+**Accesso**: senza password il sito risponde 401 su pagine, codice e servizi. Le pagine dietro la password non sono state aperte sul sito: vanno viste da chi la possiede.
+
+**Lavori periodici sul server**: osservati il 25/12/2026 dalle 12:15 alle 12:21. Giro ogni quarto d'ora: riuscito, 20 ms di calcolo. Giro ogni minuto: cinque su cinque riusciti, da 0 a 4 ms di calcolo. Nessun errore. Il costo con molte partite Live aperte non è misurato.
+
+**Per tornare indietro**: `npx wrangler@4 rollback e53a5ee1-62c0-4c76-9586-8d2a80a069b0 --name politicando-test`. Le tabelle nuove possono restare: la versione precedente non le usa.
