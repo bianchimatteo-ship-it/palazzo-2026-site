@@ -34,7 +34,8 @@ try { const diplomacy = await import(`../src/core/diplomacy-engine.js?v=${versio
 const detector = createDetector({ pairs: bookPairs(), names: realProperNames([...SAMPLE_VALUES, ...inventedNames]) });
 
 const dirs = ['src', 'src/ui', 'src/core', 'src/data', 'src/data/simulation', 'src/data/repositories'];
-const files = dirs.flatMap(dir => readdirSync(join(root, dir)).filter(name => name.endsWith('.js')).map(name => join(dir, name)));
+// (data/assets.js: the descriptions are for the catalogue of the pictures, docs/catalogo-asset.md; every picture drawn from it has alt="" or a drawing with its own label)
+const files = dirs.flatMap(dir => readdirSync(join(root, dir)).filter(name => name.endsWith('.js') && name !== 'assets.js').map(name => join(dir, name)));
 const ITALIAN = /[àèéìòù]|(?:^|[^\p{L}])(?:il|lo|la|le|gli|i|di|del|dello|della|dei|delle|degli|un|una|uno|per|con|che|non|è|sei|sono|hai|ha|ho|in|da|al|alla|alle|ai|nel|nella|nei|nelle|sul|sulla|tra|fra|più|come|dopo|prima|quando|se|ma|anche|ogni|tuo|tua|tuoi|tue|questo|questa|questi|queste|puoi|può|serve|servono|nessun|nessuna|tutti|tutte|molto|poco|già|ancora|solo|oltre|senza|sotto|sopra)(?=$|[^\p{L}])/iu;
 const CODE = /^(?:https?:|\/|\.|#|data-|aria-|--|[a-z]+[-_][a-z-_]+$|[A-Z_]+$)|[{};=<>]{2}|=>|function|\bconst\b|\breturn\b/;
 // A small lexer (comments, strings, template literals with nested ${…}, regular expressions) so that only real string literals are read, never a stretch of code between two quotes.
@@ -46,7 +47,7 @@ function literalsOf(code) {
     let text = ''; i++;
     while (i < code.length && code[i] !== '`') {
       if (code[i] === '\\') { text += code[i + 1] === 'n' ? ' ' : code[i + 1]; i += 2; }
-      else if (code[i] === '$' && code[i + 1] === '{') { i += 2; let depth = 1; const start = i; while (i < code.length && depth) { const ch = code[i]; if (ch === '{') depth++; else if (ch === '}') depth--; else if (ch === "'" || ch === '"') { const q = ch; i++; while (i < code.length && code[i] !== q) { if (code[i] === '\\') i++; i++; } } else if (ch === '`') { template(); continue; } i++; } literalsIn(code.slice(start, i - 1)); text += '{}'; }
+      else if (code[i] === '$' && code[i + 1] === '{') { i += 2; let depth = 1; const start = i; while (i < code.length && depth) { const ch = code[i]; if (ch === '{') depth++; else if (ch === '}') depth--; else if (ch === "'" || ch === '"') { const q = ch; i++; while (i < code.length && code[i] !== q) { if (code[i] === '\\') i++; i++; } } else if (ch === '`') { template(); continue; } else if (ch === '/' && /[(,=:[!&|?{};]\s*$/.test(code.slice(Math.max(start, i - 8), i))) { skipRegex(); continue; } i++; } literalsIn(code.slice(start, i - 1)); text += '{}'; }
       else { text += code[i]; i++; }
     }
     i++; out.push(text); return text;
