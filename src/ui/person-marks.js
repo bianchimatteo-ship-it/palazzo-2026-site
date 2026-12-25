@@ -6,6 +6,7 @@ import { personMark } from './visuals.js?v=20261225-3';
 
 let resolveLogo = () => null;
 export function setPartyLogoResolver(resolver) { resolveLogo = typeof resolver === 'function' ? resolver : () => null; }
+export const logoOfParty = party => { try { return resolveLogo(party); } catch { return null; } };
 export function markForPerson(personOrId, size = 'sm') {
   const id = typeof personOrId === 'string' ? personOrId : personOrId?.id;
   const person = (realDatabase.politicians ?? []).find(item => item.id === id) ?? (typeof personOrId === 'object' ? personOrId : null);

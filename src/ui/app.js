@@ -80,7 +80,7 @@ import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=202612
 import { createBillingService } from '../data/repositories/billing-service.js?v=20261225-3';
 import { createNotices } from './notices.js?v=20261225-3';
 import { createMpNews } from './mp-notice.js?v=20261225-3';
-import { playUiMotion, settleRedraw } from './motion-kit.js?v=20261225-3';
+import { carryScene, playUiMotion, readScene, settleRedraw, waitUnseen } from './motion-kit.js?v=20261225-3';
 let enteredPage = null, enteredAt = 0, navPress = 0;
 import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261225-3';
 import { FORMS as STATE_FORMS, REGIME_ROLES, electoralModeOf, isScenarioStart, modeProfile, positionOf, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261225-3';
@@ -563,6 +563,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // animation and flash): the page is replaced around it and the same node stays in the document, so the report exists once and animates once.
   // A redraw nobody asked for (a module, the data of the page, the logos, the news of the Multiplayer have arrived) that would write exactly what is already there is not done: the page on screen, its entrance, what the player
   // opened or is reading stay as they are. A redraw that answers the player is always done.
+  let sceneChosenAt = 0;   // (a double tap answers one question, not the next one too)
   let softDraw = false, drawnHtml = '', drawnShell = null, replaced = true;
   const setRootHtml = html => {
     const shell = root.querySelector?.(':scope > .app-shell') ?? null;
@@ -1141,7 +1142,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // the interface; an independent has a neutral one. It follows the party the player belongs to now, so changing party or founding one changes it everywhere.
     const identity = careerIdentity(state);
     // (read before the page is written: asked after, it would make the browser lay the whole new page out)
-    const atTop = (globalThis.scrollY ?? 0) < 60, oldWrap = root.querySelector?.('.page-wrap'), wasLoading = onlyLoading(oldWrap), midEntry = enteredPage === state.ui.activePage && !wasLoading && oldWrap?.classList?.contains('is-entering') ? performance.now() - enteredAt : null;
+    const sceneBefore = readScene(root), atTop = (globalThis.scrollY ?? 0) < 60, oldWrap = root.querySelector?.('.page-wrap'), wasLoading = onlyLoading(oldWrap), midEntry = enteredPage === state.ui.activePage && !wasLoading && oldWrap?.classList?.contains('is-entering') ? performance.now() - enteredAt : null;
     setRootHtml(`
       <div class="app-shell${wizard ? ' wizard-open' : ''}" data-identity="${identity.kind}" data-identity-source="${identity.source}" style="${identityVars(identity)}">
         <aside class="sidebar">
@@ -1174,6 +1175,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         ${toastHtml(state)}
       </div>`);
     if (!replaced) return;
+    carryScene(root, sceneBefore);
     if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
     // Rings, figures and bars of the page fill once when the page (or the week) changes; never again on a redraw, and only with the interface motion on «Complete».
     // page transition: only when the page changes (never on a redraw of the same page), only with «Complete» motion; CSS skips it under prefers-reduced-motion
@@ -1195,6 +1197,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       }
     }
     enteredPage = state.ui.activePage;
+    if (settings.interfaceMotion === 'full' && (freshPage || midEntry !== null)) waitUnseen(root);
     // a cinematic waiting (coronation, succession, oath, inauguration): played by the Director player (skip and close are there); with the scene motion off the static card stays
     { const shot = store.cinematicView?.(); const dir = globalThis.__politicandoDirector; if (shot && dir && !dir.isOpen() && settings.sceneMotion !== 'off' && !wizard) {
       const name = shot.frames.at(-1)?.split(/ (è|giura|assume)/)[0] ?? '';
@@ -2331,7 +2334,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const csStart = event.target.closest('[data-country-scene]');
     if (csStart) { runStore(() => store.countrySceneStart(csStart.dataset.countryScene)); return; }
     const csChoice = event.target.closest('[data-country-scene-choice]');
-    if (csChoice) { runStore(() => store.countrySceneChoose(csChoice.dataset.countrySceneChoice)); return; }
+    if (csChoice) { if (performance.now() - sceneChosenAt < 400) return; sceneChosenAt = performance.now(); runStore(() => store.countrySceneChoose(csChoice.dataset.countrySceneChoice)); return; }
     const csClose = event.target.closest('[data-country-scene-close]');
     if (csClose) { runStore(() => store.countrySceneClose(csClose.dataset.countrySceneClose === 'lascia')); return; }
     const cineDone = event.target.closest('[data-cinematic-done]');

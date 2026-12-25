@@ -77,10 +77,56 @@ export function settleRedraw(root, view) {
   seen.view = key; seen.layers = new Set(keys.values());
   if (!same && !known.size) return 0;
   for (const animation of root.ownerDocument.getAnimations()) {
-    const el = animation.effect?.target; if (!animation.animationName || !el || !root.contains(el) || el.closest('.pv-live, .is-just-done, .scene, .night, .aula-overlay, .protest-stage, .is-entering')) continue;
+    const el = animation.effect?.target; if (!animation.animationName || !el || !root.contains(el) || el.closest('.pv-live, .is-just-done, .so2-clip, .scene, .night, .aula-overlay, .protest-stage, .is-entering')) continue;
     const layer = el.closest(LAYERS); if (layer ? !known.has(layer) : !same) continue;
     if (animation.effect.getComputedTiming().iterations === Infinity) continue;
     try { animation.finish(); count += 1; } catch { /* already over */ }
   }
   return count;
+}
+
+// ---------- the scenes of the country and the ceremonies over a page (country-scene-view.js) ----------
+// The page is drawn again at every choice, and whenever something else changes (a module that arrives, a notice): the scene must not start over. The same moment goes on from the same instant; a new moment
+// of the same scene starts from where the camera was, with the people already in their places: only what is new (the line, the choices, the gestures) comes in.
+const OVER = '.cs-overlay[data-scene-of], .cine-overlay[data-scene-of]';
+const shown = { of: null, beat: null, at: 0 };
+const now = () => globalThis.performance?.now?.() ?? 0;
+export function readScene(root) {
+  const box = root?.querySelector?.(OVER), stage = box?.querySelector('.cs-stage'); if (!box) return null;
+  const style = stage ? getComputedStyle(stage) : null, [ox, oy] = (style?.transformOrigin ?? '0 0').split(' ').map(Number.parseFloat), matrix = /matrix\(([^)]+)\)/.exec(style?.transform ?? '')?.[1].split(',').map(Number) ?? [1, 0, 0, 1, 0, 0];
+  return { of: box.dataset.sceneOf, beat: box.dataset.sceneBeat, zoom: matrix[0], x: matrix[4] + (1 - matrix[0]) * ox, y: matrix[5] + (1 - matrix[3]) * oy };
+}
+export function carryScene(root, was) {
+  const box = root?.querySelector?.(OVER); if (!box) { shown.of = null; return; }
+  const same = was && was.of === box.dataset.sceneOf && shown.of === was.of, still = same && was.beat === box.dataset.sceneBeat;
+  if (!still) { shown.of = box.dataset.sceneOf; shown.beat = box.dataset.sceneBeat; shown.at = now(); }
+  if (!same) return;
+  const stage = box.querySelector('.cs-stage'), ended = box.dataset.sceneBeat === 'fine';
+  if (!still && stage) {
+    const [ox, oy] = getComputedStyle(stage).transformOrigin.split(' ').map(Number.parseFloat);
+    stage.style.setProperty('--cam', `translate(${(was.x - (1 - was.zoom) * ox).toFixed(2)}px, ${(was.y - (1 - was.zoom) * oy).toFixed(2)}px) scale(${was.zoom.toFixed(4)})`);
+    if (ended) box.querySelectorAll('.cs-cast > .st-actor').forEach((actor, index) => { actor.style.setProperty('--ex', index ? '62px' : '-62px'); });
+  }
+  for (const animation of box.getAnimations?.({ subtree: true }) ?? []) {
+    const name = animation.animationName; if (!name) continue;
+    try { if (still) animation.currentTime = now() - shown.at; else if (/^(mu-stage-in|cs-tag-in|cine-in|mu-light)$/.test(name) || (name === 'cs-enter' && !ended)) animation.finish(); } catch { /* already over */ }
+  }
+}
+// ---------- what fills up below the screen ----------
+// A bar or a chart far down the page would fill while nobody is looking: it waits, and plays when it is reached. Only what draws a value waits (never a text or a button, that must be there at once); a redraw puts
+// everything on its last frame, as for the rest.
+const FILLS = /^(cv-grow-x|cv-grow-y|cv-draw|cv-seal|kit-arc|kit-pop|mu-line-in|mu-dot-in|mu-donut-in|mu-bar-in)$/;
+let watcher = null;
+export function waitUnseen(root) {
+  watcher?.disconnect(); watcher = null; if (!root?.querySelector || typeof globalThis.IntersectionObserver !== 'function') return 0;
+  const waiting = new Map(), edge = (globalThis.innerHeight || 800) - 24, page = root.querySelector('.page-wrap');
+  for (const animation of page?.getAnimations?.({ subtree: true }) ?? []) {
+    const el = animation.effect?.target; if (!FILLS.test(animation.animationName ?? '') || animation.playState === 'finished') continue;
+    const block = el.closest('svg, .cv-pans, .breakdown-row, article, section, li') ?? el; if (block.getBoundingClientRect().top < edge) continue;
+    animation.pause(); waiting.set(block, [...(waiting.get(block) ?? []), animation]);
+  }
+  if (!waiting.size) return 0;
+  watcher = new IntersectionObserver(entries => { for (const entry of entries) if (entry.isIntersecting) { watcher?.unobserve(entry.target); for (const animation of waiting.get(entry.target) ?? []) if (animation.playState === 'paused') animation.play(); waiting.delete(entry.target); } }, { rootMargin: '0px 0px -24px 0px' });
+  for (const block of waiting.keys()) watcher.observe(block);
+  return waiting.size;
 }

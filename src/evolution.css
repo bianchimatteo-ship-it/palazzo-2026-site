@@ -438,15 +438,15 @@ html[data-scene-motion="full"] .cs-speaker{animation:cs-bob 2.4s ease-in-out inf
 .cine-panel{width:min(560px,100%);text-align:center;display:grid;gap:14px;justify-items:center;padding:28px 22px;border-radius:20px;background:radial-gradient(circle at 50% 0%,#2a2a1c,#101412 70%);border:1px solid color-mix(in srgb,var(--gold) 50%,transparent)}
 .cine-title{margin:0;font-size:clamp(1.5rem,4vw,2.2rem);color:#f2e4b8;letter-spacing:.02em}.cine-frames{list-style:none;margin:0;padding:0;display:grid;gap:10px;min-height:7.5em}.cine-frames li{color:#e9e4d6;font-size:1.02rem}
 .cine-actions{display:flex;gap:10px;justify-content:center}
-html[data-scene-motion="full"] .cine-frames li{opacity:0;animation:cine-in .9s ease forwards;animation-delay:calc(var(--i) * 2.2s + .4s)}
-html[data-scene-motion="full"] .cine-continue{opacity:0;animation:cine-in .6s ease forwards;animation-delay:calc(var(--frames) * 2.2s + .4s)}
+html[data-scene-motion="full"] .cine-frames li{animation:cine-in .9s ease both;animation-delay:calc(var(--i) * 2.2s + .4s)}
+html[data-scene-motion="full"] .cine-continue{animation:cine-in .6s ease both;animation-delay:calc(var(--frames) * 2.2s + .4s)}
 html[data-scene-motion="full"] .cine-emblem svg{animation:cine-turn 4s ease-out both}
 @keyframes cine-in{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}@keyframes cine-turn{from{opacity:0;scale:.6;rotate:-20deg}to{opacity:1;scale:1;rotate:0deg}}
 /* ---- interface motion: page transition, toast pop, government banner (only with «Complete» and never with reduced motion) ---- */
 html[data-ui-motion="full"] .toast{animation:ui-pop var(--mo-base) var(--mo-ease) both}
-html[data-ui-motion="full"] .page-wrap.is-entering .hemicycle circle,html[data-ui-motion="full"] .page-wrap.is-entering .hc-seat{animation:ui-seat .5s ease both}   /* the seats appear with the page, never again on a redraw (lazy module, data) */
+html[data-ui-motion="full"] .page-wrap.is-entering .hemicycle .hemi-seats,html[data-ui-motion="full"] .page-wrap.is-entering .hc-seat{animation:ui-seat .5s ease both}   /* the seats appear with the page, never again on a redraw (lazy module, data) */
 @keyframes ui-page-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}@keyframes ui-pop{from{opacity:0;scale:.92}to{opacity:1;scale:1}}@keyframes ui-seat{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.cs-person,.cs-speaker,.cine-frames li,.cine-continue,.cine-emblem svg,.page-wrap.is-entering,.toast,.hemicycle circle,.hc-seat{animation:none!important;opacity:1!important;translate:none!important}}
+@media (prefers-reduced-motion:reduce){.cs-person,.cs-speaker,.cine-frames li,.cine-continue,.cine-emblem svg,.page-wrap.is-entering,.toast,.hemicycle .hemi-seats,.hc-seat{animation:none!important;opacity:1!important;translate:none!important}}
 /* ---- action first: the command bar of the main pages (action-first.js) ---- */
 .af-bar{margin:0 0 18px;border-radius:14px;border:1px solid color-mix(in srgb,var(--gold) 28%,var(--line));background:linear-gradient(135deg,#17201b 0%,#1b1f1d 55%,#1d1e1a 100%);position:relative;overflow:hidden}
 .af-bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(#2f8f4e 0 33%,#f1efe6 33% 66%,#c8423b 66%)}

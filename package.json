@@ -412,6 +412,7 @@
     "check:billing-storekit": "node scripts/check-billing-storekit.mjs",
     "check:ads-mrec": "node scripts/check-ads-mrec.mjs",
     "check:chests": "node scripts/check-chests.mjs",
+    "check:country-motion-ui": "node scripts/check-country-motion-ui.mjs",
     "check:mp-timing": "node scripts/check-mp-timing.mjs",
     "check:mp-locks-ui": "node scripts/check-mp-locks-ui.mjs",
     "check:management-ui": "node scripts/check-management-ui.mjs",
