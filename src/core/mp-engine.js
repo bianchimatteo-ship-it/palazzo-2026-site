@@ -3,18 +3,18 @@
 //   · every command runs SEALED (sealed-run.js): the browser can repeat it and see the same result at once, but what counts is the state that comes out here;
 //   · what makes time pass runs with dice mixed with the SECRET of the match: the browser cannot foresee a week.
 // The data come from the files of the game through `read(file)` (the assets of the Worker, the disk in the tests).
-import { matchPicture, store } from './store.js?v=20261225-8';
-import { ensureEngines } from './late-engines.js?v=20261225-8';
-import { argsProblem, classOf, weekOptions } from './mp-commands.js?v=20261225-8';
-import { publicCard } from './match-metrics.js?v=20261225-8';
-import { commandSeed, commandTime, fingerprint, hash32, sealed } from './sealed-run.js?v=20261225-8';
-import { loadOptionalRealDocument, loadRealCollections, loadRealDocument, realDatabase, setDataReader } from '../data/repositories/real-data.js?v=20261225-8';
-import { PARTY_LINK_COLLECTIONS, governingEntityIds, politicalForces } from '../data/repositories/party-links.js?v=20261225-8';
-import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261225-8';
-import { deputiesByRegion } from '../data/repositories/deputies.js?v=20261225-8';
-import { setModeRights } from '../data/mode-access.js?v=20261225-8';
-import './activity-scenes.js?v=20261225-8';
-import './merger-dissolution.js?v=20261225-8';
+import { matchPicture, store } from './store.js?v=20261225-9';
+import { ensureEngines } from './late-engines.js?v=20261225-9';
+import { argsProblem, classOf, weekOptions } from './mp-commands.js?v=20261225-9';
+import { publicCard } from './match-metrics.js?v=20261225-9';
+import { commandSeed, commandTime, fingerprint, hash32, sealed } from './sealed-run.js?v=20261225-9';
+import { loadOptionalRealDocument, loadRealCollections, loadRealDocument, realDatabase, setDataReader } from '../data/repositories/real-data.js?v=20261225-9';
+import { PARTY_LINK_COLLECTIONS, governingEntityIds, politicalForces } from '../data/repositories/party-links.js?v=20261225-9';
+import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261225-9';
+import { deputiesByRegion } from '../data/repositories/deputies.js?v=20261225-9';
+import { setModeRights } from '../data/mode-access.js?v=20261225-9';
+import './activity-scenes.js?v=20261225-9';
+import './merger-dissolution.js?v=20261225-9';
 
 export const ENGINE_COLLECTIONS = [...new Set(['parties', 'politicalMovements', 'coalitions', 'twoPerThousand', 'realPolls', 'government', 'politicians', 'politicalFigures', 'parliamentaryGroups', ...PARTY_LINK_COLLECTIONS, 'offices', 'territorialUnits', 'municipalities'])];
 export const reference = governingIds => ({ twoPerThousand: realDatabase.twoPerThousand ?? [], parties: realDatabase.parties ?? [], movements: realDatabase.politicalMovements ?? [], coalitions: realDatabase.coalitions ?? [], polls: realDatabase.realPolls ?? [], electoralLists: realDatabase.electoralLists ?? [], governingIds, startDate: realDatabase.manifest?.scenarioDate ?? realDatabase.manifest?.snapshotDate });
@@ -115,7 +115,7 @@ export async function runMatchCommands({ state, commands, salt, secret, startedA
 const plain = value => { try { return value === undefined ? null : JSON.parse(JSON.stringify(value)); } catch { return null; } };
 // an asynchronous command stays sealed until its last step
 async function runLoaded(seed, now, work) { let open; const gate = new Promise(resolve => { open = resolve; }); let out; sealedAsync(seed, now, work).then(value => { out = { value }; open(); }, error => { out = { error }; open(); }); await gate; if (out.error) throw out.error; return out.value; }
-async function sealedAsync(seed, now, work) { const { sealOpen } = await import('./sealed-run.js?v=20261225-8'); const close = sealOpen(seed, now); try { return await work(); } finally { close(); } }
+async function sealedAsync(seed, now, work) { const { sealOpen } = await import('./sealed-run.js?v=20261225-9'); const close = sealOpen(seed, now); try { return await work(); } finally { close(); } }
 
 // Live matches begin after many weeks entrusted to the staff, and in those weeks two careers of the same strength go two different ways (one party answers a crisis, the other does not). Before the first week played by the players they
 // are brought back to the same numbers: the statistics, the money, the party, the relations, the mood of the country, the dice and the weight of every force are the ones of ONE run (the first by name of the party, whatever the seat),

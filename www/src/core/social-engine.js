@@ -1,6 +1,6 @@
 // The social networks of a career (data/simulation/social-rules.js): what the player publishes, who answers, what the others say in the same days, the groups, the followers. It lives in game.social and moves only with a week or a command.
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-8';
-import { AREA_ASKS, BACKS, CATEGORIES, CATEGORY_AREAS, CLIPS, CLIP_COMMENTS, CLIP_LINES, COMMENTS, GROUP_WORK, MY_TEXTS, NETS, NPC_CLIPS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261225-8';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-9';
+import { AREA_ASKS, BACKS, CASE, CATEGORIES, CATEGORY_AREAS, CLIPS, CONTEXT_COMMENTS, CREDIT, NET_WEIGHT, REPEAT_WEIGHT, WHY, CLIP_COMMENTS, CLIP_LINES, COMMENTS, GROUP_WORK, MY_TEXTS, NETS, NPC_CLIPS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261225-9';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value)), round1 = value => Math.round(value * 10) / 10, round2 = value => Math.round(value * 100) / 100;
 const clone = value => typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
@@ -19,6 +19,9 @@ export function socialOf(s) {
 const usedOf = (social, week) => social.used.week === week ? social.used : { week, posts: 0, clips: 0, replies: 0, reacts: 0 };
 export const leftOf = (social, week) => { const used = usedOf(social, week); return { posts: SOCIAL.posts - used.posts, clips: SOCIAL.clips - used.clips, replies: SOCIAL.replies - used.replies, reacts: SOCIAL.reacts - used.reacts }; };
 
+// ---------- what people think of the player on one subject ----------
+export const creditOf = (social, area) => Number(social?.topics?.[area] ?? CREDIT.start);
+export const creditWord = value => value >= 66 ? 'alta' : value >= 56 ? 'buona' : value > 44 ? 'da costruire' : value > 34 ? 'debole' : 'molto bassa';
 // ---------- what people talk about in these days ----------
 export function trendsOf(s) {
   const week = s.game.week.index, heat = new Map(), add = (area, value, why) => { if (!AREA_BY_ID[area]) return; const now = heat.get(area) ?? { area, heat: 0, why: null }; now.heat += value; now.why ??= why; heat.set(area, now); };
@@ -27,6 +30,9 @@ export function trendsOf(s) {
   for (const event of events) for (const [word, area] of Object.entries(words)) if (`${event.title} ${event.body ?? ''}`.toLowerCase().includes(word)) add(area, 40 - (week - event.week) * 9, event.title);
   for (const law of (s.parliament?.laws ?? []).slice(-6)) add(law.policy?.area ?? law.category, 18, law.title);
   const topic = s.campaign?.nationalContext?.salientTopic; if (topic) add(topic, 20, 'La campagna elettorale');
+  // what the player has made people talk about: once for each subject (the loudest, not the sum), for two weeks; `mine` is known, so that a content never travels further on the noise it made itself
+  const own = new Map(); for (const post of s.game?.social?.posts ?? []) if (post.agenda && week - post.week <= 2) own.set(post.area, Math.max(own.get(post.area) ?? 0, post.agenda));
+  for (const [area, value] of own) { add(area, value, 'Ne stai parlando tu'); heat.get(area).mine = value; }
   for (let index = 0; heat.size < 5 && index < 12; index++) add(pick(POLICY_AREAS, `${seed(s)}|tendenza|${Math.floor(week / 3)}|${index}`).id, 10 + hash(`${index}|${week}`) % 9, null);
   return [...heat.values()].sort((a, b) => b.heat - a.heat).slice(0, 5).map(item => ({ ...item, heat: clamp(Math.round(item.heat), 5, 100) }));
 }
@@ -44,20 +50,33 @@ function backed(s, area) { return (s.game?.proposals ?? []).some(item => item.ar
 export function forecast(s, { net = 'piazza', kind, tone = 'misurato', area }) {
   const social = socialOf(s), spec = net === 'visione' ? CLIPS[kind] : POST_KINDS[kind], voice = net === 'visione' ? { reach: 1, trust: 0, heat: 0 } : TONES[tone]; if (!spec || !voice) return null;
   const trend = trendsOf(s).find(item => item.area === area), solid = kind !== 'proposta' || backed(s, area), again = social.posts.filter(item => s.game.week.index - item.week <= 2 && item.area === area && item.kind === kind).length;
-  const trust = spec.trust + voice.trust + (solid ? (kind === 'proposta' ? 0.15 : 0) : -0.75) - again * 0.12, heat = clamp(0.2 + spec.heat + voice.heat + (stat(s, 'reputation') < 40 ? 0.1 : 0), 0.05, 0.9);
-  const audience = social.followers[net] ?? 0, reach = spec.reach * voice.reach * (1 + (trend ? trend.heat / 110 : 0)) * (1 - Math.min(0.45, again * 0.2)), views = Math.round(audience * reach * (net === 'visione' ? 2.1 : 1.2) + stat(s, 'notoriety') * 6);
+  const credit = area ? creditOf(social, area) : CREDIT.start, lean = (credit - CREDIT.start) / 50 * CREDIT.trust, noise = trend ? Math.max(0, trend.heat - (trend.mine ?? 0)) : 0;
+  const trust = spec.trust + voice.trust + (solid ? (kind === 'proposta' ? 0.15 : 0) : -0.75) - again * 0.12 + lean, heat = clamp(0.2 + spec.heat + voice.heat + (stat(s, 'reputation') < 40 ? 0.1 : 0), 0.05, 0.9);
+  const audience = social.followers[net] ?? 0, reach = spec.reach * voice.reach * (1 + noise / 110) * (1 - Math.min(0.45, again * 0.2)), views = Math.round(audience * reach * (net === 'visione' ? 2.1 : 1.2) + stat(s, 'notoriety') * 6);
   const notes = [];
-  if (trend) notes.push({ good: true, text: 'Se ne parla in questi giorni: arriva più lontano.' });
+  if (noise >= 12) notes.push({ good: true, text: 'Se ne parla in questi giorni: arriva più lontano.' });
   if (!solid) notes.push({ good: false, text: 'Nel programma non c’è ancora una proposta su questo tema: qualcuno te lo farà notare.' });
   if (kind === 'proposta' && solid) notes.push({ good: true, text: 'Hai già qualcosa di scritto su questo tema: sei credibile.' });
   if (heat > 0.6) notes.push({ good: false, text: 'Divide molto: aspettati critiche.' });
   if (again) notes.push({ good: false, text: 'Ne hai parlato da poco: stanca.' });
-  return { views, trust: round2(trust), heat: round2(heat), notes };
+  if (credit >= 58) notes.push({ good: true, text: 'Su questo tema ti credono già.' }); else if (credit <= 42) notes.push({ good: false, text: 'Su questo tema si fidano poco di te: serve qualcosa di concreto.' });
+  const used = usedOf(social, s.game.week.index), order = used.posts + used.clips; if (order) notes.push({ good: false, text: 'Hai già pubblicato questa settimana: questo contenuto varrà meno.' });
+  const causes = [noise >= 12 && 'tema', !solid && 'scoperto', kind === 'proposta' && solid && 'scritto', again && 'ripete', credit >= 58 && 'credito', credit <= 42 && 'sfiducia'].filter(Boolean);
+  // what it would leave at the end of the week if it goes as expected: the same sum the week does (and the same caps), with nobody's criticisms left without an answer
+  const expected = marksOf(s, { net, trust, heat, area }, views * 0.8, order), gives = Object.fromEntries(Object.entries(expected).map(([key, value]) => [key, round2(clamp(value, -SOCIAL.caps[key], SOCIAL.caps[key]))]).filter(([, value]) => Math.abs(value) >= 0.02));
+  return { views, trust: round2(trust), heat: round2(heat), notes, causes, credit: Math.round(credit), gives, risk: heat >= CASE.heat };
 }
+// What one content leaves in one closing, before the caps of the week. `seen` = who saw it since the last closing, `order` = how many others of the same week come before it.
+function marksOf(s, post, seen, order = 0) {
+  const weight = NET_WEIGHT[post.net], audience = socialOf(s).followers[post.net] ?? 0, loud = Math.min(1, seen / (2500 + audience)), less = REPEAT_WEIGHT[Math.min(order, REPEAT_WEIGHT.length - 1)], trust = clamp(post.trust, -1, 1);
+  // approval moves only when who listens believes: attention alone is not consent, and a «like» never becomes a vote
+  return { notoriety: loud * weight.notoriety * less, reputation: trust * loud * weight.reputation * (trust > 0 ? less : 1), influence: loud * Math.max(0, trust) * weight.influence * less, popularity: post.trust > 0.2 && stat(s, 'reputation') >= 45 ? loud * trust * weight.popularity * less : post.heat > 0.6 ? -loud * 0.15 : 0 };
+}
+const critics = post => (post.comments ?? []).filter(item => item.mood === 'male' && !item.hidden);
 function commentsFor(s, post, count) {
   const privacy = socialOf(s).profile.privacy.commenti; if (privacy === 'nessuno') return [];
   const said = new Set();
-  return Array.from({ length: Math.min(SOCIAL.comments, count) }, (_, index) => { const key = `${seed(s)}|${post.id}|c${index}`, roll = chance(key), hard = post.heat * (privacy === 'sostenitori' ? 0.5 : 1), mood = roll < hard ? 'male' : roll < hard + 0.32 ? 'chiede' : 'bene', about = mood === 'chiede' && AREA_ASKS[post.area] && chance(`${key}|tema`) < 0.5; return { id: `${post.id}-c${index + 1}`, who: pick(PEOPLE, `${key}|chi`), mood, text: about ? AREA_ASKS[post.area] : pick((post.net === 'visione' ? CLIP_COMMENTS : COMMENTS)[mood], `${key}|testo`), reply: null, hidden: false }; }).filter(item => !said.has(item.text) && said.add(item.text));
+  return Array.from({ length: Math.min(SOCIAL.comments, count) }, (_, index) => { const key = `${seed(s)}|${post.id}|c${index}`, roll = chance(key), hard = post.heat * (privacy === 'sostenitori' ? 0.5 : 1), mood = roll < hard ? 'male' : roll < hard + 0.32 ? 'chiede' : 'bene', context = mood === 'male' ? post.causes?.includes('scoperto') ? 'scoperto' : post.causes?.includes('ripete') ? 'ripete' : post.tone === 'polemico' ? 'polemico' : null : mood === 'bene' ? post.causes?.includes('scritto') ? 'scritto' : null : post.kind === 'domanda' ? 'domanda' : null, fit = context && chance(`${key}|contesto`) < 0.6, about = !fit && mood === 'chiede' && AREA_ASKS[post.area] && chance(`${key}|tema`) < 0.5; return { id: `${post.id}-c${index + 1}`, who: pick(PEOPLE, `${key}|chi`), mood, text: fit ? pick(CONTEXT_COMMENTS[context], `${key}|testo`) : about ? AREA_ASKS[post.area] : pick((post.net === 'visione' ? CLIP_COMMENTS : COMMENTS)[mood], `${key}|testo`), reply: null, hidden: false }; }).filter(item => !said.has(item.text) && said.add(item.text));
 }
 const start = s => { const game = clone(s.game); game.social = clone(socialOf(s)); game.social.used = usedOf(game.social, game.week.index); return game; };
 
@@ -71,7 +90,7 @@ export function publish(s, { net = 'piazza', kind, tone = 'misurato', area = nul
   if (clip && (game.week.ap ?? 0) < 1) throw new Error('Per girare una clip serve un giorno libero.');
   const own = !clip && typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''; if (own.length > SOCIAL.own) throw new Error(`Il testo può avere al massimo ${SOCIAL.own} caratteri.`); if (/https?:|www\.|@\w/i.test(own)) throw new Error('Nel testo non si possono mettere link o contatti.');
   const plan = forecast(s, { net, kind, tone, area }), subject = areaLabel(area); social.seq += 1;
-  const post = { id: `post-${social.seq}`, net, kind, tone: clip ? null : tone, area: fact ? null : area, week, date: s.clock?.currentDate ?? null, text: clip ? null : own || fill(MY_TEXTS[kind][tone], subject), own: Boolean(own), lines: clip ? CLIP_LINES[kind].map(line => fill(line, fact ? fact.text : subject)) : null, trust: plan.trust, heat: plan.heat, views: 0, target: Math.round(plan.views * (0.75 + chance(`${seed(s)}|${social.seq}|corsa`) * 0.6)), likes: 0, against: 0, shares: 0, pinned: false, hidden: false, comments: [], settled: 0 };
+  const post = { id: `post-${social.seq}`, net, kind, tone: clip ? null : tone, area: fact ? null : area, week, date: s.clock?.currentDate ?? null, text: clip ? null : own || fill(MY_TEXTS[kind][tone], subject), own: Boolean(own), lines: clip ? CLIP_LINES[kind].map(line => fill(line, fact ? fact.text : subject)) : null, trust: plan.trust, heat: plan.heat, causes: fact ? [] : plan.causes, order: social.used.posts + social.used.clips, views: 0, target: Math.round(plan.views * (0.75 + chance(`${seed(s)}|${social.seq}|corsa`) * 0.6)), likes: 0, against: 0, shares: 0, pinned: false, hidden: false, comments: [], settled: 0 };
   grow(post, 0.45); post.comments = commentsFor(s, post, 2 + Math.round(post.views / 1400) + (kind === 'domanda' ? 2 : 0));
   social.posts = [post, ...social.posts].slice(0, SOCIAL.kept); social.used[clip ? 'clips' : 'posts'] += 1; if (clip) game.week = { ...game.week, ap: game.week.ap - 1 };
   return { game, post, stats: {}, toast: clip ? 'Clip pubblicata su Facepolis.' : 'Post pubblicato su Politigram.' };
@@ -81,8 +100,8 @@ const mine = (social, id) => { const post = social.posts.find(item => item.id ==
 export function reply(s, commentId, style) {
   const game = start(s), social = game.social, post = mine(social, String(commentId).split('-c')[0]), comment = post.comments.find(item => item.id === commentId), spec = REPLIES[style];
   if (!comment || comment.hidden || !spec) throw new Error('Commento non trovato.'); if (comment.reply) throw new Error('Hai già risposto.'); if (social.used.replies >= SOCIAL.replies) throw new Error('Per questa settimana hai risposto abbastanza.');
-  social.used.replies += 1; comment.reply = pick(spec.texts[comment.mood] ?? spec.texts.chiede, `${seed(s)}|${comment.id}|risposta`); if (chance(`${seed(s)}|${comment.id}|ancora`) < 0.55) comment.back = pick(BACKS[style], `${seed(s)}|${comment.id}|${style}`);
-  const good = style === 'spiega' ? comment.mood !== 'bene' : style === 'ringrazia' ? comment.mood === 'bene' : false; post.trust = round2(post.trust + (good ? 0.07 : style === 'ribatti' ? -0.05 : 0.01)); if (style === 'ribatti') { post.heat = round2(clamp(post.heat + 0.05, 0, 0.95)); post.target = Math.round(post.target * 1.06); }
+  social.used.replies += 1; comment.style = style; comment.reply = pick(spec.texts[comment.mood] ?? spec.texts.chiede, `${seed(s)}|${comment.id}|risposta`); if (chance(`${seed(s)}|${comment.id}|ancora`) < 0.55) comment.back = pick(BACKS[style], `${seed(s)}|${comment.id}|${style}`);
+  const good = style === 'spiega' ? comment.mood !== 'bene' : style === 'ringrazia' ? comment.mood === 'bene' : false; const answered = post.comments.filter(item => item.reply).length; post.trust = round2(post.trust + (good ? 0.07 / answered : style === 'ribatti' ? -0.05 : 0.01 / answered)); if (good && comment.mood === 'male') post.explained = (post.explained ?? 0) + 1; if (style === 'ribatti') { post.heat = round2(clamp(post.heat + 0.05, 0, 0.95)); post.target = Math.round(post.target * 1.06); }
   return { game, stats: {}, toast: 'Risposta pubblicata.' };
 }
 // The management of what one published: pin, hide a comment, take a post down (who already saw it remembers: a divisive post taken down costs a little)
@@ -159,25 +178,33 @@ export function npcPosts(s, social = socialOf(s)) {
 // ---------- a week ----------
 export function socialWeek(s) {
   const game = start(s), social = game.social, week = game.week.index; if (social.week >= week) return { game: s.game, stats: {}, line: null };
-  const rep = stat(s, 'reputation'), raw = { notoriety: 0, reputation: 0, popularity: 0, influence: 0 }; let views = 0; const gained = { piazza: 0, visione: 0 }, watched = { piazza: 0, visione: 0 };
+  const raw = { notoriety: 0, reputation: 0, popularity: 0, influence: 0 }, parts = []; let views = 0; const gained = { piazza: 0, visione: 0 }, watched = { piazza: 0, visione: 0 }, topics = { ...(social.topics ?? {}) }, moved = new Map();
   for (const post of social.posts) {
     if (post.settled >= 3) continue;
-    const before = post.views; grow(post, [0.7, 0.8, 1][post.settled]); post.settled += 1; const seen = post.views - before + (post.settled === 1 ? before : 0), loud = Math.min(1, seen / (2500 + (social.followers[post.net] ?? 0))); views += seen; watched[post.net] += seen;
-    raw.notoriety += loud * 0.55; raw.reputation += clamp(post.trust, -1, 1) * loud * 0.7; raw.influence += loud * Math.max(0, post.trust) * 0.25;
-    // approval moves only when who listens believes: attention alone is not consent
-    if (post.trust > 0.2 && rep >= 45) raw.popularity += loud * post.trust * 0.35; else if (post.heat > 0.6) raw.popularity -= loud * 0.15;
-    gained[post.net] += Math.round(seen * 0.012 * (1 + post.trust * 0.5));
+    const before = post.views; grow(post, [0.7, 0.8, 1][post.settled]); post.settled += 1; const first = post.settled === 1, seen = post.views - before + (first ? before : 0), loud = Math.min(1, seen / (2500 + (social.followers[post.net] ?? 0))), marks = marksOf(s, post, seen, post.order ?? 0), why = new Set(first ? post.causes ?? [] : post.left?.why ?? []); views += seen; watched[post.net] += seen;
+    if (first) {
+      if (post.trust > 0.2) why.add('creduto'); else if (post.trust < 0) why.add('dubbi'); if (loud > 0.5) why.add('visto'); else if (loud < 0.12) why.add('poco'); if (post.order) why.add('secondo'); if (post.explained) why.add('spiegato');
+      const open = critics(post).filter(item => !item.reply || item.style === 'ribatti').length; if (post.heat >= CASE.heat && critics(post).length >= CASE.critics) { if (open >= CASE.critics) { why.add('caso'); marks.reputation -= CASE.cost * Math.max(0.4, loud); marks.popularity -= 0.06; post.case = true; } else why.add('fermato'); }
+      if (post.area && AREA_BY_ID[post.area]) { post.agenda = Math.round(NET_WEIGHT[post.net].agenda * loud); if (post.agenda >= 5) why.add('dibattito'); const step = clamp(post.trust, -1, 1) * Math.min(1, loud * 2) * NET_WEIGHT[post.net].credit - (post.case ? 1.5 : 0), now = moved.get(post.area) ?? 0; moved.set(post.area, Math.abs(step) > Math.abs(now) ? step : now); }
+    }
+    for (const key of Object.keys(raw)) raw[key] += marks[key]; parts.push([post, marks, [...why]]);
+    gained[post.net] += Math.round(seen * (post.net === 'visione' ? 0.014 : 0.011) * (1 + post.trust * 0.5));
   }
+  for (const area of Object.keys(topics)) if (!moved.has(area)) { topics[area] = round1(topics[area] + (CREDIT.start - topics[area]) * CREDIT.fade); if (Math.abs(topics[area] - CREDIT.start) < 1) delete topics[area]; }
+  for (const [area, step] of moved) topics[area] = round1(clamp((topics[area] ?? CREDIT.start) + clamp(step, -CREDIT.weekly, CREDIT.weekly), 0, 100)); social.topics = topics;
   const quiet = !social.posts.some(post => week - post.week <= 2); for (const net of ['piazza', 'visione']) { const now = social.followers[net]; social.followers[net] = Math.max(20, Math.round(now + gained[net] - now * (quiet ? 0.012 : 0.003))); }
   for (const item of social.groups) { const active = week - (item.lastWork ?? -9) <= 2; item.members = Math.max(5, Math.round(item.members * (active ? 1.02 : item.joined ? 1.003 : 1))); item.trust = round1(clamp(item.trust + (50 - item.trust) * 0.03, 0, 100)); if (chance(`${seed(s)}|${week}|${item.id}|filo`) < 0.35) item.threads = [{ week, title: pick(THREADS, `${week}|${item.id}`), replies: 2 + hash(`${item.id}|${week}`) % 24, mine: false }, ...item.threads].slice(0, 6); }
   social.trends = trendsOf(s); social.feed = [...npcPosts(s, social), ...social.feed].slice(0, SOCIAL.feed); social.week = week;
   const stats = {}; for (const [key, cap] of Object.entries(SOCIAL.caps)) { const value = round2(clamp(raw[key], -cap, cap)); if (Math.abs(value) >= 0.02) stats[key] = value; }
+  // what each content left is its share of what the week has really moved: the parts add up to the whole, nothing is counted twice
+  for (const [post, marks, why] of parts) { const left = { ...(post.left?.stats ?? {}) }; for (const key of Object.keys(stats)) { const value = round2((left[key] ?? 0) + marks[key] * (raw[key] ? stats[key] / raw[key] : 0)); if (Math.abs(value) >= 0.01) left[key] = value; } post.left = { stats: left, why: why.filter(id => WHY[id]).slice(0, 5) }; }
   social.history = [...social.history, { week, piazza: social.followers.piazza, visione: social.followers.visione, views, watched, stats }].slice(-26);
   return { game, stats, line: views > 0 && Object.keys(stats).length ? 'Social: la settimana ha lasciato un segno, lo trovi nelle statistiche del profilo.' : null };
 }
 export function socialView(s) {
   const social = socialOf(s), week = s.game?.week?.index ?? 0, trends = social.trends.length ? social.trends : trendsOf(s), feed = social.feed.length ? social.feed : npcPosts(s, social);
-  return { ...social, trends, feed, fresh: !social.feed.length, now: week, left: leftOf(social, week), moments: momentsOf(s), ap: s.game?.week?.ap ?? 0 };
+  const credits = Object.entries(social.topics ?? {}).map(([area, value]) => ({ area, value: Math.round(value), word: creditWord(value) })).sort((a, b) => Math.abs(b.value - 50) - Math.abs(a.value - 50)).slice(0, 6);
+  return { ...social, credits, trends, feed, fresh: !social.feed.length, now: week, left: leftOf(social, week), moments: momentsOf(s), ap: s.game?.week?.ap ?? 0 };
 }
 // What the other players of a match may see: only what is published, only as far as the profile allows; never the statistics of who keeps them private, never the comments hidden.
 export function publicSocial(s, { mate = false } = {}) {

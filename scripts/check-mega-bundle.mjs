@@ -1,6 +1,8 @@
 // «Compra tutto» on the real Worker code, with a scripted Google Play (no network, no payment): closed until its own switch is on, delivered whole or not at all, each content read back, once whatever the retries and the devices, not offered to who
 // owns a part, not sold outside the season, refunded without taking back what was used, tried on the TEST site only, and the switches of the chests and of the modes untouched.
 import './lib/strict-sqlite.mjs';
+import { openSale } from './lib/open-sale.mjs';
+openSale('MEGA_SALE_AUTHORIZED');   // as if the owner had authorised it: what happens while it is closed is in check-sale-locks.mjs
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true, writable: true });
@@ -14,9 +16,7 @@ const count = (table, u) => local.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${ta
 const MEGA = B.MEGA_PRODUCT.id, sold = async (u, state = 0) => ({ purchaseState: state, orderId: 'GPA.9', acknowledgementState: 0, consumptionState: 0, obfuscatedExternalAccountId: await accountRef(u.id) }), verify = (u, purchaseToken, productId = MEGA) => call(u.token, '/api/billing/verify', { productId, purchaseToken });
 const CONTENTS = ['pass', 'wheel', 'funds', 'adfree', 'chest-argento', 'chest-tricolore', 'chest-presidenziale', 'wardrobe_presidential', 'accessories', 'reactions_pack', 'archive_plus', 'mode_monarchia', 'mode_crisi'];
 try {
-  // ---- 1. a product of its own, closed
-  eq([B.MEGA_SALE_AUTHORIZED, B.CHEST_SALE_AUTHORIZED, M.MODES_SALE_AUTHORIZED], [false, false, false], 'Nessuna vendita autorizzata.');
-  ok(!B.PRODUCT_IDS.includes(MEGA) && !B.STORE_PRODUCT_IDS.google.includes(MEGA) && !B.STORE_PRODUCT_IDS.apple.includes(MEGA) && B.getProduct(MEGA).toCreate, 'Non viene chiesto agli store finché non è autorizzato.');
+  // ---- 1. a product of its own, closed until its own switch is on
   eq([B.getProduct('politicando_complete_bundle').entitlements, B.PRODUCT_IDS.includes('politicando_complete_bundle')], [['wardrobe_presidential', 'accessories', 'archive_plus'], true], 'Il pacchetto completo di prima non cambia.');
   const u = await register(), t1 = 'tokenMEGA1AAAAAAAAAAAAAAAAAA'; google[t1] = await sold(u); eq([(await call(u.token, '/api/account/bundle')).reason], ['closed'], 'Chiuso: la pagina lo sa.');
   const closed = await verify(u, t1); eq([closed.status, closed.code, acks.length, all(u)], [503, 'disabled', 0, [0, 0, 0, 0, 0, 0, 0]], 'Chiuso: nessuna consegna e nessuna conferma allo store.');
@@ -36,9 +36,33 @@ try {
   for (const key of B.entitlementsOfProduct(B.MEGA_PRODUCT)) await owner(`Chi ha già ${key} non lo compra.`, who => local.sqlite.prepare("INSERT INTO entitlements (user_id, entitlement, active, state, updated_at) VALUES (?, ?, 1, 'PURCHASED', '')").run(who.id, key));
   await owner('Chi ha già il Pass della stagione non lo compra.', who => P.grantPass(env, db, who.id, { kind: 'stagione', ref: 'prova-1234' }));
   eq((await call((await register()).token, '/api/account/bundle')).reason, 'available', 'Chi non ha niente può averlo.');
+  // the same refusal where the money arrives: a valid receipt is not enough
+  let seq = 0; const grantAdFree = (who, state, ends) => local.sqlite.prepare("INSERT INTO adfree_grants (id, user_id, days, source, state, starts_at, ends_at, created_at, updated_at) VALUES (?, ?, 7, 'pass', ?, ?, ?, '', '')").run(`${who.id}:x`, who.id, state, state === 'attivo' ? Date.now() - DAY : null, ends);
+  const refused = async (label, give, part) => { const who = await register(), t = `tokenNO${++seq}AAAAAAAAAAAAAAAAAAA`; await give(who); google[t] = await sold(who); const before = all(who), seen = acks.length, out = await verify(who, t);
+    eq([out.status, out.code, out.owned?.includes(part), acks.length, all(who), count('purchases', who)], [409, 'already-owned', true, seen, before, 0], label);
+    const back = await call(who.token, '/api/billing/restore', { purchases: [{ productId: MEGA, purchaseToken: t }] }); eq([back.results[0].status, all(who)], ['already-owned', before], `${label} Nemmeno dal ripristino.`); };
+  for (const key of B.entitlementsOfProduct(B.MEGA_PRODUCT)) await refused(`Ricevuta valida, ma ${key} è già suo: nessuna consegna e nessuna conferma.`, who => local.sqlite.prepare("INSERT INTO entitlements (user_id, entitlement, active, state, updated_at) VALUES (?, ?, 1, 'PURCHASED', '')").run(who.id, key), key);
+  await refused('Ricevuta valida, ma il Pass è già suo.', who => P.grantPass(env, db, who.id, { kind: 'stagione', ref: 'prova-5678' }), 'pass');
+  await refused('Ricevuta valida, ma ha un abbonamento senza pubblicità.', who => local.sqlite.prepare("INSERT INTO entitlements (user_id, entitlement, active, expires_at, state, updated_at) VALUES (?, 'adfree', 1, ?, 'PURCHASED', '')").run(who.id, Date.now() + DAY), 'adfree');
+  await refused('Ricevuta valida, ma ha giorni senza pubblicità in corso.', who => grantAdFree(who, 'attivo', Date.now() + DAY), 'adfree'); await refused('Ricevuta valida, ma ha giorni senza pubblicità in coda.', who => grantAdFree(who, 'in-coda', null), 'adfree');
+  { const who = await register(); grantAdFree(who, 'attivo', Date.now() - 1000); local.sqlite.prepare("INSERT INTO entitlements (user_id, entitlement, active, expires_at, state, updated_at) VALUES (?, 'adfree', 1, ?, 'EXPIRED', '')").run(who.id, Date.now() - DAY); eq((await call(who.token, '/api/account/bundle')).reason, 'available', 'Giorni e abbonamento finiti non contano.'); }
+  // a single part and «Compra tutto» paid in the same moment: exactly one of the two is given, the other is never confirmed to the store
+  { let single = 0, whole = 0; for (let i = 0; i < 6; i++) { const who = await register(), a = `tokenRA${i}AAAAAAAAAAAAAAAAAAAA`, b = `tokenRB${i}AAAAAAAAAAAAAAAAAAAA`; google[a] = await sold(who); google[b] = await sold(who); const seen = acks.length, one = () => verify(who, a, 'politicando_archive_plus'), two = () => verify(who, b);
+      const out = await Promise.all(i % 2 ? [two(), one()] : [one(), two()]), granted = out.filter(r => r.granted), rights = local.sqlite.prepare("SELECT COUNT(*) AS n FROM entitlements WHERE user_id = ? AND active = 1").get(who.id).n; if (rights === 6) whole++; else single++;
+      eq([granted.length, out.filter(r => r.code === 'already-owned').length, acks.length - seen, [1, 6].includes(rights), count('purchases', who), count('bundle_deliveries', who)], [1, 1, 1, true, 1, rights === 6 ? 1 : 0], 'Uno solo dei due.'); }
+    const who = await register(), a = 'tokenRC1AAAAAAAAAAAAAAAAAAAA', b = 'tokenRC2AAAAAAAAAAAAAAAAAAAA', c = 'tokenRC3AAAAAAAAAAAAAAAAAAAA'; for (const t of [a, b, c]) google[t] = await sold(who); await verify(who, b); eq((await verify(who, a, 'politicando_archive_plus')).code, 'already-owned', 'Dopo il pacchetto, la parte singola non si paga.'); ok((await verify(who, c, 'politicando_funds_6000')).granted, 'I fondi sì: non sono un diritto.');
+    ok(single + whole === 6, 'Sei coppie.'); }
   // ---- 4. all or nothing
   { const w = await register(), hash = 'f'.repeat(64), broken = { ...db, prepare: sql => db.prepare(sql), batch: async list => db.batch([...list, db.prepare('INSERT INTO tabella_che_non_esiste (x) VALUES (1)')]) };
     await assert.rejects(() => W.deliverMega(env, broken, w.id, hash)); checks++; eq(all(w), [0, 0, 0, 0, 0, 0, 0], 'Un errore a metà non lascia niente.'); ok((await W.deliverMega(env, db, w.id, hash)).ok, 'Alla ripetizione arriva tutto.'); eq(all(w).slice(0, 5), [1, 1, 1, 1, 3], 'Tutto, una volta.'); }
+  // the error in the middle of the permanent rights, on the road of a real purchase: the second, then the third
+  for (const at of [2, 3]) { const w = await register(), t = `tokenERR${at}AAAAAAAAAAAAAAAAAAA`, real = db.prepare, seen = acks.length; google[t] = await sold(w);
+    let n = 0; db.prepare = sql => (/^INSERT INTO entitlements/.test(sql) && ++n === at ? { bind: () => real('INSERT INTO tabella_che_non_esiste (x) VALUES (1)') } : real(sql));
+    const out = await verify(w, t).catch(() => ({ status: 500 })); db.prepare = real;
+    eq([out.status >= 500, all(w), count('purchases', w), acks.length], [true, [0, 0, 0, 0, 0, 0, 0], 0, seen], `Errore al diritto ${at}: niente consegnato, niente confermato.`); eq((await call(w.token, '/api/account/bundle')).delivery, null, 'La pagina non dice che è consegnato.');
+    const again = await Promise.all([verify(w, t), verify(w, t)]); eq([again.map(r => r.granted), all(w), acks.length > seen], [[true, true], [1, 1, 1, 1, 3, 6, 1], true], 'Alla ripetizione tutto, una volta sola.'); }
+  // a delivery left without its last rights by an older version is finished by whoever reads it
+  { const w = await register(), t = 'tokenOLDAAAAAAAAAAAAAAAAAAAAAA'; google[t] = await sold(w); await verify(w, t); local.sqlite.prepare("DELETE FROM entitlements WHERE user_id = ? AND entitlement IN ('mode_crisi', 'archive_plus')").run(w.id); const s = await call(w.token, '/api/account/bundle'); eq([s.delivery.state, s.delivery.contents.every(c => c.ok), all(w)], ['consegnato', true, [1, 1, 1, 1, 3, 6, 1]], 'Una consegna rimasta a metà si completa da sola.'); }
   // ---- 5. outside the season
   { const late = await register(), start = env.PASS_STARTS_AT, t = 'tokenMEGA2AAAAAAAAAAAAAAAAAA'; google[t] = await sold(late); env.PASS_STARTS_AT = new Date(Date.now() - 60 * DAY).toISOString(); const before = acks.length, out = await verify(late, t); eq([out.status, out.code, acks.length, all(late)], [409, 'bundle-closed', before, [0, 0, 0, 0, 0, 0, 0]], 'Fuori stagione: rifiutato e mai confermato allo store.');
     eq((await call(late.token, '/api/account/bundle')).reason, 'season', 'E non viene proposto.'); ok((await verify(u, t1)).granted, 'Chi l’ha comprato in tempo lo ritrova anche dopo.'); env.PASS_STARTS_AT = start; }

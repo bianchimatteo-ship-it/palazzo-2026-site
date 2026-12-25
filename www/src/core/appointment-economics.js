@@ -4,7 +4,9 @@
 //   · EFFECT: the person's COMPATIBILITY (0–100) decides it: a good fit improves the part of the organization the position looks after (cohesion, discipline, the life of the sections, the communication, the cadres, the flow of
 //     new members), a bad fit worsens it. The effect is booked once, at the nomination, and the weekly bonus to the staff skills (people-engine.js appointmentBonus) goes on as before.
 //   · TERM: two years (104 weeks), renewable once for the same person in the same position; a third consecutive term is not possible (the history is kept in game.appointmentLog).
-export const TERM_WEEKS = 104, MAX_CONSECUTIVE_TERMS = 2;
+import { POST_LIMIT_TEXT, TERM_WEEKS, termOf } from './people-engine.js?v=20261225-9';
+export { TERM_WEEKS };
+export const MAX_CONSECUTIVE_TERMS = 2;
 const TIERS = Object.freeze({ nazionale: { treasury: 600, funds: 250, capital: 2 }, regionale: { treasury: 350, funds: 150, capital: 1 }, parlamentare: { treasury: 0, funds: 100, capital: 2 } });
 export const APPOINTMENT_RULES = Object.freeze({
   organizzazione: { tier: 'nazionale', effects: { vitality: 3, cohesion: 1, members: 0.0004 }, says: 'sezioni più vive e nuove adesioni' },
@@ -36,32 +38,36 @@ function addWhole(org, key, amount, min = 0, max = 100) {
 export function consecutiveTerms(log = [], positionId, personId) {
   let terms = 0;
   for (const entry of log.filter(item => item.positionId === positionId)) {   // newest first
+    if (!entry.personId) continue;   // a post left vacant for a while does not start the count again: only someone else in between does
     if (entry.personId !== personId) break;
     terms++;
   }
   return terms;
 }
 // What it would cost and do. `leader`: who pays from the treasury (leads the party); `fit`: the compatibility score of the person (null for removing a holder). Returns { cost, effects, lines, blocked }.
-export function appointmentPreview({ positionId, fit = null, leader = false, hasOrg = false, replacing = false, resources = {}, treasury = 0, log = [], personId = null, week = 0, current = null, noParty = false }) {
+export function appointmentPreview({ positionId, fit = null, leader = false, hasOrg = false, replacing = false, resources = {}, treasury = 0, log = [], personId = null, week = 0, current = null, noParty = false, posts = 0 }) {
   const rule = APPOINTMENT_RULES[positionId];
   if (!rule) return null;
   const tier = TIERS[rule.tier];
   const fromTreasury = leader && hasOrg;
   const money = fromTreasury ? tier.treasury : tier.funds;
-  const cost = { money, source: fromTreasury ? 'tesoreria del partito' : 'fondi personali', capital: tier.capital + (replacing ? 1 : 0) };
-  const scale = fit === null ? 0 : fitScale(fit);
+  const renewing = Boolean(personId && current?.personId === personId), again = !renewing && Boolean(personId) && log.some(item => item.positionId === positionId && item.personId === personId && week - item.week < TERM_WEEKS);
+  const cost = renewing ? { money: 0, source: fromTreasury ? 'tesoreria del partito' : 'fondi personali', capital: tier.capital } : { money, source: fromTreasury ? 'tesoreria del partito' : 'fondi personali', capital: tier.capital + (replacing ? 1 : 0) };
+  const scale = fit === null || renewing || again ? 0 : fitScale(fit);
   const effects = Object.entries(rule.effects).map(([key, value]) => ({ key, label: label(key), amount: key === 'members' ? Math.round(value * scale * 10000) / 10000 : Math.round(value * scale * 100) / 100 }));
   let blocked = null;
   const pool = fromTreasury ? treasury : resources.funds ?? 0;
   if (fit !== null) {
     if (noParty) blocked = NO_PARTY_POSTS;
     else if (consecutiveTerms(log, positionId, personId) >= MAX_CONSECUTIVE_TERMS) blocked = `Ha già svolto ${MAX_CONSECUTIVE_TERMS} mandati consecutivi in questo incarico: serve qualcun altro.`;
-    else if (pool < money) blocked = fromTreasury ? 'La tesoreria del partito non basta.' : 'I fondi personali non bastano.';
+    else if (renewing && !termOf(current, week).renewable) blocked = `Si può confermare negli ultimi due mesi del mandato: mancano ${termOf(current, week).left} settimane.`;
+    else if (posts >= 2) blocked = POST_LIMIT_TEXT;
+    else if (pool < cost.money) blocked = fromTreasury ? 'La tesoreria del partito non basta.' : 'I fondi personali non bastano.';
     else if ((resources.politicalCapital ?? 0) < cost.capital) blocked = `Servono ${cost.capital} punti di capitale politico.`;
   }
   const expires = current?.since != null ? current.since + TERM_WEEKS : null;
-  const lines = [fit === null ? 'Incarico lasciato vacante: nessun costo, ma si perde il bonus allo staff.' : `${effects.map(effectText).join(' · ')}${scale < 0 ? ' · compatibilità bassa: peggiora' : scale === 0 ? ' · compatibilità media: nessun effetto' : ''}`];
-  return { cost, effects, lines, blocked, fromTreasury, expires, says: rule.says, termWeeks: TERM_WEEKS };
+  const lines = [renewing ? 'Conferma per altri due anni: finisce la proroga e la compatibilità torna piena.' : again ? 'Ha lasciato questo incarico da meno di due anni: gli effetti della nomina non si ripetono, il lavoro di ogni settimana sì.' : fit === null ? 'Incarico lasciato vacante: nessun costo, ma si perde il bonus allo staff.' : `${effects.map(effectText).join(' · ')}${scale < 0 ? ' · compatibilità bassa: peggiora' : scale === 0 ? ' · compatibilità media: nessun effetto' : ''}`];
+  return { cost, effects, lines, blocked, renewing, again, fromTreasury, expires, says: rule.says, termWeeks: TERM_WEEKS };
 }
 // Applies the effects to the organization (a copy made by the caller). Returns the lines for the chronicle.
 export function applyAppointmentEffects(org, positionId, fit, week = 0) {

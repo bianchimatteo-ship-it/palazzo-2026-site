@@ -3,11 +3,12 @@
 //   POST /api/account/wheel/spin       { kind: 'free' | 'premium', requestId }   decides, writes and answers. The same requestId (a retry, a refresh, a lost answer) gives the same result, never a second draw
 //   POST /api/account/wheel/activate   { requestId }   turns a token into the Premium day of today: the same requestId, even asked again tomorrow, never uses a second one
 //   POST /api/account/wheel/can-buy    { requestId }   may this account buy a Premium day now? One purchase a day
+//   POST /api/account/wheel/campaign   { action: 'seen' | 'claim' }   the thank-you of an update (CAMPAIGN): two extra spins, once for each account and only on the day it was first shown
 //   POST /api/account/wheel/test-buy   { requestId }   private TEST site only: a Premium day without a purchase
 // What makes a spin happen once: a row of wheel_spins is unique for (account, day, kind, number) and for (account, requestId). Two devices that ask for the same free spin write one row: the first wins, the other is told it was used. The
 // prize is a voucher of the ledger that already exists (credit_ledger, source «ruota»), written by the same transaction as the spin, with an id made from the day and the number of the spin: there is no other balance.
 // A Premium day is a row of wheel_days: bought (id = the hash of the verified purchase) or given by a bundle. It is born as a token without a day; only one can be active on a day. What is not used by midnight is lost, a token never activated is not.
-import { drawPrize, nextMidnight, PREMIUM_SPINS, WHEEL_VERSION, wheelDay, wheelOf, wheelPayload } from './src/data/wheel.js';
+import { CAMPAIGN, drawPrize, nextMidnight, PREMIUM_SPINS, WHEEL_VERSION, wheelDay, wheelOf, wheelPayload } from './src/data/wheel.js';
 import { secureRandom } from './worker-chests.js';
 
 export const WHEEL_SCHEMA = [
@@ -19,9 +20,11 @@ export const WHEEL_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS wheel_days_user ON wheel_days (user_id, state, created_at)',
   // (migrations/0033_recovery_and_jobs.sql has the same text) which request used which token on which day, and the one purchase each account may make in a day
   'CREATE TABLE IF NOT EXISTS wheel_activations (user_id TEXT NOT NULL, request_id TEXT NOT NULL, day TEXT NOT NULL, token_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, request_id))',
-  'CREATE TABLE IF NOT EXISTS wheel_purchase_days (user_id TEXT NOT NULL, day TEXT NOT NULL, token_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, PRIMARY KEY (user_id, day))'
+  'CREATE TABLE IF NOT EXISTS wheel_purchase_days (user_id TEXT NOT NULL, day TEXT NOT NULL, token_id TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, PRIMARY KEY (user_id, day))',
+  // (migrations/0034_campaigns.sql has the same text) the campaign of an update: one row for each account, whatever the devices
+  'CREATE TABLE IF NOT EXISTS campaign_claims (campaign_id TEXT NOT NULL, user_id TEXT NOT NULL, day TEXT NOT NULL, shown_at TEXT NOT NULL, claimed_at TEXT, request_id TEXT, PRIMARY KEY (campaign_id, user_id))'
 ];
-export const WHEEL_TABLES = ['wheel_spins', 'wheel_days', 'wheel_activations', 'wheel_purchase_days'];
+export const WHEEL_TABLES = ['wheel_spins', 'wheel_days', 'wheel_activations', 'wheel_purchase_days', 'campaign_claims'];
 export const wheelEnabled = env => env?.WHEEL_ENABLED === '1';
 // TEST only: the private site (password gate on) at an address named «test», with its own flag. Production has none of the three.
 export function testSite(env, flag) {
@@ -34,22 +37,42 @@ const spinView = (row, doubled = null) => ({ id: row.id, day: row.day, kind: row
 
 export async function wheelState(env, db, userId, now = Date.now()) {
   const day = wheelDay(now);
-  const [today, before, days, doubled, bought, waiting] = await Promise.all([
+  const [today, before, days, doubled, bought, waiting, offer] = await Promise.all([
     all(db.prepare('SELECT * FROM wheel_spins WHERE user_id = ? AND day = ? ORDER BY id').bind(userId, day)),
     all(db.prepare('SELECT * FROM wheel_spins WHERE user_id = ? AND day < ? ORDER BY id DESC LIMIT 30').bind(userId, day)),
     all(db.prepare("SELECT id, source, state, day FROM wheel_days WHERE user_id = ? AND (state = 'gettone' OR (state = 'attivo' AND day = ?)) ORDER BY created_at, id").bind(userId, day)),
     all(db.prepare("SELECT source_id AS id FROM credit_ledger WHERE user_id = ? AND source = 'raddoppio' ORDER BY created_at DESC LIMIT 60").bind(userId)),
     db.prepare('SELECT 1 AS yes FROM wheel_purchase_days WHERE user_id = ? AND day = ?').bind(userId, day).first(),
     // what waits in the deposit (vouchers still to be given to a career, chests still closed): the home says it without opening the deposit
-    db.prepare("SELECT (SELECT COUNT(*) FROM credit_ledger WHERE user_id = ?1 AND state = 'pending' AND (expires_at IS NULL OR expires_at >= ?2)) + (SELECT COUNT(*) FROM reward_chests WHERE user_id = ?1 AND state = 'disponibile') AS n").bind(userId, new Date(now).toISOString()).first()
+    db.prepare("SELECT (SELECT COUNT(*) FROM credit_ledger WHERE user_id = ?1 AND state = 'pending' AND (expires_at IS NULL OR expires_at >= ?2)) + (SELECT COUNT(*) FROM reward_chests WHERE user_id = ?1 AND state = 'disponibile') AS n").bind(userId, new Date(now).toISOString()).first(),
+    campaignRow(db, userId)
   ]);
-  const twice = new Set(doubled.map(row => row.id)), free = today.find(row => row.kind === 'free') ?? null, used = today.filter(row => row.kind === 'premium').length, active = days.some(row => row.state === 'attivo'), tokens = days.filter(row => row.state === 'gettone').length;
+  const twice = new Set(doubled.map(row => row.id)), free = today.find(row => row.kind === 'free') ?? null, used = today.filter(row => row.kind === 'premium').length, active = days.some(row => row.state === 'attivo'), tokens = days.filter(row => row.state === 'gettone').length, extra = today.filter(row => row.kind === 'bonus'), campaign = campaignView(offer, day);
   return {
     ok: true, enabled: true, version: WHEEL_VERSION, day, now, resetAt: nextMidnight(now), waiting: Number(waiting?.n) || 0,
     free: { left: free ? 0 : 1, spin: free ? spinView(free, twice) : null },
+    bonus: { spins: CAMPAIGN.spins, used: extra.length, left: campaign.state === 'riscattata' ? Math.max(0, CAMPAIGN.spins - extra.length) : 0 }, campaign,
     premium: { active, spins: PREMIUM_SPINS, used, left: active ? Math.max(0, PREMIUM_SPINS - used) : 0, tokens, canBuy: !active && !tokens && !bought, bought: Boolean(bought), test: testSite(env, 'WHEEL_TEST_PURCHASES') },
     today: today.map(row => spinView(row, twice)).reverse(), history: before.map(row => spinView(row, twice))
   };
+}
+
+// ---------- the campaign of an update ----------
+// 'nuova': never shown to this account; 'aperta': shown today, still to claim; 'riscattata': claimed today, its spins are of today; 'finita': another day, nothing more to say.
+const campaignRow = (db, userId) => db.prepare('SELECT day, claimed_at AS claimed FROM campaign_claims WHERE campaign_id = ? AND user_id = ?').bind(CAMPAIGN.id, userId).first();
+const campaignView = (row, day) => ({ id: CAMPAIGN.id, spins: CAMPAIGN.spins, state: !row ? 'nuova' : row.day !== day ? 'finita' : row.claimed ? 'riscattata' : 'aperta' });
+// `seen` is written before the window is drawn and only the request that wrote it is told to draw (two devices, one window). `claim` is one statement: the row is born claimed, or it becomes so once, and only on its own day.
+export async function campaignAct(env, db, userId, action, requestId, now = Date.now()) {
+  const day = wheelDay(now), at = new Date(now).toISOString();
+  if (action === 'seen') {
+    const out = await db.prepare('INSERT OR IGNORE INTO campaign_claims (campaign_id, user_id, day, shown_at) VALUES (?, ?, ?, ?)').bind(CAMPAIGN.id, userId, day, at).run();
+    return [200, { ok: true, show: out?.meta?.changes > 0, wheel: await wheelState(env, db, userId, now) }];
+  }
+  if (action !== 'claim') return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
+  const out = await db.prepare('INSERT INTO campaign_claims (campaign_id, user_id, day, shown_at, claimed_at, request_id) VALUES (?1, ?2, ?3, ?4, ?4, ?5) ON CONFLICT (campaign_id, user_id) DO UPDATE SET claimed_at = excluded.claimed_at, request_id = excluded.request_id WHERE campaign_claims.claimed_at IS NULL AND campaign_claims.day = excluded.day').bind(CAMPAIGN.id, userId, day, at, requestId).run();
+  const wheel = await wheelState(env, db, userId, now), claimed = out?.meta?.changes > 0;
+  if (wheel.campaign.state === 'riscattata') return [200, { ok: true, repeated: !claimed, wheel }];
+  return [409, { error: 'I giri extra di questo aggiornamento si riscattavano solo nel giorno in cui sono comparsi.', code: 'expired', wheel }];
 }
 
 // ---------- a spin ----------
@@ -60,19 +83,20 @@ export async function spinWheel(env, db, userId, body, { issueStatements }, { ra
   const answer = async (row, repeated) => [200, { ok: true, repeated, spin: spinView(row), wheel: await wheelState(env, db, userId, now) }];
   const before = await spinOf(db, userId, requestId);
   if (before) return before.kind === kind ? answer(before, true) : [409, { error: 'Richiesta già usata.', code: 'invalid' }];
-  const day = wheelDay(now), at = new Date(now).toISOString(), spins = kind === 'free' ? 1 : PREMIUM_SPINS;
+  const day = wheelDay(now), at = new Date(now).toISOString(), spins = kind === 'free' ? 1 : kind === 'bonus' ? CAMPAIGN.spins : PREMIUM_SPINS;
   if (kind === 'premium' && !await db.prepare("SELECT 1 AS yes FROM wheel_days WHERE user_id = ? AND day = ? AND state = 'attivo'").bind(userId, day).first()) return [409, { error: 'Per questi giri serve la giornata Premium della ruota.', code: 'no-premium', wheel: await wheelState(env, db, userId, now) }];
+  if (kind === 'bonus' && campaignView(await campaignRow(db, userId), day).state !== 'riscattata') return [409, { error: 'I giri extra non sono attivi oggi.', code: 'no-bonus', wheel: await wheelState(env, db, userId, now) }];
   const item = drawPrize(kind, random);   // drawn once for this request, whatever the number of the spin that is still free
   for (let n = Number((await db.prepare('SELECT COUNT(*) AS n FROM wheel_spins WHERE user_id = ? AND day = ? AND kind = ?').bind(userId, day, kind).first())?.n ?? 0); n < spins; n++) {
     const when = { sql: 'EXISTS (SELECT 1 FROM wheel_spins WHERE user_id = ? AND request_id = ? AND day = ? AND kind = ? AND n = ?)', params: [userId, requestId, day, kind, n] };
     const voucher = await issueStatements(db, userId, { source: 'ruota', sourceId: `${day}:${kind}:${n}`, payload: wheelPayload(item) }, { at, when });
     // the active day is asked again by the very statement that writes: a refund between the two lines stops the spin
-    const paid = kind === 'premium' ? " WHERE EXISTS (SELECT 1 FROM wheel_days WHERE user_id = ? AND day = ? AND state = 'attivo')" : '';
-    await db.batch([db.prepare(`INSERT OR IGNORE INTO wheel_spins (user_id, day, kind, n, request_id, prize_id, prize_index, type, amount, table_version, ledger_id, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${paid}`).bind(userId, day, kind, n, requestId, item.id, item.index, item.type, item.amount, WHEEL_VERSION, voucher.ledgerId, at, ...(paid ? [userId, day] : [])), ...voucher.statements]);
+    const paid = kind === 'premium' ? " WHERE EXISTS (SELECT 1 FROM wheel_days WHERE user_id = ? AND day = ? AND state = 'attivo')" : kind === 'bonus' ? ' WHERE EXISTS (SELECT 1 FROM campaign_claims WHERE campaign_id = ? AND user_id = ? AND day = ? AND claimed_at IS NOT NULL)' : '', proof = kind === 'premium' ? [userId, day] : kind === 'bonus' ? [CAMPAIGN.id, userId, day] : [];
+    await db.batch([db.prepare(`INSERT OR IGNORE INTO wheel_spins (user_id, day, kind, n, request_id, prize_id, prize_index, type, amount, table_version, ledger_id, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${paid}`).bind(userId, day, kind, n, requestId, item.id, item.index, item.type, item.amount, WHEEL_VERSION, voucher.ledgerId, at, ...proof), ...voucher.statements]);
     const row = await spinOf(db, userId, requestId);
     if (row) return answer(row, false);
   }
-  return [409, { error: kind === 'free' ? 'Il giro gratuito di oggi è già stato usato.' : 'I giri Premium di oggi sono finiti.', code: 'used', wheel: await wheelState(env, db, userId, now) }];
+  return [409, { error: kind === 'free' ? 'Il giro gratuito di oggi è già stato usato.' : kind === 'bonus' ? 'I giri extra sono finiti.' : 'I giri Premium di oggi sono finiti.', code: 'used', wheel: await wheelState(env, db, userId, now) }];
 }
 
 // ---------- the Premium day ----------
@@ -127,6 +151,7 @@ export async function handleWheel(request, env, path, { json, account, db, tools
   const body = await request.json().catch(() => null), requestId = String(body?.requestId ?? '');
   if (path === '/api/account/wheel/spin') { const [status, out] = await spinWheel(env, db, account.id, body, tools); return json(request, out, status); }
   if (!REQUEST.test(requestId)) return json(request, { error: 'Richiesta non valida.', code: 'invalid' }, 400);
+  if (path === '/api/account/wheel/campaign') { const [status, out] = await campaignAct(env, db, account.id, body?.action, requestId); return json(request, out, status); }
   if (path === '/api/account/wheel/activate') {
     const done = await activateForRequest(db, account.id, requestId), wheel = await wheelState(env, db, account.id);
     return done ? json(request, { ok: true, repeated: done.repeated, day: done.day, wheel }) : json(request, { error: 'Non hai gettoni da usare.', code: 'no-token', wheel }, 409);

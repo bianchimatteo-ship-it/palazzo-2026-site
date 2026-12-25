@@ -1,7 +1,7 @@
 // Shared building blocks of the main sections (Elezioni, Carriera, Partito, Agenda): hero, internal tabs,
 // indicators, cards and tables with the same visual language as the rest of POLITICANDO 2026.
-import { glyph, resText } from './visuals.js?v=20261225-8';
-import { ring } from './rings.js?v=20261225-8';
+import { glyph, resText } from './visuals.js?v=20261225-9';
+import { ring } from './rings.js?v=20261225-9';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const numFormats = new Map();
@@ -70,7 +70,9 @@ export function bar(value, tone = '', max = 100) {
   return `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, (Number(value) || 0) / (max || 1) * 100))}%"></i></b>`;
 }
 // A table that becomes a list of cards on small screens (every cell carries its column label).
-export function table(columns, rows, { empty = 'Nessun dato.', className = '' } = {}) {
+// a column is [key, label, align]; or only its label, and then the rows are lists in the same order
+export function table(heads, rows, { empty = 'Nessun dato.', className = '' } = {}) {
+  const columns = heads.map((head, i) => (typeof head === 'string' ? [i, head] : head));
   if (!rows.length) return `<p class="sx-empty">${esc(empty)}</p>`;
   return `<div class="sx-table-wrap ${esc(className)}"><table class="sx-table"><thead><tr>${columns.map(([, label, align]) => `<th ${align ? `class="${align}"` : ''} scope="col">${esc(label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr class="${row._class ?? ''}">${columns.map(([key, label, align]) => `<td ${align ? `class="${align}"` : ''} data-label="${esc(label)}">${row[key] ?? '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }

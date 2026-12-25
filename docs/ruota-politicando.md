@@ -71,6 +71,13 @@ La pagina della ruota non mostra tabelle né percentuali. Google Play e App Stor
 
 Nei questionari sull'età delle due Console va dichiarata la presenza di acquisti con premi casuali.
 
+## Giri extra di un aggiornamento (REV4)
+
+Dopo un aggiornamento una finestra ringrazia e offre due giri extra. Valgono per il giorno in cui la finestra compare la prima volta a quell'account (ora di Roma), si riscattano una volta sola e quelli non usati scadono a mezzanotte. Usano gli stessi premi e le stesse probabilità del giro gratuito e si aggiungono al giro del giorno; il raddoppio con video non vale per loro. Chi non ha un account vede solo l'invito ad accedere.
+
+- Regole: `CAMPAIGN` in `src/data/wheel.js`; server: `worker-wheel.js`; tabella `campaign_claims` (migrazione 0034); finestra: `src/ui/update-thanks.js`.
+- La campagna non ha una data di fine: la vede anche chi si registra più avanti. Per chiuderla o farne un'altra si cambia `CAMPAIGN`.
+
 ## Chi decide
 
 Il Worker (`worker-wheel.js`): numero casuale crittografico da 0 a 999, stessa tabella per tutti. Il giro e il buono si scrivono nello stesso gruppo di istruzioni D1. Ogni richiesta ha un numero: ripeterla restituisce lo stesso premio. Dalla migrazione 0033 anche l'attivazione di un gettone ricorda la sua richiesta (`wheel_activations`: ripeterla non consuma un secondo gettone) e l'acquisto ricorda il giorno (`wheel_purchase_days`: una giornata Premium comprata al giorno per account). La pagina riceve l'esito e poi muove la ruota fino a quello spicchio.

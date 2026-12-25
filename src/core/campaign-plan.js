@@ -1,8 +1,8 @@
 // The operations room of a campaign: a calendar of the activities to come (they start by themselves on their day, if the money and the people are there), the goals the player sets and the crew believes in, the
 // risks that can be read today, and what every activity really gave. It invents no effect: a planned activity is the same activity of campaign-engine.js, with the same costs, draws and consequences.
 // Kept in the campaign: campaign.plan = { items: [{ id, activityId, day, territoryId, topicId, opponentId }], goals: [{ id, from, target, dueDay, status, at }], log: [{ day, text, tone }], review: [...], seq }.
-import { CAMPAIGN_ACTIVITIES, CREW_RULES, DEBATE_TOPICS } from '../data/simulation/campaign-rules.js?v=20261225-8';
-import { activityAvailability, campaignActivities, campaignMetrics, campaignPhase, campaignSummary, crewOf, performCampaignActivity } from './campaign-engine.js?v=20261225-8';
+import { CAMPAIGN_ACTIVITIES, CREW_RULES, DEBATE_TOPICS } from '../data/simulation/campaign-rules.js?v=20261225-9';
+import { activityAvailability, campaignActivities, campaignMetrics, campaignPhase, campaignSummary, crewOf, performCampaignActivity } from './campaign-engine.js?v=20261225-9';
 
 export const PLAN_RULES = Object.freeze({ items: 12, goals: 3, log: 24, review: 40, reached: { quality: 3, organization: 2 }, missed: { quality: -2 } });
 const clone = value => typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));

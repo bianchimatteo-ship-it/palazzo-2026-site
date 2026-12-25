@@ -1,16 +1,16 @@
 // «Politicando Pass»: the season, the track of the 30 levels with its real rewards (worn by the player's own figure), the missions, where the experience comes from, the bonus that repeats after level 30. A drawing from
 // GET /api/account/pass: nothing is counted here, and no price is written (none is approved).
-import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261225-8';
-import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261225-8';
-import { itemOf } from '../core/avatar.js?v=20261225-8';
-import { avatarFullSvg } from './stage-art.js?v=20261225-8';
-import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261225-8';
-import { chestSvg } from './prize-art.js?v=20261225-8';
-import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261225-8';
-import { WHERE } from './item-where.js?v=20261225-8';
-import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261225-8';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261225-8';
-import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261225-8';
+import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261225-9';
+import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261225-9';
+import { itemOf } from '../core/avatar.js?v=20261225-9';
+import { avatarFullSvg } from './stage-art.js?v=20261225-9';
+import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261225-9';
+import { chestSvg } from './prize-art.js?v=20261225-9';
+import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261225-9';
+import { WHERE } from './item-where.js?v=20261225-9';
+import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261225-9';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261225-9';
+import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261225-9';
 
 const HOUR = 3_600_000;
 // the look of a set of rewards on a figure
@@ -95,7 +95,7 @@ function premium(pass, snap) {
   if (p.active) return `<section class="hb-panel hb-premium is-on" id="hb-premium"><div class="hb-head"><h3>Premium attivo</h3>${chip(PREMIUM_KIND[p.kind] ?? 'Premium', 'gold')}</div><p>${p.kind === 'abbonamento' ? `Valido fino al ${esc(dateText(p.endsAt))}. Se finisce, i premi già sbloccati restano tuoi.` : `Vale per tutta la stagione, fino al ${esc(dateText(p.endsAt))}.`}${pass.adFree.until ? ` Ad-Free fino al ${esc(dateText(pass.adFree.until))}.` : pass.adFree.queued ? ` ${pass.adFree.queued} giorni di Ad-Free in attesa: partono quando finisce il tuo abbonamento.` : ''}</p>${pass.test && p.kind === 'abbonamento' ? `<div class="hb-form-foot"><button type="button" class="hb-button is-quiet is-small" data-hub-test="fine-abbonamento"${busy ? ' disabled' : ''}>Prova: termina l’abbonamento</button></div>` : ''}</section>`;
   const offer = (kind, title, text, extra = '') => `<li class="hb-offer"><b>${title}</b><p>${text}</p>${extra}${pass.season.state !== 'in-corso' ? `<button type="button" class="hb-button is-small" disabled aria-disabled="true">${pass.season.state === 'futura' ? 'Dall’inizio della Stagione' : 'Stagione conclusa'}</button>` : pass.test ? `<button type="button" class="hb-button is-small" data-hub-test="${kind}"${busy ? ' disabled' : ''}>Attiva in prova</button><small>Ambiente di prova: nessun pagamento.</small>` : '<button type="button" class="hb-button is-small" disabled aria-disabled="true">Non ancora in vendita</button>'}</li>`;
   return `<section class="hb-panel hb-premium" id="hb-premium" tabindex="-1"><div class="hb-premium-show" aria-hidden="true">${chestLevels('premium').map(row => chestSvg(row.chest, { size: 92 })).join('')}</div><div class="hb-head"><h3>Politicando Pass Premium</h3>${p.kind === 'scaduto' ? chip('Abbonamento terminato') : ''}</div><p>Un premio a ogni livello, oltre a quelli gratuiti: ${cosmetics} ricompense esclusive per profilo e avatar, ${chestLevels('premium').length} casse (una Argento e due Tricolore), buoni per le carriere e 30 giorni di Ad-Free al livello 30. Se lo attivi più tardi, ricevi anche i livelli già raggiunti.${p.kind === 'scaduto' && p.cap ? ` Con l’abbonamento hai sbloccato i premi fino al livello ${p.cap}: restano tuoi.` : ''}</p>
-    <p class="hb-fine">${glyph('bag', 14)}<span>La Cassa Argento del livello 18 dà due premi casuali. <button type="button" class="shop-link" data-hub-odds="argento">Vedi le probabilità</button></span></p><ul class="hb-offers">${offer('stagione', 'Pass di stagione', 'Una volta sola, per questa stagione. Non si rinnova.')}${pass.test ? offer('abbonamento', 'Abbonamento', 'Trentuno giorni alla volta, come una stagione: si rinnova finché non lo annulli. Esiste solo in prova.') : ''}${offer('bundle', 'Pass e Ad-Free', 'Il Pass di questa stagione e 30 giorni completi di Ad-Free. Una volta sola.')}</ul><p class="hb-fine">${glyph('shield', 14)}<span>Il Pass non vende livelli né XP e non dà vantaggi nelle partite Multiplayer. Monarchia e Crisi della Repubblica restano acquisti separati.</span></p></section>`;
+    <p class="hb-fine">${glyph('bag', 14)}<span>La Cassa Argento del livello 18 dà anche premi casuali. Che cosa può uscire, e quanto spesso, lo leggi prima di confermare l’acquisto.</span></p><ul class="hb-offers">${offer('stagione', 'Pass di stagione', 'Una volta sola, per questa stagione. Non si rinnova.')}${pass.test ? offer('abbonamento', 'Abbonamento', 'Trentuno giorni alla volta, come una stagione: si rinnova finché non lo annulli. Esiste solo in prova.') : ''}${offer('bundle', 'Pass e Ad-Free', 'Il Pass di questa stagione e 30 giorni completi di Ad-Free. Una volta sola.')}</ul><p class="hb-fine">${glyph('shield', 14)}<span>Il Pass non vende livelli né XP e non dà vantaggi nelle partite Multiplayer. Monarchia e Crisi della Repubblica restano acquisti separati.</span></p></section>`;
 }
 // the stops of the road: the five chests, the look half way, the end of both tracks. Real rewards of the season, one tap away from their place in the track.
 const STOPS = Object.freeze([['premium', 10], ...[...chestLevels('free').map(row => ['free', row.level]), ...chestLevels('premium').map(row => ['premium', row.level])].sort((a, b) => a[1] - b[1]), ['free', 30], ['premium', 30]]);

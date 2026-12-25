@@ -2,7 +2,7 @@
 // he works towards week after week, a bond with the player, a grievance, and a MEMORY of what the player did to him (a favour, a refusal, a betrayal): what he remembers decides what he does. They get
 // promoted, change side, retire and are replaced; the player can listen to, back, ask a favour of, hold back or confront each of them (political capital, a pause of weeks). The same people compose the lists of
 // the party for an election (composeList). Everything here is simulated: real politicians stay read-only data; these are the invented people of the game. No multiplayer.
-import { identityOf } from './identity.js?v=20261225-8';
+import { identityOf } from './identity.js?v=20261225-9';
 
 export const ROLES = Object.freeze({
   collega: 'Collega', rivale: 'Rivale', mentore: 'Mentore', alleato: 'Alleato', dirigente: 'Dirigente di partito'
@@ -113,6 +113,9 @@ export const appointmentBonus = fit => Math.round(clamp((fit - 50) * 0.16, -6, 8
 // the lists of an election weigh the skills that matter for that vote; the head of the candidacies adds a little to the whole list
 const LIST_SKILLS = Object.freeze({ comunali: { territorio: 0.5, comunicazione: 0.3, amministrazione: 0.2 }, provinciali: { territorio: 0.4, amministrazione: 0.35, organizzazione: 0.25 }, regionali: { territorio: 0.35, amministrazione: 0.35, comunicazione: 0.3 }, politiche: { comunicazione: 0.35, parlamento: 0.3, leadership: 0.35 }, europee: { comunicazione: 0.35, negoziazione: 0.35, parlamento: 0.3 } });
 export const listScore = (person, electionType) => { const weights = LIST_SKILLS[electionType] ?? LIST_SKILLS.politiche, p = professionOf(person); return round1(Object.entries(weights).reduce((sum, [id, w]) => sum + p.skills[id] * w, 0)); };
+// A post lasts two years. In the last two months (and in the half year after the end, when who holds it stays on with less authority) the same person can be confirmed, once; then the post is vacant.
+export const TERM_WEEKS = 104, TERM_GRACE = 26, TERM_PENALTY = 10, TERM_NOTICE = 8;
+export const termOf = (held, week, length = TERM_WEEKS) => { const until = (held?.since ?? week) + length, left = until - week; return { until, left: Math.max(0, left), over: left <= 0, renewable: left <= TERM_NOTICE }; };
 // Every week the people in office practise: the skill that matters most for the position grows a little (never above the potential), the fit is recomputed (a falling bond or a new grudge lowers it), and
 // someone who left politics leaves the post vacant. Returns the roster, the appointments and the lines for the chronicle.
 export function refreshAppointments(people, appointments, { week } = {}) {
@@ -125,13 +128,17 @@ export function refreshAppointments(people, appointments, { week } = {}) {
     const profile = professionOf(person);
     const grown = Math.min(profile.potential, profile.skills[main] + 0.12);
     roster = roster.map(item => item.id === person.id ? { ...profile, skills: { ...profile.skills, [main]: Math.round(grown * 100) / 100 }, experience: Math.min(100, Math.round((profile.experience + 0.05) * 100) / 100) } : item);
-    out[positionId] = { ...held, fit: compatibility(roster.find(item => item.id === person.id), positionId, { week }).score, name: person.name };
+    const over = week >= (held.since ?? week) + TERM_WEEKS, expired = over ? held.expired ?? week : null;
+    if (over && held.expired == null) lines.push(`Finisce il mandato di ${person.name}, ${position.label.toLowerCase()}: resta in proroga finché non decidi.`);
+    if (over && week - expired >= TERM_GRACE) { lines.push(`Proroga finita: l’incarico di ${position.label.toLowerCase()} è vacante.`); continue; }
+    out[positionId] = { ...held, fit: Math.max(0, compatibility(roster.find(item => item.id === person.id), positionId, { week }).score - (over ? TERM_PENALTY : 0)), name: person.name, ...(over ? { expired } : {}) };
   }
   return { people: { ...people, people: roster }, appointments: out, lines };
 }
 // the player names someone (or removes the holder when personId is null): the new one gains trust, the one passed over remembers it
 // The limit is PER PERSON (how many OTHER positions this one already holds), never the number of appointments the party has made.
 export const MAX_POSITIONS_PER_PERSON = 2;
+export const POST_LIMIT_TEXT = 'Ha già due incarichi nel partito: affidalo a qualcun altro.';
 export const heldBy = (appointments, personId, exceptPositionId = null) => Object.entries(appointments ?? {}).filter(([id, held]) => id !== exceptPositionId && held?.personId === personId).length;
 export function appointInRoster(people, appointments, positionId, personId, { week, date } = {}) {
   const position = POSITION_BY_ID[positionId];
@@ -139,18 +146,23 @@ export function appointInRoster(people, appointments, positionId, personId, { we
   const previous = appointments?.[positionId] ?? null;
   const target = personId ? people.people.find(item => item.id === personId && item.status === 'attivo') : null;
   if (personId && !target) throw new Error('La persona non è disponibile.');
-  if (target && previous?.personId === target.id) throw new Error('Ricopre già questo incarico.');
-  if (target && heldBy(appointments, target.id, positionId) >= MAX_POSITIONS_PER_PERSON) throw new Error('Ha già troppi incarichi: ne affidi uno a qualcun altro.');
+  const renewing = Boolean(target && previous?.personId === target.id);
+  if (renewing && !termOf(previous, week).renewable) throw new Error('Ricopre già questo incarico.');
+  if (target && heldBy(appointments, target.id, positionId) >= MAX_POSITIONS_PER_PERSON) throw new Error(POST_LIMIT_TEXT);
   if (!target && !previous) throw new Error('L’incarico è già vacante.');
   let roster = people.people.map(item => {
-    if (previous && item.id === previous.personId) return remember({ ...item, bond: clamp(item.bond - 4), grievance: clamp(item.grievance + (target ? 8 : 10)) }, week, date, `Sollevato dall’incarico di ${position.label.toLowerCase()}`, 'bad', 2);
-    if (target && item.id === target.id) return remember({ ...item, bond: clamp(item.bond + 6), grievance: clamp(item.grievance - 4), progress: clamp(item.progress + 3) }, week, date, `Nominato ${position.label.toLowerCase()}`, 'good', 2);
+    if (previous && !renewing && item.id === previous.personId) return remember({ ...item, bond: clamp(item.bond - 4), grievance: clamp(item.grievance + (target ? 8 : 10)) }, week, date, `Sollevato dall’incarico di ${position.label.toLowerCase()}`, 'bad', 2);
+    if (target && item.id === target.id) return remember({ ...item, bond: clamp(item.bond + 6), grievance: clamp(item.grievance - 4), progress: clamp(item.progress + 3) }, week, date, `${renewing ? 'Confermato' : 'Nominato'} ${position.label.toLowerCase()}`, 'good', 2);
     return item;
   });
   const fit = target ? compatibility(roster.find(item => item.id === target.id), positionId, { week }) : null;
   const next = { ...(appointments ?? {}) };
   if (target) next[positionId] = { personId: target.id, name: target.name, fit: fit.score, since: week }; else delete next[positionId];
-  return { people: { ...people, people: roster }, appointments: next, fit, line: target ? `${target.name} è il nuovo ${position.label.toLowerCase()} (compatibilità ${fit.score}).` : `L’incarico di ${position.label.toLowerCase()} è vacante.` };
+  return { people: { ...people, people: roster }, appointments: next, fit, line: renewing ? `${target.name} è confermato ${position.label.toLowerCase()} per altri due anni.` : target ? `${target.name} è il nuovo ${position.label.toLowerCase()} (compatibilità ${fit.score}).` : `L’incarico di ${position.label.toLowerCase()} è vacante.` };
+}
+// What a territorial post leaves on people (core/party-roles.js decides the posts): who is named trusts the player more, who is replaced or removed remembers it, the same way as for the national posts.
+export function markOfficial(people, { named = null, removed = null, replaced = false, label = '', week = 0, date = null } = {}) {
+  return { ...people, people: people.people.map(item => item.id === named ? remember({ ...item, bond: clamp(item.bond + 4), grievance: clamp(item.grievance - 3) }, week, date, `Nominato ${label}`, 'good', 1) : item.id === removed ? remember({ ...item, bond: clamp(item.bond - 3), grievance: clamp(item.grievance + (replaced ? 6 : 8)) }, week, date, `Sollevato dall’incarico di ${label}`, 'bad', 1) : item) };
 }
 export function createPeople({ seed = 'carriera', week = 1, date = null, rand = Math.random, region = null } = {}) {
   const people = [];

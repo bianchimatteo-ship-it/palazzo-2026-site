@@ -158,4 +158,14 @@ await local.close();
   assert.equal((await notify('DID_RENEW', { id: 'retry-apple', tx: subTx({ expiresDate: later }) })).body.duplicate, true);
   ok('Apple notifications: a temporary error answers 5xx and is recorded as failed; the retry of the same notification is processed; once done it is a duplicate again');
 }
+// a sale that is closed on the Worker (the static catalogue says no) gives nothing even with the flag of the environment on; what was sold before can still be refunded
+{
+  local.env.CHEST_SALES_ENABLED = '1'; local.env.MEGA_SALES_ENABLED = '1';
+  for (const [i, id] of ['politicando_chest_tricolore', 'politicando_mega_bundle'].entries()) {
+    const t = put(tx({ transactionId: `200000000007${i}`, originalTransactionId: `200000000007${i}`, productId: id, appAccountToken: tokA, type: i ? 'Non-Consumable' : 'Consumable' })), before = JSON.stringify([rows('SELECT * FROM purchases'), rows('SELECT * FROM entitlements')]);
+    const out = await verify(A, await sign(t), id); assert.notEqual(out.body.granted, true, `${id}: ${JSON.stringify(out.body)}`); assert.ok(out.status >= 400); assert.equal(JSON.stringify([rows('SELECT * FROM purchases'), rows('SELECT * FROM entitlements')]), before);
+    const back = await call('/api/billing/restore', { method: 'POST', token: A, body: { purchases: [{ store: 'apple', productId: id, signedTransaction: await sign(t) }] } }); assert.notEqual(back.body.results?.[0]?.status, 'granted'); assert.equal(JSON.stringify([rows('SELECT * FROM purchases'), rows('SELECT * FROM entitlements')]), before);
+  }
+  ok('chest and «Compra tutto» with the sale closed: verify and restore grant nothing and write nothing');
+}
 console.log(`billing apple: ${n} checks passed`);

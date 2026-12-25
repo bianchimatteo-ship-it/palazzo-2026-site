@@ -9,7 +9,7 @@ GOLD, GOLD_L, GOLD_D, GREEN, GREEN_D, IVORY, RED, COAL, STEEL = '#c4a66a', '#e3d
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = 72; s.cycles.use_denoising = True; s.cycles.max_bounces = 6
+    s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = 72; s.cycles.use_denoising = True; s.cycles.max_bounces = 6; s.cycles.seed = 0; s.cycles.use_animated_seed = False   # the same scene gives the same picture
     try:
         p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices(); [setattr(d, 'use', True) for d in p.devices]; s.cycles.device = 'GPU'
     except Exception: pass
@@ -40,22 +40,26 @@ def ring(R, r, at, m, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, location=at, rotation=rot, major_segments=160, minor_segments=20); return put(bpy.context.object, m)
 def ball(r, at, m):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=at, segments=32, ring_count=16); return put(bpy.context.object, m)
-def poly(points, depth, at, m, bevel=.03, rot=(0, 0, 0)):
+def poly(points, depth, at, m, bevel=.03, rot=(0, 0, 0), holes=()):
     c = bpy.data.curves.new('p', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = depth / 2; c.bevel_depth = bevel; c.bevel_resolution = 3
-    s = c.splines.new('POLY'); s.points.add(len(points) - 1); s.use_cyclic_u = True
-    for q, p in zip(s.points, points): q.co = (p[0], p[1], 0, 1)
+    for shape in [points, *holes]:   # a hole is one more closed line inside: a wall with its door is ONE wall
+        s = c.splines.new('POLY'); s.points.add(len(shape) - 1); s.use_cyclic_u = True
+        for q, p in zip(s.points, shape): q.co = (p[0], p[1], 0, 1)
     o = bpy.data.objects.new('p', c); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = rot; c.materials.append(m); return o
 star = lambda R, r=.4, n=5: [(math.sin(k * math.pi / n) * (R if k % 2 == 0 else R * r), math.cos(k * math.pi / n) * (R if k % 2 == 0 else R * r)) for k in range(2 * n)]
-def light(at, energy, size, color=(1, 1, 1), aim=(0, 0, 0)):
-    d = bpy.data.lights.new('l', 'AREA'); d.energy = energy; d.size = size; d.color = color; o = bpy.data.objects.new('l', d); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(aim) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
-def camera(at, aim, lens=70, ortho=None):
-    d = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', d); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(aim) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); d.lens = lens
+def light(at, energy, size, color=(1, 1, 1), aim=(0, 0, 0), name='luce'):
+    d = bpy.data.lights.new(name, 'AREA'); d.energy = energy; d.size = size; d.color = color; o = bpy.data.objects.new(name, d); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(aim) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
+def rig(aim, key=900, fill=380, rim=300, reach=8.0, warm=(1, .94, .84), cool=(.93, .97, 1), side=-1, soft=5.0):
+    """the one light of the scenes: the KEY from above on one side, large, so that shadows are soft and all go the same way; the FILL from the other side, wider and weaker; the RIM from behind, that detaches what is in front"""
+    x, y, z = aim; light((x + side * reach * .8, y - reach * .95, z + reach * .75), key, soft, warm, aim, 'principale'); light((x - side * reach * .85, y - reach * .8, z + reach * .4), fill, soft * 1.5, cool, aim, 'riempimento'); light((x - side * reach * .25, y + reach * .12, z + reach * .8), rim, soft, warm, aim, 'controluce')
+def camera(at, aim, lens=70, ortho=None, shift=0.0):
+    d = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', d); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(aim) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); d.lens = lens; d.shift_y = shift   # looking straight and moving the picture up keeps walls and doors upright
     if ortho: d.type = 'ORTHO'; d.ortho_scale = ortho
     bpy.context.scene.camera = o
 def studio(aim=(0, 0, .8)):
-    light((-4, -5, 6), 520, 3.2, (1, .97, .9), aim); light((5, -3, 3.4), 190, 4, (.92, .97, 1), aim); light((1, 5, 5), 420, 2.4, (1, .95, .84), aim); light((0, -6, 1.2), 70, 5, (1, 1, 1), aim)
-def shoot(name, w=760, h=640):
-    s = bpy.context.scene; s.render.resolution_x = w; s.render.resolution_y = h; s.render.filepath = os.path.join(OUT, name + '.png')
+    light((-4, -5, 6), 520, 3.2, (1, .97, .9), aim, 'principale'); light((5, -3, 3.4), 190, 4, (.92, .97, 1), aim, 'riempimento'); light((1, 5, 5), 420, 2.4, (1, .95, .84), aim, 'controluce'); light((0, -6, 1.2), 70, 5, (1, 1, 1), aim, 'fronte')
+def shoot(name, w=760, h=640):   # PROVA=1 in the environment: a quick small picture, to look at while working
+    s = bpy.context.scene; quick = bool(os.environ.get('PROVA')); s.render.resolution_percentage = 60 if quick else 100; s.cycles.samples = 20 if quick else s.cycles.samples; s.render.resolution_x = w; s.render.resolution_y = h; s.render.filepath = os.path.join(OUT, name + '.png')
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, name + '.blend'), compress=True); bpy.ops.render.render(write_still=True)
 
 # ---------- more solids, used by the scenes ----------
@@ -69,10 +73,13 @@ def noise(color, dark, scale=6.0, rough=.5, metal=0.0, stretch=(1, 1, 1), detail
     co = n.nodes.new('ShaderNodeTexCoord'); mp = n.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = stretch; r = n.nodes.new('ShaderNodeValToRGB')
     r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = sharp; r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = hexc(dark), hexc(color)
     n.links.new(co.outputs['Object'], mp.inputs[0]); n.links.new(mp.outputs[0], t.inputs['Vector']); n.links.new(t.outputs[0], r.inputs[0]); n.links.new(r.outputs[0], b.inputs['Base Color']); return m
-def veins(color, dark, scale=1.4, rough=.3):
+def plaster(color, dark, rough=.8, scale=1.1):
+    """the wall of a palace: one colour that changes a little, without spots"""
+    return noise(color, dark, scale, rough, 0, (1, 1, 1.6), 9, (.2, .86))
+def veins(color, dark, scale=1.4, rough=.3, thin=.16):
     """marble with thin veins"""
-    m = mat(color, 0, rough); n = m.node_tree; b = n.nodes['Principled BSDF']; w = n.nodes.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = scale; w.inputs['Distortion'].default_value = 14; w.inputs['Detail'].default_value = 5; w.inputs['Detail Scale'].default_value = 1.1
-    co = n.nodes.new('ShaderNodeTexCoord'); mp = n.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (.3, .5, .9); r = n.nodes.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = 0, .16; r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = hexc(dark), hexc(color)
+    m = mat(color, 0, rough); n = m.node_tree; b = n.nodes['Principled BSDF']; w = n.nodes.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = scale; w.inputs['Distortion'].default_value = 14 if thin > .1 else 7; w.inputs['Detail'].default_value = 5; w.inputs['Detail Scale'].default_value = 1.1
+    co = n.nodes.new('ShaderNodeTexCoord'); mp = n.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (.3, .5, .9); r = n.nodes.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = 0, thin; r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = hexc(dark), hexc(color)
     n.links.new(co.outputs['Object'], mp.inputs[0]); n.links.new(mp.outputs[0], w.inputs['Vector']); n.links.new(w.outputs[1], r.inputs[0]); n.links.new(r.outputs[0], b.inputs['Base Color']); return m
 def mesh(verts, faces, m, bevel=0, smooth=False):
     d = bpy.data.meshes.new('m'); d.from_pydata(verts, [], faces); d.update(); o = bpy.data.objects.new('m', d); bpy.context.collection.objects.link(o); return put(o, m, bevel, smooth=smooth)
@@ -88,3 +95,10 @@ def opaque():
 def run(table):
     for name, make in table.items():
         if not ONLY or name in ONLY: reset(); make(); print('RENDER', name, flush=True)
+arch = lambda w, h, n=28: [(-w, 0), (w, 0), *((math.cos(math.pi * k / n) * w, h + math.sin(math.pi * k / n) * w) for k in range(n + 1))]   # the line of an opening with a round top: half width, height where the round begins
+def gate(a, b, h, x=0.0):   # the frame of such an opening, in one line: a = half width of the opening, b = half width outside
+    up = lambda w: [(x + p, z) for p, z in arch(w, h)[2:]]; return [(x + a, 0), (x + b, 0), *up(b), (x - b, 0), (x - a, 0), *reversed(up(a))]
+def pierced(w, top, doors):   # a wall as wide as 2w with its doors (x, half width, height of the round), from left to right
+    pts = [(-w, 0)]
+    for x, q, z0 in doors: pts += [(x - q, 0), *reversed([(x + p, z) for p, z in arch(q, z0)[2:]]), (x + q, 0)]
+    return pts + [(w, 0), (w, top), (-w, top)]

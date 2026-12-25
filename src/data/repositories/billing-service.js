@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, missingInstead, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261225-8';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, missingInstead, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, hasRandomPrizes, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261225-9';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -25,6 +25,7 @@ const MESSAGES = {
   soon: 'Disponibile prossimamente.',
   pending: 'Pagamento in attesa di conferma da Google Play. Non ti viene concesso nulla finché non è completato: lo vedrai qui appena confermato.',
   canceled: 'Acquisto annullato: nessun addebito.',
+  noOdds: 'Non riusciamo a mostrarti le probabilità dei premi: lo store non è stato aperto e non hai pagato nulla. Riprova quando sei online.',
   unverified: 'Google Play ha registrato l’acquisto ma la verifica non è ancora riuscita. Riprova tra poco: non viene concesso nulla finché non è verificato e non perdi nulla.',
   failed: 'L’acquisto non è andato a buon fine.',
   restoreFailed: 'Ripristino non riuscito: non abbiamo avuto conferma dal server. Riprova tra poco: non perdi nulla.',
@@ -35,7 +36,7 @@ const MESSAGES = {
   granted: 'Acquisto completato.'
 };
 
-export function createBillingService({ plugin, api, entitlements, store, account, native = true, storeName = STORE_GOOGLE, device = () => null, now = () => Date.now() }) {
+export function createBillingService({ plugin, api, entitlements, store, account, native = true, storeName = STORE_GOOGLE, device = () => null, now = () => Date.now(), disclose = null }) {
   const apple = storeName === STORE_APPLE;
   const words = text => (apple ? text.replace('questo account Google Play', 'questo Apple ID').replace('Google Play', 'App Store') : text);
   const listeners = new Set();
@@ -190,6 +191,11 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!apple && product.kind === KIND.SUBSCRIPTION && !(state.products[id]?.offers ?? []).some(offer => validOffer(offer) && offer.offerToken === offerToken)) { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }   // Google Play: plan, offer token and price must all come from the store
     patch({ busy: id }); say('info', null);
     try {
+      // the odds of the random prizes come before EVERY payment and next to it: here, in the one function that opens the store, so that no button, retry or double tap can go around them. No panel, or no answer: no store
+      if (hasRandomPrizes(product)) {
+        const seen = disclose ? await Promise.resolve(disclose(product, { price: state.products[id]?.formattedPrice ?? null })).catch(() => null) : null;
+        if (seen !== true) { if (seen !== false) say('warn', MESSAGES.noOdds); return { ok: false, canceled: seen === false, undisclosed: true }; }
+      }
       const result = await plugin.purchase({ productId: storeId, type: storeType(storeName, storeId), offerToken: apple ? undefined : offerToken ?? undefined, accountRef: (apple ? state.appleAccountToken : state.accountRef) ?? '' });
       if (result.state === 'CANCELED') { say('info', MESSAGES.canceled); return { ok: false, canceled: true }; }
       if (result.state === 'PENDING') { say('warn', MESSAGES.pending); return { ok: false, pending: true }; }

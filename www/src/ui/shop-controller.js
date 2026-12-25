@@ -1,10 +1,10 @@
 // The shop overlay: opens from the top bar, the main menu and the avatar editor; keeps its own host element (outside the game's render cycle, so a game refresh never closes it) and talks to the billing service.
-import { renderShop, SHOP_TABS } from './shop-view.js?v=20261225-8';
-import { catOf, catalogueHtml, chipsHtml, fittingHtml, isWear, lookOf, personOf, piecesOf } from './shop-avatar.js?v=20261225-8';
-import { itemScene, sceneTime } from './item-scene.js?v=20261225-8';
-import { mountPreview } from './preview-player.js?v=20261225-8';
-import { loadHubStyle } from './hub-kit.js?v=20261225-8';
-import { resumeReactions, startReaction } from './reaction-play.js?v=20261225-8';
+import { renderShop, SHOP_TABS } from './shop-view.js?v=20261225-9';
+import { catOf, catalogueHtml, chipsHtml, fittingHtml, isWear, lookOf, personOf, piecesOf } from './shop-avatar.js?v=20261225-9';
+import { itemScene, sceneTime } from './item-scene.js?v=20261225-9';
+import { mountPreview } from './preview-player.js?v=20261225-9';
+import { loadHubStyle } from './hub-kit.js?v=20261225-9';
+import { resumeReactions, startReaction } from './reaction-play.js?v=20261225-9';
 
 const RETURN_KEY = 'politicando.shop.return';
 const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
@@ -13,7 +13,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not
 
 export function createShop({ avatar = () => null, translate = () => {}, service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, api = null, afterChest = () => {}, onToggle = () => {}, doc = globalThis.document }) {
   // the two style sheets of the pages: fetched with the module, waited for by the app before the first opening
-  const styleReady = doc?.head ? Promise.all([loadHubStyle(doc), new Promise(done => { if (doc.querySelector('link[data-shop-pages]')) return done(); const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../shop-pages.css?v=20261225-8', import.meta.url).href; link.dataset.shopPages = '1'; link.onload = link.onerror = done; doc.head.append(link); })]) : Promise.resolve();
+  const styleReady = doc?.head ? Promise.all([loadHubStyle(doc), new Promise(done => { if (doc.querySelector('link[data-shop-pages]')) return done(); const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../shop-pages.css?v=20261225-9', import.meta.url).href; link.dataset.shopPages = '1'; link.onload = link.onerror = done; doc.head.append(link); })]) : Promise.resolve();
   let host = null, tab = 'evidenza', detail = null, opened = false, lastFocus = null;
   // the fitting room: the category open, the pieces tried on (one look for each page: { page: { field: id } }), the objects of the profile tried, how the figure is shown and the look kept beside it
   let reaction = null, cat = null, mode = 'dopo', pin = null, player = null, profile = null;
@@ -53,7 +53,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   };
   // the sheet of a piece, the same of the profile and the Pass (ui/item-sheet.js): the figure is the player's own, the price is the one the store returned, and trying never gives anything
   async function openSheet(value, play = false) {
-    const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261225-8'), import('./item-facts.js?v=20261225-8')]); if (!opened) return;
+    const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261225-9'), import('./item-facts.js?v=20261225-9')]); if (!opened) return;
     const answer = await openItemSheet({ ...shopItemFacts({ pack, field, id }, service, avatar(), profile), play, translate, doc }); if (!opened || !answer) return;
     if (answer.startsWith('buy:')) void buy(answer.slice(4), null); else if (answer === 'login') { close(); openAccount(); } else if (answer === 'pass' || answer === 'profilo') { close(); openHub(answer); } else if (answer === 'casse') { tab = 'casse'; detail = null; draw({ top: true }); }
   }
@@ -79,15 +79,13 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     catch (error) { if (error?.status && error.status < 500) megaTry = null; megaError = error?.status && error.status < 500 ? error.data?.error ?? error.message : 'Il servizio non ha risposto. Riprova: se la consegna è già avvenuta la ritrovi, senza doppioni.'; }
     megaBusy = false; draw(); void loadAccount();
   }
-  // every random prize of the bundle with its odds for this account, and under them the button that goes on (never a payment without having passed here)
-  async function askMega(pay) {
-    if (megaBusy) return; const [{ chestOdds, oddsList, openPrizeOdds }, { CHEST_PRODUCTS }, { promiseOf }] = await Promise.all([import('./wheel-odds.js?v=20261225-8'), import('../data/billing-catalog.js?v=20261225-8'), import('../data/chests.js?v=20261225-8')]); if (!opened) return;
-    const parts = await Promise.all(CHEST_PRODUCTS.map(item => chestOdds(item.chest, chests?.offers?.find(offer => offer.id === item.id)?.promise ?? promiseOf(item.chest, { edition: item.edition })))), test = Boolean(mega?.test);
-    const on = await openPrizeOdds({ body: `${parts.join('')}<section class="wo-chest"><header><h3>Giornata di Ruota Premium</h3></header><p class="wo-sure">Quattro giri: a ogni giro esce uno di questi premi.</p>${oddsList('premium')}</section>`, lead: 'Questi sono i premi casuali di «Compra tutto». Tutto il resto è certo.', price: pay && !test ? service.snapshot().products?.politicando_mega_bundle?.formattedPrice ?? null : null, action: pay ? (test ? 'Prova senza pagare' : 'Continua con lo store') : '', note: pay && test ? 'Solo su questo sito di TEST: nessun pagamento.' : '', translate, doc });
-    if (on && opened) await (test ? tryMega() : buy('politicando_mega_bundle', null));
-  }
+  // a trial on the TEST site passes from the same panel of a real purchase: the odds first, then the button that goes on
+  async function askOdds(id) { const [{ discloseOdds }, { getProduct }] = await Promise.all([import('./wheel-odds.js?v=20261225-9'), import('../data/billing-catalog.js?v=20261225-9')]), seen = await discloseOdds(getProduct(id), { api, test: true, translate, doc }); return seen === true && opened ? true : seen; }
+  const NO_ODDS = 'Non riusciamo a mostrarti le probabilità dei premi. Riprova quando sei online.';
+  async function askChest(id) { if (chestBusy) return; const seen = await askOdds(id); if (seen === true) return void tryChest(id); if (seen === null) { chestError = NO_ODDS; draw({ top: true }); } }
+  async function askMega() { if (megaBusy) return; if (!mega?.test) return void buy('politicando_mega_bundle', null); const seen = await askOdds('politicando_mega_bundle'); if (seen === true) return void tryMega(); if (seen === null) { megaError = NO_ODDS; draw(); } }
   async function openWon(id) {
-    const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261225-8'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
+    const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261225-9'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
     const post = (path, value) => api(`/api/account/deposit/chest/${path}`, { method: 'POST', body: { id: value } });
     const out = await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
     chestWon = null; afterChest(); if (out.item) { close(); return void openHub('profilo'); } await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
@@ -109,7 +107,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       const said = t.closest('[data-shop-reaction]');
       if (said) {   // a reaction is tried: only the stage changes, the page stays where it is
         reaction = said.dataset.shopReaction; const stage = host.querySelector('[data-shop-reaction-stage]');
-        return void import('./shop-reactions.js?v=20261225-8').then(module => { if (!stage?.isConnected) return; startReaction(`shop|${reaction}`); stage.innerHTML = module.reactionStage(reaction); translate(stage); for (const el of host.querySelectorAll('.sr-card')) { const on = el.dataset.shopReaction === reaction; el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', String(on)); } const box = stage.getBoundingClientRect(), body = host.querySelector('.shop-body').getBoundingClientRect(); if (box.bottom < body.top + 90 || box.top > body.bottom - 90) stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+        return void import('./shop-reactions.js?v=20261225-9').then(module => { if (!stage?.isConnected) return; startReaction(`shop|${reaction}`); stage.innerHTML = module.reactionStage(reaction); translate(stage); for (const el of host.querySelectorAll('.sr-card')) { const on = el.dataset.shopReaction === reaction; el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', String(on)); } const box = stage.getBoundingClientRect(), body = host.querySelector('.shop-body').getBoundingClientRect(); if (box.bottom < body.top + 90 || box.top > body.bottom - 90) stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
       }
       const look = t.closest('[data-shop-look]'); if (look) return tryOn(look.dataset.shopLook);
       const chip = t.closest('[data-shop-cat]'); if (chip) return openCat(chip.dataset.shopCat);
@@ -118,10 +116,8 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       const sheet = t.closest('[data-shop-sheet]');
       if (sheet) return void openSheet(sheet.dataset.shopSheet, sheet.dataset.shopPlay != null);
       const chest = t.closest('[data-shop-chest-try]');
-      if (chest) return void tryChest(chest.dataset.shopChestTry);
-      if (t.closest('[data-shop-mega-ask]')) return void askMega(true);
-      if (t.closest('[data-shop-mega-odds]')) return void askMega(false);
-      if (t.closest('[data-shop-odds]')) return void import('./wheel-odds.js?v=20261225-8').then(m => m.openWheelOdds({ translate, doc: document }));
+      if (chest) return void askChest(chest.dataset.shopChestTry);
+      if (t.closest('[data-shop-mega-ask]')) return void askMega();
       const won = t.closest('[data-shop-chest-open]');
       if (won) return void openWon(won.dataset.shopChestOpen).catch(() => { chestError = 'Il servizio non risponde. La cassa resta tua: la trovi nel Deposito premi.'; draw(); });
       const purchase = t.closest('[data-shop-buy]');
@@ -153,7 +149,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     return host;
   }
   function open(next = null, { product = null } = {}) {
-    if (next && (next === 'tutto' || SHOP_TABS.some(([id]) => id === next))) tab = next; else if (product && TAB_OF[product]) tab = TAB_OF[product];
+    if (next && (SHOP_TABS.some(([id]) => id === next))) tab = next; else if (product && TAB_OF[product]) tab = TAB_OF[product];
     // a piece of the editor opens the page of the pack that sells it, with everything to try on
     detail = tab === 'personalizzazione' && product ? DETAIL_OF[product] ?? null : null;
     ensureHost();

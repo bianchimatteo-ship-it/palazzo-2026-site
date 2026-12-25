@@ -37,7 +37,7 @@ await withBrowser(async ({ evaluate, goto, waitFor, pause, screenshot, viewport,
     await evaluate(`document.querySelector('[data-org-tab="dirigenti"]')?.click(); true`); await pause(900);
     const org = await evaluate(`(() => ({ officials: Boolean(document.querySelector('[data-officials]')), ladder: document.querySelectorAll('.of-ladder > li').length, bands: [...document.querySelectorAll('.org-band h3, .org-band-title, [data-org-band]')].map(e => e.textContent.trim().slice(0, 30)), text: document.body.innerText }))()`);
     ok(org.officials && org.ladder === 7, `${width}: scala dei ruoli di partito e dirigenti territoriali (${org.ladder} gradini).`);
-    ok(/Segreteria e incarichi/.test(org.text) && !/Tesseramento · quota/.test(org.text), `${width}: Segreteria e incarichi sta nella scheda Dirigenti e incarichi.`);
+    ok(/Segreteria nazionale/.test(org.text) && !/Tesseramento · quota/.test(org.text), `${width}: la Segreteria nazionale sta nella scheda Dirigenti e incarichi.`);
     ok(/Campagne di tesseramento|campagne/i.test(structureText), `${width}: le campagne di tesseramento sono nella pagina (scheda struttura).`);
     if (shots) { await evaluate(`document.querySelector('[data-officials]')?.scrollIntoView(); true`); await pause(300); await screenshot(`${out}organizzazione-ruoli-${width}.png`); }
     ok(await overflow() <= 1, `${width}: nessuno scorrimento orizzontale in Organizzazione (${await overflow()}).`);

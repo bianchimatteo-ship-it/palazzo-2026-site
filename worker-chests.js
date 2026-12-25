@@ -36,7 +36,13 @@ export async function chestStatement(db, userId, spec, { at = new Date().toISOSt
   return db.prepare(`INSERT OR IGNORE INTO reward_chests (id, user_id, kind, edition, source, source_id, season_id, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE 1 = 1${when ? ` AND ${when.sql}` : ''}`).bind(await chestId(userId, spec), userId, kind, edition, source, String(sourceId), seasonId, at, ...(when?.params ?? []));
 }
 
-// ---------- the week ----------
+// ---------- the week ----------// The same chests, many accounts at once (the end of a season): one statement for the whole list, the same ids and the same rule «one for each reason».
+export async function chestsStatement(db, list, { at = new Date().toISOString(), when } = {}) {
+  for (const spec of list) if (!CHEST_KINDS[spec.kind]) throw new Error(`cassa sconosciuta: ${spec.kind}`);
+  const ready = await Promise.all(list.map(async spec => [await chestId(spec.userId, spec), spec.userId, spec.kind, spec.source, String(spec.sourceId), spec.seasonId ?? null]));
+  return db.prepare(`INSERT OR IGNORE INTO reward_chests (id, user_id, kind, edition, source, source_id, season_id, created_at) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), NULL, json_extract(value, '$[3]'), json_extract(value, '$[4]'), json_extract(value, '$[5]'), ? FROM json_each(?) WHERE ${when.sql}`).bind(at, JSON.stringify(ready), ...when.params);
+}
+
 // Five daily prizes from Monday to Sunday, whatever the days: the claims are the rows the daily prize already writes (reward_claims, one for each day of the account). The chest is given by the fifth claim, and again (nothing changes)
 // whenever the deposit is read, for this week and the one before: a chest earned on Sunday night is there on Monday.
 export async function weeklyChests(env, db, userId, day, at = new Date().toISOString()) {

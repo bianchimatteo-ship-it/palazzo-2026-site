@@ -8,9 +8,10 @@ import { fail, isBlocked, QUICK_MESSAGES, seasonOf, settingsOfMany } from './wor
 import { entitlementLive } from './worker-billing.js';
 import { MODE_PRODUCTS, modeOfScenario } from './src/data/mode-access.js';
 import { assertReaction, messageProblem, reactionsOf } from './worker-mp-chat.js';
+import { secureRandom } from './worker-chests.js';
 import { qaUsers } from './worker-qa-mark.js';
 import { namesOfMany, userByName } from './worker-profile.js';
-import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, LIVE, liveAnswerMs, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_SCENARIO, WALKOUT_TURNS, matchEnd, matchLimit, TURN_DAYS, turnDue, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
+import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, LIVE, liveAnswerMs, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, matchPlace, MATCH_SCENARIO, MATCH_START, WALKOUT_TURNS, matchEnd, matchLimit, TURN_DAYS, turnDue, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
 
 export const CAREER_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mp_rooms (id TEXT PRIMARY KEY, owner_id TEXT, status TEXT NOT NULL, visibility TEXT NOT NULL, config TEXT NOT NULL, key TEXT NOT NULL, ladder TEXT NOT NULL, code TEXT, secret TEXT NOT NULL, clock TEXT, revision INTEGER NOT NULL DEFAULT 1, cup_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, deadline_at TEXT, finished_at TEXT, result TEXT)",
@@ -99,7 +100,7 @@ const turnStmt = (db, room, seat, since, late = 0, when = null) => db.prepare(`I
 // the match. The sweep asks only for the rooms whose instant has come, the oldest first: a match in pause does not stand in front of the others, and none is read again for nothing.
 const NEVER = '9999-12-31T00:00:00.000Z';
 // a room opened with the rules of before and never begun (the ties of a cup keep the rules of their cup)
-const stale = (room, config) => room.status === 'lobby' && !room.cup_id && !(config.v >= 2);
+const stale = (room, config) => room.status === 'lobby' && !room.cup_id && (!(config.v >= 2) || config.start !== MATCH_START);
 const complete = ({ room, config, seats }) => !stale(room, config) && room.status === 'lobby' && seats.length === config.teamSize * 2 && seats.every(item => item.ready);
 export function nextDue({ room, config, seats }) {
   if (complete({ room, config, seats })) return room.updated_at;   // everybody is there: if the start was cut, the sweep makes it
@@ -158,8 +159,6 @@ async function modeRight(db, userId, config, joining = false) {
 }
 // (what a career of the device may bring and a match may not: an inheritance, a difficulty of one's own, a different start or a poll written by hand)
 // The same start for everybody (version 2): the place is the one of the match, the role the leader of his party, no office of one's own; the seed and the strength of the party are written when the match begins (startRoom).
-const PLACE = ['region', 'municipality', 'municipalityCode', 'provinceCode', 'provinceName', 'provinceType'];
-export const placeOf = draft => Object.fromEntries(PLACE.map(key => [key, draft?.[key] ?? null]));
 export function cleanDraft(raw, config) {
   if (config.v >= 2) { const { startingRole, startingOffice, matchStart, ...own } = raw; const draft = cleanDraft({ ...own, ...(config.place ?? MATCH_PLACE) }, { ...config, v: 1 }); return { ...draft, startingOffice: null, startingRole: draft.partyMode === 'existing' ? 'segretarioNazionale' : null, ...(draft.partyMode === 'new' ? { partyId: '' } : {}) }; }
   const { matchStart: _own, legacyId, difficulty, gameMode, pollScenario, pollMode, pollSeed, pollCustom, start, modeFamily, scenario, currentDate, ...rest } = raw;
@@ -446,7 +445,7 @@ export async function purgeCareers(db, userId, at) {
 }
 
 // ---------- the routes ----------
-export const careerRules = () => ({ games: MATCH_GAMES.map(id => GAMES[id]), scenarios: [SCENARIOS[MATCH_SCENARIO]], starts: STARTS, formats: Object.values(FORMATS), lengths: LENGTHS, teamSizes: TEAM_SIZES, roles: Object.values(ROLES), pause: PAUSE, pacts: Object.values(PACTS), jabs: Object.values(JABS), limits: LIMITS, debate: DEBATE, matchDays: MATCH_DAYS, turnDays: TURN_DAYS });
+export const careerRules = () => ({ games: MATCH_GAMES.map(id => GAMES[id]), scenarios: [SCENARIOS[MATCH_SCENARIO]], starts: STARTS.filter(item => item.id === MATCH_START), formats: Object.values(FORMATS), lengths: LENGTHS, teamSizes: TEAM_SIZES, roles: Object.values(ROLES), pause: PAUSE, pacts: Object.values(PACTS), jabs: Object.values(JABS), limits: LIMITS, debate: DEBATE, matchDays: MATCH_DAYS, turnDays: TURN_DAYS });
 // The public rooms that still wait for somebody, for whoever may enter them: the rules of today, the time not over, nobody blocked with him. A live room is listed for the half hour it lives.
 export async function openRooms(db, me, at, game = '') {
   const rows = (await db.prepare("SELECT * FROM mp_rooms r WHERE status = 'lobby' AND visibility = 'public' AND created_at > ? AND NOT EXISTS (SELECT 1 FROM mp_room_seats s WHERE s.room_id = r.id AND s.user_id = ?) ORDER BY created_at DESC LIMIT 60").bind(plusMs(at, -hours(LIMITS.lobbyHours)), me).all()).results ?? [], out = [];
@@ -485,15 +484,18 @@ export async function careerRoutes(ctx) {
     const made = matchConfig(body.config ?? {}); if (!made.ok) fail(422, made.error);
     const config = made.config; await modeRight(db, me, config);
     if (await activeIn(db, me) >= LIMITS.open) fail(409, `Hai già ${LIMITS.open} partite aperte: concludine una prima di cominciarne un’altra.`, { code: 'too-many' });
-    const draft = await readyDraft(env, body.draft, config, at), key = configKey(config);
+    const key = configKey(config);
+    // the town of the match is drawn here and written with the room: whatever a request says of it is not read
+    if (config.v >= 2) config.place = matchPlace(secureRandom);
+    const draft = await readyDraft(env, body.draft, config, at);
     if (rest[0] === 'quick') {
       for (const room of (await db.prepare("SELECT * FROM mp_rooms WHERE status = 'lobby' AND visibility = 'public' AND key = ? AND created_at > ? ORDER BY created_at LIMIT 20").bind(key, plusMs(at, config.format === 'live' ? -LIMITS.liveLobbyMinutes * 60000 : -hours(LIMITS.lobbyHours))).all()).results ?? []) {
         const seats = await seatsOf(db, room.id); if (seats.some(item => item.user_id === me) || (await Promise.all(seats.map(item => isBlocked(db, me, item.user_id)))).some(Boolean)) continue;
-        const seat = await takeSeat(db, room, config, seats, account, draft, at, null); if (seat) { await tell(seats, me, 'career_found', `career:${room.id}:${seat}`, room.id); return ok({ room: await opened(env, db, room.id, me, at), matched: true }); }
+        const rules = parse(room.config); if (stale(room, rules)) continue;
+        const seat = await takeSeat(db, room, rules, seats, account, await readyDraft(env, body.draft, rules, at), at, null); if (seat) { await tell(seats, me, 'career_found', `career:${room.id}:${seat}`, room.id); return ok({ room: await opened(env, db, room.id, me, at), matched: true }); }
       }
     }
     const bots = body.computer === true && rest[0] !== 'quick'; if (bots) Object.assign(config, { ranked: false, computer: true });
-    if (config.v >= 2) config.place = placeOf(draft);   // the place of the match is the one of who opens it, and it is the same for everybody
     const id = hex(8), visibility = bots ? 'private' : rest[0] === 'quick' ? 'public' : body.visibility === 'public' ? 'public' : 'private', code = visibility === 'public' ? null : newCode();
     await db.batch([
       db.prepare("INSERT INTO mp_rooms (id, owner_id, status, visibility, config, key, ladder, code, secret, created_at, updated_at) VALUES (?, ?, 'lobby', ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, me, visibility, JSON.stringify(config), key, ladderOf(config), code, hex(16), at, at),
@@ -622,16 +624,23 @@ export async function careerRoutes(ctx) {
     }
     const from = Date.parse(body.from ?? ''), to = Date.parse(body.to ?? ''), now = Date.parse(at);
     if (!Number.isFinite(from) || !Number.isFinite(to)) fail(422, 'Scegli l’inizio e la fine della pausa.');
-    if (list.length >= PAUSE.perMatch) fail(409, `Puoi programmare al massimo ${PAUSE.perMatch} pause per partita.`);
+    // the number is OF THE MATCH, whoever asks: two in all, from every seat. The day between one and the other is of each player: two players may be away together, and their hours count once (match-rules.js, awayMs)
+    const taken = seats.reduce((n, item) => n + (parse(item.pauses) ?? []).length, 0), full = `Le ${PAUSE.perMatch} pause di questa partita sono già state usate: valgono per tutti i giocatori insieme.`;
+    if (taken >= PAUSE.perMatch) fail(409, full, { code: 'pause-used' });
     if (from < now + hours(PAUSE.noticeHours) - 60000) fail(422, `La pausa va annunciata almeno ${PAUSE.noticeHours} ore prima.`);
     if (to - from < hours(PAUSE.minHours) || to - from > hours(PAUSE.maxHours)) fail(422, `Una pausa dura da ${PAUSE.minHours} a ${PAUSE.maxHours} ore.`);
     if (from >= Date.parse(room.deadline_at)) fail(422, 'La pausa comincerebbe dopo la fine della partita.');
-    if (list.some(item => from < Date.parse(item.to) + hours(PAUSE.gapHours) && to > Date.parse(item.from) - hours(PAUSE.gapHours))) fail(409, 'Fra una pausa e l’altra serve almeno un giorno.');
+    if (list.some(item => from < Date.parse(item.to) + hours(PAUSE.gapHours) && to > Date.parse(item.from) - hours(PAUSE.gapHours))) fail(409, 'Fra una tua pausa e l’altra serve almeno un giorno.');
     // the shared end moves by the hours in which somebody is away, each hour once (match-rules.js, matchEnd), and never beyond the sixtieth day; a match begun with the old rule keeps the end it already had
     const all = [...seats.flatMap(item => parse(item.pauses) ?? []), { from: new Date(from).toISOString(), to: new Date(to).toISOString() }], end = [[matchEnd({ startedAt: room.started_at, days: config.days, pauses: all }), room.deadline_at].sort()[1], matchLimit(room.started_at)].sort()[0], added = Math.round((Date.parse(end) - Date.parse(room.deadline_at)) / 3600000);
-    const ours = { sql: 'EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND revision = ? AND deadline_at = ? AND updated_at = ?)', args: [id, room.revision + 1, end, at] };
-    const [moved] = await db.batch([db.prepare('UPDATE mp_rooms SET deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(end, at, id, room.revision), db.prepare(`UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ? AND ${ours.sql}`).bind(JSON.stringify([...list, { from: new Date(from).toISOString(), to: new Date(to).toISOString() }]), id, mine.seat, ...ours.args), event(db, id, mine.seat, 'tutti', 'pausa', added > 0 ? `${mine.name} annuncia un’assenza: la scadenza si sposta di ${added} ore per tutti.` : `${mine.name} annuncia un’assenza: la fine della partita non cambia, il suo turno sì.`, at, null, ours)]);
-    if (!changed(moved)) fail(409, 'La partita è appena cambiata: riprova.');
+    // the pause, its news and then the match, all on the revision read above: the first of two requests in the same instant moves it, and the second finds nothing of what it asked for left to write
+    const mineNow = JSON.stringify([...list, { from: new Date(from).toISOString(), to: new Date(to).toISOString() }]), written = 'EXISTS (SELECT 1 FROM mp_room_seats WHERE room_id = ? AND seat = ? AND pauses = ?)';
+    const [moved] = await db.batch([
+      db.prepare("UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ? AND EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND revision = ? AND status = 'running') AND (SELECT COALESCE(SUM(json_array_length(pauses)), 0) FROM mp_room_seats WHERE room_id = ?) < ?").bind(mineNow, id, mine.seat, id, room.revision, id, PAUSE.perMatch),
+      event(db, id, mine.seat, 'tutti', 'pausa', added > 0 ? `${mine.name} annuncia un’assenza: la scadenza si sposta di ${added} ore per tutti.` : `${mine.name} annuncia un’assenza: la fine della partita non cambia, il suo turno sì.`, at, null, { sql: `EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND revision = ?) AND ${written}`, args: [id, room.revision, id, mine.seat, mineNow] }),
+      db.prepare(`UPDATE mp_rooms SET deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND ${written}`).bind(end, at, id, room.revision, id, mine.seat, mineNow)
+    ]);
+    if (!changed(moved)) { const now2 = (await seatsOf(db, id)).reduce((n, item) => n + (parse(item.pauses) ?? []).length, 0) >= PAUSE.perMatch; fail(409, now2 ? full : 'La partita è appena cambiata: riprova.', now2 ? { code: 'pause-used' } : {}); }
     await tell(seats, me, 'career_pause', `career-pause:${id}:${mine.seat}:${list.length}`, id);
     return done();
   }

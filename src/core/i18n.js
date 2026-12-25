@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261225-8';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261225-9';
 
 // Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
 // interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
@@ -619,11 +619,11 @@ export function watchTree(root) {
 const loading = new Map();
 // (the addresses are built at run time on purpose: the server of the Multiplayer career bundles the engine, never the dictionaries: thirteen megabytes it would never read)
 const bookFile = path => import(/* @vite-ignore */ new URL(path, import.meta.url).href);
-const OTHERS = { fr: () => bookFile('../data/i18n/fr-ui-book.js?v=20261225-8'), es: () => bookFile('../data/i18n/es-ui-book.js?v=20261225-8'), ru: () => bookFile('../data/i18n/ru-ui-book.js?v=20261225-8') };
+const OTHERS = { fr: () => bookFile('../data/i18n/fr-ui-book.js?v=20261225-9'), es: () => bookFile('../data/i18n/es-ui-book.js?v=20261225-9'), ru: () => bookFile('../data/i18n/ru-ui-book.js?v=20261225-9') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? bookFile('../data/i18n/index.js?v=20261225-8').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), bookFile('../data/i18n/essential.js?v=20261225-8')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? bookFile('../data/i18n/index.js?v=20261225-9').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), bookFile('../data/i18n/essential.js?v=20261225-9')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }

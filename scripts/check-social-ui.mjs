@@ -11,6 +11,8 @@ await withBrowser(async b => {
   await at(`{ const text = document.querySelector('[data-social-text]'); text.value = 'Domani incontro i pendolari in stazione.'; text.dispatchEvent(new Event('input', { bubbles: true })); }`);
   ok(await click('[data-view-filter="social-tono"][data-view-filter-value="deciso"]'), 'si sceglie il tono'); ok(await at(`document.querySelector('[data-social-text]').value === 'Domani incontro i pendolari in stazione.'`), 'il testo scritto resta cambiando tono');
   ok(await click('[data-office="social-post"]'), 'si pubblica'); ok(await at(`/pendolari in stazione/.test(document.querySelector('.so2-post.is-mine')?.innerText ?? '')`), 'il post compare su Politigram'); ok(await at(`document.querySelector('[data-social-text]').value === ''`), 'la casella torna vuota');
+  // cause and effect: what the content is expected to give, what it left and why, how much people believe the player on each issue
+  ok(await at(`Boolean(document.querySelector('.so2-gives'))`), 'prima di pubblicare si legge che cosa può cambiare');
   ok(await click('.so2-do [data-office="social-reply"]'), 'si risponde a un commento'); ok(await at(`Boolean(document.querySelector('.so2-reply'))`), 'la risposta si vede');
   // what the others wrote: the answer stays lit with its figure, the views of the wall, more posts on request
   const before = await at(`(() => { const b = document.querySelector('.so2-post:not(.is-mine) [data-office="social-react"]'); return b ? { value: b.dataset.officeValue, n: b.querySelector('b').textContent } : null; })()`); ok(Boolean(before), 'le reazioni hanno il numero'); await click('.so2-post:not(.is-mine) [data-office="social-react"]');
@@ -32,6 +34,9 @@ await withBrowser(async b => {
   for (let i = 0; i < 2 && !(await at(`Boolean(document.querySelector('[data-office="talk-firma"]'))`)); i++) await click('.tk-ask [data-office="talk-concedi"]:not([disabled])');
   ok(await at(`document.querySelectorAll('.tk-offer li').length >= 1 || Boolean(document.querySelector('[data-office="talk-firma"]'))`), 'le concessioni si vedono sul tavolo'); if (await click('[data-office="talk-firma"]')) ok(await at(`document.querySelectorAll('.tk-pact').length === 1`), 'l’accordo firmato compare');
   for (const id of ['trattative', 'social']) { await page(id); for (const w of [320, 390, 768, 1280]) { await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: w < 700 }); await pause(260); ok(await wide(), `${id} a ${w} non esce dallo schermo`); } }
+  // the week closes: what the content left and why, and how much people believe the player on each issue
+  await b.viewport(390, 844, true); await at(`(async () => { const { store } = await import('/src/core/store.js?v=${b.version}'); store.advance(7); return true; })()`); await pause(700); await page('panoramica'); await page('social'); await click('[data-view-filter-value="piazza"]'); await click('[data-view-filter="social-vista"][data-view-filter-value="te"]');
+  ok(await at(`[...document.querySelectorAll('.so2-post.is-mine .so2-left')].some(e => /Che cosa ha lasciato/.test(e.textContent) && e.querySelector('.so2-effects, .so2-hint'))`), 'chiusa la settimana, il contenuto dice che cosa ha lasciato'); ok(await at(`document.querySelectorAll('.so2-post.is-mine .so2-why li').length >= 1`), 'e perché'); await click('[data-view-filter-value="profilo"]'); ok(await at(`document.querySelectorAll('.so2-credits li').length >= 1`), 'la credibilità tema per tema si vede');
   ok(errors.length === 0, `nessun errore in pagina: ${errors.slice(0, 2).join(' | ')}`);
 }, { language: 'it' });
 console.log(`check-social-ui: ${passed} superati, ${failures.length} falliti`); process.exit(failures.length ? 1 : 0);

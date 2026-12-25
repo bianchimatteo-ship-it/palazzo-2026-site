@@ -1,16 +1,17 @@
 // The account hub: one overlay for what belongs to the ACCOUNT and not to a career (the Pass, the Reward Center, the achievements, the profile). Loaded the first time it is opened, with its style sheet; it lives outside the
 // render cycle of the game, like the shop, and asks the services for everything it shows.
-import { renderDeposit } from './hub-deposit.js?v=20261225-8';
-import { renderAchievements } from './hub-achievements.js?v=20261225-8';
-import { renderProfile } from './hub-profile.js?v=20261225-8';
-import { firstSelection, renderPass } from './hub-pass.js?v=20261225-8';
-import { angleOf, leftText, renderRewards } from './hub-rewards.js?v=20261225-8';
-import { createWheelService } from './wheel-service.js?v=20261225-8';
-import { createProfileService, forgetProfile } from './profile-service.js?v=20261225-8';
-import { stopPreview } from './preview-player.js?v=20261225-8';
-import { SHOWCASE_MAX } from '../data/cosmetics.js?v=20261225-8';
-import { empty, esc, glyph, loading, loadHubStyle } from './hub-kit.js?v=20261225-8';
-import { seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261225-8';
+import { renderDeposit } from './hub-deposit.js?v=20261225-9';
+import { renderAchievements } from './hub-achievements.js?v=20261225-9';
+import { renderProfile } from './hub-profile.js?v=20261225-9';
+import { firstSelection, renderPass } from './hub-pass.js?v=20261225-9';
+import { angleOf, leftText, renderRewards } from './hub-rewards.js?v=20261225-9';
+import { createWheelService } from './wheel-service.js?v=20261225-9';
+import { spinDisc } from './wheel-motion.js?v=20261225-9';
+import { createProfileService, forgetProfile } from './profile-service.js?v=20261225-9';
+import { stopPreview } from './preview-player.js?v=20261225-9';
+import { SHOWCASE_MAX } from '../data/cosmetics.js?v=20261225-9';
+import { empty, esc, glyph, loading, loadHubStyle } from './hub-kit.js?v=20261225-9';
+import { seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261225-9';
 export { forgetProfile };
 
 export const HUB_TABS = Object.freeze([['profilo', 'Profilo', 'user'], ['pass', 'Politicando Pass', 'route'], ['ricompense', 'Ricompense', 'star'], ['premi', 'Deposito premi', 'bag'], ['traguardi', 'Traguardi', 'trophy']]);
@@ -21,7 +22,7 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
   const view = { options: {}, confirm: null, filter: null, career: null, limit: 8, category: null, factsOf: id => deposit?.factsOf(id) ?? null, claimable: id => deposit?.claimable(id) ?? [] };
   const me = createProfileService({ api, username, onItems, onRights, onChange: () => { if (opened && tab !== 'traguardi') draw(); } });
   const wheel = createWheelService({ api, username, billing, onChange: () => { if (opened && tab === 'ricompense') draw(); }, onPrize: () => { void deposit?.refresh?.().then(draw); } }), spinView = { kind: 'free', angle: 0, result: null };
-  const freeSpin = () => Number(wheel.snapshot().data?.free.left ?? 0) + Number(wheel.snapshot().data?.premium.left ?? 0);
+  const freeSpin = () => ['free', 'bonus', 'premium'].reduce((sum, kind) => sum + Number(wheel.snapshot().data?.[kind]?.left ?? 0), 0);
   const tabs = () => HUB_TABS.filter(([id]) => id !== 'pass' || me.snapshot().passOn !== false);
   const waiting = () => deposit?.waiting() ?? 0;
   const guest = () => empty('users', 'Accedi per aprire il tuo profilo', 'Premi, traguardi e oggetti appartengono al tuo account: li ritrovi su ogni dispositivo e in ogni carriera. Senza account i premi vanno subito alla carriera aperta.', '<button type="button" class="hb-button" data-hub-login>Accedi o crea un account</button>');
@@ -37,9 +38,10 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
     if (problem) return empty('alert', 'Servizio non disponibile', 'Non è stato possibile aprire questa pagina. I tuoi premi sono al sicuro sul tuo account.', '<button type="button" class="hb-button" data-hub-refresh>Riprova</button>');
     if (!deposit) return loading(4);
     const snap = deposit.snapshot();
-    if (tab === 'ricompense') { const now = wheel.snapshot(), free = now.data?.free.spin; if (!spinView.result && free && spinView.kind === 'free') { spinView.result = free; spinView.angle = angleOf(free); } else if (spinView.result?.kind === 'free' && free) spinView.result = free; return renderRewards(now, snap, rewards()?.snapshot?.() ?? null, { ...spinView, now: wheel.now() }, wheel.offer(), me.snapshot().pass, me.snapshot().passOn !== false); }
+    if (tab === 'ricompense') { const now = wheel.snapshot(), last = lastOf(now.data); if (!now.busy && !spinView.result && last && spinView.kind === 'free') { spinView.result = last; spinView.angle = angleOf(last); } else if (spinView.result) spinView.result = now.data?.today.find(item => item.id === spinView.result.id) ?? spinView.result; return renderRewards(now, snap, rewards()?.snapshot?.() ?? null, { ...spinView, now: wheel.now() }, wheel.offer(), me.snapshot().pass, me.snapshot().passOn !== false); }
     return tab === 'traguardi' ? renderAchievements(snap, view) : renderDeposit(snap, rewards()?.snapshot?.() ?? null, view, me.snapshot().pass, me.snapshot().profile);
   };
+  const lastOf = data => data?.today.find(item => item.kind !== 'premium') ?? null;   // the last spin of the free wheel: the one of the day or an extra one
   let turning = null, late = false;
   function draw() {
     if (!host || !opened) return;
@@ -74,7 +76,6 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
     if (t === host || t.closest('[data-hub-close]')) return close();
     if (t.closest('[data-hub-login]')) { close(); return openAccount(); }
     if (t.closest('[data-hub-refresh]')) return void refresh();
-    if (t.closest('[data-hub-odds]')) return void Promise.all([import('./wheel-odds.js?v=20261225-8'), import('../data/chests.js?v=20261225-8')]).then(async ([m, c]) => m.openPrizeOdds({ title: 'Probabilità della Cassa Argento', lead: 'Con un account nuovo. Se possiedi già alcuni oggetti Argento, quelli non escono di nuovo.', body: await m.chestOdds('argento', c.promiseOf('argento')), translate, doc }));
     let value;
     if ((value = data('tab')) != null) { stopTurn(); tab = value; me.clearMessage(); wheel.clear(); if (tab === 'ricompense') void wheel.refresh(); draw(); if (tab === 'traguardi' || tab === 'premi') void Promise.resolve(readMore()).then(draw); return; }
     if ((value = data('career')) != null) { view.career = value; view.confirm = null; return draw(); }
@@ -93,7 +94,7 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
     if ((value = data('reaction')) != null) { const art = t.closest('button')?.querySelector('.rx,.rxp'); art?.classList.remove('is-still'); setTimeout(() => art?.classList.add('is-still'), 1800); return; }
     if ((value = data('release')) != null) return void deposit.release(value).then(draw);
     if ((value = data('double')) != null) return void rewards()?.double?.(value).then(out => { if (tab === 'ricompense' && out && out.status !== 'completed') wheel.say('warn', out.reason === 'sospeso' ? 'Video completato: il premio arriva appena torna la rete.' : 'Il video non è stato completato: il premio base resta tuo.'); return Promise.all([deposit.refresh(), wheel.refresh()]); }).then(draw);
-    if ((value = data('wheel')) != null) { if (wheel.snapshot().busy) return; const premium = wheel.snapshot().data; spinView.kind = value; const last = value === 'free' ? premium?.free.spin : premium?.today.find(item => item.kind === 'premium'); spinView.result = last ?? null; spinView.angle = last ? angleOf(last) : 0; return draw(); }
+    if ((value = data('wheel')) != null) { if (wheel.snapshot().busy) return; const premium = wheel.snapshot().data; spinView.kind = value; const last = value === 'free' ? lastOf(premium) : premium?.today.find(item => item.kind === 'premium'); spinView.result = last ?? null; spinView.angle = last ? angleOf(last) : 0; return draw(); }
     if ((value = data('spin')) != null) return void turn(value);
     if ((value = data('wheel-day')) != null) return void (value === 'activate' ? wheel.activate() : askDay(value === 'ask-test'));
     if (t.closest('[data-hub-edit]')) { view.editing = !view.editing; if (!view.editing) view.draft = null; draw(); if (view.editing) { const form = host.querySelector('.hb-form'); form?.scrollIntoView({ block: 'nearest' }); form?.querySelector('input:not([readonly]), textarea')?.focus({ preventScroll: true }); } return; }
@@ -112,39 +113,46 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
     if ((value = data('scroll')) != null) { const lane = host.querySelector('[data-hub-track]'); lane?.scrollBy({ left: Number(value) * lane.clientWidth * .8, behavior: 'smooth' }); return; }
     if (t.closest('[data-hub-premium]')) { const box = host.querySelector('#hb-premium'); box?.scrollIntoView({ block: 'center', behavior: 'smooth' }); box?.focus?.({ preventScroll: true }); return; }
     if ((value = data('qa')) != null) return void me.qaAction(value).then(() => { view.cell = null; view.lane = null; void deposit?.refresh?.(); draw(); });
-    if ((value = data('test')) != null) return void me.test(value).then(out => { if (out.ok) { view.cell = firstSelection(me.snapshot().pass); view.lane = null; draw(); } });
+    if ((value = data('test')) != null) return void askPass(value);
     if (t.closest('[data-hub-xp]')) return void rewards()?.passVideo?.().then(out => { me.say(out?.status === 'completed' ? 'ok' : 'warn', out?.status === 'completed' ? 'Video completato: XP aggiunti al Pass.' : out?.reason === 'limite' ? 'Per oggi hai già ricevuto gli XP dei video.' : out?.reason === 'sospeso' ? 'Video completato: gli XP arrivano appena torna la rete.' : 'Il video non è stato completato: nessun XP assegnato.'); return me.refresh(); });
     const link = t.closest('[data-hub-link]'); if (link) { link.disabled = true; link.setAttribute('aria-busy', 'true'); return void linkCareer().then(refresh); }
     if ((value = data('shop')) != null) { close(); openShop(value || undefined); }
   }
-  // One spin: the Worker decides and writes, then the wheel turns to what it answered. Leaving the page, closing it or losing it half way changes nothing: the prize is already in the deposit.
+  // One spin: the wheel starts at the touch, the Worker decides and writes, and the wheel stops on what it answered (wheel-motion.js). One request, however long the wheel turns. Leaving the page, closing it or losing it half way changes
+  // nothing: the prize is already in the deposit.
   async function turn(kind) {
-    const spin = await wheel.spin(kind); if (!spin) return;
-    const from = ((spinView.angle % 360) + 360) % 360, to = angleOf(spin), end = from - 360 * 6 + (((to - from) % 360) - 360) % 360, plain = ['reduced', 'off'].includes(doc.documentElement.dataset.sceneMotion) || Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    const finish = () => { if (turning !== finish) return; clearTimeout(finish.timer); turning = null; late = false; spinView.angle = to; spinView.result = spin; wheel.settle(); draw(); host?.querySelector('.wh-won')?.scrollIntoView?.({ block: 'nearest', behavior: plain ? 'auto' : 'smooth' }); };
-    spinView.result = null; if (!opened || tab !== 'ricompense') { spinView.angle = to; spinView.result = spin; return wheel.settle(); }
-    spinView.angle = from; draw(); const disc = host.querySelector('[data-hub-disc]');
-    if (!disc || plain) { turning = finish; return finish(); }
-    turning = finish; host.querySelector('.wh-stage')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-    disc.classList.add('is-turning'); disc.getBoundingClientRect(); disc.style.transform = `rotate(${end}deg)`;
-    disc.addEventListener('transitionend', finish, { once: true }); finish.timer = setTimeout(finish, 5600);   // (a hidden page fires no transitionend)
+    if (turning || wheel.snapshot().busy || !wheel.snapshot().data) return;
+    const from = ((spinView.angle % 360) + 360) % 360, plain = ['reduced', 'off'].includes(doc.documentElement.dataset.sceneMotion) || Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches), before = spinView.result;
+    spinView.result = null; spinView.angle = from; const asked = wheel.spin(kind); draw();
+    const disc = host?.querySelector('[data-hub-disc]'), moving = !plain && disc?.animate ? spinDisc(disc, from) : null; let answer, left = false;
+    const show = () => { turning = null; late = false; const spin = answer; spinView.result = spin ?? before; spinView.angle = spin ? angleOf(spin) : from; };
+    if (moving) { turning = () => { left = true; moving.drop(answer ? angleOf(answer) : from); show(); if (answer) wheel.settle(); }; host.querySelector('.wh-stage')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
+    answer = await asked;
+    if (left) { if (answer) { if (opened && tab === 'ricompense') show(); wheel.settle(); } return draw(); }   // the page was left while the Worker was answering
+    if (moving) { await (answer ? moving.stopOn(angleOf(answer)) : moving.giveUp()); if (left) return; }
+    show(); if (answer) wheel.settle(); draw(); if (answer) host?.querySelector('.wh-won')?.scrollIntoView?.({ block: 'nearest', behavior: plain ? 'auto' : 'smooth' });
   }
   const stopTurn = () => { if (turning) turning(); };
   // the opening of a chest (ui/chest-scene.js); its objects are of the account at once, in the profile and in the wardrobe
   async function openChest(id) {
     const chest = deposit?.snapshot().data?.chests?.find(item => item.id === id); if (!chest) return;
-    const { openChestScene } = await import('./chest-scene.js?v=20261225-8'); if (!opened) return;
+    const { openChestScene } = await import('./chest-scene.js?v=20261225-9'); if (!opened) return;
     const out = await openChestScene({ chest, avatar: me.snapshot().profile?.avatar ?? {}, open: deposit.openChest, seen: deposit.seenChest, translate, doc });
     if (out.opened) { void me.refresh(); await deposit.refresh(); } if (opened && out.item) { await me.refresh(); draw(); return void openSheet(out.item); } if (opened) { draw(); host.querySelector('.hb-chests [data-hub-chest], .hb-state.is-on')?.focus({ preventScroll: true }); }
   }
-  // the Premium day is asked for only after its odds and its expiry were on screen (ui/wheel-odds.js)
+  // what holds random prizes is asked for only after their odds were on screen (ui/wheel-odds.js). A real purchase passes from the same panel inside billing-service.js buy(): it is not asked twice here
+  async function odds(product) { const { discloseOdds } = await import('./wheel-odds.js?v=20261225-9'); return opened ? discloseOdds(product, { api, test: true, translate, doc }) : false; }
   async function askDay(test) {
-    const { openWheelOdds } = await import('./wheel-odds.js?v=20261225-8'); if (!opened) return;
-    if (await openWheelOdds({ price: test ? null : wheel.offer().price, action: test ? 'Prova senza pagare' : 'Continua con lo store', note: test ? 'Solo su questo sito di TEST: nessun pagamento.' : '', translate, doc })) await (test ? wheel.tryDay() : wheel.buy());
+    if (!test) return void await wheel.buy();
+    if (await odds({ effect: { type: 'wheel-day' } })) await wheel.tryDay();
+  }
+  async function askPass(kind) {
+    if (kind !== 'fine-abbonamento') { const seen = await odds({ effect: { type: 'pass' } }); if (seen === null) me.say('warn', 'Non riusciamo a mostrarti le probabilità dei premi. Riprova quando sei online.'); if (seen !== true) return; }
+    const out = await me.test(kind); if (out.ok) { view.cell = firstSelection(me.snapshot().pass); view.lane = null; draw(); }
   }
   // the sheet of an object (ui/item-sheet.js): `id`, or «pass|track|level» for a reward of the track with everything it holds
   async function openSheet(value, play = false) {
-    const [{ openItemSheet }, { itemFacts }] = await Promise.all([import('./item-sheet.js?v=20261225-8'), import('./item-facts.js?v=20261225-8')]); if (!opened) return;
+    const [{ openItemSheet }, { itemFacts }] = await Promise.all([import('./item-sheet.js?v=20261225-9'), import('./item-facts.js?v=20261225-9')]); if (!opened) return;
     const answer = await openItemSheet({ ...itemFacts(value, me.snapshot()), play, translate, doc });
     if (answer === 'pass') { tab = 'pass'; draw(); } else if (answer === 'profilo') { tab = 'profilo'; draw(); } else if (answer === 'avatar') { tab = 'profilo'; draw(); void editAvatar(); } else if (answer?.startsWith('shop:')) { close(); openShop(answer.slice(5)); } else if (answer?.startsWith('try:')) { const [slot, id] = answer.slice(4).split('|'); tab = 'profilo'; view.slot = slot; view.tryOn = { ...(view.tryOn ?? {}), [slot]: id }; draw(); host.querySelector('.hb-try')?.scrollIntoView({ block: 'nearest' }); }
     else if (answer?.startsWith('claim:')) { const [track, level] = answer.slice(6).split('|'); void me.claim({ track, level: Number(level) }).then(out => { if (out.ok) void deposit?.refresh?.().then(draw); }); }
@@ -153,7 +161,7 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
   // the portrait of the profile, in the editor of the game: another avatar, kept with the account, that never touches the one of a career
   async function editAvatar() {
     const mine = me.snapshot().profile; if (!mine) return;
-    const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261225-8');
+    const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261225-9');
     const answer = await openAvatarEditorDialog({ avatar: mine.avatar, title: 'Avatar del profilo', photo: false, doc });
     if (answer?.avatar) await me.save({ avatar: answer.avatar }, 'Avatar del profilo aggiornato. Quelli delle carriere non cambiano.');
     else if (answer?.shop === 'pass') { tab = 'pass'; draw(); } else if (answer?.shop) { close(); openShop(answer.shop); }

@@ -47,10 +47,10 @@ def monarchia():
     camera((0, -9.6, 2.6), (0, 4, 2.9), 46); shoot('modo-monarchia', 1120, 620)
 def crisi():
     opaque(); g = gold(.35)
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 16, 8), rotation=(math.radians(90), 0, 0)); o = bpy.context.object; o.scale = (60, 26, 1); put(o, sky('#0a1412', '#22443a', .9), smooth=False)
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 16, 8), rotation=(math.radians(90), 0, 0)); o = bpy.context.object; o.scale = (60, 26, 1); put(o, sky('#0f1f1b', '#315a4d', .9), smooth=False)
     for i in range(-8, 9):   # wet paving, that holds the lights
         for j in range(-4, 7): box((1.0, 1.0, .1), (i * 1.02, j * 1.02, -.05), mat(('#2b302e', '#262b29', '#303634')[(i * 3 + j * 5) % 3], .1, (.16, .24, .2)[(i + j) % 3]), .02)
-    palace((0, 6.4, 0), 11.5, 11, 2, '#77756c', '#9b988c', lambda f, b: (f, b) in ((1, 2), (1, 5), (1, 8), (0, 1)), 1.7, power=4, wallmat=noise('#6f6e66', '#55544e', 3, .8))
+    palace((0, 6.4, 0), 11.5, 11, 2, '#77756c', '#9b988c', lambda f, b: (f, b) in ((1, 2), (1, 5), (1, 8), (0, 1)), 1.7, power=1.3, wallmat=plaster('#7f8078', '#6f7069', .85))
     # the chain of barriers with their red lamps
     for x in (-3.9, -2.35, 2.35, 3.9): box((1.35, .34, .16), (x, 2.2, .08), mat('#8d8a80', 0, .85), .03); mesh([(x - .67, 2.36, .1), (x + .67, 2.36, .1), (x + .67, 2.04, .1), (x - .67, 2.04, .1), (x - .67, 2.26, .85), (x + .67, 2.26, .85), (x + .67, 2.14, .85), (x - .67, 2.14, .85)], [[0, 1, 5, 4], [2, 3, 7, 6], [3, 0, 4, 7], [1, 2, 6, 5], [4, 5, 6, 7]], mat('#9a968a', 0, .85), .02); [box((.18, .012, .5), (x - .45 + k * .3, 2.075, .5), mat((RED, IVORY)[k % 2], 0, .7), 0, (math.radians(7), 0, 0)) for k in range(4)]; ball(.075, (x, 2.2, .93), glow('#ff3a1e', 5))
     # an armoured car of the guard, stopped across the square
@@ -58,12 +58,13 @@ def crisi():
     for k, x in enumerate((-1.45, -.72, .72, 1.45)): person((x, 2.35, 0), '#34453a', s=1.02, turn=(k - 1.5) * 5, helmet='#4f5f52', trousers='#26302a')
     for s in (-1, 1): box((.5, .06, .95), (s * 1.08, 2.02, .72), mat('#7f8a88', .3, .1), .05)
     # who came to the square: from behind, a sign and a flag held high
-    for k in range(9): x = -4.4 + k * 1.1; person((x + (.14 if k % 2 else -.1), -1.7 + (k % 3) * .3, 0), ('#4a2b28', '#2b3f36', '#3d3d38', '#5a4a34')[k % 4], s=.98 + (k % 3) * .05, turn=180, hair=('#1c1410', '#4a3020', '#7d7a74')[k % 3], arm=150 if k in (1, 4, 7) else None)
-    flag((2.0, -1.5, 2.25), 1.25, .75, amp=.12, pole=1.9); box((1.1, .05, .7), (-2.45, -1.35, 2.45), mat(IVORY, 0, .8), .01, (0, math.radians(-6), 0)); cyl(.025, 1.3, (-2.45, -1.32, 1.6), mat('#7a5a3a', 0, .7), 0, v=12); [box((w, .02, .07), (-2.45, -1.385, 2.62 - k * .17), mat((RED, '#2b302e', '#2b302e')[k], 0, .7), 0, (0, math.radians(-6), 0)) for k, w in enumerate((.8, .66, .74))]
-    for x, lean in ((-6.2, 16), (6.4, -20), (3.6, -7)):   # the searchlights
-        m = bpy.data.materials.new('fascio'); m.use_nodes = True; n = m.node_tree; n.nodes.clear(); o = n.nodes.new('ShaderNodeOutputMaterial'); mix = n.nodes.new('ShaderNodeMixShader'); mix.inputs[0].default_value = .035; tr = n.nodes.new('ShaderNodeBsdfTransparent'); em = n.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = hexc('#e8f0dc'); em.inputs[1].default_value = 1.1; n.links.new(tr.outputs[0], mix.inputs[1]); n.links.new(em.outputs[0], mix.inputs[2]); n.links.new(mix.outputs[0], o.inputs[0])
-        [cone(.05 + q * .03, .5 + q * .42, 13, (x + math.sin(math.radians(lean)) * 6.5, 11.5, 6.6 * math.cos(math.radians(lean))), m, (0, math.radians(lean), 0)) for q in range(4)]
+    for k in range(9): x = -4.4 + k * 1.1; person((x + (.14 if k % 2 else -.1), -1.7 + (k % 3) * .3, 0), ('#4a2b28', '#2b3f36', '#3d3d38', '#5a4a34')[k % 4], s=.98 + (k % 3) * .05, turn=180, hair=('#1c1410', '#4a3020', '#7d7a74')[k % 3], arm=150 if k in (1, 4) else None)
+    flag((2.05, -1.5, 2.3), 1.05, .64, amp=.1, pole=1.9); box((1.1, .05, .7), (-2.45, -1.35, 2.45), mat(IVORY, 0, .8), .01, (0, math.radians(-6), 0)); cyl(.025, 1.3, (-2.45, -1.32, 1.6), mat('#7a5a3a', 0, .7), 0, v=12); [box((w, .02, .07), (-2.45, -1.385, 2.62 - k * .17), mat((RED, '#2b302e', '#2b302e')[k], 0, .7), 0, (0, math.radians(-6), 0)) for k, w in enumerate((.8, .66, .74))]
+    for x, lean in ((-6.4, 15), (6.6, -17)):   # the searchlights: one soft cone each, brighter in the middle and lost in the sky
+        m = bpy.data.materials.new('fascio'); m.use_nodes = True; n = m.node_tree; n.nodes.clear(); N = n.nodes.new; L = n.links.new; o = N('ShaderNodeOutputMaterial'); mix = N('ShaderNodeMixShader'); tr = N('ShaderNodeBsdfTransparent'); em = N('ShaderNodeEmission'); em.inputs[0].default_value = hexc('#dfe9d6'); em.inputs[1].default_value = .8
+        lw = N('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; inv = N('ShaderNodeMath'); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1; po = N('ShaderNodeMath'); po.operation = 'POWER'; po.inputs[1].default_value = 2.2; co = N('ShaderNodeTexCoord'); sp = N('ShaderNodeSeparateXYZ'); up = N('ShaderNodeMath'); up.operation = 'SUBTRACT'; up.inputs[0].default_value = 1; ml = N('ShaderNodeMath'); ml.operation = 'MULTIPLY'; k = N('ShaderNodeMath'); k.operation = 'MULTIPLY'; k.inputs[1].default_value = .2; k.use_clamp = True
+        L(lw.outputs[1], inv.inputs[1]); L(inv.outputs[0], po.inputs[0]); L(co.outputs['Generated'], sp.inputs[0]); L(sp.outputs[2], up.inputs[1]); L(po.outputs[0], ml.inputs[0]); L(up.outputs[0], ml.inputs[1]); L(ml.outputs[0], k.inputs[0]); L(k.outputs[0], mix.inputs[0]); L(tr.outputs[0], mix.inputs[1]); L(em.outputs[0], mix.inputs[2]); L(mix.outputs[0], o.inputs[0]); cone(.12, 1.5, 13, (x + math.sin(math.radians(lean)) * 6.5, 11.5, 6.6 * math.cos(math.radians(lean))), m, (0, math.radians(lean), 0), 96)
     for x, y, e in ((-3.2, 1.0, 95), (3.3, .9, 105), (0, -3.2, 45)): d = bpy.data.lights.new('fumogeno', 'POINT'); d.energy = e; d.color = (1, .22, .1); d.shadow_soft_size = .4; o = bpy.data.objects.new('fumogeno', d); bpy.context.collection.objects.link(o); o.location = (x, y, 1.1)
-    world('#33403c', .55); light((-8, -3, 9), 900, 5, (.72, .86, .82), (0, 6, 2)); light((7, 0, 8), 420, 4, (.78, .9, .86), (0, 6, 2)); light((0, 3.4, .3), 260, 5, (1, .74, .44), (0, 6.4, 3))
-    camera((0, -9.2, 2.5), (0, 4, 2.5), 47); shoot('modo-crisi', 1120, 620)
+    world('#4c5a54', .6); rig((0, 4, 2), 1200, 560, 420, 9, (.86, .95, .9), (.8, .92, .88)); light((0, 3.4, .3), 260, 5, (1, .8, .56), (0, 6.4, 3), 'facciata')
+    camera((0, -9.2, 2.75), (0, 4, 2.75), 43, shift=.035); shoot('modo-crisi', 1120, 620)
 run({'modo-monarchia': monarchia, 'modo-crisi': crisi})

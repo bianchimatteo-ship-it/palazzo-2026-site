@@ -117,6 +117,8 @@ const BY_ID = new Map([...PRODUCTS, ...CHEST_PRODUCTS, MEGA_PRODUCT].map(item =>
 export const PRODUCT_IDS = freeze(PRODUCTS.map(item => item.id));
 export const FUNDS_PRODUCT_IDS = freeze(PRODUCTS.filter(item => item.effect.type === 'personal-funds').map(item => item.id));
 
+// Does this product hold prizes left to chance? Then nobody pays for it without having seen their odds first (repositories/billing-service.js buy(), ui/wheel-odds.js discloseOdds).
+export const hasRandomPrizes = item => ['chest', 'wheel-day', 'mega-bundle', 'pass'].includes(item?.effect?.type) || Boolean(item?.effect?.pass);
 export const getProduct = id => BY_ID.get(String(id)) ?? null;
 export const isKnownProduct = id => BY_ID.has(String(id));
 export const productsOfKind = kind => PRODUCTS.filter(item => item.kind === kind);
@@ -145,6 +147,8 @@ export function resolveStoreProduct(store, storeId) {
   if (!STORE_PRODUCT_IDS[store]?.includes(id)) return null;
   return { product: getProduct(id), basePlan: null };
 }
+// The same, whether the product may be sold today or not: ONLY to recognise a purchase that was already made (a refund, a revoke, a restore), never to decide a sale.
+export function knownStoreProduct(store, storeId) { const hit = resolveStoreProduct(store, storeId); if (hit) return hit; const item = getProduct(storeId); return item && (store !== STORE_APPLE || item.id !== AD_FREE.id) ? { product: item, basePlan: null } : null; }
 // The id to ask a store for: Ad-Free needs the plan on Apple (a product of its own), a base plan on Google (the same product).
 export function storeIdFor(store, productId, basePlanId = null) {
   if (productId === AD_FREE.id && store === STORE_APPLE) return APPLE_ADFREE[basePlanId] ?? null;

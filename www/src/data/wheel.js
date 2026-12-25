@@ -26,12 +26,16 @@ export const WHEEL = Object.freeze({
     prize('p-treasury-1500', 'treasury', 1650, 115), prize('p-prep-4', 'prep', 4, 150)
   ])
 });
-export const wheelOf = kind => WHEEL[kind] ?? null;
+// THE CAMPAIGN OF THE UPDATE: two extra spins, once for each account, on the day the account first meets it. The id is the campaign: a new update has a new id, an id already used is never used again. The extra spins turn the free wheel
+// (same table, same odds) but are counted apart: they are not the free spin of the day, not the Premium ones, and no video doubles them.
+export const CAMPAIGN = Object.freeze({ id: 'aggiornamento-2026-12-v1', spins: 2 });
+export const wheelOf = kind => WHEEL[kind === 'bonus' ? 'free' : kind] ?? null;
+export const wheelFace = kind => (kind === 'bonus' ? 'free' : kind);   // which of the two wheels a spin turns
 export const percentOf = item => item.weight / WHEEL_TOTAL * 100;
 // `random(n)`: an integer from 0 to n - 1, given by the Worker (a secure generator).
 export function drawPrize(kind, random) {
   let at = random(WHEEL_TOTAL);
-  for (const [index, item] of WHEEL[kind].entries()) { if (at < item.weight) return { ...item, index }; at -= item.weight; }
+  for (const [index, item] of wheelOf(kind).entries()) { if (at < item.weight) return { ...item, index }; at -= item.weight; }
   throw new Error('wheel-table');
 }
 // What a spin gives on average, for each resource.

@@ -4,7 +4,7 @@
 //     and never while an election, a campaign, the night, a scene or a vote is going on.
 //   · Multiplayer: no automatic format while one is there; one interstitial may follow a finished match, only when its result was closed and the player goes back to the home (onMatchClosed).
 //   · Rewarded video: always the player's choice (the button of the rewards page); this module only records the time it ended, to keep the interstitials away from it.
-import { BANNER_PAGES, INTERSTITIAL } from '../ads-config.js?v=20261225-8';
+import { BANNER_PAGES, INTERSTITIAL } from '../ads-config.js?v=20261225-9';
 
 const KEY = 'politicando.ads.v1';
 const dayOf = ms => new Date(ms).toISOString().slice(0, 10);

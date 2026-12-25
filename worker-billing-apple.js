@@ -3,7 +3,7 @@
 // and the App Store Server Notifications V2. Nothing the client says is believed: a signed transaction is only an INTRODUCTION; its signature, bundle id, product, environment and account are checked and,
 // when the API credentials exist, the authoritative state is asked to Apple. Secrets (never in the repository): APPLE_IAP_ISSUER_ID, APPLE_IAP_KEY_ID, APPLE_IAP_PRIVATE_KEY (the .p8 text).
 // Variables: APPLE_BUNDLE_ID (default it.politicando2026.app), APPLE_APP_ID (default 6835582269). Sandbox (TestFlight, App Review) and Production are both accepted; Xcode local transactions never are.
-import { APPLE_BUNDLE_ID, STORE_APPLE, KIND, resolveStoreProduct } from './src/data/billing-catalog.js';
+import { APPLE_BUNDLE_ID, STORE_APPLE, KIND, knownStoreProduct } from './src/data/billing-catalog.js';
 
 export const APPLE_APP_ID = '6835582269';
 // Apple Root CA - G3 (SHA-256 63343ABF…3E9179, valid until 2039-04-30): the ONLY trust anchor. Published at https://www.apple.com/certificateauthority/ .
@@ -105,7 +105,7 @@ export const appleConfigured = env => Boolean(env.APPLE_API || (env.APPLE_IAP_IS
 // ---------- from a transaction to the shape worker-billing.js grants ----------
 const SUB_STATUS = { 1: 'ACTIVE', 2: 'EXPIRED', 3: 'BILLING_RETRY', 4: 'GRACE', 5: 'REVOKED' };
 export function normalizeApple(tx, { renewal = null, status = null, notificationType = null, subtype = null, now = Date.now() } = {}) {
-  const hit = resolveStoreProduct(STORE_APPLE, tx.productId);
+  const hit = knownStoreProduct(STORE_APPLE, tx.productId);
   const sub = hit?.product.kind === KIND.SUBSCRIPTION;
   const code = SUB_STATUS[status] ?? null;
   let state, entitled = false, grace = false, expiresAt = Number(tx.expiresDate) || null;
@@ -127,14 +127,14 @@ export async function checkTransaction(env, jws, expected = {}) {
   const tx = await verifyAppleJws(jws, env);
   if (tx.bundleId !== (env.APPLE_BUNDLE_ID || APPLE_BUNDLE_ID)) throw fail('Bundle ID non valido', 'bundle');
   if (tx.environment !== 'Production' && tx.environment !== 'Sandbox') throw fail('Ambiente non valido', 'environment');
-  if (!resolveStoreProduct(STORE_APPLE, tx.productId) || (expected.productId && tx.productId !== expected.productId)) throw fail('Prodotto non valido', 'product');
+  if (!knownStoreProduct(STORE_APPLE, tx.productId) || (expected.productId && tx.productId !== expected.productId)) throw fail('Prodotto non valido', 'product');
   if (!tx.transactionId || !tx.originalTransactionId) throw fail('Transazione non valida', 'transaction');
   return tx;
 }
 // The authoritative state, from Apple (the API) when it is configured. Returns { tx, renewal, status } verified.
 export async function authoritative(env, tx) {
   const api = appleApi(env);
-  if (resolveStoreProduct(STORE_APPLE, tx.productId).product.kind === KIND.SUBSCRIPTION) {
+  if (knownStoreProduct(STORE_APPLE, tx.productId).product.kind === KIND.SUBSCRIPTION) {
     const out = await api.subscription(tx.originalTransactionId, tx.environment);
     for (const group of out?.data ?? []) for (const last of group.lastTransactions ?? []) {
       if (last.originalTransactionId !== tx.originalTransactionId) continue;

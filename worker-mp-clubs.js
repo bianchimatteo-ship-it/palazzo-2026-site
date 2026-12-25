@@ -2,14 +2,17 @@
 // Multiplayer career (worker-mp-career.js): same rules, same engine, same results. Nothing here gives resources, points or advantages inside a match.
 //   · one club for each player; the captain and the deputies invite, choose the line-ups and enter the cups; everybody can leave at any moment;
 //   · a tie is won by the room it opened; a team that does not show up in time loses the tie, and the reason stays written;
-//   · members are seen by their public name only.
+//   · members are seen by their public name only;
+//   · who enters and who leaves is written (mp_club_history) in the same transaction as the change; who leaves by choice waits a day before another club; the season of the clubs and its prizes: worker-mp-club-season.js.
 import { modeOfScenario } from './src/data/mode-access.js';
 import { fail, isBlocked, seasonOf } from './worker-mp-social.js';
+import { secureRandom } from './worker-chests.js';
+import { clubPlays, clubSeasonView, CLUB_SEASON_SCHEMA, forgetInClubSeasons } from './worker-mp-club-season.js';
 import { messageProblem } from './worker-mp-chat.js';
 import { namesOfMany, userByName } from './worker-profile.js';
-import { ELO, eloDelta, ladderLabel, matchConfig, SEATS, teamOf } from './src/data/match-rules.js';
+import { ELO, eloDelta, ladderLabel, matchConfig, matchPlace, SEATS, teamOf } from './src/data/match-rules.js';
 
-export const CLUB_LIMITS = Object.freeze({ members: 30, nameMin: 3, nameMax: 32, motto: 90, messages: 60, showHours: 72, cups: 3, sizes: [4, 8], deputies: 4 });
+export const CLUB_LIMITS = Object.freeze({ members: 30, nameMin: 3, nameMax: 32, motto: 90, messages: 60, showHours: 72, cups: 3, sizes: [4, 8], deputies: 4, coolHours: 24, inviteDays: 14 });
 export const CLUB_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mp_clubs (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_norm TEXT NOT NULL, abbr TEXT NOT NULL, color TEXT NOT NULL, motto TEXT NOT NULL DEFAULT '', code TEXT, open INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, dissolved_at TEXT)",
   'CREATE UNIQUE INDEX IF NOT EXISTS mp_clubs_name ON mp_clubs (name_norm) WHERE dissolved_at IS NULL',
@@ -25,7 +28,8 @@ export const CLUB_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS mp_club_cup_entries (cup_id TEXT NOT NULL, club_id TEXT NOT NULL, lineup TEXT NOT NULL, seed INTEGER, out_round INTEGER, created_at TEXT NOT NULL, PRIMARY KEY (cup_id, club_id))',
   'CREATE TABLE IF NOT EXISTS mp_club_cup_ties (cup_id TEXT NOT NULL, round INTEGER NOT NULL, slot INTEGER NOT NULL, a_club TEXT NOT NULL, b_club TEXT NOT NULL, room_id TEXT, status TEXT NOT NULL, winner TEXT, why TEXT, due_at TEXT, PRIMARY KEY (cup_id, round, slot))',
   'CREATE INDEX IF NOT EXISTS mp_club_cup_ties_room ON mp_club_cup_ties (room_id)',
-  'CREATE INDEX IF NOT EXISTS mp_club_cup_ties_due ON mp_club_cup_ties (status, due_at)'
+  'CREATE INDEX IF NOT EXISTS mp_club_cup_ties_due ON mp_club_cup_ties (status, due_at)',
+  ...CLUB_SEASON_SCHEMA
 ];
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 const plusHours = (iso, h) => new Date(Date.parse(iso) + h * 3600000).toISOString();
@@ -49,10 +53,10 @@ async function ratings(db, ids, at) {
   return new Map(rows.map(row => [row.holder.slice(2), row]));
 }
 async function clubView(db, row, me, at) {
-  const members = await membersOf(db, row.id), mine = members.find(item => item.user_id === me), rating = (await ratings(db, [row.id], at)).get(row.id);
+  const plays = await clubPlays(db, row.id, seasonOf(at)), members = await membersOf(db, row.id), mine = members.find(item => item.user_id === me), rating = (await ratings(db, [row.id], at)).get(row.id);
   const last = await many(db.prepare("SELECT l.room_id, l.delta, l.reason, l.at, l.ladder, r.result FROM mp_room_rating_log l LEFT JOIN mp_rooms r ON r.id = l.room_id WHERE l.holder = ? ORDER BY l.at DESC LIMIT 20"), `c:${row.id}`);
   const messages = mine ? await many(db.prepare('SELECT id, user_id, text, at FROM mp_club_messages WHERE club_id = ? ORDER BY id DESC LIMIT ?'), row.id, CLUB_LIMITS.messages) : [], names = new Map(members.map(item => [item.user_id, item.name]));
-  return cardOf(row, { created: row.created_at, code: leads(mine) ? row.code : null, role: mine?.role ?? null, members: members.map(item => ({ name: item.name, role: item.role, since: item.joined_at, me: item.user_id === me })), rating: rating ? { rating: rating.rating, played: rating.played, won: rating.won, lost: rating.lost } : null, matches: last.map(item => ({ delta: item.delta, at: item.at, ladder: ladderLabel(item.ladder.slice(5)), won: item.delta > 0 })), messages: messages.reverse().map(item => ({ id: item.id, name: names.get(item.user_id) ?? 'Chi non è più nel club', mine: item.user_id === me, text: item.text, at: item.at })) });
+  return cardOf(row, { created: row.created_at, code: leads(mine) ? row.code : null, role: mine?.role ?? null, members: members.map(item => ({ name: item.name, role: item.role, since: item.joined_at, me: item.user_id === me, ...(mine ? { plays: plays.get(item.user_id) ?? 0 } : {}) })), rating: rating ? { rating: rating.rating, played: rating.played, won: rating.won, lost: rating.lost } : null, matches: last.map(item => ({ delta: item.delta, at: item.at, ladder: ladderLabel(item.ladder.slice(5)), won: item.delta > 0 })), messages: messages.reverse().map(item => ({ id: item.id, name: names.get(item.user_id) ?? 'Chi non è più nel club', mine: item.user_id === me, text: item.text, at: item.at })) });
 }
 
 // ---------- the cups ----------
@@ -114,7 +118,7 @@ export async function clubFinished(db, { room, config, seats }, result, at) {
     if (tie || again < 2) await db.batch(clubs.flatMap((id, i) => { const outcome = result.winner === null ? 0.5 : result.winner === i + 1 ? 1 : 0, delta = eloDelta(rating[i], rating[1 - i], outcome); return [
       db.prepare('INSERT INTO mp_room_ratings (holder, season, ladder, rating, played, won, lost, best, updated_at) SELECT ?, ?, ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM mp_room_rating_log WHERE room_id = ? AND holder = ?) ON CONFLICT(holder, season, ladder) DO UPDATE SET rating = MAX(?, rating + ?), played = played + 1, won = won + excluded.won, lost = lost + excluded.lost, best = MAX(best, excluded.best), updated_at = excluded.updated_at').bind(`c:${id}`, season, ladder, Math.max(ELO.floor ?? 100, ELO.start + delta), outcome === 1 ? 1 : 0, outcome === 0 ? 1 : 0, result.totals[i], at, room.id, `c:${id}`, ELO.floor ?? 100, delta),
       db.prepare('INSERT OR IGNORE INTO mp_room_rating_log (room_id, holder, ladder, delta, counted, reason, at) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(room.id, `c:${id}`, ladder, delta, result.why, at)
-    ]; }));
+    ]; }).concat(seats.filter(item => item.user_id && item.status !== 'uscito' && item.week > 0).map(item => db.prepare('INSERT OR IGNORE INTO mp_club_plays (room_id, user_id, club_id, season, at) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)').bind(room.id, item.user_id, clubs[item.team - 1], season, at, item.user_id))));   // (who left the match has not taken part in it)
   }
   if (tie) {
     // a cup needs a winner: with the same points passes who closed more weeks, then who was drawn first
@@ -133,22 +137,27 @@ export async function sweepClubs(db, at, notify = null) {
   // a cup whose round is over, or has no ties, and did not go on
   for (const cup of await many(db.prepare("SELECT c.id FROM mp_club_cups c WHERE c.status = 'in-corso' AND NOT EXISTS (SELECT 1 FROM mp_club_cup_ties t WHERE t.cup_id = c.id AND t.round = c.round AND t.status <> 'conclusa') LIMIT 10"))) await advanceCup(db, cup.id, at, notify);
 }
-async function leaveClub(db, user, at) {
-  const mine = await memberOf(db, user); if (!mine) return;
-  await db.prepare('DELETE FROM mp_club_members WHERE user_id = ?').bind(user).run();
-  const next = await db.prepare("SELECT user_id FROM mp_club_members WHERE club_id = ? ORDER BY CASE role WHEN 'capitano' THEN 0 WHEN 'vice' THEN 1 ELSE 2 END, joined_at LIMIT 1").bind(mine.club_id).first();
-  if (!next) await db.prepare('UPDATE mp_clubs SET dissolved_at = ?, code = NULL, open = 0, updated_at = ? WHERE id = ?').bind(at, at, mine.club_id).run();
-  else if (mine.role === 'capitano') await db.prepare("UPDATE mp_club_members SET role = 'capitano' WHERE user_id = ?").bind(next.user_id).run();
-}
+// Out of the club, in one transaction: the exit is written, the club that lost its captain has another one at once, the empty one is dissolved. Two members leaving together never leave a club without a guide.
+const outOf = (db, user, club, why, at) => [
+  db.prepare('UPDATE mp_club_history SET left_at = ?, why = ? WHERE user_id = ? AND club_id = ? AND left_at IS NULL AND EXISTS (SELECT 1 FROM mp_club_members WHERE user_id = ? AND club_id = ?)').bind(at, why, user, club, user, club),
+  db.prepare('DELETE FROM mp_club_members WHERE user_id = ? AND club_id = ?').bind(user, club),
+  db.prepare("UPDATE mp_club_members SET role = 'capitano' WHERE NOT EXISTS (SELECT 1 FROM mp_club_members WHERE club_id = ? AND role = 'capitano') AND user_id = (SELECT user_id FROM mp_club_members WHERE club_id = ? ORDER BY CASE role WHEN 'vice' THEN 0 ELSE 1 END, joined_at, user_id LIMIT 1)").bind(club, club),
+  db.prepare('UPDATE mp_clubs SET dissolved_at = ?, code = NULL, open = 0, updated_at = ? WHERE id = ? AND dissolved_at IS NULL AND NOT EXISTS (SELECT 1 FROM mp_club_members WHERE club_id = ?)').bind(at, at, club, club)
+];
+const entryOf = (db, user, club, at) => db.prepare('INSERT OR IGNORE INTO mp_club_history (club_id, user_id, joined_at) SELECT club_id, user_id, joined_at FROM mp_club_members WHERE user_id = ? AND club_id = ? AND joined_at = ?').bind(user, club, at);
+async function leaveClub(db, user, at, why = 'uscita') { const mine = await memberOf(db, user); if (mine) await db.batch(outOf(db, user, mine.club_id, why, at)); }
+// Who left by choice waits before entering or founding another club; who was sent away does not. Answers the instant from which it is possible, or null.
+const waitOf = async (db, user, at) => { const row = await db.prepare("SELECT MAX(left_at) AS left_at FROM mp_club_history WHERE user_id = ? AND why = 'uscita'").bind(user).first(), until = row?.left_at ? plusHours(row.left_at, CLUB_LIMITS.coolHours) : null; return until && until > at ? until : null; };
 export async function purgeClubs(db, user, at) {
   if (!(await db.prepare("SELECT 1 AS yes FROM sqlite_master WHERE type = 'table' AND name = 'mp_club_members'").first())) return;   // the Worker may be published before its migration: an account can always be deleted
-  await leaveClub(db, user, at);
+  await leaveClub(db, user, at, 'account-chiuso');
+  if (await db.prepare("SELECT 1 AS yes FROM sqlite_master WHERE type = 'table' AND name = 'mp_club_season_members'").first()) await forgetInClubSeasons(db, user);
   await db.batch([db.prepare("UPDATE mp_club_messages SET user_id = NULL, text = 'Messaggio rimosso' WHERE user_id = ?").bind(user), db.prepare('DELETE FROM mp_club_invites WHERE user_id = ? OR from_user = ?').bind(user, user)]);
 }
 
 // ---------- the routes ----------
-export async function clubRoutes({ db, account, path, method, body, at, limit, notify = null }) {
-  const me = account.id, get = method === 'GET', ok = (data, status = 200) => ({ status, body: { ok: true, ...data } }), cups = path.startsWith('/api/mp/cups'), rest = path.slice(cups ? '/api/mp/cups'.length : '/api/mp/clubs'.length).split('/').filter(Boolean);
+export async function clubRoutes({ db, account, path, method, body, at, query = '', limit, notify = null }) {
+  const me = account.id, get = method === 'GET', search = norm(clean(query, 32)), ok = (data, status = 200) => ({ status, body: { ok: true, ...data } }), cups = path.startsWith('/api/mp/cups'), rest = path.slice(cups ? '/api/mp/cups'.length : '/api/mp/clubs'.length).split('/').filter(Boolean);
   await sweepClubs(db, at, notify);
   const mine = await memberOf(db, me), club = mine ? await clubRow(db, mine.club_id) : null, need = () => { if (!club) fail(409, 'Entra in un club o creane uno.', { code: 'no-club' }); }, lead = () => { need(); if (!leads(mine)) fail(403, 'Lo decidono il capitano e i vice del club.'); };
   if (cups) {
@@ -165,6 +174,7 @@ export async function clubRoutes({ db, account, path, method, body, at, limit, n
       const name = clean(body.name, 50), size = CLUB_LIMITS.sizes.includes(Number(body.size)) ? Number(body.size) : 4; if (name.length < 3) fail(422, 'Dai un nome alla coppa: almeno 3 lettere.'); const wrong = messageProblem(name); if (wrong) fail(422, wrong);
       const made = matchConfig({ ...body.config, format: 'async', ranked: true, watch: true }); if (!made.ok) fail(422, made.error); if (made.config.teamSize < 2) fail(422, 'Una coppa a squadre si gioca in 2 o in 3 per squadra.');
       if (Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_club_cups WHERE club_id = ? AND status <> 'conclusa' AND status <> 'annullata'").bind(club.id).first())?.n ?? 0) >= CLUB_LIMITS.cups) fail(409, 'Il club ha già tre coppe aperte.');
+      made.config.place = matchPlace(secureRandom);   // one town for the whole cup, drawn by the server
       const lineup = await lineupOf(made.config), id = hex(8);
       await db.batch([db.prepare("INSERT INTO mp_club_cups (id, name, size, config, status, club_id, created_at, updated_at) VALUES (?, ?, ?, ?, 'iscrizioni', ?, ?, ?)").bind(id, name, size, JSON.stringify(made.config), club.id, at, at), db.prepare('INSERT INTO mp_club_cup_entries (cup_id, club_id, lineup, created_at) VALUES (?, ?, ?, ?)').bind(id, club.id, JSON.stringify(lineup), at)]);
       return ok({ cup: await cupView(db, await db.prepare('SELECT * FROM mp_club_cups WHERE id = ?').bind(id).first(), club.id) }, 201);
@@ -198,10 +208,10 @@ export async function clubRoutes({ db, account, path, method, body, at, limit, n
   }
   const home = async () => {
     const own = await memberOf(db, me), row = own ? await clubRow(db, own.club_id) : null, invites = [];
-    if (!row) for (const item of await many(db.prepare("SELECT i.club_id, i.from_user, c.* FROM mp_club_invites i JOIN mp_clubs c ON c.id = i.club_id WHERE i.user_id = ? AND i.status = 'aperto' AND c.dissolved_at IS NULL ORDER BY i.created_at DESC LIMIT 10"), me)) invites.push(cardOf(item));
-    const open = await many(db.prepare('SELECT c.*, (SELECT COUNT(*) FROM mp_club_members m WHERE m.club_id = c.id) AS n FROM mp_clubs c WHERE c.dissolved_at IS NULL AND c.open = 1 ORDER BY c.updated_at DESC LIMIT 30'));
+    if (!row) for (const item of await many(db.prepare("SELECT i.club_id, i.from_user, c.* FROM mp_club_invites i JOIN mp_clubs c ON c.id = i.club_id WHERE i.user_id = ? AND i.status = 'aperto' AND i.created_at > ? AND c.dissolved_at IS NULL ORDER BY i.created_at DESC LIMIT 10"), me, plusHours(at, -24 * CLUB_LIMITS.inviteDays))) invites.push(cardOf(item));
+    const open = await many(db.prepare("SELECT c.*, (SELECT COUNT(*) FROM mp_club_members m WHERE m.club_id = c.id) AS n FROM mp_clubs c WHERE c.dissolved_at IS NULL AND c.open = 1 AND (? = '' OR c.name_norm LIKE '%' || ? || '%' OR LOWER(c.abbr) = ?) ORDER BY n >= ?, c.updated_at DESC LIMIT 30"), search, search, search, CLUB_LIMITS.members);
     const board = await many(db.prepare("SELECT r.holder, r.ladder, r.rating, r.played, r.won, r.lost, c.name, c.abbr, c.color FROM mp_room_ratings r JOIN mp_clubs c ON 'c:' || c.id = r.holder WHERE r.season = ? AND r.ladder LIKE 'club:%' AND c.dissolved_at IS NULL ORDER BY r.rating DESC, r.won DESC LIMIT 60"), seasonOf(at));
-    return ok({ club: row ? await clubView(db, row, me, at) : null, invites, open: open.filter(item => item.id !== row?.id).map(item => cardOf(item, { members: item.n })), board: board.map(item => ({ id: item.holder.slice(2), name: item.name, abbr: item.abbr, color: item.color, ladder: ladderLabel(item.ladder.slice(5)), rating: item.rating, played: item.played, won: item.won, lost: item.lost, me: item.holder === `c:${row?.id}` })), limits: CLUB_LIMITS });
+    return ok({ club: row ? await clubView(db, row, me, at) : null, invites, wait: row ? null : await waitOf(db, me, at), season: await clubSeasonView(db, { me, club: row?.id ?? null, season: seasonOf(at), at }), search, open: open.filter(item => item.id !== row?.id).map(item => cardOf(item, { members: item.n, full: item.n >= CLUB_LIMITS.members })), board: board.map(item => ({ id: item.holder.slice(2), name: item.name, abbr: item.abbr, color: item.color, ladder: ladderLabel(item.ladder.slice(5)), rating: item.rating, played: item.played, won: item.won, lost: item.lost, me: item.holder === `c:${row?.id}` })), limits: CLUB_LIMITS });
   };
   if (!rest.length && get) return home();
   if (get) { const row = await clubRow(db, rest[0]); if (!row) fail(404, 'Club non trovato.'); return ok({ club: await clubView(db, row, me, at) }); }
@@ -212,23 +222,25 @@ export async function clubRoutes({ db, account, path, method, body, at, limit, n
     if (await db.prepare('SELECT 1 AS one FROM mp_clubs WHERE name_norm = ? AND dissolved_at IS NULL AND id <> ?').bind(norm(name), club?.id ?? '').first()) fail(409, 'Esiste già un club con questo nome.');
     return { name, abbr, color, motto, open: body.open === true || body.open === 'on' ? 1 : 0 };
   };
+  const free = async () => { const until = await waitOf(db, me, at); if (until) fail(409, 'Hai appena lasciato un club: puoi entrare in un altro 24 ore dopo l’uscita.', { code: 'cooldown', until }); };
   if (!rest.length) {
-    if (mine) fail(409, 'Fai già parte di un club.'); await limit('club-create', 3, 86400);
+    if (mine) fail(409, 'Fai già parte di un club.', { code: 'in-club' }); await free(); await limit('club-create', 3, 86400);
     const f = await fields(), id = hex(8);
-    try { await db.batch([db.prepare('INSERT INTO mp_club_members (user_id, club_id, role, joined_at) VALUES (?, ?, ?, ?)').bind(me, id, 'capitano', at), db.prepare('INSERT INTO mp_clubs (id, name, name_norm, abbr, color, motto, code, open, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, f.name, norm(f.name), f.abbr, f.color, f.motto, codeOf(), f.open, at, at)]); } catch { fail(409, 'Il club non è stato creato: riprova.'); }
+    try { await db.batch([db.prepare('INSERT INTO mp_club_members (user_id, club_id, role, joined_at) VALUES (?, ?, ?, ?)').bind(me, id, 'capitano', at), db.prepare('INSERT INTO mp_clubs (id, name, name_norm, abbr, color, motto, code, open, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, f.name, norm(f.name), f.abbr, f.color, f.motto, codeOf(), f.open, at, at), entryOf(db, me, id, at)]); } catch { fail(409, 'Il club non è stato creato: riprova.'); }
     return { ...await home(), status: 201 };
   }
   const enter = async row => {
-    if (mine) fail(409, 'Fai già parte di un club: prima lascialo.');
+    if (mine) fail(409, 'Fai già parte di un club: prima lascialo.', { code: 'in-club' }); await free();
     const captain = await db.prepare("SELECT user_id FROM mp_club_members WHERE club_id = ? AND role = 'capitano'").bind(row.id).first(); if (captain && await isBlocked(db, me, captain.user_id)) fail(403, 'Non puoi entrare in questo club.');
-    const r = await db.prepare("INSERT OR IGNORE INTO mp_club_members (user_id, club_id, role, joined_at) SELECT ?, ?, 'membro', ? WHERE (SELECT COUNT(*) FROM mp_club_members WHERE club_id = ?) < ?").bind(me, row.id, at, row.id, CLUB_LIMITS.members).run(); if (!changed(r)) fail(409, 'Il club è al completo.');
+    const [r] = await db.batch([db.prepare("INSERT OR IGNORE INTO mp_club_members (user_id, club_id, role, joined_at) SELECT ?, ?, 'membro', ? WHERE (SELECT COUNT(*) FROM mp_club_members WHERE club_id = ?) < ? AND EXISTS (SELECT 1 FROM mp_clubs WHERE id = ? AND dissolved_at IS NULL)").bind(me, row.id, at, row.id, CLUB_LIMITS.members, row.id), entryOf(db, me, row.id, at)]);
+    if (!changed(r)) { if ((await memberOf(db, me))?.club_id === row.id) return home(); if (!await clubRow(db, row.id)) fail(404, 'Questo club non esiste più.', { code: 'gone' }); fail(409, 'Il club è al completo.', { code: 'full' }); }
     await db.prepare("UPDATE mp_club_invites SET status = 'chiuso' WHERE user_id = ?").bind(me).run(); return home();
   };
   if (rest[0] === 'join') {
     const code = normCode(body.code), row = code ? await db.prepare('SELECT * FROM mp_clubs WHERE code = ? AND dissolved_at IS NULL').bind(code).first() : await clubRow(db, body.club); if (!row) fail(404, 'Nessun club con questo codice.');
-    const invited = await db.prepare("SELECT 1 AS one FROM mp_club_invites WHERE club_id = ? AND user_id = ? AND status = 'aperto'").bind(row.id, me).first();
+    const asked = await db.prepare("SELECT created_at FROM mp_club_invites WHERE club_id = ? AND user_id = ? AND status = 'aperto'").bind(row.id, me).first(), invited = asked && asked.created_at > plusHours(at, -24 * CLUB_LIMITS.inviteDays);
     if (body.refuse === true) { await db.prepare("UPDATE mp_club_invites SET status = 'rifiutato' WHERE club_id = ? AND user_id = ?").bind(row.id, me).run(); return home(); }
-    if (!code && !row.open && !invited) fail(403, 'Questo club accetta solo inviti.'); return enter(row);
+    if (!code && !row.open && asked && !invited) fail(409, 'L’invito è scaduto: chiedine uno nuovo al club.', { code: 'expired' }); if (!code && !row.open && !invited) fail(403, 'Questo club accetta solo inviti.'); return enter(row);
   }
   need();
   if (rest[0] === 'leave') { await leaveClub(db, me, at); return home(); }
@@ -241,10 +253,10 @@ export async function clubRoutes({ db, account, path, method, body, at, limit, n
   }
   if (rest[0] === 'member') {
     const target = (await membersOf(db, club.id)).find(item => item.name === String(body.name ?? '')); if (!target || target.user_id === me) fail(404, 'Scegli un altro membro del club.');
-    if (body.act === 'togli') { if (target.role !== 'membro' && mine.role !== 'capitano') fail(403, 'Solo il capitano può togliere un vice.'); await db.prepare('DELETE FROM mp_club_members WHERE user_id = ? AND club_id = ?').bind(target.user_id, club.id).run(); return home(); }
+    if (body.act === 'togli') { if (target.role !== 'membro' && mine.role !== 'capitano') fail(403, 'Solo il capitano può togliere un vice.'); await db.batch(outOf(db, target.user_id, club.id, 'tolto', at)); return home(); }
     if (mine.role !== 'capitano') fail(403, 'Gli incarichi li assegna il capitano.');
     if (body.act === 'vice' || body.act === 'membro') { if (body.act === 'vice' && (await membersOf(db, club.id)).filter(item => item.role === 'vice').length >= CLUB_LIMITS.deputies) fail(409, 'Il club ha già quattro vice.'); await db.prepare('UPDATE mp_club_members SET role = ? WHERE user_id = ? AND club_id = ?').bind(body.act, target.user_id, club.id).run(); return home(); }
-    if (body.act === 'capitano') { await db.batch([db.prepare("UPDATE mp_club_members SET role = 'vice' WHERE user_id = ?").bind(me), db.prepare("UPDATE mp_club_members SET role = 'capitano' WHERE user_id = ? AND club_id = ?").bind(target.user_id, club.id)]); return home(); }
+    if (body.act === 'capitano') { await db.batch([db.prepare("UPDATE mp_club_members SET role = 'vice' WHERE user_id = ? AND club_id = ? AND role = 'capitano' AND EXISTS (SELECT 1 FROM mp_club_members WHERE user_id = ? AND club_id = ?)").bind(me, club.id, target.user_id, club.id), db.prepare("UPDATE mp_club_members SET role = 'capitano' WHERE user_id = ? AND club_id = ? AND NOT EXISTS (SELECT 1 FROM mp_club_members WHERE club_id = ? AND role = 'capitano')").bind(target.user_id, club.id, club.id)]); return home(); }
   }
   fail(404, 'Pagina non trovata.');
 }

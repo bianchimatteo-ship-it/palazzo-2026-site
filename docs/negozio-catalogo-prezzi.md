@@ -48,6 +48,7 @@ Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si deci
 `politicando_mega_bundle` è diverso da `politicando_complete_bundle`. Contiene: Pass Premium della Stagione 1, un gettone per una giornata di Ruota Premium, 100.000 € di fondi personali, un anno di Ad-Free, Guardaroba e Accessori, Pacchetto Reazioni, una cassa Argento, una Tricolore e una Presidenziale, Archivio Plus, Monarchia assoluta, Crisi di regime.
 
 - **Prezzo proposto: 34,99 €** (ZIP61). È una proposta da creare e confermare nelle Console, non un numero nel codice: il gioco mostra solo il prezzo restituito dallo store; se lo store non restituisce il prodotto si legge «Non ancora disponibile» e non si può comprare.
+- **Ancora da decidere** (REV4): 29,99 € o 34,99 €. Nessuno dei due è approvato. Lo stesso vale per il Pacchetto Reazioni, che nei documenti compare sia a 1,49 € sia a 2,99 €.
 - **Confronto**: con i prezzi proposti qui sopra i componenti fanno circa 49,90 €. Più della metà non esiste ancora negli store o ha un prezzo solo proposto (Pass, reazioni, giornata della ruota, casse, modalità): perciò nel gioco non compaiono né prezzo barrato né risparmio. Si potrà mostrare un confronto solo quando ogni componente avrà un prezzo vero e il prodotto sarà in vendita.
 - **Pagina** (`src/ui/shop-mega.js`, ZIP61): «Compra tutto» ha una pagina sua nel Negozio, con gli undici contenuti divisi fra «Subito attivo» e «Nel Deposito premi», chi non può comprarlo, le probabilità delle casse e della Ruota prima del pulsante, lo stato di ogni contenuto dopo la consegna.
 - **Consegna** (`worker-bundle.js`): tutto in un solo gruppo di istruzioni D1, o tutto o niente; ripetuta, non assegna due volte. `GET /api/account/bundle` rilegge ogni contenuto dalle sue tabelle.
@@ -82,3 +83,9 @@ Il ripristino è già risolto dal gioco: il diritto sta sul server, legato all'a
 `CHEST_SALE_AUTHORIZED=false`, `CHEST_SALES_ENABLED` spento, `CHEST_TEST_PURCHASES` solo in TEST. Prima di qualsiasi vendita servono autorizzazione del titolare, prodotti negli store, probabilità dichiarate, questionario sull'età, elenco dei Paesi e verifica legale: vedi [casse-negozio.md](qa/casse-negozio.md).
 
 Le modalità Monarchia e Crisi della Repubblica restano acquisti separati, senza ID e senza prezzo.
+
+## Dove compaiono le probabilità (REV4)
+
+Pagine generali, schede delle casse e anteprime del Pass dicono **che cosa** può uscire, senza percentuali. Le percentuali di ogni premio compaiono nel riepilogo che si apre subito prima del pagamento (`src/ui/wheel-odds.js`): senza quel riepilogo lo store non si apre, e se le probabilità non arrivano dal server l'acquisto si ferma. Vale per casse, giornata Premium della Ruota, Pass Premium (cassa del livello 18) e «Compra tutto».
+
+Le regole degli store lo chiedono: [Google Play, pagamenti](https://support.google.com/googleplay/android-developer/answer/9858738), [App Store, 3.1.1](https://developer.apple.com/app-store/review/guidelines/).

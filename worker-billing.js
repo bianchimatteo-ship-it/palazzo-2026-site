@@ -15,9 +15,9 @@
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
 import { adFreeDays } from './worker-pass.js';
 import { buyWheelDay, purchasedWheelDay, refundWheelDay } from './worker-wheel.js';
-import { deliverMega, megaSalesOpen, refundMega } from './worker-bundle.js';
+import { deliverMega, megaDelivered, megaSalesOpen, refundMega } from './worker-bundle.js';
 import { buyChest, chestSalesOpen, purchasedChest, refundChest } from './worker-chests.js';
-import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct, logicalBasePlan } from './src/data/billing-catalog.js';
+import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct, knownStoreProduct, logicalBasePlan, MEGA_PRODUCT } from './src/data/billing-catalog.js';
 import { signRequest } from './billing-verifier/signature.js';
 import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
 
@@ -127,8 +127,20 @@ async function syncEntitlements(db, userId, product, hash, { entitled, grace, ex
     else await setEntitlement(db, userId, key, { active: false, tokenHashValue: hash, expiresAt, state }, at);
   }
 }
+// Two purchases that give the same right, verified in the same moment: the row of the single product is written only if no «Compra tutto» of this account already gave ALL of its rights, and «Compra tutto» only if no such row is there
+// (eligible, worker-bundle.js). Each is one statement, so one of the two always sees the other. The one that loses is never confirmed to its store.
+const OVERLAP = product => { const keys = entitlementsOfProduct(product), mega = entitlementsOfProduct(MEGA_PRODUCT); return product.kind === KIND.PERMANENT && keys.length && keys.every(key => mega.includes(key)) ? "SELECT 1 FROM bundle_deliveries WHERE user_id = ? AND state = 'consegnato'" : null; };
 // Is an entitlement still valid? (one that has an expiry and is past it is not, whatever a late notification says)
 export const entitlementLive = (row, now = Date.now()) => Boolean(row?.active) && (row.expires_at == null || row.expires_at > now || row.state === 'IN_GRACE_PERIOD');
+
+// MAY THIS PRODUCT BE GRANTED NOW? Two locks, both needed, the same for the two stores: the list of what is on sale written in the catalogue (CHEST_SALE_AUTHORIZED, MEGA_SALE_AUTHORIZED: resolveStoreProduct knows nothing else) and, for the
+// chests and «Compra tutto», the switch of the server. Asked before anything is written, by every road that can grant (verify, restore, notifications). What was ALREADY delivered passes: a closed sale takes nothing back and stops no refund.
+export function saleOpen(env, store, product) {
+  if (product.id !== PRODUCTS[0].id && !resolveStoreProduct(store, product.id)) return false;
+  return product.effect.type === 'chest' ? chestSalesOpen(env) : product.effect.type === 'mega-bundle' ? megaSalesOpen(env) : true;
+}
+const deliveredBefore = async (db, userId, product, hash) => (product.effect.type === 'chest' ? Boolean(await purchasedChest(db, userId, hash)) : product.effect.type === 'mega-bundle' ? megaDelivered(db, userId, hash) : false);
+const mayGrant = async (env, db, store, userId, product, hash) => saleOpen(env, store, product) || deliveredBefore(db, userId, product, hash);
 
 // Records what Google says and applies it: purchases row, entitlement or funds credit. Called by /verify, /restore and the notifications. Returns { status, ... }.
 export async function applyPurchase(env, db, userId, product, token, hash, google, { now = Date.now(), store = STORE } = {}) {
@@ -139,18 +151,27 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
   if (google.accountRef && google.accountRef !== ref) return { status: 'account-mismatch' };
   const state = google.state;
   const expiresAt = google.expiresAt ?? null;
-  if (!existing) {
-    // INSERT OR IGNORE: two requests with the same token record one row; the account that got there first owns the token.
-    await db.prepare('INSERT OR IGNORE INTO purchases (token_hash, user_id, product_id, kind, store, order_id, state, acknowledged, consumed, expires_at, auto_renewing, base_plan, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(hash, userId, product.id, product.kind, store, google.orderId, state, google.acknowledged ? 1 : 0, google.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, at, at).run();
+  if ((google.entitled || state === 'PENDING') && !(await mayGrant(env, db, store, userId, product, hash))) return { status: 'sale-closed', state };
+  const mega = product.effect.type === 'mega-bundle';
+  let bundle = null;
+  if (mega && google.entitled) {
+    // «Compra tutto»: the purchase, everything it holds and the permanent rights are ONE transaction (worker-bundle.js): there is no moment in which the purchase is written and a part is missing. Refused, nothing is written.
+    bundle = await deliverMega(env, db, userId, hash, { source: 'negozio', now, purchase: { store, orderId: google.orderId, acknowledged: Boolean(google.acknowledged || existing?.acknowledged) } });
+    if (!bundle.ok) return { status: bundle.code === 'partial' ? 'already-owned' : 'bundle-closed', state, owned: bundle.owned ?? [] };
+  } else if (!existing) {
+    // INSERT OR IGNORE: two requests with the same token record one row; the account that got there first owns the token. A single product whose rights «Compra tutto» has already given to this account is not written (see OVERLAP).
+    const twice = google.entitled ? OVERLAP(product) : null;
+    await db.prepare(`INSERT OR IGNORE INTO purchases (token_hash, user_id, product_id, kind, store, order_id, state, acknowledged, consumed, expires_at, auto_renewing, base_plan, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${twice ? ` WHERE NOT EXISTS (${twice})` : ''}`)
+      .bind(hash, userId, product.id, product.kind, store, google.orderId, state, google.acknowledged ? 1 : 0, google.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, at, at, ...(twice ? [userId] : [])).run();
     const owner = await db.prepare('SELECT user_id AS userId FROM purchases WHERE token_hash = ?').bind(hash).first();
+    if (!owner && twice) return { status: 'already-owned', state, owned: [...entitlementsOfProduct(product)] };
     if (owner?.userId !== userId) return { status: 'owned-by-other' };
   } else {
     await db.prepare('UPDATE purchases SET state = ?, acknowledged = ?, consumed = ?, expires_at = ?, auto_renewing = ?, base_plan = COALESCE(?, base_plan), order_id = COALESCE(?, order_id), updated_at = ? WHERE token_hash = ? AND user_id = ?')
       .bind(state, google.acknowledged || existing.acknowledged ? 1 : 0, google.consumed || existing.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, google.orderId, at, hash, userId).run();
   }
   if (state === 'PENDING') return { status: 'pending' };
-  let credit = null, chest = null, wheel = null, bundle = null;
+  let credit = null, chest = null, wheel = null;
   if (product.kind === KIND.CONSUMABLE) {
     if (product.effect.type === 'chest') {
       // a chest: one row for this purchase, written before the app may consume it; a refund closes it only if nobody has opened it
@@ -170,12 +191,8 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
     const row = await db.prepare('SELECT ledger_id AS ledgerId, amount, state FROM credit_ledger WHERE token_hash = ? AND user_id = ?').bind(hash, userId).first();
     credit = row ?? null;
   } else {
-    if (product.effect.type === 'mega-bundle') {
-      // everything that is not a right (Pass, funds, chests, wheel, Ad-Free days) goes in one transaction, before the rights and before the purchase is acknowledged
-      if (google.entitled) { bundle = await deliverMega(env, db, userId, hash, { source: 'negozio', now }); if (!bundle.ok) return { status: 'bundle-closed', state }; }
-      else if (state === 'CANCELED') bundle = await refundMega(db, userId, hash, now);
-    }
-    await syncEntitlements(db, userId, product, hash, { entitled: google.entitled, grace: google.grace, expiresAt, state }, at, now);
+    if (mega && state === 'CANCELED') bundle = await refundMega(db, userId, hash, now);
+    if (!(mega && google.entitled)) await syncEntitlements(db, userId, product, hash, { entitled: google.entitled, grace: google.grace, expiresAt, state }, at, now);
   }
   // Acknowledge (within 3 days or Google refunds it): done here, after the grant is recorded. The game consumes a funds purchase only after the credit is delivered.
   let acknowledged = Boolean(google.acknowledged || existing?.acknowledged);
@@ -307,10 +324,10 @@ async function handleAppleNotification(request, env, db, json) {
     if (meta?.last && signedAt < meta.last) return done('stale', hash);
     let google = normalizeApple(tx, { renewal, notificationType: payload.notificationType, subtype: payload.subtype });
     const refund = payload.notificationType === 'REFUND' || payload.notificationType === 'REVOKE';
-    if (!refund && appleConfigured(env) && resolveStoreProduct(STORE_APPLE, tx.productId).product.kind === KIND.SUBSCRIPTION) {
+    if (!refund && appleConfigured(env) && knownStoreProduct(STORE_APPLE, tx.productId).product.kind === KIND.SUBSCRIPTION) {
       try { const auth = await authoritative(env, tx); google = normalizeApple(auth.tx, { renewal: auth.renewal, status: auth.status, notificationType: payload.notificationType, subtype: payload.subtype }); } catch { /* the signed notification is itself authoritative */ }
     }
-    const { product } = resolveStoreProduct(STORE_APPLE, tx.productId);
+    const { product } = knownStoreProduct(STORE_APPLE, tx.productId);
     const applied = await applyPurchase(env, db, row.userId, product, null, hash, google, { store: STORE_APPLE });
     await saveAppleMeta(db, row.userId, hash, tx, signedAt);
     return done(applied.status, hash);
@@ -321,9 +338,12 @@ async function handleAppleNotification(request, env, db, json) {
 }
 
 // ---------- routes ----------
-const FAIL = { 'bundle-closed': [409, 'Il pacchetto non è disponibile in questo momento: il negozio ti restituirà l’importo.'], 'owned-by-other': [409, 'Questo acquisto appartiene a un altro account.'], 'account-mismatch': [409, 'Questo acquisto è stato fatto con un altro account.'] };
+// Refused and never confirmed to the store. Google gives back by itself what is not confirmed within three days; Apple does not: there the refund has to be asked.
+const FAIL = { 'bundle-closed': [409, 'Il pacchetto non è disponibile in questo momento. L’acquisto non è stato confermato: Google Play restituisce l’importo entro tre giorni, su App Store va chiesto il rimborso.'], 'already-owned': [409, 'Hai già una parte di ciò che contiene: non è stato consegnato nulla. L’acquisto non è stato confermato: Google Play restituisce l’importo entro tre giorni, su App Store va chiesto il rimborso.'],
+  'sale-closed': [503, 'Questo prodotto non è ancora in vendita.'], 'owned-by-other': [409, 'Questo acquisto appartiene a un altro account.'], 'account-mismatch': [409, 'Questo acquisto è stato fatto con un altro account.'] };
 // fail closed: a chest bought before the sale is open is never granted and never acknowledged (the store gives the money back)
 const CHESTS_CLOSED = Object.freeze({ http: 503, body: Object.freeze({ error: 'Le casse non sono ancora in vendita.', code: 'disabled' }) });
+const closedOf = product => (product.effect.type === 'chest' ? CHESTS_CLOSED : product.effect.type === 'mega-bundle' ? MEGA_CLOSED : { http: 503, body: { error: FAIL['sale-closed'][1], code: 'disabled' } });
 const MEGA_CLOSED = Object.freeze({ http: 503, body: Object.freeze({ error: 'Il pacchetto non è ancora in vendita.', code: 'disabled' }) });
 async function verifyApple(env, db, account, item) {
   const productId = String(item?.productId ?? '');
@@ -333,12 +353,10 @@ async function verifyApple(env, db, account, item) {
   try { fresh = await authoritative(env, tx); }
   catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su App Store.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: 'unavailable' } }; }
   if (fresh.tx.productId !== tx.productId || fresh.tx.originalTransactionId !== tx.originalTransactionId) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
-  const { product } = resolveStoreProduct(STORE_APPLE, tx.productId);
-  if (product.effect.type === 'chest' && !chestSalesOpen(env)) return CHESTS_CLOSED;
-  if (product.effect.type === 'mega-bundle' && !megaSalesOpen(env)) return MEGA_CLOSED;
-  const hash = await appleHash(appleKeyOf(fresh.tx));
+  const { product } = knownStoreProduct(STORE_APPLE, tx.productId), hash = await appleHash(appleKeyOf(fresh.tx));
+  if (!(await mayGrant(env, db, STORE_APPLE, account.id, product, hash))) return closedOf(product);
   const applied = await applyPurchase(env, db, account.id, product, null, hash, normalizeApple(fresh.tx, { renewal: fresh.renewal, status: fresh.status }), { store: STORE_APPLE });
-  if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status } };
+  if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status, ...(applied.owned?.length ? { owned: applied.owned } : {}) } };
   await saveAppleMeta(db, account.id, hash, fresh.tx, Number(fresh.tx.signedDate) || Date.now());
   return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: false, credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: true } };
 }
@@ -351,15 +369,15 @@ async function verifyOne(request, env, db, account, json, item) {
   const productId = String(item?.productId ?? ''), token = String(item?.purchaseToken ?? '');
   const product = SKU_RE.test(productId) ? getProduct(productId) : null;
   if (!product || !TOKEN_RE.test(token)) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
-  if (product.effect.type === 'chest' && !chestSalesOpen(env)) return CHESTS_CLOSED;
-  if (product.effect.type === 'mega-bundle' && !megaSalesOpen(env)) return MEGA_CLOSED;
+  const hash = await tokenHash(token);
+  if (!(await mayGrant(env, db, STORE, account.id, product, hash))) return closedOf(product);
   let google;
   try { google = await readFromGoogle(env, product, token); }
   catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su Google Play.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: error?.code === 'not-configured' ? 'not-configured' : 'unavailable' } }; }
   if (google.sku && google.sku !== product.id) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
   if (testerAccounts(env) && !google.test) return { http: 403, body: { error: 'Acquisti reali non ancora attivi: in questa fase si accettano solo acquisti di prova.', code: 'test-only' } };   // tester phase: a paid purchase is never granted nor acknowledged (Google refunds an unacknowledged one)
-  const applied = await applyPurchase(env, db, account.id, product, token, await tokenHash(token), google);
-  if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status } };
+  const applied = await applyPurchase(env, db, account.id, product, token, hash, google);
+  if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status, ...(applied.owned?.length ? { owned: applied.owned } : {}) } };
   return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: applied.acknowledged, test: google.test === true } };
 }
 

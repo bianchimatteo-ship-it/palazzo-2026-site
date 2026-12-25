@@ -2,6 +2,33 @@
 
 Difetti confermati sul codice, dal più recente. Per ognuno: dove, perché, come è stato corretto, quale prova lo copre. Le consegne complete sono in `docs/qa/consegna-zip*.md`.
 
+## REV4 (25/12/2026)
+
+### Difetti confermati e corretti
+
+| Dove | Difetto | Correzione | Prova |
+|---|---|---|---|
+| `billing-catalog.js`, `worker-bundle.js`, `worker-pass.js` | un prodotto non ancora autorizzato poteva essere concesso da un percorso diverso dall'acquisto normale | un solo interruttore per prodotto, riletto dal server prima di ogni concessione | `check-sale-locks`, `check-mega-bundle` |
+| `worker-billing.js`, `worker-billing-apple.js` | una consegna incompleta di «Compra tutto» veniva comunque confermata allo store | la conferma parte solo dopo la rilettura di tutti i contenuti; altrimenti il gioco spiega come avviene il rimborso | `check-billing-worker`, `check-billing-apple` |
+| `worker-mp-career.js`, pause | le pause di più giocatori si sommavano anche nelle ore in comune | le ore si contano una volta sola, sempre entro 60 giorni; al massimo due pause per partita | `check-mp-timing` |
+| `prize-view.js`, `shop-chests.js`, `hub-pass.js` | percentuali nelle pagine generali; importi della Cassa Presidenziale spezzati su due righe | le pagine dicono che cosa può uscire; le percentuali compaiono solo nel riepilogo subito prima del pagamento; importi interi | `check-odds-gate`, `check-casse-ui` |
+| `hub-controller.js`, `wheel-motion.js` | la ruota sembrava ferma o scattava | parte subito, rallenta e si ferma sul premio già deciso dal server; una sola richiesta | `check-wheel-ui` |
+| `match-rules.js`, `mp-career.js` | nel Multiplayer si poteva scegliere da dove partire | sempre Consiglio comunale, comune estratto dal server; un valore diverso mandato a mano viene rifiutato | `check-mp-equal-start` |
+| `mp-lobby.js`, `mp-social.js`, `mp-clubs.js` | sfide aperte in fondo alla pagina; club difficili da creare o trovare; classifiche dei club dopo quelle personali | sfide aperte in testa; «Crea un club o unisciti a un club»; prima la stagione, poi i club; menu che si aprono sul telefono | `check-mp-lobby-ui`, `check-clubs-ui`, `check-mp-social-ui` |
+| `worker-mp-clubs.js` | la stagione dei club non dava premi | classifica finale, membri in regola, casse nel Deposito, una sola volta (`worker-mp-club-season.js`) | `check-club-season` |
+| `party-logo.js` | in alcune forme sigla e simbolo uscivano dal bordo | area sicura calcolata per ogni forma | `check-logo-matrix` |
+| `party-roles.js`, `people-engine.js` | incarichi senza scadenza né conferma, stessa persona in molti posti | mandato di due anni, una conferma, proroga di sei mesi, due incarichi al massimo; costo ed effetti prima della conferma | `check-party-roles`, `check-posts-ui` |
+| `social-engine.js` | gli effetti dei post non si capivano | previsione prima, «Che cosa ha lasciato» e perché dopo, credibilità per tema, critiche senza risposta che diventano un caso | `check-social`, `check-social-ui` |
+| `profile-items.js`, `hub.css` | sfondi tagliati al centro: bandiere, cupola e frontone fuori dal riquadro | il soggetto misurato immagine per immagine resta sempre nel ritaglio | `check-profile-focus` |
+| `art/blender/` | mani a salsicciotto, bandiere piantate nel muro, ante che non combaciavano con l'arco, ombre diverse da una scena all'altra, finestre nere, picchetto disegnato a mano, bandiera europea con sette punti | 27 immagini rifatte o nuove con lo stesso schema di luci; dodici stelle nel Salone delle feste | `check-assets`, `check-profile-focus`, immagini prima e dopo |
+
+### Prove instabili corrette
+
+| Prova | Perché | Correzione |
+|---|---|---|
+| `check-social` | la carriera di prova a volte aveva già cinque temi più caldi del tema cercato | la prova parte da una settimana senza notizie |
+| `check-multiplayer-v2-ui`, `check-sixth-round-ui` | cercavano un titolo spostato o rinominato | aspettative aggiornate; il gioco non è stato cambiato per farle passare |
+
 ## ZIP61 (25/12/2026)
 
 ### Difetti del server segnalati nella richiesta (§7): tutti confermati
@@ -45,6 +72,7 @@ Difetti confermati sul codice, dal più recente. Per ognuno: dove, perché, come
 
 | Consegna | Rapporto |
 |---|---|
+| ZIP61 (25/12/2026) | `docs/qa/consegna-zip61.md` |
 | ZIP60 (25/12/2026) | `docs/qa/consegna-zip60.md` |
 | ZIP59 (25/12/2026) | `docs/qa/consegna-zip59.md` |
 | Fino al 24/12/2026 | `docs/qa/master-upgrade-2026-12.md`, `docs/audit-finale.md` |

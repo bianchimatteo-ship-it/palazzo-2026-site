@@ -1,7 +1,7 @@
 // Which careers of this device an account may see. Leaving an account hides every career that was on the device to everyone but that account: nothing is deleted
 // (slots, versions, backups and the online copies stay), the careers simply stop being listed, loaded or synced for anybody else until their owner signs in again.
 // The record lives in the browser's localStorage next to the account session: { careers: { [careerId]: username } }.
-import { sessionAccount } from './session-vault.js?v=20261225-8';
+import { sessionAccount } from './session-vault.js?v=20261225-9';
 const KEY = 'politicando.hidden-careers.v1';
 const normalize = value => String(value ?? '').trim().toLowerCase();
 const read = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null'); return value?.careers && typeof value.careers === 'object' ? value.careers : {}; } catch { return {}; } };

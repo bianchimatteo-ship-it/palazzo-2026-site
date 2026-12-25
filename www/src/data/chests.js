@@ -105,6 +105,11 @@ const band = (from, to, chest, count, funds, items = []) => Object.freeze({ from
 export const SEASON_PRIZES = Object.freeze([band(1, 1, 'tricolore', 3, 10_000, CHAMPION_ITEMS), band(2, 2, 'tricolore', 2, 9250), band(3, 3, 'tricolore', 1, 8500), band(4, 7, 'argento', 2, 5000), band(8, 10, 'argento', 1, 3500)]);
 export const seasonPrizeOf = position => SEASON_PRIZES.find(row => position >= row.from && position <= row.to) ?? null;
 
+// THE RANKING OF THE CLUBS at the end of a season (worker-mp-club-season.js): what each eligible member of the club receives. Only chests, in the deposit; the table above is for the single players and does not change with it.
+const clubBand = (from, to, chest, count) => Object.freeze({ from, to, chest, count });
+export const CLUB_PRIZES = Object.freeze([clubBand(1, 1, 'tricolore', 3), clubBand(2, 2, 'tricolore', 2), clubBand(3, 3, 'tricolore', 1), clubBand(4, 6, 'argento', 2), clubBand(7, 10, 'argento', 1)]);
+export const clubPrizeOf = position => CLUB_PRIZES.find(row => position >= row.from && position <= row.to) ?? null;
+
 // THE MONEY of the ranking, for a place: the voucher given directly and what its chests add. `least` counts only what is always there (the lowest value of a range), `likely` the average of an account that still has objects to win,
 // `full` the average of one that owns them all, `most` the highest amount that can come out.
 const money = prize => (prize?.kind === 'buono' && ['funds', 'treasury'].includes(prize.type) ? prize.amount : 0);

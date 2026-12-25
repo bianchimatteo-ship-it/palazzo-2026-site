@@ -1,18 +1,18 @@
 // The working pages of the party: the numbers of the organisation with their direction, the studio of the membership card, the operations of the secretariat (meetings, tasks, deadlines, history). It draws what
 // core/party-office.js decides: every figure is read from the career, every button calls a command of the store and says before what it costs and what it does.
-import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261225-8';
-import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261225-8';
-import { POSITIONS } from '../core/people-engine.js?v=20261225-8';
-import { officialsOf } from '../core/party-roles.js?v=20261225-8';
-import { activeCampaigns } from '../core/membership-ops.js?v=20261225-8';
-import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261225-8';
-import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261225-8';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-8';
-import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261225-8';
-import { partyIdentity } from './party-identity.js?v=20261225-8';
-import { lineChart, sparkline } from './charts.js?v=20261225-8';
-import { glyph } from './visuals.js?v=20261225-8';
-import { arrow, esc, euro, num, foldTools, phoneFold, signed } from './sections-kit.js?v=20261225-8';
+import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261225-9';
+import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261225-9';
+import { POSITIONS } from '../core/people-engine.js?v=20261225-9';
+import { officialsOf } from '../core/party-roles.js?v=20261225-9';
+import { activeCampaigns } from '../core/membership-ops.js?v=20261225-9';
+import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261225-9';
+import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261225-9';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-9';
+import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261225-9';
+import { partyIdentity } from './party-identity.js?v=20261225-9';
+import { lineChart, sparkline } from './charts.js?v=20261225-9';
+import { glyph } from './visuals.js?v=20261225-9';
+import { arrow, esc, euro, num, foldTools, phoneFold, signed } from './sections-kit.js?v=20261225-9';
 
 const weeksText = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const costText = (cost = {}) => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.capital ? `${cost.capital} capitale` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'nessun costo';
@@ -142,7 +142,7 @@ export function renderOperations(state, view) {
   const nextMeeting = view.office.meetings[0], yieldNow = view.meetings[0]?.yield ?? 1, shared = view.meetings.length && view.meetings.every(item => item.blocked && item.blocked === view.meetings[0].blocked) ? view.meetings[0].blocked : null;
   const meetings = block('riunione', 'users', 'Riunione della segreteria', nextMeeting ? `l’ultima alla settimana ${nextMeeting.week}` : 'non si è ancora riunita', `<p class="so-lead">Scegli l’ordine del giorno. Con ${view.meetings[0]?.filled ?? 0} responsabili nominati e la coesione a ${num(org.cohesion, 0)}, una riunione rende il ${num(yieldNow * 100, 0)}%.</p>${shared ? `<p class="so-wait" role="status">${glyph('clock', 16)} ${esc(shared)}</p>` : ''}
     <div class="so-cards${shared ? ' is-waiting' : ''}">${view.meetings.map(item => `<article class="so-card${item.ok ? '' : ' is-closed'}"><header>${glyph(item.spec.icon, 18)}<strong>${item.spec.label}</strong></header><p>${item.spec.detail}</p><ul>${item.spec.gives.map(text => `<li>${text}</li>`).join('')}</ul><footer><small>${costText(item.spec.cost)}</small><button type="button" class="secondary-button" data-office="meeting" data-office-value="${item.id}" ${item.ok ? '' : 'disabled'}>Riunisci</button></footer>${item.ok || shared ? '' : `<em>${esc(item.blocked)}</em>`}</article>`).join('')}</div>`, { className: 'so-wide', wide: shared ? 'closed' : 'open' });
-  const runningTasks = tasks.length ? `<ul class="so-running">${tasks.map(task => { const spec = TASK_BY_ID[task.id], span = Math.max(1, task.dueWeek - task.startWeek), done = Math.min(100, Math.round((week - task.startWeek) / span * 100)); return `<li>${glyph(spec.icon, 20)}<div><strong>${spec.label}</strong><small>${task.name === 'Tu' ? 'Te ne occupi tu' : esc(task.name)} · esito tra ${weeksText(Math.max(0, task.dueWeek - week))}</small><i class="so-bar"><i style="width:${Math.max(4, done)}%"></i></i></div><span class="so-odds tone-${chanceTone(task.chance)}"><b>${Math.round(task.chance * 100)}%</b><small>di riuscita</small></span><span class="so-acts"><button type="button" class="secondary-button" data-office="push" data-office-value="${task.id}" ${task.pushed ? 'disabled' : ''}>${task.pushed ? 'Sollecitato' : 'Sollecita (1 capitale)'}</button><button type="button" class="ghost-button" data-office="drop" data-office-value="${task.id}">Ritira</button></span></li>`; }).join('')}</ul>` : '<p class="sx-empty">Nessun incarico in corso: affidane uno qui sotto.</p>';
+  const runningTasks = tasks.length ? `<ul class="so-running">${tasks.map(task => { const spec = TASK_BY_ID[task.id], span = Math.max(1, task.dueWeek - task.startWeek), done = Math.min(100, Math.round((week - task.startWeek) / span * 100)), gone = task.postId !== 'segretario' && game.appointments?.[task.postId]?.name !== task.name, odds = gone ? task.chance * 0.5 : task.chance; return `<li>${glyph(spec.icon, 20)}<div><strong>${spec.label}</strong><small>${task.name === 'Tu' ? 'Te ne occupi tu' : esc(task.name)} · esito tra ${weeksText(Math.max(0, task.dueWeek - week))}</small>${gone ? '<small class="so-gone">Non ha più l’incarico: probabilità dimezzate. Puoi ritirarlo e affidarlo ad altri.</small>' : ''}<i class="so-bar"><i style="width:${Math.max(4, done)}%"></i></i></div><span class="so-odds tone-${chanceTone(odds)}"><b>${Math.round(odds * 100)}%</b><small>di riuscita</small></span><span class="so-acts"><button type="button" class="secondary-button" data-office="push" data-office-value="${task.id}" ${task.pushed ? 'disabled' : ''}>${task.pushed ? 'Sollecitato' : 'Sollecita (1 capitale)'}</button><button type="button" class="ghost-button" data-office="drop" data-office-value="${task.id}">Ritira</button></span></li>`; }).join('')}</ul>` : '<p class="sx-empty">Nessun incarico in corso: affidane uno qui sotto.</p>';
   const assign = view.tasks.filter(item => !tasks.some(task => task.id === item.id)).map(item => {
     const people = [...item.officers.filter(officer => !officer.busy).map(officer => officer.postId), 'segretario'].map(postId => view.preview(item.id, postId)).filter(entry => entry?.officer && !entry.officer.busy);
     const first = people[0], blocked = people.length ? first.blocked : 'Tutti hanno già un incarico.';

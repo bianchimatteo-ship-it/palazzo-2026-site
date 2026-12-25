@@ -2,16 +2,16 @@
 // elections, coalitions and national campaign, the seats projected on the real map of 2022, the last votes, the new
 // Chambers and the formation of the Government. The map, the seats and the results of 2022 are real data (Eligendo);
 // polls, coalitions, votes, seats and Governments of the game are simulation, and every block says which is which.
-import { crownText, formOf } from '../core/game-modes.js?v=20261225-8';
-import { districtRows } from '../core/legislature-engine.js?v=20261225-8';
-import { territoryResultsCard } from './territory-results-card.js?v=20261225-8';
-import { formatDate } from '../core/time.js?v=20261225-8';
-import { ALLIANCE_COLORS, NEUTRAL_COLOR, coalitionColor, forceColor } from './political-colors.js?v=20261225-8';
-import { emblem, glyph } from './visuals.js?v=20261225-8';
-import { arrow, badge, bar, card, esc, euro, kpi, kpiStrip, num, pct, table } from './sections-kit.js?v=20261225-8';
-import { lineChart } from './charts.js?v=20261225-8';
-import { toneEdge } from '../data/party-brand.js?v=20261225-8';
-import { ABSENT_COLOR, MAP_SCOPES, NO_DATA_COLOR, PRESENCE_NOTE, PROVINCE_INDICATOR_NOTE, italyMapInfo, italyMapSvg, italyMapTable, territoryTallies } from './italy-map.js?v=20261225-8';
+import { crownText, formOf } from '../core/game-modes.js?v=20261225-9';
+import { districtRows } from '../core/legislature-engine.js?v=20261225-9';
+import { territoryResultsCard } from './territory-results-card.js?v=20261225-9';
+import { formatDate } from '../core/time.js?v=20261225-9';
+import { ALLIANCE_COLORS, NEUTRAL_COLOR, coalitionColor, forceColor } from './political-colors.js?v=20261225-9';
+import { emblem, glyph } from './visuals.js?v=20261225-9';
+import { arrow, badge, bar, card, esc, euro, kpi, kpiStrip, num, pct, table } from './sections-kit.js?v=20261225-9';
+import { lineChart } from './charts.js?v=20261225-9';
+import { toneEdge } from '../data/party-brand.js?v=20261225-9';
+import { ABSENT_COLOR, MAP_SCOPES, NO_DATA_COLOR, PRESENCE_NOTE, PROVINCE_INDICATOR_NOTE, italyMapInfo, italyMapSvg, italyMapTable, territoryTallies } from './italy-map.js?v=20261225-9';
 
 export const NATIONAL_MAP_VIEWS = Object.freeze([['proiezione', 'Proiezione di oggi'], ['2022', 'Vincitori 2022 (reale)'], ['voto', 'Ultimo voto della partita']]);
 const NEUTRAL = NEUTRAL_COLOR;

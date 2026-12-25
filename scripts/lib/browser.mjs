@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 export const CHROME = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(path => path && existsSync(path));
 export const chromeAvailable = Boolean(CHROME);
 // A picture that is already in docs/qa/screenshots is evidence of its day: no check writes over it (`--overwrite-shots` to redo them on purpose; the folder of the round in progress is free). `--no-shots` writes nothing at all.
-const ROUND = 'zip61';
+const ROUND = 'rev4';
 const mayNotWrite = file => process.argv.includes('--no-shots') || (!process.argv.includes('--overwrite-shots') && file.includes('/docs/qa/screenshots/') && !file.includes(`/${ROUND}/`) && existsSync(file));
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const waitFor = async (check, timeout = 25000) => { const start = Date.now(); for (;;) { try { const value = await check(); if (value) return value; } catch { /* not yet */ } if (Date.now() - start > timeout) throw new Error('Tempo scaduto'); await pause(150); } };

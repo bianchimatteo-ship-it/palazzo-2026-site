@@ -175,3 +175,33 @@ Le righe sopra che dicono «2 contro 2, club e spettatori non realizzati» e «n
 
 **Prove**: `check-mp-equal-start`, `check-mp-lobby`, `check-mp-lobby-ui` (due browser separati, due account del server locale), `check-mp-recovery`, `check-mp-timing`, `check-multiplayer-v2-contracts`. Restano da fare con persone vere: due account sul sito di TEST, due telefoni, due reti.
 
+## 12. REV4 (25/12/2026): club, premi e regole più chiare
+
+**Partenza**: sempre dal Consiglio comunale. Il comune lo estrae il server quando nasce la partita ed è uguale per tutti; non si sceglie, nemmeno mandando una richiesta a mano.
+
+**Entrare e uscire da un club**
+
+| Regola | Valore |
+|---|---|
+| Club per giocatore | uno |
+| Come si entra | club aperto, invito (vale 14 giorni) o codice |
+| Dopo essere usciti | 24 ore prima di entrare in un altro o di crearne uno; chi viene tolto non aspetta |
+| Se esce il capitano | guida un vice, altrimenti chi è nel club da più tempo |
+
+**Classifica**: 1.000 punti più quelli vinti e persi in tutte le sfide classificate fra club della stagione. A pari punti: più vittorie, meno sconfitte, chi ci è arrivato prima.
+
+**Premi a fine stagione, per ogni membro in regola**
+
+| Posto | Casse |
+|---|---|
+| 1° | 3 Tricolore |
+| 2° | 2 Tricolore |
+| 3° | 1 Tricolore |
+| 4°-6° | 2 Argento |
+| 7°-10° | 1 Argento |
+
+**Chi è in regola**: era nel club quando la stagione è finita, e nella stagione ha giocato fino in fondo almeno una sfida classificata per quel club. Non ricevono premi gli account di prova e chi è entrato dopo la fine. Un club sciolto prima della fine esce dalla classifica.
+
+Le casse arrivano chiuse nel Deposito e si aggiungono ai premi personali, che non cambiano. Nessuna cassa si apre da sola e nulla entra nelle partite.
+
+**Prove**: `check-mp-clubs`, `check-club-season`, `check-clubs-ui`, `check-mp-equal-start`. Resta da fare con persone vere: una stagione con due club su TEST.

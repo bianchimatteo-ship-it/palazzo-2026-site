@@ -18,7 +18,7 @@ const look = await h.call('bruno', 'POST', `${P}/join`, { code: a.data.room.code
 const b = await h.call('bruno', 'POST', `${P}/join`, { code: a.data.room.code, draft: draftOf('bruno', { municipality: 'Bergamo', municipalityCode: '016024', provinceCode: '016', provinceName: 'Bergamo', region: 'Lombardia' }) });
 check('con tutti i posti pieni la partita comincia', b.status === 200 && b.data.room.status === 'running', b.text.slice(0, 400));
 const sa = (await h.call('anna', 'GET', `${P}/${id}/state`)).data, sb = (await h.call('bruno', 'GET', `${P}/${id}/state`)).data;
-check('ognuno ha il suo personaggio, nello stesso comune', sa.save.dataset.politicians[0].firstName !== sb.save.dataset.politicians[0].firstName && sa.save.game.place.region === 'Toscana' && sb.save.game.place.region === 'Toscana', JSON.stringify([sa.save.game.place, sb.save.game.place]));
+check('ognuno ha il suo personaggio, nello stesso comune', sa.save.dataset.politicians[0].firstName !== sb.save.dataset.politicians[0].firstName && sa.save.game.place.municipality && JSON.stringify(sa.save.game.place) === JSON.stringify(sb.save.game.place), JSON.stringify([sa.save.game.place, sb.save.game.place]));
 check('il segreto non esce mai', !JSON.stringify(sa).includes('secret') && !/"secret"/.test(b.text));
 check('dell’avversario si vede solo la scheda pubblica', !JSON.stringify(b.data.room.seats).match(/funds|politicalCapital|inbox|diary/));
 let step = sa.step;

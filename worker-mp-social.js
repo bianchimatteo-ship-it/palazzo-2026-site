@@ -729,6 +729,7 @@ export async function sweepMultiplayer(db, at, { force = false, pairing = null }
   const out = { lobbies: 0, ready: 0, invites: 0, challenges: 0, queue: 0, walkovers: 0, awards: 0, purged: {} };
   out.errors = []; const attempt = async (name, work) => { try { return await work(); } catch (error) { out.errors.push(`${name}: ${String(error?.message ?? error).slice(0, 160)}`); return null; } };
   out.awards = await attempt('premi della stagione', () => awardSeasons(db, at)) ?? 0;
+  out.clubChests = await attempt('premi dei club', async () => (await import('./worker-mp-club-season.js')).closeClubSeasons(db, at)) ?? 0;
   // the ends left half way: a match between two accounts without its line in the log, a tie of a tournament whose match is over, a tie with its two players and no match
   const open = (await db.prepare("SELECT m.id FROM mp_matches m WHERE m.status = 'finished' AND m.mode = 'human' AND m.finished_at > ? AND NOT EXISTS (SELECT 1 FROM mp_rating_log l WHERE l.match_id = m.id) AND (SELECT COUNT(*) FROM mp_players p WHERE p.match_id = m.id AND p.kind = 'human' AND p.user_id IS NOT NULL) = 2 UNION SELECT t.match_id FROM mp_tournament_matches t JOIN mp_matches m ON m.id = t.match_id WHERE t.status = 'running' AND m.status IN ('finished', 'abandoned') LIMIT 40").bind(plusH(at, -24 * 30)).all()).results ?? [];
   for (const row of open) { await attempt(`fine ${row.id}`, () => afterMatchFinished(db, row.id, at)); out.ended = (out.ended ?? 0) + 1; }

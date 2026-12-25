@@ -107,3 +107,24 @@ export const BACKS = Object.freeze({
 });
 export const PEOPLE = Object.freeze(['Marta R.', 'Luca B.', 'Giorgia P.', 'Ahmed S.', 'Teresa V.', 'Paolo M.', 'Chiara D.', 'Nicola F.', 'Elena T.', 'Davide C.', 'Sara L.', 'Franco G.', 'Irene N.', 'Matteo Z.', 'Rosa A.', 'Andrei P.']);
 export const THREADS = Object.freeze(['Chi si prende cura di questo problema?', 'Raccogliamo le segnalazioni qui', 'Proposta: vediamoci di persona', 'Che cosa chiediamo a chi si candida', 'Buone notizie della settimana', 'Chi ha già provato a scrivere agli uffici?', 'Ordine del giorno del prossimo incontro', 'Una cosa piccola che possiamo fare subito']);
+
+// ---------- causes and effects ----------
+// What a week on each network can leave, before the weekly caps. Politigram is where one argues: it weighs on credibility and on what people talk about; Facepolis is where one is seen: it makes one known and followed.
+export const NET_WEIGHT = Object.freeze({ piazza: { notoriety: 0.5, reputation: 0.75, influence: 0.3, popularity: 0.35, agenda: 14, credit: 6 }, visione: { notoriety: 0.72, reputation: 0.55, influence: 0.1, popularity: 0.35, agenda: 6, credit: 3 } });
+// The second content of the week adds less than the first, the third less again: publishing more is not a way to go up without end. What takes credibility away is not discounted.
+export const REPEAT_WEIGHT = Object.freeze([1, 0.65, 0.4, 0.25]);
+// How much people believe the player on ONE subject (0–100, 50 = nobody has an opinion): it moves once a week at most, by `credit` of the network, and goes back towards 50 when nobody talks about it any more.
+export const CREDIT = Object.freeze({ start: 50, weekly: 6, fade: 0.06, trust: 0.2, program: 4 });
+// A content that divides and leaves its criticisms without an answer becomes a case; explaining (not biting back) stops it.
+export const CASE = Object.freeze({ heat: 0.55, critics: 2, cost: 0.28 });
+// Why a content has moved something: every line is a cause that the engine has really counted.
+export const WHY = Object.freeze({
+  creduto: { good: true, text: 'Chi ascolta ti ha creduto.' }, dubbi: { good: false, text: 'Chi ascolta non ti ha creduto.' }, visto: { good: true, text: 'Lo hanno visto in tanti rispetto a chi ti segue.' }, poco: { good: false, text: 'È arrivato a poche persone.' },
+  tema: { good: true, text: 'Era un tema di cui si parlava già.' }, scoperto: { good: false, text: 'Nel programma non c’era una proposta su questo tema.' }, scritto: { good: true, text: 'Dietro c’era una proposta scritta.' }, ripete: { good: false, text: 'Avevi già detto quasi la stessa cosa da poco.' },
+  secondo: { good: false, text: 'Era il secondo contenuto della settimana o uno dei successivi: vale meno.' }, spiegato: { good: true, text: 'Hai spiegato le tue ragioni a chi criticava.' }, caso: { good: false, text: 'Le critiche sono rimaste senza risposta e sono diventate un caso.' }, fermato: { good: true, text: 'Hai risposto alle critiche: il caso si è fermato.' }, credito: { good: true, text: 'Su questo tema hai già una buona credibilità.' }, sfiducia: { good: false, text: 'Su questo tema la gente si fida poco di te.' }, dibattito: { good: true, text: 'Il tema è entrato fra quelli di cui si parla.' }
+});
+// Comments that depend on what is behind the content: a promise without a text, a text that exists, the same thing said again, a tone that only fights, a question that waits for somebody to listen
+export const CONTEXT_COMMENTS = Object.freeze({
+  scoperto: ['Ho cercato nel vostro programma: su questo non c’è una riga.', 'Bella idea. E il testo dov’è?', 'La proposta la scrivete prima o dopo le elezioni?'], scritto: ['La proposta l’ho letta: i conti ci sono.', 'Almeno qui c’è un testo da discutere.', 'L’ho girata al mio ufficio: due punti da chiarire, il resto regge.'],
+  ripete: ['L’avete detto anche la settimana scorsa. Novità?', 'Sempre lo stesso post, cambiano due parole.'], polemico: ['Si litiga molto e si risolve poco.', 'Contro chi, stavolta?', 'Avete ragione ad arrabbiarvi, ma poi?'], domanda: ['Io comincerei dagli orari: di sera non c’è nessuno.', 'Chiedetelo a chi ci lavora, non a chi comanda.', 'Prima cosa: rispondere al telefono.']
+});

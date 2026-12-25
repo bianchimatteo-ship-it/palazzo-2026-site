@@ -32,6 +32,10 @@ Prima si scriveva l'ora in cui il giro **cominciava**, e quella compariva come �
 
 I lavori sono otto: partite in diretta, turni e fine delle partite, ricerche e inviti, club e coppe, duelli con i propri tempi, stagione del Pass, notifiche, pulizie del giorno. Un errore in uno non ferma gli altri.
 
+## Premi dei club a fine stagione (REV4)
+
+Lo stesso giro che assegna i premi personali chiude anche la stagione dei club (`worker-mp-club-season.js`). È un solo gruppo di scritture: la riga della stagione viene presa per prima e da un giro solo; ripetuto, o eseguito due volte insieme, non assegna nulla di doppio. Con il solo orario `37 3 * * *` di Production i premi arriverebbero la notte dopo la fine della stagione.
+
 ## Quali partite guarda il giro di un quarto d'ora
 
 `sweepCareers` legge `mp_room_due`: per ogni partita il prossimo istante in cui deve succedere qualcosa, pause comprese (`nextDue`). Prima ordinava per scadenza e si fermava a dodici: dodici partite in pausa in testa alla fila bloccavano quelle davvero scadute. Una partita che dà errore si riprova dopo un'attesa crescente e non trattiene le altre.

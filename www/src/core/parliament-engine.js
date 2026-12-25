@@ -1,9 +1,9 @@
-import { DATA_SOURCES } from '../data/schema.js?v=20261225-8';
-import { formatDate } from './time.js?v=20261225-8';
-import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261225-8';
-import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261225-8';
-import { evaluateAdvancement } from './progression-engine.js?v=20261225-8';
-import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261225-8';
+import { DATA_SOURCES } from '../data/schema.js?v=20261225-9';
+import { formatDate } from './time.js?v=20261225-9';
+import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261225-9';
+import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261225-9';
+import { evaluateAdvancement } from './progression-engine.js?v=20261225-9';
+import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261225-9';
 
 export const CHAMBERS = Object.freeze({
   camera: { label: 'Camera dei deputati', shortLabel: 'Camera', source: DATA_SOURCES.REAL },

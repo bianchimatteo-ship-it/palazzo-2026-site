@@ -1,17 +1,44 @@
 // The drawings of what a PROFILE wears (data/cosmetics.js): frames, backgrounds, rooms, badges, trophies, entrances and victory effects. Every id has a drawing of its own (scripts/check-pass-assets.mjs draws them all); no image file.
 // The movement is in src/profile-items.css, asked for by this module, and stops with «reduced motion»: every drawing is complete also when still.
-import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261225-8';
-import { avatarFullSvg } from './stage-art.js?v=20261225-8';
-import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261225-8';
-import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261225-8';
-import { glyph } from './visuals.js?v=20261225-8';
-import { avatarSvg } from './avatar-svg.js?v=20261225-8';
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261225-8';
-import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261225-8';
-import { photo, photoOr } from '../data/assets.js?v=20261225-8';
-import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261225-8';
+import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261225-9';
+import { avatarFullSvg } from './stage-art.js?v=20261225-9';
+import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261225-9';
+import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261225-9';
+import { glyph } from './visuals.js?v=20261225-9';
+import { avatarSvg } from './avatar-svg.js?v=20261225-9';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261225-9';
+import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261225-9';
+import { photo, photoOr } from '../data/assets.js?v=20261225-9';
+import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261225-9';
 
-export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261225-8', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
+export const loadItemStyle = (doc = globalThis.document) => { watchFit(doc); if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261225-9', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
+
+// ---------- what must never be cut away ----------
+// A background is shown in many shapes: the wide head of a profile, the head on a phone, the tile of the collection. For each picture the box of its SUBJECT, in the units of the drawing: x0 y0 x1 y1. The cut always keeps this box inside, moving as
+// little as it can from the middle; where the box does not fit, it stays in the centre. Nothing is stretched. In a room with somebody in it the floor stays under the feet, as before.
+export const FOCUS = Object.freeze({
+  'card-verde': [428, 26, 612, 214], 'card-servizio-pubblico': [288, 12, 638, 236], 'card-palazzo': [194, 26, 590, 238], 'card-sala-istituzioni': [212, 8, 428, 160], 'card-tricolore': [228, 0, 578, 240], 'card-marmo': [444, 32, 620, 208], 'card-filigrana': [250, 48, 390, 192], 'card-notte-repubblica': [236, 46, 404, 238], 'card-quirinale': [184, 24, 606, 238],
+  'room-studio': [20, 60, 400, 320], 'room-sala-consiglio': [90, 4, 310, 292], 'room-sala-istituzioni': [90, 14, 310, 300], 'room-loggia': [18, 40, 382, 300], 'room-cortile-onore': [60, 20, 340, 306], 'room-salone-feste': [100, 30, 300, 300], 'room-salone-specchi': [10, 20, 390, 300],
+  'intro-aula': [206, 8, 434, 352], 'intro-argento': [150, 20, 490, 350], 'intro-picchetto': [50, 60, 590, 356], 'win-argento': [200, 40, 440, 320], 'win-legislatura': [200, 30, 440, 340]
+});
+const between = (value, low, high) => Math.max(low, Math.min(high, value));
+// the part of a drawing `size` = [w, h] seen in a frame of ratio `r` (width / height)
+export function focusBox([w, h], box, r) {
+  const vw = r > w / h ? w : h * r, vh = r > w / h ? w / r : h, place = (seen, full, a, b) => between(seen >= b - a ? between((full - seen) / 2, b - seen, a) : (a + b - seen) / 2, 0, full - seen);
+  return [place(vw, w, box[0], box[2]), place(vh, h, box[1], box[3]), vw, vh].map(value => Math.round(value * 10) / 10);
+}
+const DRAWING = { card: [640, 240], room: [400, 340], intro: [640, 360], win: [640, 360] };
+const fit = svg => {
+  const id = svg.dataset.item, box = FOCUS[id], size = DRAWING[id?.split('-')[0]]; if (!box || !size || svg.closest('.pi-scene')) return;
+  const { width, height } = svg.getBoundingClientRect(); if (!width || !height) return; const seen = focusBox(size, box, width / height).join(' ');
+  if (svg.getAttribute('viewBox') !== seen) svg.setAttribute('viewBox', seen);
+};
+let watching = null;
+function watchFit(doc) {
+  if (watching || !doc?.documentElement || !globalThis.ResizeObserver || !globalThis.MutationObserver) return;
+  const PICK = 'svg.pi-card, svg.pi-room, svg.pi-effect', sizes = new ResizeObserver(list => { for (const { target } of list) if (target.isConnected) fit(target); else sizes.unobserve(target); }), take = node => { if (node.nodeType !== 1) return; for (const svg of [...(node.matches(PICK) ? [node] : []), ...node.querySelectorAll(PICK)]) if (FOCUS[svg.dataset.item]) { fit(svg); sizes.observe(svg); } };
+  watching = new MutationObserver(list => { for (const { addedNodes } of list) addedNodes.forEach(take); }); watching.observe(doc.documentElement, { childList: true, subtree: true }); take(doc.documentElement);
+}
 
 // ---------- frames: 120 x 120, the portrait inside a circle of radius 44 ----------
 const FRAME = {
@@ -46,7 +73,7 @@ export function portrait(avatar, frame, { size = 96, label = '', preview = false
   return `<span class="pi-portrait" style="--s:${size}px;--in:${inner}px"${label ? ` role="img" aria-label="${String(label).replace(/["<>&]/g, '')}"` : ' aria-hidden="true"'}><span class="pi-face">${avatarSvg(avatar, { size: inner, preview, label: '' })}</span>${frameSvg(frame, size)}</span>`;
 }
 
-// ---------- backgrounds: 640 x 240, cropped on the middle ----------
+// ---------- backgrounds: 640 x 240, cropped around their subject (FOCUS) ----------
 const lines = (stroke, opacity) => `<g stroke="${stroke}" stroke-width="1" opacity="${opacity}" fill="none">${each(9, k => `<circle cx="640" cy="240" r="${70 + k * 34}"/>`)}</g>`;
 const CARD = {
   ...PRIZE_CARD, ...GREAT_CARD,
@@ -108,8 +135,8 @@ export const badgeSvg = (id, size = 40, className = '') => { if (!BADGE[id]) { c
 const confetti = (n, colors) => each(n, k => `<path class="pi-fall" style="--d:${f1((k * 0.37) % 1.4)}s;--x:${((k * 53) % 60) - 30}px" d="M${(k * 97) % 640} ${20 + (k * 61) % 220}l7 3l-3 7l-7 -3z" fill="${colors[k % colors.length]}"/>`);
 const EFFECT = {
   ...PRIZE_EFFECT, ...GREAT_EFFECT,
-  'intro-aula': () => `<path d="M0 0H640V360H0Z" fill="#15110e"/><g><path d="M170 360V130A150 120 0 0 1 470 130V360Z" fill="#8f785f"/>${each(4, k => `<path d="M${262 - k * 26} 352A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 352" fill="none" stroke="${k % 2 ? '#7f2f28' : '#93392f'}" stroke-width="15"/><path d="M${262 - k * 26} 344A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 344" fill="none" stroke="${GOLD}" stroke-width="1.6"/>`)}<path d="M286 96H354V166H286Z" fill="#1f3b2e" stroke="${GOLD}" stroke-width="3"/><path d="${starPath(320, 131, 21)}" fill="${PALE}"/><path class="pi-beam" d="M320 60L150 360H490Z" fill="#fff3c9" opacity=".3"/>${photo('intro-aula', 0, 0, 640, 360)}</g>
-    <g class="pi-door is-l">${photoOr('intro-aula-anta', 170, 0, 150, 360, `<path d="M170 360V130A150 120 0 0 1 320 10V360Z" fill="#5a3a26"/><path d="M190 340V140A124 100 0 0 1 304 40V180H190M190 200H304V340H190Z" fill="none" stroke="${GOLD}" stroke-width="3"/><circle cx="306" cy="214" r="6" fill="${PALE}"/>`)}</g><g class="pi-door is-r">${photoOr('intro-aula-anta', 320, 0, 150, 360, `<path d="M470 360V130A150 120 0 0 0 320 10V360Z" fill="#5a3a26"/><path d="M450 340V140A124 100 0 0 0 336 40V180H450M450 200H336V340H450Z" fill="none" stroke="${GOLD}" stroke-width="3"/><circle cx="334" cy="214" r="6" fill="${PALE}"/>`, ' transform="translate(790 0) scale(-1 1)"')}</g><path d="M150 360V130A170 134 0 0 1 490 130V360" fill="none" stroke="${GOLD}" stroke-width="9"/>`,
+  'intro-aula': () => `<path d="M0 0H640V360H0Z" fill="#15110e"/><g><path d="M170 360V130A150 120 0 0 1 470 130V360Z" fill="#8f785f"/>${each(4, k => `<path d="M${262 - k * 26} 352A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 352" fill="none" stroke="${k % 2 ? '#7f2f28' : '#93392f'}" stroke-width="15"/><path d="M${262 - k * 26} 344A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 344" fill="none" stroke="${GOLD}" stroke-width="1.6"/>`)}<path d="M286 96H354V166H286Z" fill="#1f3b2e" stroke="${GOLD}" stroke-width="3"/><path d="${starPath(320, 131, 21)}" fill="${PALE}"/><path class="pi-beam" d="M320 60L150 360H490Z" fill="#fff3c9" opacity=".3"/><path d="M150 360V130A170 134 0 0 1 490 130V360" fill="none" stroke="${GOLD}" stroke-width="9"/>${photo('intro-aula', 0, 0, 640, 360)}</g>
+    <g class="pi-door is-l" style="transform-origin:211.4px 0">${photoOr('intro-aula-anta', 211.4, 13.4, 108.8, 333.4, `<path d="M170 360V130A150 120 0 0 1 320 10V360Z" fill="#5a3a26"/><path d="M190 340V140A124 100 0 0 1 304 40V180H190M190 200H304V340H190Z" fill="none" stroke="${GOLD}" stroke-width="3"/><circle cx="306" cy="214" r="6" fill="${PALE}"/>`)}</g><g class="pi-door is-r" style="transform-origin:428.6px 0">${photoOr('intro-aula-anta', 211.4, 13.4, 108.8, 333.4, `<path d="M470 360V130A150 120 0 0 0 320 10V360Z" fill="#5a3a26"/><path d="M450 340V140A124 100 0 0 0 336 40V180H450M450 200H336V340H450Z" fill="none" stroke="${GOLD}" stroke-width="3"/><circle cx="334" cy="214" r="6" fill="${PALE}"/>`, ' transform="translate(640 0) scale(-1 1)"')}</g>`,
   'win-notte-elettorale': () => `<path d="M0 0H640V360H0Z" fill="#141a2b"/>${each(26, k => `<circle cx="${(k * 83) % 640}" cy="${(k * 47) % 130}" r="${1 + k % 2 * .8}" fill="#cfd8ee" opacity=".7"/>`)}<path class="pi-sweep" d="M120 360L10 0H120Z" fill="#fff3c9" opacity=".16"/><path class="pi-sweep is-b" d="M520 360L630 0H520Z" fill="#fff3c9" opacity=".16"/><path d="M0 268L40 250H70V230H96V256H140V240H166V262H640V360H0Z" fill="#0d1120"/><path d="M430 262V226H446V214L470 196L494 214V226H510V262Z" fill="#0d1120"/><path d="M470 196V180" stroke="#0d1120" stroke-width="3"/>
     <path d="M150 84H490V280H150Z" fill="#1f2941" stroke="${GOLD}" stroke-width="4"/>${[[190, 92, TRE[2]], [250, 126, GOLD], [310, 164, TRE[0]], [370, 74, '#4a6fa5'], [430, 48, '#8d98b3']].map(([x, h, c], k) => `<path class="pi-grow" style="--d:${k * .12}s" d="M${x} ${266 - h}h36v${h}h-36z" fill="${c}"/>`).join('')}<path d="M170 266H470" stroke="${IVORY}" stroke-width="2"/><path d="${starPath(328, 90, 12)}" fill="${PALE}"/>${confetti(34, [...TRE, PALE])}`,
   'win-legislatura': () => `<path d="M0 0H640V360H0Z" fill="#1d1814"/><g class="pi-turn">${each(16, k => `<path d="M320 190L${polar(320, 190, 460, k * 22.5).join(' ')}L${polar(320, 190, 460, k * 22.5 + 9).join(' ')}Z" fill="${GOLD}" opacity=".13"/>`)}</g>${TRE.map((c, k) => `<path class="pi-wave" style="--d:${k * -1.1}s" d="${ribbon(78 + k * 21, 21.6)}" fill="${c}"/>`).join('')}

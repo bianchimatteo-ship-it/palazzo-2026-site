@@ -9,9 +9,9 @@
 //   - the programme of the Government (government.program.priorities, dossier-engine.js settles it) is derived from the promises of the player and the programme of the party, so the
 //     Government does what was promised, not something else.
 // Everything here is pure: the store applies the effects (reputation, popularity, partners, memory, news) once, when a promise is settled.
-import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS, BILL_STAGE_TEXT } from '../data/simulation/policy-rules.js?v=20261225-8';
-import { LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261225-8';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-8';
+import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS, BILL_STAGE_TEXT } from '../data/simulation/policy-rules.js?v=20261225-9';
+import { LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261225-9';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-9';
 
 export const PROMISE_STATES = Object.freeze({
   'non-avviata': { label: 'Non avviata', tone: 'neutral' },
@@ -114,11 +114,14 @@ export function credibility(game, { society = null, extra = null, reputation = 5
   const room = fiscalRoom(society);
   const uncovered = Math.max(0, cost - room) / Math.max(1, room);
   const conflicts = conflictsOf(live);
-  const score = 68 + (reputation - 50) * .3 + kept * 5 - broken * 9 - overload * 7 - uncovered * 18 - conflicts.length * 8;
+  // what people think of the player on the subjects of these promises (built or lost on the social networks: social-engine.js), at most 4 points either way
+  const topics = game?.social?.topics ?? {}, talk = live.length ? clamp(live.reduce((sum, item) => sum + (Number(topics[item.area] ?? 50) - 50), 0) / live.length / 25 * 4, -4, 4) : 0;
+  const score = 68 + (reputation - 50) * .3 + talk + kept * 5 - broken * 9 - overload * 7 - uncovered * 18 - conflicts.length * 8;
   const notes = [];
   if (overload) notes.push(`Troppe promesse aperte (${live.length}): un mandato ne regge ${PROMISE_RULES.capacity}.`);
   if (uncovered > 0) notes.push(`Costi per ${comma(cost)} miliardi contro un margine di bilancio di circa ${comma(room)}: manca la copertura.`);
   for (const [a, b] of conflicts) notes.push(`${AREA_BY_ID[a]?.label ?? a} e ${AREA_BY_ID[b]?.label ?? b} tirano in direzioni opposte.`);
+  if (talk >= 1) notes.push('Sui temi di queste promesse hai costruito credibilità parlando con i cittadini.'); else if (talk <= -1) notes.push('Sui temi di queste promesse i cittadini si fidano poco di quello che dici.');
   const brokenCount = all.filter(item => item.status === 'non-mantenuta').length;
   if (brokenCount) notes.push(`${brokenCount} promess${brokenCount === 1 ? 'a non mantenuta pesa' : 'e non mantenute pesano'} sulla tua parola.`);
   return { score: Math.round(clamp(score, 5, 100)), live: live.length, overload, cost: round1(cost), room, conflicts, notes, kept: Math.round(kept * 10) / 10, broken: Math.round(broken * 10) / 10 };

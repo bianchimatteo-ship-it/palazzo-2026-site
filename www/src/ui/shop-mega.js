@@ -1,12 +1,12 @@
 // «Compra tutto»: a card on the first page of the shop and a page of its own (view.tab «tutto»). What it holds, thing by thing, how long it lasts, how the chests work, and the ONE reason why it can or cannot be bought now, as the
-// Worker says it (GET /api/account/bundle). The odds of its random prizes come right before the payment (wheel-odds.js openPrizeOdds). No price unless the store gave one, no comparison with the sum of the parts, no crossed-out price.
-import { MEGA_PRODUCT } from '../data/billing-catalog.js?v=20261225-8';
-import { chestSvg, reactionSvg } from './prize-art.js?v=20261225-8';
-import { glyph } from './visuals.js?v=20261225-8';
-import { esc } from './charts.js?v=20261225-8';
-import { seasonNow } from '../data/pass-season.js?v=20261225-8';
-import { CHECK, LOCK, buyButton, dateText, euro, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261225-8';
-const FX = MEGA_PRODUCT.effect, token = `<img src="${new URL('../art/gettone-ruota.webp?v=20261225-8', import.meta.url).href}" width="34" height="34" alt="">`;
+// Worker says it (GET /api/account/bundle). The odds of its random prizes come right before the payment (wheel-odds.js discloseOdds). No price unless the store gave one, no comparison with the sum of the parts, no crossed-out price.
+import { MEGA_PRODUCT } from '../data/billing-catalog.js?v=20261225-9';
+import { chestSvg, reactionSvg } from './prize-art.js?v=20261225-9';
+import { glyph } from './visuals.js?v=20261225-9';
+import { esc } from './charts.js?v=20261225-9';
+import { seasonNow } from '../data/pass-season.js?v=20261225-9';
+import { CHECK, LOCK, buyButton, dateText, euro, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261225-9';
+const FX = MEGA_PRODUCT.effect, token = `<img src="${new URL('../art/gettone-ruota.webp?v=20261225-9', import.meta.url).href}" width="34" height="34" alt="">`;
 const REASON = Object.freeze({ partial: 'Possiedi già una parte di questi contenuti: non te lo vendiamo una seconda volta. Quello che ti manca lo trovi nelle altre sezioni.', season: 'Contiene il Pass della Stagione 1: si potrà avere solo mentre la stagione è in corso.', closed: 'Non è ancora in vendita.' });
 // one row for each content; `key` is the one of the delivery the Worker reads back
 const ROWS = [
@@ -54,5 +54,5 @@ export function megaPage(snap, service, view) {
     <header class="mg-hero"><div class="mg-text">${type('once')}<h3 id="mg-h">Compra tutto</h3><p>Undici contenuti in un acquisto solo: le due modalità, l’avatar completo, il Pass della stagione, le casse e un anno senza pubblicità.</p>${priceBlock(price, 'una tantum')}<div class="mg-act">${act}</div>${view.megaError ? `<p class="shop-notice is-warn" role="alert">${esc(view.megaError)}</p>` : ''}</div>
       <div class="mg-art" aria-hidden="true"><span class="is-a">${chestSvg('argento', { size: 150 })}</span><span class="is-b">${chestSvg('presidenziale', { size: 150 })}</span><span class="is-c">${chestSvg('tricolore', { size: 210 })}</span></div></header>
     ${GROUPS.map(([title, keys]) => `<section class="mg-group"><h4>${title}</h4><ul>${keys.map(row).join('')}</ul></section>`).join('')}
-    <section class="mg-group mg-rules"><h4>Prima di comprare</h4><ul class="shop-list"><li>Si può comprare solo se non possiedi già una delle sue parti permanenti, il Pass Premium di questa stagione o un altro «Compra tutto»: così non paghi due volte la stessa cosa.</li><li>Casse e Ruota danno premi casuali: <button type="button" class="shop-link" data-shop-mega-odds>vedi tutte le probabilità</button>. Le ritrovi anche subito prima del pagamento.</li><li>In caso di rimborso dello store le parti non ancora usate vengono ritirate.</li><li>Niente di quello che contiene dà punti, azioni o vantaggi nelle partite Multiplayer.</li></ul></section></section>`;
+    <section class="mg-group mg-rules"><h4>Prima di comprare</h4><ul class="shop-list"><li>Si può comprare solo se non possiedi già una delle sue parti permanenti, il Pass Premium di questa stagione o un altro «Compra tutto»: così non paghi due volte la stessa cosa.</li><li>Casse e Ruota danno anche premi casuali: tutte le probabilità compaiono prima del pagamento, e lo store si apre solo dopo la tua conferma.</li><li>In caso di rimborso dello store le parti non ancora usate vengono ritirate.</li><li>Niente di quello che contiene dà punti, azioni o vantaggi nelle partite Multiplayer.</li></ul></section></section>`;
 }

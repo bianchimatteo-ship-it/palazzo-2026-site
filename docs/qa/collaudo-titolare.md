@@ -1,4 +1,4 @@
-# Collaudo del titolare: procedure esatte (aggiornate a ZIP61, 25/12/2026)
+# Collaudo del titolare: procedure esatte (aggiornate a REV4, 25/12/2026)
 
 Qui c'è solo ciò che non si può provare da questo computer: servono telefoni, password, account degli store o chiavi. Finché non è stato fatto, ogni voce resta **BLOCKED**. Le prove automatiche sullo stesso argomento non la sostituiscono.
 
@@ -60,6 +60,20 @@ Da annotare per ogni passo: modello del telefono, sistema, browser, ora, esito, 
 7. In `/admin`, «Lavori periodici»: tutti «completato», nessun errore nuovo.
 
 Se un passo non riesce, annota l'ora: nei registri del server si ritrova.
+
+### Club e premi (REV4)
+
+1. Account A: Multiplayer → Club → «Crea il club», aperto a tutti. Account B: «Unisciti a un club», cerca il nome, entra.
+2. A gioca una sfida classificata per il club contro un altro club: servono altri due account.
+3. Nella pagina del club ogni membro legge se è in regola per i premi e che cosa manca.
+4. B esce dal club e prova a entrare in un altro: deve leggere quante ore mancano.
+5. I premi si assegnano da soli alla fine della stagione, il 27/01/2027 alle 23:59. Non c'è un pulsante per anticiparli.
+
+### Finestra di ringraziamento e giri extra (REV4)
+
+1. Accedi con un account: la finestra compare una volta sola. «Riscatta i 2 giri extra».
+2. Nella Ruota ci sono il giro gratuito e i due extra. Ricarica la pagina: la finestra non torna, i giri restano quelli.
+3. Dopo mezzanotte i giri non usati non ci sono più.
 
 ## 4. Fluidità su un telefono medio
 

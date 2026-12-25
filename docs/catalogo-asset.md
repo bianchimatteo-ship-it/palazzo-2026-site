@@ -1,6 +1,6 @@
 # Catalogo degli asset e delle icone
 
-Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 61 voci, 1140 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 17,5 MB, nel repository e non pubblicate col gioco.
+Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 64 voci, 1172 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 22,0 MB, nel repository e non pubblicate col gioco.
 
 Per rifare un'immagine (Blender 5.3): `Blender -b --factory-startup -P art/blender/<script> -- <cartella> <scena>`, poi il comando di esportazione del gruppo (serve Pillow, solo qui). I pezzi comuni sono in `art/blender/comune.py` e `art/blender/pezzi.py`. Il gioco non dipende da Blender.
 
@@ -61,7 +61,7 @@ Sorgente: `art/blender/modi.py`. Dove si vede: Negozio, Modalità speciali. Comp
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
 | `modo-monarchia` | La sala del trono di un regno, di giorno | `modo-monarchia` (`modo-monarchia.blend`) | `src/art/modo-monarchia.webp` | 960×531 | 31,0 KB |
-| `modo-crisi` | Il palazzo nella notte in cui le istituzioni vacillano | `modo-crisi` (`modo-crisi.blend`) | `src/art/modo-crisi.webp` | 960×531 | 27,0 KB |
+| `modo-crisi` | Il palazzo nella notte in cui le istituzioni vacillano | `modo-crisi` (`modo-crisi.blend`) | `src/art/modo-crisi.webp` | 960×531 | 20,8 KB |
 
 ## Sfondi del profilo
 
@@ -69,34 +69,37 @@ Sorgente: `art/blender/profilo.py`. Dove si vede: Profilo, anteprime, inventario
 
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
-| `card-palazzo` | Palazzo | `card-palazzo` (`card-palazzo.blend`) | `src/art/card-palazzo.webp` | 960×360 | 15,3 KB |
-| `card-servizio-pubblico` | Servizio Pubblico | `card-servizio-pubblico` (`card-servizio-pubblico.blend`) | `src/art/card-servizio-pubblico.webp` | 960×360 | 10,9 KB |
-| `card-sala-istituzioni` | Sala delle Istituzioni | `card-sala-istituzioni` (`card-sala-istituzioni.blend`) | `src/art/card-sala-istituzioni.webp` | 960×360 | 24,6 KB |
-| `card-quirinale` | Colle al crepuscolo | `card-quirinale` (`card-quirinale.blend`) | `src/art/card-quirinale.webp` | 960×360 | 16,7 KB |
-| `card-tricolore` | Drappo tricolore | `card-tricolore` (`card-tricolore.blend`) | `src/art/card-tricolore.webp` | 960×360 | 4,0 KB |
-| `card-marmo` | Marmo | `card-marmo` (`card-marmo.blend`) | `src/art/card-marmo.webp` | 960×360 | 9,1 KB |
-| `card-notte-repubblica` | Notte della Repubblica | `card-notte-repubblica` (`card-notte-repubblica.blend`) | `src/art/card-notte-repubblica.webp` | 960×360 | 7,4 KB |
+| `card-palazzo` | Palazzo | `card-palazzo` (`card-palazzo.blend`) | `src/art/card-palazzo.webp` | 960×360 | 10,1 KB |
+| `card-servizio-pubblico` | Servizio Pubblico | `card-servizio-pubblico` (`card-servizio-pubblico.blend`) | `src/art/card-servizio-pubblico.webp` | 960×360 | 10,2 KB |
+| `card-sala-istituzioni` | Sala delle Istituzioni | `card-sala-istituzioni` (`card-sala-istituzioni.blend`) | `src/art/card-sala-istituzioni.webp` | 960×360 | 27,7 KB |
+| `card-quirinale` | Colle al crepuscolo | `card-quirinale` (`card-quirinale.blend`) | `src/art/card-quirinale.webp` | 960×360 | 11,8 KB |
+| `card-tricolore` | Drappo tricolore | `card-tricolore` (`card-tricolore.blend`) | `src/art/card-tricolore.webp` | 960×360 | 3,7 KB |
+| `card-marmo` | Marmo | `card-marmo` (`card-marmo.blend`) | `src/art/card-marmo.webp` | 960×360 | 5,2 KB |
+| `card-notte-repubblica` | Notte della Repubblica | `card-notte-repubblica` (`card-notte-repubblica.blend`) | `src/art/card-notte-repubblica.webp` | 960×360 | 8,1 KB |
 
 ## Stanze del profilo
 
-Sorgente: `art/blender/profilo.py`. Dove si vede: Profilo, dietro alla figura. Componenti: `src/ui/profile-items.js`. Senza il file: la stanza disegnata. Movimento: ferma. Esportazione: `python3 scripts/build-asset.py <cartella dei PNG>`.
+Sorgente: `art/blender/profilo.py`. Dove si vede: Profilo, dietro alla figura. Componenti: `src/ui/profile-items.js`, `src/ui/prize-art.js`. Senza il file: la stanza disegnata. Movimento: ferma. Esportazione: `python3 scripts/build-asset.py <cartella dei PNG>`.
 
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
-| `room-studio` | Studio | `room-studio` (`room-studio.blend`) | `src/art/room-studio.webp` | 800×680 | 12,4 KB |
-| `room-sala-consiglio` | Sala del Consiglio | `room-sala-consiglio` (`room-sala-consiglio.blend`) | `src/art/room-sala-consiglio.webp` | 800×680 | 15,9 KB |
-| `room-sala-istituzioni` | Sala delle Istituzioni | `room-sala-istituzioni` (`room-sala-istituzioni.blend`) | `src/art/room-sala-istituzioni.webp` | 800×680 | 20,0 KB |
+| `room-studio` | Studio | `room-studio` (`room-studio.blend`) | `src/art/room-studio.webp` | 800×680 | 11,7 KB |
+| `room-sala-consiglio` | Sala del Consiglio | `room-sala-consiglio` (`room-sala-consiglio.blend`) | `src/art/room-sala-consiglio.webp` | 800×680 | 17,2 KB |
+| `room-sala-istituzioni` | Sala delle Istituzioni | `room-sala-istituzioni` (`room-sala-istituzioni.blend`) | `src/art/room-sala-istituzioni.webp` | 800×680 | 18,4 KB |
+| `room-cortile-onore` | Cortile d’onore | `room-cortile-onore` (`room-cortile-onore.blend`) | `src/art/room-cortile-onore.webp` | 800×680 | 12,4 KB |
 
 ## Ingressi e vittorie
 
-Sorgente: `art/blender/profilo.py`. Dove si vede: ingresso nel Multiplayer, schermata di vittoria, anteprime. Componenti: `src/ui/profile-items.js`, `src/ui/prize-rooms.js`. Senza il file: lo stesso elemento disegnato. Movimento: ante e cupola mosse dal codice (src/profile-items.css); con movimento ridotto si vede la posizione finale. Esportazione: `python3 scripts/build-asset.py <cartella dei PNG>`.
+Sorgente: `art/blender/profilo.py`. Dove si vede: ingresso nel Multiplayer, schermata di vittoria, anteprime. Componenti: `src/ui/profile-items.js`, `src/ui/prize-rooms.js`, `src/ui/prize-art.js`. Senza il file: lo stesso elemento disegnato. Movimento: ante, guardie e cupola mosse dal codice (src/profile-items.css); con movimento ridotto si vede la posizione finale. Esportazione: `python3 scripts/build-asset.py <cartella dei PNG>`.
 
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
-| `intro-aula` | Ingresso in Aula | `intro-aula` (`intro-aula.blend`) | `src/art/intro-aula.webp` | 960×540 | 18,5 KB |
-| `intro-aula-anta` | Ingresso in Aula: un’anta della porta | `intro-aula-anta` (`intro-aula-anta.blend`) | `src/art/intro-aula-anta.webp` | 200×480 | 10,3 KB |
+| `intro-picchetto` | Picchetto d’onore: il portone | `intro-picchetto` (`intro-picchetto.blend`) | `src/art/intro-picchetto.webp` | 960×540 | 15,1 KB |
+| `picchetto-guardia` | Picchetto d’onore: una guardia | `picchetto-guardia` (`picchetto-guardia.blend`) | `src/art/picchetto-guardia.webp` | 280×640 | 18,3 KB |
+| `intro-aula` | Ingresso in Aula | `intro-aula` (`intro-aula.blend`) | `src/art/intro-aula.webp` | 960×540 | 20,7 KB |
+| `intro-aula-anta` | Ingresso in Aula: un’anta della porta | `intro-aula-anta` (`intro-aula-anta.blend`) | `src/art/intro-aula-anta.webp` | 196×600 | 11,4 KB |
 | `intro-argento-anta` | Portone d’argento: un’anta | `intro-argento-anta` (`intro-argento-anta.blend`) | `src/art/intro-argento-anta.webp` | 200×480 | 6,8 KB |
-| `win-legislatura-cupola` | Festa della Legislatura: la cupola | `win-legislatura-cupola` (`win-legislatura-cupola.blend`) | `src/art/win-legislatura-cupola.webp` | 420×420 | 13,3 KB |
+| `win-legislatura-cupola` | Festa della Legislatura: la cupola | `win-legislatura-cupola` (`win-legislatura-cupola.blend`) | `src/art/win-legislatura-cupola.webp` | 420×420 | 13,5 KB |
 | `win-argento-alloro` | Alloro d’argento | `win-argento-alloro` (`win-argento-alloro.blend`) | `src/art/win-argento-alloro.webp` | 420×420 | 30,4 KB |
 
 ## Ambienti delle scene
@@ -106,9 +109,9 @@ Sorgente: `art/blender/ambienti.py`. Dove si vede: Società e istituzioni, Rivol
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
 | `ambiente-commissione` | Aula di una commissione | `ambiente-commissione` (`ambiente-commissione.blend`) | `src/art/ambiente-commissione.webp` | 960×540 | 15,2 KB |
-| `ambiente-piazza` | Piazza davanti al palazzo | `ambiente-piazza` (`ambiente-piazza.blend`) | `src/art/ambiente-piazza.webp` | 960×540 | 19,7 KB |
-| `ambiente-palazzo` | Salone di un palazzo delle istituzioni | `ambiente-palazzo` (`ambiente-palazzo.blend`) | `src/art/ambiente-palazzo.webp` | 960×540 | 18,4 KB |
-| `ambiente-trattativa` | Stanza di una trattativa riservata | `ambiente-trattativa` (`ambiente-trattativa.blend`) | `src/art/ambiente-trattativa.webp` | 960×540 | 11,3 KB |
+| `ambiente-piazza` | Piazza davanti al palazzo | `ambiente-piazza` (`ambiente-piazza.blend`) | `src/art/ambiente-piazza.webp` | 960×540 | 18,3 KB |
+| `ambiente-palazzo` | Salone di un palazzo delle istituzioni | `ambiente-palazzo` (`ambiente-palazzo.blend`) | `src/art/ambiente-palazzo.webp` | 960×540 | 19,8 KB |
+| `ambiente-trattativa` | Stanza di una trattativa riservata | `ambiente-trattativa` (`ambiente-trattativa.blend`) | `src/art/ambiente-trattativa.webp` | 960×540 | 14,0 KB |
 
 ## Reazioni
 
@@ -116,13 +119,13 @@ Sorgente: `art/blender/reazioni.py`. Dove si vede: Multiplayer, profilo, casse. 
 
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
-| `reazione-applauso` | Applauso | `reazione-applauso` (`reazione-applauso.blend`) | `src/art/reazione-applauso.webp` | 160×160 | 5,5 KB |
-| `reazione-sorpreso` | Sorpreso | `reazione-sorpreso` (`reazione-sorpreso.blend`) | `src/art/reazione-sorpreso.webp` | 160×160 | 5,7 KB |
-| `reazione-daccordo` | D’accordo | `reazione-daccordo` (`reazione-daccordo.blend`) | `src/art/reazione-daccordo.webp` | 160×160 | 4,4 KB |
-| `reazione-calma` | Calma | `reazione-calma` (`reazione-calma.blend`) | `src/art/reazione-calma.webp` | 160×160 | 4,2 KB |
-| `reazione-react-stretta` | Stretta di mano | `reazione-react-stretta` (`reazione-react-stretta.blend`) | `src/art/reazione-react-stretta.webp` | 160×160 | 3,7 KB |
+| `reazione-applauso` | Applauso | `reazione-applauso` (`reazione-applauso.blend`) | `src/art/reazione-applauso.webp` | 160×160 | 5,6 KB |
+| `reazione-sorpreso` | Sorpreso | `reazione-sorpreso` (`reazione-sorpreso.blend`) | `src/art/reazione-sorpreso.webp` | 160×160 | 5,4 KB |
+| `reazione-daccordo` | D’accordo | `reazione-daccordo` (`reazione-daccordo.blend`) | `src/art/reazione-daccordo.webp` | 160×160 | 4,3 KB |
+| `reazione-calma` | Calma | `reazione-calma` (`reazione-calma.blend`) | `src/art/reazione-calma.webp` | 160×160 | 3,8 KB |
+| `reazione-react-stretta` | Stretta di mano | `reazione-react-stretta` (`reazione-react-stretta.blend`) | `src/art/reazione-react-stretta.webp` | 160×160 | 3,4 KB |
 | `reazione-react-idea` | Idea | `reazione-react-idea` (`reazione-react-idea.blend`) | `src/art/reazione-react-idea.webp` | 160×160 | 5,6 KB |
-| `reazione-react-campanella` | Campanella | `reazione-react-campanella` (`reazione-react-campanella.blend`) | `src/art/reazione-react-campanella.webp` | 160×160 | 7,3 KB |
+| `reazione-react-campanella` | Campanella | `reazione-react-campanella` (`reazione-react-campanella.blend`) | `src/art/reazione-react-campanella.webp` | 160×160 | 6,9 KB |
 | `reazione-react-ovazione` | Ovazione | `reazione-react-ovazione` (`reazione-react-ovazione.blend`) | `src/art/reazione-react-ovazione.webp` | 160×160 | 7,2 KB |
 
 ## Logo del partito: rilievi

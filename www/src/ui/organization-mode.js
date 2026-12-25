@@ -1,20 +1,22 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { rewardOffer } from './funds-ad.js?v=20261225-8';
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261225-8';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261225-8';
-import { contactStance } from '../core/contacts-engine.js?v=20261225-8';
-import { primariesPanel } from './primaries-panel.js?v=20261225-8';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261225-8';
-import { artTile, glyph, resText } from './visuals.js?v=20261225-8';
-import { foldTools, phoneFold } from './sections-kit.js?v=20261225-8';
-import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261225-8';
-import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261225-8';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261225-8';
-import { donut, stackedBar } from './chart-kit.js?v=20261225-8';
-import { illustration } from './illustrations.js?v=20261225-8';
+import { rewardOffer } from './funds-ad.js?v=20261225-9';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261225-9';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261225-9';
+import { contactStance } from '../core/contacts-engine.js?v=20261225-9';
+import { primariesPanel } from './primaries-panel.js?v=20261225-9';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261225-9';
+import { artTile, glyph, resText } from './visuals.js?v=20261225-9';
+import { foldTools, phoneFold } from './sections-kit.js?v=20261225-9';
+import { OFFICIAL_TIERS, PARTY_ROLE_LADDER, officialPreview, officialRenewal, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261225-9';
+import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261225-9';
+import { POSITIONS as PEOPLE_POSITIONS, termOf } from '../core/people-engine.js?v=20261225-9';
+import { donut, stackedBar } from './chart-kit.js?v=20261225-9';
+import { avatarSvg } from './avatar-svg.js?v=20261225-9';
+import { avatarOf } from '../core/avatar.js?v=20261225-9';
+import { illustration } from './illustrations.js?v=20261225-9';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261225-8';
-import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261225-8';
+import { ringRow, ringTone } from './rings.js?v=20261225-9';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261225-9';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -84,30 +86,45 @@ function membershipOpsPanel(state, org, party) {
   </section>`;
 }
 
-// The role of the player in the party (the ladder from member to secretary, with what each step allows) and the territorial officials: who holds each post of each federation, and the candidates for it.
-// The store checks the authority again; the page only shows what is possible and what it costs before the player confirms.
+// ---------- who works in the party ----------
+// The posts of the national secretariat, then ONE federation at a time with its six posts, each with who holds it, until when, what it does every week, and who could take it, with cost and effect before the confirmation.
+// The store checks authority, money, limits and terms again (core/party-roles.js); the page only shows what is possible.
+const POST_ICONS = { organizzazione: 'sections', comunicazione: 'megaphone', tesoriere: 'wallet', territorio: 'map', candidature: 'ballot', campagna: 'flag', regionale: 'pin', segreteria: 'briefcase', capogruppo: 'dome' };   // the same marks as in people-roster.js
+const portrait = (state, id, size = 44) => `<span class="pp-face" aria-hidden="true">${avatarSvg(avatarOf({ id, gender: state.people?.people?.find(item => item.id === id)?.gender ?? null }), { size, label: '' })}</span>`;
+const fitTone = fit => fit >= 60 ? 'good' : fit < 45 ? 'danger' : '';
+const termText = term => term.over ? 'Mandato finito: in proroga' : `Mandato: ${term.left === 1 ? 'manca' : 'mancano'} ${weeks(term.left)}`;
+const points = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${num(Math.abs(value), 2)}`;
+const EFFECT_NAMES = { vitality: 'vitalità della sezione', cohesion: 'coesione del partito', members: 'nuove adesioni' };
+const effectLine = preview => preview.again ? 'Ha lasciato questo posto da meno di due anni: l’effetto iniziale non si ripete.' : preview.effects.filter(item => item.amount).map(item => `${EFFECT_NAMES[item.key]} ${item.key === 'members' ? points(item.amount * 100) + ' punti %' : points(item.amount)}`).join(' · ') || 'nessun effetto iniziale';
+const priceLine = cost => [cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : '', cost.capital ? `${num(cost.capital, 1)} di capitale politico` : ''].filter(Boolean).join(' e ') || 'nessun costo';
+function officialSlot(state, view, section, post) {
+  const tier = view.tiers.find(item => item.tier === post.tier), holder = post.holder, week = state.game.week.index, org = state.game.party.org, many = tier.slots > 1, name = `${tier.label}${many ? ` ${post.index + 1}` : ''}`;
+  const base = { org, tier: post.tier, sectionId: section.id, index: post.index, resources: state.game.resources, party: state.game.party, week }, options = tier.candidates.slice(0, 6).map(item => ({ ...item, preview: officialPreview({ ...base, procedure: 'nomina', candidate: item }) })), vote = officialPreview({ ...base, procedure: 'voto' }), first = options[0], key = `of-${post.slot}`;
+  const term = holder ? termOf(holder, week) : null, renewal = holder && term.renewable ? officialRenewal(org, post.slot, { week, resources: state.game.resources, party: state.game.party }) : null;
+  const weekly = fit => { const value = (fit - 50) / 50 * OFFICIAL_TIERS[post.tier].weekly; return Math.abs(value) < 0.005 ? 'Ogni settimana: nessun effetto' : `Ogni settimana: vitalità ${points(Math.max(-1, Math.min(1, value)))}`; };
+  const person = (item, i) => `<div class="pp-cand" data-cand="${esc(key)}|${esc(item.personId)}"${i ? ' hidden' : ''}><div class="pp-cand-head">${portrait(state, item.personId)}<span><strong>${esc(item.name)}</strong><small>${esc(item.role)}${item.holds ? ` · già ${esc(PEOPLE_POSITIONS.find(entry => entry.id === item.holds)?.label ?? item.holds)}` : ''}</small></span></div><div class="pp-cand-fit"><span>Compatibilità</span>${meter(item.fit, fitTone(item.fit))}<b>${item.fit}</b></div><p class="pp-why">${item.reasons.slice(0, 3).map(esc).join(' · ')}</p><dl class="of-deal"><div><dt>Costo</dt><dd>${priceLine(item.preview.cost)}</dd></div><div><dt>Subito</dt><dd>${effectLine(item.preview)}</dd></div><div><dt>Poi</dt><dd>${weekly(item.fit)}</dd></div></dl>${item.preview.blocked ? `<p class="of-why">${esc(item.preview.blocked)}</p>` : ''}</div>`;
+  const choose = !tier.power.ok ? `<p class="of-why">${esc(tier.power.reason)}</p>` : `<details class="ro-choose" data-remember="${esc(key)}"><summary>${holder ? 'Sostituisci o togli' : 'Scegli chi nominare'}</summary><section class="pp-next">${options.length ? `<label class="pp-select"><span>${holder ? 'Sostituisci con' : 'Candidato'}</span><select data-appoint-select="${esc(key)}" aria-label="${esc(`Candidato: ${name}, ${section.label}`)}">${options.map(item => `<option value="${esc(item.personId)}"${item.preview.blocked ? ' data-blocked="1"' : ''}>${esc(item.name)} · ${item.fit}</option>`).join('')}</select></label>${options.map(person).join('')}
+      <div class="of-actions"><button type="button" class="primary-button" data-official-appoint="${esc(post.slot)}"${first.preview.blocked ? ' disabled aria-disabled="true"' : ''}>${holder ? 'Sostituisci' : 'Nomina'}</button><button type="button" class="secondary-button" data-official-vote="${esc(post.slot)}"${vote.blocked ? ' disabled aria-disabled="true"' : ''}>Fai votare gli iscritti</button></div><p class="pp-quiet">Il voto sceglie tra i primi tre, anche contro la tua preferenza: ${vote.blocked ? esc(vote.blocked) : `costa ${priceLine(vote.cost)}`}.</p>` : '<p class="pp-quiet">Nessun candidato disponibile: chi ha già un posto sul territorio o due incarichi non può prenderne un altro.</p>'}${holder ? `<button type="button" class="of-remove" data-official-revoke="${esc(post.slot)}">Togli l’incarico a ${esc(holder.name)}</button>` : ''}</section></details>`;
+  return `<article class="pp-slot of-slot is-${post.tier}${holder ? ' is-held' : ''}" data-official-tier="${esc(post.tier)}" data-official-slot="${esc(post.slot)}"><header><h4>${esc(name)}</h4>${holder ? stateBadge(term.over ? 'rischio' : 'buono', term.over ? 'In proroga' : 'In carica') : '<span class="of-empty">Vacante</span>'}</header>
+    ${holder ? `<div class="pp-cand-head">${portrait(state, holder.personId)}<span><strong>${esc(holder.name)}</strong><small>${termText(term)}</small></span></div><div class="pp-cand-fit"><span>Compatibilità</span>${meter(holder.fit, fitTone(holder.fit))}<b>${Math.round(holder.fit)}</b></div><p class="pp-quiet">${weekly(holder.fit)}</p>${renewal ? `<button type="button" class="secondary-button" data-official-renew="${esc(post.slot)}"${renewal.ok ? '' : ' disabled aria-disabled="true"'}>Conferma per due anni</button><p class="pp-quiet">${renewal.ok ? `Costa ${priceLine(renewal.cost)}.` : esc(renewal.blocked)}</p>` : ''}` : `<p class="pp-quiet">${first ? `Il più adatto: <b>${esc(first.name)}</b> (${first.fit})` : 'Nessun candidato disponibile.'}</p>`}
+    ${choose}</article>`;
+}
 function officialsPanel(state) {
   const roleView = partyRoleViewOf(state), view = officialsViewOf(state);
   if (!roleView || !view) return '';
-  const ladder = PARTY_ROLE_LADDER.map(step => `<li class="${step.id === roleView.role.id ? 'is-current' : step.order < roleView.role.order ? 'is-done' : ''}"><strong>${esc(step.label)}</strong>${step.id === roleView.role.id ? `<ul>${step.functions.map(text => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}</li>`).join('');
-  const tiers = view.tiers.map(tier => {
-    const direct = view.procedures.nomina, vote = view.procedures.voto;
-    const costDirect = `${euro(tier.cost.treasury)} + ${tier.cost.capital + direct.capitalExtra} cap.`, costVote = `${euro(Math.round(tier.cost.treasury * vote.treasuryFactor))} + ${tier.cost.capital + vote.capitalExtra} cap.`;
-    const sectionOptions = view.sections.map(section => `<option value="${esc(section.id)}">${esc(section.label)} (vitalità ${Math.round(section.vitality)})</option>`).join('');
-    const indexOptions = Array.from({ length: tier.slots }, (_, index) => `<option value="${index}">Posto ${index + 1}</option>`).join('');
-    const rows = tier.candidates.slice(0, 4).map(c => `<li><span><strong>${esc(c.name)}</strong><small>${esc(c.role)} · ${esc(c.reasons.slice(0, 2).join(' · '))}</small></span><span class="of-fit" role="img" aria-label="compatibilità ${c.fit}/100"><i style="width:${c.fit}%"></i></span><b>${c.fit}</b><button type="button" class="secondary-button" data-official-appoint="${esc(c.personId)}" ${tier.power.ok ? '' : 'disabled aria-disabled="true"'}>Nomina</button></li>`).join('');
-    return `<article class="of-card ${tier.power.ok ? '' : 'is-locked'}" data-official-tier="${esc(tier.tier)}"><header><strong>${esc(tier.label)}</strong><small>Nomina diretta ${costDirect} · voto della sezione ${costVote}</small></header>
-      ${tier.power.ok ? '' : `<p class="of-why">${esc(tier.power.reason)}</p>`}
-      <div class="of-pick"><label>Federazione<select data-official-section>${sectionOptions}</select></label>${tier.slots > 1 ? `<label>Posto<select data-official-index>${indexOptions}</select></label>` : ''}</div>
-      <ul class="of-cands">${rows || '<li>Nessun candidato disponibile.</li>'}</ul>
-      <button type="button" class="secondary-button" data-official-vote ${tier.power.ok ? '' : 'disabled aria-disabled="true"'}>Fai votare gli iscritti tra i primi tre</button></article>`;
-  }).join('');
-  const holders = view.sections.map(section => { const posts = section.posts.filter(post => post.holder).map(post => `<li><span>${esc(post.holder.name)}</span><small>${esc(view.tiers.find(t => t.tier === post.tier)?.label ?? post.tier)} · dal ${post.holder.since ? `sett. ${post.holder.since}` : '—'} · compat. ${post.holder.fit}</small><button type="button" class="ghost-button" data-official-revoke="${esc(post.slot)}" aria-label="Togli ${esc(post.holder.name)}">Togli</button></li>`).join(''); return posts ? `<div class="of-section"><h5>${esc(section.label)}</h5><ul>${posts}</ul></div>` : ''; }).join('');
+  const role = roleView.role, chosen = view.sections.find(item => item.id === state.ui?.officialSection) ?? view.sections.find(item => state.game.party.org.sections.find(entry => entry.id === item.id)?.region === state.game.place?.region) ?? view.sections[0];
+  const filled = section => section.posts.filter(post => post.holder).length, total = view.sections.reduce((sum, item) => sum + filled(item), 0), posts = chosen?.posts ?? [];
+  const ladder = PARTY_ROLE_LADDER.map(step => `<li class="${step.id === role.id ? 'is-current' : step.order < role.order ? 'is-done' : ''}"><strong>${esc(step.label)}</strong><ul>${step.functions.map(text => `<li>${esc(text)}</li>`).join('')}</ul></li>`).join('');
+  const log = view.log.slice(0, 6).map(item => `<li><b>Settimana ${item.week}</b><span>${esc(item.name)} → ${esc(OFFICIAL_TIERS[item.tier]?.label ?? item.tier)}</span><small>${esc(view.sections.find(entry => entry.id === item.sectionId)?.label ?? 'sezione chiusa')} · ${item.procedure === 'voto' ? 'eletto dagli iscritti' : item.procedure === 'conferma' ? 'confermato' : 'nominato'}</small></li>`).join('');
   return `<section class="officials-panel" data-officials aria-label="Ruolo nel partito e dirigenti territoriali">
-    <div class="home-section-heading"><div><span class="section-kicker">I TUOI RUOLI E I DIRIGENTI DEL TERRITORIO · SIMULAZIONE</span><h3>Dal tesseramento alla segreteria</h3><p class="section-subtitle">Oggi sei: <strong>${esc(roleView.role.label)}</strong>. Cosa puoi fare dipende dal ruolo; capitale politico e tesoreria: ${glyph('res:capital', 13)}${num(view.capital, 1)} cap. · ${glyph('res:treasury', 13)}${euro(view.treasury)}.</p></div></div>
-    <ol class="of-ladder">${ladder}</ol>
-    <div class="of-grid">${tiers}</div>
-    ${holders ? `<h4 class="fee-heading">Chi è in carica</h4><div class="of-holders">${holders}</div>` : ''}
+    <div class="of-role"><span class="ro-post-ico">${glyph('star', 20)}</span><div><small>Il tuo ruolo</small><strong>${esc(role.label)}</strong><p>${role.functions.map(esc).join(' · ')}</p></div></div>
+    <details class="ro-choose of-steps" data-remember="of-scala"><summary>Tutti i ruoli del partito</summary><ol class="of-ladder">${ladder}</ol></details>
+    <div class="of-bar"><label class="pp-select"><span>Federazione</span><select data-official-section aria-label="Federazione da guardare">${view.sections.map(section => `<option value="${esc(section.id)}"${section.id === chosen?.id ? ' selected' : ''}>${esc(section.label)} · ${filled(section)} su ${section.posts.length}</option>`).join('')}</select></label>
+      <ul class="of-facts"><li><small>Vitalità</small><b>${Math.round(chosen?.vitality ?? 0)}</b></li><li><small>Iscritti</small><b>${num(chosen?.members ?? 0, 0)}</b></li><li><small>Capitale</small><b>${num(view.capital, 1)}</b></li><li><small>Tesoreria</small><b>${euro(view.treasury)}</b></li></ul></div>
+    <div class="of-tree">${['regionale', 'provinciale', 'locale'].map(tier => `<div class="of-level is-${tier}">${posts.filter(post => post.tier === tier).map(post => officialSlot(state, view, chosen, post)).join('')}</div>`).join('')}</div>
+    <details class="ro-choose of-steps" data-remember="of-federazioni"><summary>Tutte le federazioni: ${total} ${total === 1 ? 'dirigente' : 'dirigenti'} in carica</summary><ul class="of-all">${view.sections.map(section => `<li><button type="button" data-official-go="${esc(section.id)}" aria-pressed="${section.id === chosen?.id}"><strong>${esc(section.label)}</strong><small>${filled(section)} su ${section.posts.length} · vitalità ${Math.round(section.vitality)}</small></button></li>`).join('')}</ul></details>
+    ${log ? `<details class="ro-choose of-steps" data-remember="of-storia"><summary>Ultime nomine</summary><ul class="ro-log">${log}</ul></details>` : ''}
+    <p class="pp-quiet">Al massimo due incarichi a persona, uno solo sul territorio. Un mandato dura due anni e si può confermare una volta. Chi viene sostituito o tolto se ne ricorda.</p>
   </section>`;
 }
 
@@ -145,7 +162,7 @@ export function renderOrganizationPanel(state, { dashboard = '', cardStudio = ''
     ${sections.length >= 3 ? `<div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'ISCRITTI PER SEZIONE · SIMULAZIONE' : 'ISCRITTI PER FEDERAZIONE · SIMULAZIONE'}</span></div></div><div class="org-split">${donut([...sections.slice(0, 6).map(section => ({ label: section.region ?? section.label, value: section.members })), ...(sections.length > 6 ? [{ label: 'Altre', value: sections.slice(6).reduce((sum, section) => sum + section.members, 0) }] : [])], { size: 170, thickness: 22, label: 'Iscritti per federazione', center: { value: num(org.members, 0), label: 'iscritti' }, unit: '' })}${breakdown([...sections].sort((x, y) => y.vitality - x.vitality).slice(0, 8).map(section => ({ label: section.region ?? section.label, value: section.vitality, color: rampColor(section.vitality, 20, 90) })), { max: 100, format: value => `${num(value, 0)}/100` })}</div>` : ''}`, { icon: 'pin' })}
 `;
   const leadersBlock = `    ${staffingBand(state, org, sections)}
-    ${phoneFold('org-dirigenti', { title: 'Dirigenti del territorio', hint: 'il tuo ruolo, le nomine e chi è in carica', icon: 'star', wide: 'open' }, officialsPanel(state))}
+    ${phoneFold('org-dirigenti', { title: 'Dirigenti del territorio', hint: 'il tuo ruolo e i sei posti di ogni federazione', icon: 'star', wide: 'open' }, officialsPanel(state))}
 `;
   const congressBlock = congressPanel(state, org, weeksToCongress, selections);
   const tabs = `<nav class="org-tabs" role="tablist" aria-label="Sezioni del partito">${[['struttura', 'Organizzazione e struttura'], ...(cardStudio ? [['tessera', 'Tessera']] : []), ['dirigenti', 'Dirigenti e incarichi'], ['congresso', 'Congresso']].map(([id, label]) => `<button type="button" role="tab" class="org-tab${tab === id ? ' is-on' : ''}" aria-selected="${tab === id}" data-org-tab="${id}">${label}</button>`).join('')}</nav>`;
@@ -186,16 +203,14 @@ function congressPanel(state, org, weeksToCongress, selections) {
 
 // The secretariat and the committees as they are staffed today: who holds each post, how well they fit, what is vacant, and where the sections are strongest or weakest.
 function staffingBand(state, org, sections) {
-  const held = state.game?.appointments ?? {};
-  const filled = PEOPLE_POSITIONS.filter(position => held[position.id]).length;
-  const fits = PEOPLE_POSITIONS.map(position => held[position.id]?.fit).filter(Number.isFinite);
-  const avg = fits.length ? Math.round(fits.reduce((a, b) => a + b, 0) / fits.length) : null;
-  const posts = PEOPLE_POSITIONS.map(position => { const holder = held[position.id]; const fit = holder?.fit ?? 0; return `<li class="${holder ? 'is-held' : 'is-vacant'}"><span><strong>${esc(position.label)}</strong><small>${esc(position.note)}</small></span><span class="org-post-who">${holder ? `<b>${esc(holder.name)}</b>${meter(fit, fit >= 60 ? 'good' : fit < 45 ? 'danger' : '')}<small>compatibilità ${fit}</small>` : '<em>Vacante</em>'}</span></li>`; }).join('');
+  const held = state.game?.appointments ?? {}, week = state.game.week.index, tasks = org.office?.tasks ?? [];
+  const filled = PEOPLE_POSITIONS.filter(position => held[position.id]).length, fits = PEOPLE_POSITIONS.map(position => held[position.id]?.fit).filter(Number.isFinite), avg = fits.length ? Math.round(fits.reduce((a, b) => a + b, 0) / fits.length) : null;
+  const posts = PEOPLE_POSITIONS.map(position => { const holder = held[position.id], term = holder ? termOf(holder, week) : null, task = holder ? tasks.find(item => item.postId === position.id) : null; return `<li class="${holder ? 'is-held' : 'is-vacant'}"><span class="ro-post-ico">${glyph(POST_ICONS[position.id] ?? 'briefcase', 18)}</span><div class="org-post-what"><strong>${esc(position.label)}</strong><small>${esc(position.note)}</small></div>${holder ? `<div class="org-post-who"><b>${esc(holder.name)}</b><small>${termText(term)}${task ? ' · ha un incarico in corso' : ''}</small></div><div class="org-post-fit">${meter(holder.fit, fitTone(holder.fit))}<b>${Math.round(holder.fit)}</b></div>` : '<em class="org-post-who">Vacante</em>'}</li>`; }).join('');
   const strong = sections.filter(item => item.vitality >= 60).length, weak = sections.filter(item => item.vitality < 40).length, mid = Math.max(0, sections.length - strong - weak);
-  const bars = sections.length ? stackedBar([{ label: 'Vive', value: strong, color: '#6FAE8A' }, { label: 'In affanno', value: mid, color: '#C4A66A' }, { label: 'Spenta', value: weak, color: '#C4574A' }], { label: 'Vitalità delle sezioni', height: 16, unit: '' }) : '';
-  return `${part('segreteria', '4', 'Segreteria e incarichi', `${filled} incarichi coperti su ${PEOPLE_POSITIONS.length}`, `<div class="org-staff"><div class="org-staff-kpis"><div><small>INCARICHI COPERTI</small><strong>${filled}/${PEOPLE_POSITIONS.length}</strong></div><div><small>COMPATIBILITÀ MEDIA</small><strong>${avg ?? '—'}</strong></div><div><small>SEZIONI VIVE</small><strong>${strong}/${sections.length}</strong></div></div>
-      <ul class="pl-positions org-posts">${posts}</ul>${bars ? `<div class="org-staff-sections"><h4>Come stanno le sezioni</h4>${bars}</div>` : ''}
-      <button type="button" class="secondary-button" data-nav="persone">Nomina o cambia i titolari in Persone e liste</button></div>`, { icon: 'briefcase', start: 'open' })}`;
+  const bars = sections.length ? stackedBar([{ label: 'Vive', value: strong, color: '#6FAE8A' }, { label: 'In affanno', value: mid, color: '#C4A66A' }, { label: 'Spente', value: weak, color: '#C4574A' }], { label: 'Vitalità delle sezioni', height: 16, unit: '' }) : '';
+  return `${part('segreteria', '4', 'Segreteria nazionale', `${filled} incarichi coperti su ${PEOPLE_POSITIONS.length}`, `<div class="org-staff"><div class="org-staff-kpis"><div><small>Incarichi coperti</small><strong>${filled}/${PEOPLE_POSITIONS.length}</strong></div><div><small>Compatibilità media</small><strong>${avg ?? '—'}</strong></div><div><small>Sezioni vive</small><strong>${strong}/${sections.length}</strong></div></div>
+      <button type="button" class="primary-button" data-section-tab="persone" data-section-tab-value="incarichi">${filled < PEOPLE_POSITIONS.length ? 'Assegna gli incarichi' : 'Cambia gli incarichi'}</button>
+      <ul class="org-posts">${posts}</ul>${bars ? `<div class="org-staff-sections"><h4>Come stanno le sezioni</h4>${bars}</div>` : ''}</div>`, { icon: 'briefcase', start: 'open' })}`;
 }
 
 export function renderPartyCard(state) {

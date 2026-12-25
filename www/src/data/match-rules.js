@@ -5,8 +5,22 @@
 // asynchronous match. The matches, cups and ladders of version 1 keep their rules and can still be read and played to their end.
 export const MATCH_VERSION = 2;
 export const MATCH_GAMES = Object.freeze(['partito', 'corsa']), MATCH_SCENARIO = 'repubblica';
-// where a match is played when nobody chose it (the ties of a cup): a town with every level of institutions
-export const MATCH_PLACE = Object.freeze({ region: 'Toscana', municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia' });
+// WHERE A MATCH STARTS (December 2026): always from the council of a town, the same town for everybody. Nobody chooses it: the server draws it when the room is born (matchPlace) and keeps it with the match. The towns are capitals of an
+// ordinary province, so that every one of them has the same levels of institutions above it (codes: ISTAT, data/real/municipalities.json and territorial-units.json, checked by scripts/check-mp-career-server.mjs).
+export const MATCH_START = 'comunale';
+export const MATCH_PLACES = Object.freeze([
+  ['Piemonte', 'Cuneo', '004078', '004', 'Cuneo'], ['Piemonte', 'Asti', '005005', '005', 'Asti'], ['Lombardia', 'Lecco', '097042', '097', 'Lecco'],
+  ['Lombardia', 'Cremona', '019036', '019', 'Cremona'], ['Veneto', 'Rovigo', '029041', '029', 'Rovigo'], ['Liguria', 'La Spezia', '011015', '011', 'La Spezia'],
+  ['Emilia-Romagna', 'Ravenna', '039014', '039', 'Ravenna'], ['Emilia-Romagna', 'Forlì', '040012', '040', 'Forlì-Cesena'], ['Marche', 'Pesaro', '041044', '041', 'Pesaro e Urbino'],
+  ['Toscana', 'Arezzo', '051002', '051', 'Arezzo'], ['Toscana', 'Siena', '052032', '052', 'Siena'], ['Umbria', 'Terni', '055032', '055', 'Terni'],
+  ['Lazio', 'Viterbo', '056059', '056', 'Viterbo'], ['Abruzzo', 'Chieti', '069022', '069', 'Chieti'], ['Molise', 'Campobasso', '070006', '070', 'Campobasso'],
+  ['Campania', 'Benevento', '062008', '062', 'Benevento'], ['Puglia', 'Brindisi', '074001', '074', 'Brindisi'], ['Basilicata', 'Matera', '077014', '077', 'Matera'],
+  ['Calabria', 'Cosenza', '078045', '078', 'Cosenza']
+].map(([region, municipality, municipalityCode, provinceCode, provinceName]) => Object.freeze({ region, municipality, municipalityCode, provinceCode, provinceName, provinceType: 'Provincia' })));
+// (the matches of a cup opened before the draw existed have no place of their own: they are played here, as they were)
+export const MATCH_PLACE = MATCH_PLACES.find(item => item.municipality === 'Siena');
+// `random(n)`: an integer from 0 to n - 1, given by the Worker
+export const matchPlace = random => MATCH_PLACES[random(MATCH_PLACES.length)];
 export const GAMES = Object.freeze({
   carriera: { id: 'carriera', label: 'Carriera', short: 'Carriera', icon: 'route', text: 'Dal territorio alle istituzioni: conta tutto il percorso, dagli incarichi alle leggi, dal partito alla reputazione.', goal: 'Il percorso più solido alla fine del calendario' },
   partito: { id: 'partito', label: 'Partito contro partito', short: 'Partito', icon: 'flag', text: 'Ciascuno guida il proprio partito: contano sondaggi, elezioni, organizzazione e alleanze.', goal: 'Il partito più forte alla fine del calendario' },
@@ -20,7 +34,7 @@ export const SCENARIOS = Object.freeze({
   'regime-autoritario': { id: 'regime-autoritario', label: 'Regime autoritario', group: 'autoritario', win: 'La posizione nel sistema e il consenso reale, dentro o contro la facciata elettorale.' },
   'crisi-di-regime': { id: 'crisi-di-regime', label: 'Crisi di regime e colpo di Stato', group: 'crisi', win: 'L’esito della crisi: l’ordine costituzionale difeso o il potere preso.' }
 });
-// Where the two careers start: the same step for everybody in the match, whatever each one builds on it.
+// The steps a match may have started from: today only MATCH_START; the others are the names of the matches and cups that began before.
 export const STARTS = Object.freeze([
   { id: 'comunale', label: 'Consiglio comunale' }, { id: 'provinciale', label: 'Consiglio provinciale' }, { id: 'regionale', label: 'Consiglio regionale' },
   { id: 'deputato', label: 'Camera dei deputati' }, { id: 'senatore', label: 'Senato' }, { id: 'europeo', label: 'Parlamento europeo' }
@@ -48,7 +62,7 @@ export const roleOfSeat = (seat, size) => ROLE_ORDER[SEATS.indexOf(seat) % size]
 
 export const PAUSE = Object.freeze({ maxHours: 72, perMatch: 2, minHours: 12, noticeHours: 6, gapHours: 24, liveSeconds: 120, livePerMatch: 1, addedHours: 144 });
 // THE CLOCKS OF AN ASYNCHRONOUS MATCH, two and distinct: the whole match never lasts more than MATCH_DAYS from its start, whatever is paused; each player has TURN_DAYS for each of his weeks, counted from the moment that week began for
-// him. A pause announced in time stops the clock of the turn of who asked it and moves the shared end by the hours in which at least one player is away: the same hours are never given twice, never more than `addedHours` in a match.
+// him. Two pauses in a match, whoever announces them (`perMatch`: all the seats together); `gapHours` is the distance between two pauses of the SAME player, because two players may well be away in the same days. A pause announced in time stops the clock of the turn of who asked it and moves the shared end by the hours in which at least one player is away: the same hours are never given twice, never more than `addedHours` in a match.
 export const MATCH_DAYS = 60, TURN_DAYS = 7;
 const HOUR = 3_600_000, ms = value => Date.parse(value);
 const spans = pauses => (pauses ?? []).map(item => [ms(item.from), ms(item.to)]).filter(([from, to]) => to > from).sort((a, b) => a[0] - b[0]);
@@ -92,9 +106,10 @@ export const ladderLabel = ladder => { const [size, what, format] = String(ladde
 export function matchConfig(raw = {}, { past = false } = {}) {
   if (!past && raw.game != null && !MATCH_GAMES.includes(raw.game)) return { ok: false, code: 'game', error: 'In Multiplayer si gioca a «Partito contro partito» o alla «Corsa a Palazzo Chigi».' };
   if (!past && raw.scenario != null && raw.scenario !== MATCH_SCENARIO) return { ok: false, code: 'scenario', error: 'In Multiplayer si gioca solo nello scenario «Classica realistica»: gli altri restano nella carriera.' };
+  if (!past && raw.start != null && raw.start !== MATCH_START) return { ok: false, code: 'start', error: 'In Multiplayer si parte sempre dal Consiglio comunale, uguale per tutti.' };
   const game = GAMES[raw.game] ? raw.game : past ? 'carriera' : 'partito', format = FORMATS[raw.format] ? raw.format : 'async', scenario = SCENARIOS[raw.scenario] ? raw.scenario : MATCH_SCENARIO;
   const length = LENGTHS[format].find(item => item.weeks === Number(raw.weeks)) ?? LENGTHS[format][0];
-  const teamSize = TEAM_SIZES.includes(Number(raw.teamSize)) ? Number(raw.teamSize) : 1, start = STARTS.some(item => item.id === raw.start) ? raw.start : 'comunale';
+  const teamSize = TEAM_SIZES.includes(Number(raw.teamSize)) ? Number(raw.teamSize) : 1, start = past && STARTS.some(item => item.id === raw.start) ? raw.start : MATCH_START;
   // the race to Palazzo Chigi needs a Government that answers to a Parliament
   if (game === 'corsa' && !['repubblica', 'monarchia-costituzionale'].includes(scenario)) return { ok: false, error: 'La Corsa a Palazzo Chigi si gioca dove c’è un Governo che risponde al Parlamento: Repubblica o Monarchia costituzionale.' };
   return { ok: true, config: { v: past ? 1 : MATCH_VERSION, game, scenario, format, start, weeks: length.weeks, ...(format === 'live' ? { seconds: length.seconds } : { days: length.days }), teamSize, difficulty: 'normale', ranked: raw.ranked !== false, watch: raw.watch !== false } };

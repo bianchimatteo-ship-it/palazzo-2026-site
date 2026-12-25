@@ -148,7 +148,7 @@ try {
     ok(await evaluate(`!!document.querySelector('[data-mp-rk="season"]') && !!document.querySelector('[data-mp-rk="world"]')`), 'classifica: stagione e mondiale');
     await click('[data-mp-rk="world"]'); await waitFor(() => evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(m => m.__mpState.ranking?.scope === 'world')`), 15000); await pause(300);
     const rkTitle = await evaluate(`document.querySelector('politicando-multiplayer .sx-hero h2, politicando-multiplayer h1, politicando-multiplayer h2')?.innerText ?? ''`); ok(/mondiale/i.test(await text()) && await evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(m => m.__mpState.ranking.scope)`) === 'world', `classifica mondiale (${rkTitle})`);
-    ok(/I criteri/.test(await text()), 'classifica: criteri pubblici');
+    ok(await evaluate(`/I criteri/.test(document.body.textContent)`), 'classifica: criteri pubblici');
     await measure('v2-classifica'); await english('classifica');
     // --- ZIP50: the objective is the server's, the programme has up to 4 priorities and 4 positions, the rules are read BEFORE joining
     await page('home'); await pause(600);

@@ -169,8 +169,8 @@ async function rightsOf(db, userId, season, cfg, now) {
 export const hasPremium = async (env, db, userId, now = Date.now()) => passEnabled(env) && (await rightsOf(db, userId, currentSeason(env, now), configOf(env.PASS_CONFIG), now)).active;
 // Writes a right that was paid for. The ONE door for whoever verifies a purchase (a store, once a product exists; today only the simulation of TEST). `ref` is the id of the transaction: the same purchase twice is one right.
 // The right to the whole season, once: written only if the account has no right to this season yet (never paid twice). For the batch of what gives it.
-export const passRightStatement = (db, userId, seasonId, { id, kind, source }, now) => db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')")
-  .bind(id, userId, kind, seasonId, source, now, iso(now), iso(now), userId, seasonId);
+export const passRightStatement = (db, userId, seasonId, { id, kind, source }, now, when = null) => db.prepare(`INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')${when ? ` AND ${when.sql}` : ''}`)
+  .bind(id, userId, kind, seasonId, source, now, iso(now), iso(now), userId, seasonId, ...(when?.params ?? []));
 export const seasonPassOwned = async (env, db, userId, now = Date.now()) => { const season = currentSeason(env, now); return { season, owned: (await rightsOf(db, userId, season, configOf(env.PASS_CONFIG), now)).active }; };
 export async function grantPass(env, db, userId, { kind, ref, endsAt = null, source = 'test' }, now = Date.now()) {
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG), at = iso(now), id = `${kind}:${ref}`;
