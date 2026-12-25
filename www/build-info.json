@@ -4,8 +4,8 @@
     "android": "it.matteobianchi.politicando2026",
     "ios": "it.politicando2026.app"
   },
-  "buildStamp": "20261225-5",
+  "buildStamp": "20261225-6",
   "files": 604,
-  "bytes": 31504556,
-  "contentHash": "64767e5787e3e8fa1022487dd1b0a2e1fa87ce74c897ab4bbeb8bfb6fd27e96f"
+  "bytes": 31504624,
+  "contentHash": "95fa4a3f636ed0ef401179fe95127bb69312f0799dfa2d442b9903765ded2ca3"
 }

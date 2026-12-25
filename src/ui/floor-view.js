@@ -29,7 +29,7 @@ export function floorBand(votes, modeOf = () => null) {
   return `<div class="floor-band" data-floor-band data-floor-count="${votes.length}">${votes.map((vote, index) => floorOffer(vote, { mode: modeOf(vote.id), row: index > 0 })).join('')}</div>`;
 }
 
-import { trapFocus } from './focus-trap.js?v=20261225-5';
+import { trapFocus } from './focus-trap.js?v=20261225-6';
 let current = null, previousFocus = null;
 // Whether the floor-vote overlay is on screen right now (app.js: the ad banner is never shown while it is).
 export function isFloorOpen() { return current !== null; }

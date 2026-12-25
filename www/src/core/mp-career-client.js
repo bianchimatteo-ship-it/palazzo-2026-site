@@ -1,8 +1,8 @@
 // A MULTIPLAYER CAREER, in the browser. The pages are those of the career and ask the same store the same things; here every command that changes the career is written down, repeated by the server on ITS copy and
 // compared. The screen answers at once (the command runs here too, sealed: core/sealed-run.js), the state that counts is the server's: when the two differ, or a week closes, the page takes the one that comes back.
-import { mpCall } from './mp-client.js?v=20261225-5';
-import { BARRED, PLAY, SEEN, WEEK, WORLD } from './mp-commands.js?v=20261225-5';
-import { commandSeed, commandTime, fingerprint, sealOpen } from './sealed-run.js?v=20261225-5';
+import { mpCall } from './mp-client.js?v=20261225-6';
+import { BARRED, PLAY, SEEN, WEEK, WORLD } from './mp-commands.js?v=20261225-6';
+import { commandSeed, commandTime, fingerprint, sealOpen } from './sealed-run.js?v=20261225-6';
 const ASYNC = new Set(['startActivityScene', 'dissolveMerger']);      // these load a module: the server runs them and the page waits for its answer
 const SILENT = /^(credit|claim|reconcile|apply|save|slot|cloud|list|preserve|export|when|resume|local|canImport|careerIds|queue|lab)/;   // what the frame of the game does by itself: nothing, in a match
 const plain = value => (value === undefined ? [] : JSON.parse(JSON.stringify(value)));

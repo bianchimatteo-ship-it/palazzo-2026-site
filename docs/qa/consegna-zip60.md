@@ -1,6 +1,6 @@
 # Consegna ZIP60 — Master Upgrade (25/12/2026)
 
-Confronto con ZIP59 (commit `5df3072d`, timbro `20261225-3`). Timbro di questa consegna: `20261225-5`. Ramo `feature/inmobi-integrazione`, PR n. 8 aperta e **non unita**.
+Confronto con ZIP59 (commit `5df3072d`, timbro `20261225-3`). Timbro di questa consegna: `20261225-6`. Ramo `feature/inmobi-integrazione`, PR n. 8 aperta e **non unita**.
 
 **Come leggere gli stati**
 
@@ -126,7 +126,30 @@ Controllati: scorrimento di lato, testi tagliati, pulsanti sotto 44 px, elementi
 
 ## 10. Test
 
-@@TEST@@
+Regressione completa: 599 comandi, uno per suite, ognuno con i suoi controlli (219 nel browser, quattro alla volta; 380 di solo codice, due alla volta). Durata del lavoro utile: 72 minuti, dalle 09:51 alle 11:03 del 25/12/2026; dominano due simulazioni di anni di carriera (33 e 31 minuti).
+
+| Esito del primo giro | Suite |
+|---|---|
+| Passate | 584 |
+| Non passate | 15 |
+
+Le 15 suite, una per una:
+
+| Suite | Motivo | Ora |
+|---|---|---|
+| check-lost-game-ui | bloccata: due browser di prova sulla stessa porta; chiusa a mano dopo 65 minuti | passa, 53 controlli |
+| check-logo-catalog | porta già occupata da un'altra prova | passa |
+| check-weekly-report-safe-area | tempo scaduto due volte con il computer carico | passa |
+| check-simulation | un evento casuale mancante | passa sei volte su sei |
+| check-government-layout | difetto vero: quattro scritte da 11 px a 320 px | corretto, passa |
+| check-dashboards-english, check-language-live, check-i18n-audit | difetto vero: tre testi rimasti in italiano | @@LINGUE@@ |
+| check-start-screen, check-first-run, check-membership-ops, check-season-history | la prova descriveva regole precedenti (voce Ricompense, ruota, schede del Partito, date della Stagione 1) | aspettativa aggiornata, passano |
+| check-app-identity, check-appodeal | valgono solo nella cartella principale | passano lì |
+| check-published-site | richiede la password del sito | SKIPPED |
+
+Per evitare altri blocchi, ogni browser di prova sceglie ora una porta propria e una prova che perde il suo browser si ferma con un errore.
+
+Riverifica sul codice finale, versione 20261225-6: @@RIVERIFICA@@
 
 ## 11. File modificati
 

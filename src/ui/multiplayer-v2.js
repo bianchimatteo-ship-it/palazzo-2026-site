@@ -1,10 +1,10 @@
 // MULTIPLAYER 2.0 — what every screen of the second version says in the same words: the terms of a match, how the winner is decided, the final screen with the reason of the result, the rankings (season and world)
 // and the competitive profile. The browser draws what the server says: progress, weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
-import { esc, euro, num, badge, shareButton } from './sections-kit.js?v=20261225-5';
-import { finalScene } from './mp-scene.js?v=20261225-5';
-import { chestSvg } from './prize-art.js?v=20261225-5';
-import { seasonFunds } from '../data/chests.js?v=20261225-5';
-import { localeOf } from '../core/i18n.js?v=20261225-5';
+import { esc, euro, num, badge, shareButton } from './sections-kit.js?v=20261225-6';
+import { finalScene } from './mp-scene.js?v=20261225-6';
+import { chestSvg } from './prize-art.js?v=20261225-6';
+import { seasonFunds } from '../data/chests.js?v=20261225-6';
+import { localeOf } from '../core/i18n.js?v=20261225-6';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
 export const isRace = m => Boolean(m?.race);

@@ -1,10 +1,10 @@
 // What the pages of the shop share: the state of a product and its one action, the price returned by the store, the character on its stage, the two packs of the avatar.
-import { AD_FREE, getProduct, missingInstead } from '../data/billing-catalog.js?v=20261225-5';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261225-5';
-import { avatarFullSvg } from './stage-art.js?v=20261225-5';
-import { niche } from './profile-art.js?v=20261225-5';
-import { glyph } from './visuals.js?v=20261225-5';
-import { esc } from './charts.js?v=20261225-5';
+import { AD_FREE, getProduct, missingInstead } from '../data/billing-catalog.js?v=20261225-6';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261225-6';
+import { avatarFullSvg } from './stage-art.js?v=20261225-6';
+import { niche } from './profile-art.js?v=20261225-6';
+import { glyph } from './visuals.js?v=20261225-6';
+import { esc } from './charts.js?v=20261225-6';
 
 export const RECOMMENDED = Object.freeze({ adfree: 'six-months', fondi: 'politicando_funds_40000', archivio: 'politicando_archive_plus', personalizzazione: 'politicando_wardrobe_presidential' });
 export const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
