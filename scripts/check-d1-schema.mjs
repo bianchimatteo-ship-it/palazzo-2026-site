@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { ARCHIVE_GUARDS } from '../worker-mp-archive.js';
-import { compare, expectedEffects, planOf, readMigrations, readSchema, registerSql } from './lib/d1-schema.mjs';
+import { askable, compare, expectedEffects, planOf, readMigrations, readSchema, registerSql } from './lib/d1-schema.mjs';
 import { startLocalWorker } from './lib/local-worker.mjs';
 import { MULTIPLAYER_SCHEMA } from '../worker-multiplayer.js';
 import { SOCIAL_SCHEMA } from '../worker-mp-social.js';
@@ -45,6 +45,8 @@ ok(made.prepare('SELECT level AS n FROM pass_claims').get().n === 3 && made.prep
 
 // 2. an empty database, and the files run one after the other as wrangler does: the Worker then finds everything in place
 const empty = new DatabaseSync(':memory:'); reconcile(empty); ok(look(empty).every(item => item.state === 'applicata' && item.registered), 'da zero si arriva allo stesso schema');
+{ const before = new DatabaseSync(':memory:'); for (const item of migrations.filter(m => m.name < '0033')) for (const sql of item.statements) before.exec(sql); const schema = readSchema(before), asks = expected.flatMap(item => item.effects).filter(effect => effect.kind === 'rows');
+  const open = asks.filter(effect => askable(schema, effect.verify)); for (const effect of open) before.prepare(effect.verify).get(); ok(open.length < asks.length && open.length > 0, 'prima della 0033: si fanno solo le domande sulle tabelle che esistono, e nessuna dà errore'); }
 const files = new DatabaseSync(':memory:'); for (const item of migrations) for (const sql of item.statements) files.exec(sql);
 ok(look(files).every(item => item.state === 'applicata'), 'i file da soli danno lo stesso schema');
 assert.throws(() => { for (const sql of migrations.find(item => item.name.startsWith('0020')).statements) files.exec(sql); }, /duplicate column/, 'la 0020 ripetuta a mano si ferma: per questo si passa dallo strumento'); checks++;

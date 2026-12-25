@@ -63,6 +63,8 @@ export function expectedEffects(migrations = readMigrations()) {
   db.close();
   return out;
 }
+// A question can be asked only when EVERY table it names is there (a question on a table the same migration has still to create is an error of the database, not an answer).
+export const askable = (schema, sql) => [...String(sql).matchAll(/\b(?:FROM|JOIN)\s+(\w+)/gi)].every(match => schema.tables.has(match[1]));
 // state: 'applicata' (everything there), 'parziale', 'assente', 'diversa' (something is there but not as described: a person has to look), 'non verificabile'.
 // `ask(sql)` answers a @verify question with a number (only for the migrations whose tables are all there).
 export function compare(schema, expected = expectedEffects(), registered = [], ask = () => null) {

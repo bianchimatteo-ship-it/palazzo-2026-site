@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { compare, expectedEffects, planOf, readSchema, registerSql, schemaFromMaster } from './lib/d1-schema.mjs';
+import { askable, compare, expectedEffects, planOf, readSchema, registerSql, schemaFromMaster } from './lib/d1-schema.mjs';
 
 const args = process.argv.slice(2);
 const value = flag => { const at = args.indexOf(flag); return at < 0 ? null : args[at + 1]; };
@@ -35,7 +35,7 @@ const wrangler = extra => JSON.parse(execFileSync('npx', ['--yes', 'wrangler@4',
 const read = () => {
   const master = wrangler(['--command', "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')"])[0].results;
   const registered = master.some(row => row.name === 'd1_migrations') ? wrangler(['--command', 'SELECT name FROM d1_migrations'])[0].results.map(row => row.name) : [];
-  const schema = schemaFromMaster(master), questions = expectedEffects().flatMap(item => item.effects).filter(effect => effect.kind === 'rows' && schema.tables.has(/FROM (\w+)/i.exec(effect.verify)?.[1])).map(effect => effect.verify);
+  const schema = schemaFromMaster(master), questions = expectedEffects().flatMap(item => item.effects).filter(effect => effect.kind === 'rows' && askable(schema, effect.verify)).map(effect => effect.verify);
   const answers = new Map(questions.length ? wrangler(['--command', questions.join('; ')]).map((answer, index) => [questions[index], Number(answer.results[0].n)]) : []);
   return compare(schema, undefined, registered, sql => answers.get(sql) ?? null);
 };

@@ -63,3 +63,5 @@ worker-push.js
 worker-rewards.js
 # every module of the Worker, also the ones added later
 worker-*.js
+# The Blender sources (with the leading slash: the exported pictures of src/art/ are part of the game).
+/art
