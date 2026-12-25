@@ -35,7 +35,7 @@ I difetti del server, uno per uno con file, funzione, causa, correzione e prova,
 
 ## 2. Immagini Blender
 
-61 immagini, 1.140 KB in tutto; ognuna si scarica solo quando serve. 36 sorgenti `.blend` e gli script sono in `art/blender/`; elenco completo con misure, pesi e comandi in `docs/catalogo-asset.md`.
+61 immagini, 1.140 KB in tutto; ognuna si scarica solo quando serve. 43 sorgenti `.blend` e gli script sono in `art/blender/`; elenco completo con misure, pesi e comandi in `docs/catalogo-asset.md`.
 
 | Gruppo | Che cosa |
 |---|---|
