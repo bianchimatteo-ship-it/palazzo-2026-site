@@ -33,6 +33,8 @@ Lo strumento rifiuta di scrivere su un database il cui nome non finisce in `-tes
 - `0025_season_history.sql` aggiunge due tabelle nuove per lo storico delle classifiche (`mp_season_archive`, `mp_season_standings`), un indice e quattro trigger che rifiutano di cancellare una riga o di cambiare un punteggio. Non tocca ciò che esiste.
 - `0026_party_logos.sql` aggiunge una tabella nuova (`mp_logos`) per i loghi caricati nel Multiplayer: al massimo 24 KB l’uno e dodici per account, cancellati con l’account.
 - `0029_multiplayer_career.sql` (ZIP59) aggiunge soltanto tabelle e indici nuovi della Carriera Multiplayer, dei club e delle coppe (`mp_room*`, `mp_club*`): 34 istruzioni, tutte `CREATE … IF NOT EXISTS`. Nessuna riga e nessuna tabella esistente viene toccata.
+- `0030_season_one_final_dates.sql` (ZIP60) fa lo stesso di 0028 con le date definitive: Stagione 1 dal 27/12/2026 al 27/01/2027, ore 23:59 di Roma. Nessuna riga eliminata. Per tornare indietro basta rinominare `s1-istituzioni:prova` e `S0`, ma sono solo prove.
+- `0031_wheel_and_bundle.sql` (ZIP60) crea `wheel_spins`, `wheel_days` e `bundle_deliveries` con i loro indici: solo `CREATE … IF NOT EXISTS`, nessuna riga o colonna esistente toccata. Il Worker crea le stesse tabelle da sé se mancano. Per tornare indietro: pubblicare la versione precedente del Worker e lasciare le tabelle dove sono (nessun altro le legge); si eliminano solo dopo un'esportazione, perché contengono giri e consegne degli account.
 
 ## Tornare indietro
 

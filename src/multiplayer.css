@@ -309,7 +309,7 @@ politicando-multiplayer{display:block}
 /* ---------- the prizes of the season ---------- */
 .mp-prize-list{list-style:none;margin:0;padding:0}.mp-prize-list li{display:grid;grid-template-columns:78px 96px minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.mp-prize-list li:first-child{border-top:0}
 .mp-prize-list li>b{white-space:nowrap;font-size:20px;color:var(--gold-light,#e3d2a8);font-variant-numeric:tabular-nums}.mp-prize-list strong{font-size:15px}.mp-prize-list small{display:block;color:var(--ink-2);font-size:13px;line-height:1.45}
-.mp-prize-chest{position:relative;display:block;line-height:0}.mp-prize-chest em{position:absolute;right:0;bottom:2px;padding:3px 7px;border-radius:999px;background:#16130c;color:#e3d2a8;font-size:12px;font-style:normal;font-weight:800;line-height:1}
+.mp-prize-chest{position:relative;display:block;line-height:0}.mp-prize-chest em{position:absolute;right:0;bottom:2px;padding:3px 7px;border-radius:999px;background:#131410;color:#e3d2a8;font-size:12px;font-style:normal;font-weight:800;line-height:1}
 .mp-prize-list .is-you{margin-inline:-10px;padding-inline:10px;border-radius:10px;background:rgba(95,174,126,.1)}
 .mp-chase{margin:0 0 12px;color:var(--ink-2);font-size:14px}.mp-chase b{color:var(--ink)}.mp-chase.is-in{color:#9fd3b3}
 .push-quiet{margin-top:6px}.push-quiet-hours{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 12px 32px}.push-quiet-hours label{display:flex;align-items:center;gap:8px}.push-quiet-hours select{width:auto;min-height:44px}
@@ -453,9 +453,9 @@ politicando-multiplayer{display:block}
 .mp-stage{list-style:none;margin:0;padding:22px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;width:100%;max-width:760px;margin-inline:auto}
 .mp-stage li{display:grid;justify-items:center;min-width:0;text-align:center;--m:#8d9698}.mp-stage .p1{order:2;--m:#c4a66a}.mp-stage .p2{order:1;--m:#a9b1b3}.mp-stage .p3{order:3;--m:#a8764f}
 .mp-stage strong{max-width:100%;padding:8px 6px 0;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.mp-stage .p1 strong{font-size:19px}.mp-stage em{padding:2px 4px 12px;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
-.mp-stage-step{display:grid;align-content:start;justify-items:center;gap:4px;width:100%;padding:12px 6px;border-top:4px solid var(--m);background:linear-gradient(180deg,color-mix(in srgb,var(--m) 34%,#1a160f),#1a160f)}.mp-stage .p1 .mp-stage-step{min-height:150px;border-radius:8px 8px 0 0}.mp-stage .p2 .mp-stage-step{min-height:112px;border-radius:8px 0 0 0}.mp-stage .p3 .mp-stage-step{min-height:84px;border-radius:0 8px 0 0}
+.mp-stage-step{display:grid;align-content:start;justify-items:center;gap:4px;width:100%;padding:12px 6px;border-top:4px solid var(--m);background:linear-gradient(180deg,color-mix(in srgb,var(--m) 34%,#161713),#161713)}.mp-stage .p1 .mp-stage-step{min-height:150px;border-radius:8px 8px 0 0}.mp-stage .p2 .mp-stage-step{min-height:112px;border-radius:8px 0 0 0}.mp-stage .p3 .mp-stage-step{min-height:84px;border-radius:0 8px 0 0}
 .mp-stage-step b{font:800 40px/1 Manrope,sans-serif;color:var(--m)}.mp-stage .p1 b{font-size:58px}.mp-stage-step small{font-size:12.5px;color:#d9d2c2}.mp-stage .you strong{color:var(--gold-light,#e3d2a8)}
-.mp-mono.is-nobody{background:#2b2720;color:#a59b86}
+.mp-mono.is-nobody{background:#272823;color:#a59b86}
 .mp-standings{width:100%;border-collapse:collapse}.mp-standings th{padding:8px 10px;text-align:left;font-size:12.5px;font-weight:650;color:var(--ink-2);border-bottom:1px solid var(--line-strong)}.mp-standings td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .mp-standings :is(th,td):first-child{width:64px;font-variant-numeric:tabular-nums}.mp-standings :is(th,td):last-child{width:84px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.mp-standings small{color:var(--ink-2);font-size:12.5px}
 .mp-standings .you td{background:rgba(196,166,106,.12)}.mp-standings .is-out td{color:var(--ink-2)}.mp-standings-gap td{height:14px;padding:0;border:0}

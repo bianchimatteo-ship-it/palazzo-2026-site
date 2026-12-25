@@ -6,6 +6,8 @@ import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { PROFILE_SCHEMA, PROFILE_TABLES, handleProfile } from './worker-profile.js';
 import { CHESTS_SCHEMA, CHESTS_TABLES, weeklyChests } from './worker-chests.js';
+import { WHEEL_SCHEMA, WHEEL_TABLES, handleWheel, wheelEnabled } from './worker-wheel.js';
+import { BUNDLE_SCHEMA, BUNDLE_TABLES, handleBundle } from './worker-bundle.js';
 import { PROMO_SCHEMA, PROMO_TABLES, handlePromo, purgePromos } from './worker-promo.js';
 import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, settlePass, videoXp } from './worker-pass.js';
 import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
@@ -213,7 +215,9 @@ const SCHEMA = [
   // The global profile and the Politicando Pass (migrations/0020_reward_center_pass.sql has the same text; worker-profile.js, worker-pass.js).
   ...PROFILE_SCHEMA, ...PASS_SCHEMA, ...PROMO_SCHEMA,
   // The chests (migrations/0023_chests_chat.sql has the same text; worker-chests.js).
-  ...CHESTS_SCHEMA
+  ...CHESTS_SCHEMA,
+  // The wheel and the bundle «Compra tutto» (migrations/0031_wheel_and_bundle.sql has the same text; worker-wheel.js, worker-bundle.js).
+  ...WHEEL_SCHEMA, ...BUNDLE_SCHEMA
 ];
 let schemaReady = null;
 // Migration «0006-rewards»: the columns that tables made by an earlier version of the rewards lack. The tables are read with PRAGMA table_info and a column is added ONLY when it is missing; any other error
@@ -671,7 +675,7 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM reward_ad_extra WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM credit_ledger WHERE user_id = ?').bind(userId),
-    ...[...REWARDS_TABLES, ...PROFILE_TABLES, ...PASS_TABLES, ...CHESTS_TABLES, ...PROMO_TABLES].map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
+    ...[...REWARDS_TABLES, ...PROFILE_TABLES, ...PASS_TABLES, ...CHESTS_TABLES, ...WHEEL_TABLES, ...BUNDLE_TABLES, ...PROMO_TABLES].map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
     db.prepare('DELETE FROM purchases WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM purchase_apple WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
@@ -926,7 +930,7 @@ async function handleAccounts(request, env, url) {
   const path = url.pathname.replace(/\/+$/, '');
   const mail = mailConfigured(env);
   // The game asks whether the service answers before offering the account (no data, no session needed). `email` says whether messages can really be sent from here.
-  if (path === '/api/account/status' && request.method === 'GET') return json(request, { ok: true, service: 'accounts', features: ['account-delete', 'save-protocol-2', 'save-history', 'daily-reward', 'reward-time', 'reward-center', 'reward-blocks', 'reward-community', ...(env.LOGOS ? ['logo-sync'] : []), ...(mail ? ['email-recovery'] : [])], email: mail, emailRequired: env.ACCOUNT_EMAIL_REQUIRED === '1' });
+  if (path === '/api/account/status' && request.method === 'GET') return json(request, { ok: true, service: 'accounts', features: ['account-delete', 'save-protocol-2', 'save-history', 'daily-reward', 'reward-time', 'reward-center', 'reward-blocks', 'reward-community', ...(wheelEnabled(env) ? ['wheel'] : []), ...(env.LOGOS ? ['logo-sync'] : []), ...(mail ? ['email-recovery'] : [])], email: mail, emailRequired: env.ACCOUNT_EMAIL_REQUIRED === '1' });
   // Advertising, no account needed: the remote configuration (short cache) and the booking of a rewarded video of a device without an account (its id as the owner of the row).
   if (path === '/api/account/ads/config' && request.method === 'GET') { const response = json(request, { ok: true, ...adsPublic(env), ...appodealRemote(env) }); response.headers.set('cache-control', 'public, max-age=300'); return response; }
   if (path === '/api/account/ads/reward' && request.method === 'POST') {
@@ -1180,6 +1184,8 @@ async function handleAccounts(request, env, url) {
   if (reward) return reward;
   if (path === '/api/account/profile') return handleProfile(request, env, url, { json, account, db, guard: () => accountGuard(db, request, 'profilo', 40, false, account.id), levels: passLevels(env, db) });
   if (path === '/api/account/promo' || path === '/api/account/promo/answer') return handlePromo(request, new URL(path, url), { json, account, db });
+  if (path.startsWith('/api/account/wheel')) return handleWheel(request, env, path, { json, account, db, tools: { issueStatements } });
+  if (path.startsWith('/api/account/bundle')) return handleBundle(request, env, path, { json, account, db });
   if (path.startsWith('/api/account/pass')) return handlePass(request, env, new URL(path, url), { json, account, db, careers: () => careersOf(db, account.id, unpackSave) });
   if (path === '/api/logos' || path.startsWith('/api/logos/')) return handleLogos(request, env, db, account, path);
   if (path === '/api/saves' && request.method === 'GET') {

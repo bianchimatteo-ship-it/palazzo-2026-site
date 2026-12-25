@@ -95,6 +95,15 @@ function shopCard() {
   return `<button type="button" class="menu-shop" data-menu="negozio"><span class="menu-shop-icon">${glyph('bag', 20)}</span><span class="menu-shop-body"><strong>Negozio Politicando</strong><small>Pass, casse, completi per l’avatar, fondi e nuove modalità.</small></span><span class="menu-shop-preview" aria-hidden="true">${avatarSvg({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno', outfit: 'presidenziale', accessory: 'spilla-tricolore' }, { size: 44, label: '', focus: true, preview: true, crop: '12 34 96 90' })}</span><span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
 }
 
+// «Ricompense»: what waits today, in one card under the shop — the prize of the day and the spins of the wheel as the services give them (`state`: { daily, wheel }, ui/app.js); a guest is told what an account adds. It opens the page of the prizes.
+function rewardsCard(state = null, signedIn = false) {
+  const { daily = null, wheel = null } = state ?? {}, minutes = daily?.minutes ?? 5, taken = ['claimed', 'claimed-elsewhere'].includes(daily?.state), free = wheel?.free.left ?? 0, premium = wheel?.premium.left ?? 0, ready = free + premium;
+  const line = (on, name, text) => `<span class="menu-rw-line${on ? ' is-on' : ''}"><b>${name}</b> <span>${text}</span></span>`;
+  const day = line(!taken, 'Premio del giorno', taken ? 'già tuo' : daily?.ms ? `${Math.floor(daily.ms / 60000)} di ${minutes} minuti giocati` : `dopo ${minutes} minuti di gioco`);
+  const spin = wheel ? line(ready > 0, 'Ruota', premium ? (ready === 1 ? '1 giro pronto' : `${ready} giri pronti`) : free ? 'giro gratuito pronto' : wheel.premium.active ? 'giri di oggi finiti' : wheel.premium.tokens ? 'hai un gettone Premium' : 'torna domani') : '';
+  return `<button type="button" class="menu-rewards" data-menu="ricompense"><img class="menu-rw-art" src="${new URL('../art/gettone-ruota.webp?v=20261225-3', import.meta.url).href}" width="46" height="46" alt="" decoding="async"><span class="menu-rw-body"><strong>Ricompense</strong>${signedIn ? `${day}${spin}` : '<span class="menu-rw-line">Un premio e un giro di ruota al giorno, con un account gratuito.</span>'}</span>${ready ? `<em class="menu-rw-n" aria-label="Giri della ruota pronti">${ready}</em>` : ''}<span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
+}
+
 // Why the game kept a copy aside, in words.
 const VERSION_REASONS = { 'versione-precedente': 'Versione prima dell’ultimo salvataggio', 'backup-precedente': 'Copia di sicurezza precedente', 'slot-precedente': 'Slot sostituito da un salvataggio più recente', 'conflitto-versione-obsoleta': 'Salvataggio obsoleto messo da parte', 'conflitto-carriera-diversa': 'Salvataggio di un’altra carriera messo da parte', 'conflitto-scrittura-concorrente': 'Scrittura concorrente messa da parte', 'recovery-copia-avanzata': 'Copia più avanzata recuperata', 'recovery-main-precedente': 'Partita principale prima del recupero', 'salvataggio-main-non-recuperabile': 'Salvataggio non leggibile messo da parte' };
 const versionReason = reason => VERSION_REASONS[reason] ?? (String(reason).startsWith('aggiornamento-v') ? 'Prima dell’aggiornamento del gioco' : 'Copia di sicurezza');
@@ -412,7 +421,7 @@ export function renderMainMenu(menu, context) {
       ${newCareerCard(context.loading)}
       ${!hasCareer && context.protectedCount && !context.account?.user ? `<button class="menu-item menu-protected" type="button" data-menu="account" data-protected-home>${glyph('shield', 18)}<span><strong>Le tue carriere sono al sicuro</strong><small>Accedi con il tuo account per ritrovarle. Nulla è stato eliminato.</small></span></button>` : ''}${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && SYNC_ALERTS.has(context.account?.sync?.kind) ? syncStatusLine(context.account.sync) : ''}
       ${multiplayerCard(context.mpNews)}
-      ${context.passCard ?? ''}${shopCard()}
+      ${context.passCard ?? ''}${shopCard()}${rewardsCard(context.rewards, Boolean(context.account?.user))}
       ${MENU_GROUPS.map(group).join('')}
       ${supportContact('menu-support')}
       <p class="menu-footnote">Dati reali verificati · simulazione dichiarata · ${context.account?.user ? `salvataggi online come ${esc(context.account.user.username)}` : 'salvataggi nel browser, online con un account'}</p>

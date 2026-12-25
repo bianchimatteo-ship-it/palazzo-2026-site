@@ -9,6 +9,10 @@ export const number = value => String(Math.round(Number(value) || 0)).replace(/\
 export const money = value => (english() ? `€${number(value)}` : `${number(value)} €`);
 export const dateText = (at, withTime = false) => { const date = new Date(at); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(english() ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}), timeZone: 'Europe/Rome' }).format(date) : ''; };
 export const RESOURCE_GLYPH = Object.freeze({ funds: 'wallet', treasury: 'town', capital: 'scales', prep: 'megaphone', adfree: 'shield', cosmetic: 'user' });
+// The picture of a resource (art/blender/ruota.py): the same on the wheel, in the deposit, in the prize of the day. Decorative: the name is always written beside it.
+export const artUrl = name => new URL(`../art/${name}.webp?v=20261225-3`, import.meta.url).href;
+const ART = Object.freeze({ funds: 'premio-fondi', treasury: 'premio-tesoreria', capital: 'premio-capitale', prep: 'premio-preparazione', choice: 'gettone-ruota' });
+export const resourceArt = (type, size = 64) => `<img class="hb-ill" src="${artUrl(ART[type] ?? ART.funds)}" width="${size}" height="${size}" alt="" decoding="async">`;
 // a prize whose amount is drawn says its range until it is opened
 export const amountOf = option => { const euro = RESOURCE[option?.type]?.unit === 'euro'; return option?.min !== undefined ? (euro ? `${money(option.min)} – ${money(option.max)}` : `+${number(option.min)}–${number(option.max)}`) : euro ? money(option.amount) : `+${number(option?.amount)}`; };
 export const resourceName = type => RESOURCE[type]?.label ?? '';

@@ -7,7 +7,7 @@ import { loadHubStyle } from './hub-kit.js?v=20261225-3';
 
 const RETURN_KEY = 'politicando.shop.return';
 const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
-const TAB_OF = Object.freeze({ politicando_reactions_pack: 'reazioni', politicando_archive_plus: 'archivio', politicando_complete_bundle: 'evidenza' });
+const TAB_OF = Object.freeze({ politicando_reactions_pack: 'reazioni', politicando_archive_plus: 'archivio', politicando_complete_bundle: 'evidenza', politicando_mega_bundle: 'evidenza', politicando_wheel_day: 'evidenza' });
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not([tabindex="-1"])';
 
 export function createShop({ avatar = () => null, translate = () => {}, service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, api = null, afterChest = () => {}, onToggle = () => {}, doc = globalThis.document }) {
@@ -17,9 +17,10 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   // the fitting room: the category open, the pieces tried on (one look for each page: { page: { field: id } }), the objects of the profile tried, how the figure is shown and the look kept beside it
   let reaction = null, cat = null, mode = 'dopo', pin = null, player = null, profile = null;
   const looks = {}, objects = {};
+  let mega = null, megaBusy = false, megaError = null, megaTry = null;
   let pass = null, chests = null, chestBusy = null, chestWon = null, chestError = null;   // the answers of the Worker for this account: the Pass and what each chest would give
   const tries = {};   // the request of a trial purchase not answered yet: asked again with the same number, it is the same chest
-  const view = () => ({ avatar: avatar(), tab, reaction, careerLabel: careerLabel(), looks, objects, detail, cat, mode, pin, profile, passState: pass, chests, chestBusy, chestWon, chestError, ...(passView() ?? {}) });
+  const view = () => ({ avatar: avatar(), tab, reaction, careerLabel: careerLabel(), looks, objects, detail, cat, mode, pin, profile, passState: pass, mega, megaBusy, megaError, chests, chestBusy, chestWon, chestError, ...(passView() ?? {}) });
   // ---- the fitting room changes in place: the figure, the name beside it and the mark on the piece; the page does not move and nothing else is drawn again ----
   function mountObject() {
     player?.destroy(); player = null; const box = host?.querySelector('[data-shop-fit] [data-pv]'); if (!box) return;
@@ -57,8 +58,9 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   }
   // what the shop shows of the account: read when it opens and after a chest; without network the pages stay complete, only without the player's own progress
   async function loadAccount() {
-    if (!api || !service.snapshot().loggedIn) { pass = null; chests = null; profile = null; return; }
-    const [a, b, c] = await Promise.allSettled([api('/api/account/pass'), api('/api/account/deposit/chest/shop'), api('/api/account/profile')]);
+    if (!api || !service.snapshot().loggedIn) { pass = null; chests = null; profile = null; mega = null; return; }
+    const [a, b, c, d] = await Promise.allSettled([api('/api/account/pass'), api('/api/account/deposit/chest/shop'), api('/api/account/profile'), api('/api/account/bundle')]);
+    if (d.status === 'fulfilled') mega = d.value;
     if (a.status === 'fulfilled') pass = a.value.enabled === false ? null : a.value; if (b.status === 'fulfilled') chests = b.value; if (c.status === 'fulfilled') profile = c.value.profile ?? null;
     draw();
   }
@@ -69,13 +71,20 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     catch (error) { if (error?.status && error.status < 500) delete tries[product]; chestError = error?.status && error.status < 500 ? error.data?.error ?? error.message : 'Il servizio non ha risposto. Riprova: se la cassa è già stata registrata non ne riceverai due.'; }
     chestBusy = null; draw({ top: true }); void loadAccount();
   }
+  // the whole bundle on the private TEST site: delivered for real, without a payment; the same number until there is an answer
+  async function tryMega() {
+    if (megaBusy || !api) return; megaBusy = true; megaError = null; draw(); megaTry ??= `m-${globalThis.crypto.randomUUID()}`;
+    try { mega = await api('/api/account/bundle/test-buy', { method: 'POST', body: { requestId: megaTry } }); megaTry = null; afterChest(); await service.refresh(); }
+    catch (error) { if (error?.status && error.status < 500) megaTry = null; megaError = error?.status && error.status < 500 ? error.data?.error ?? error.message : 'Il servizio non ha risposto. Riprova: se la consegna è già avvenuta la ritrovi, senza doppioni.'; }
+    megaBusy = false; draw(); void loadAccount();
+  }
   async function openWon(id) {
     const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261225-3'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
     const post = (path, value) => api(`/api/account/deposit/chest/${path}`, { method: 'POST', body: { id: value } });
     const out = await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
     chestWon = null; afterChest(); if (out.item) { close(); return void openHub('profilo'); } await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
   }
-  const buy = async (id, offer) => { const out = await service.buy(id, offer); if (out?.chest) { chestWon = out.chest; tab = 'casse'; afterChest(); draw({ top: true }); void loadAccount(); } };
+  const buy = async (id, offer) => { const out = await service.buy(id, offer); if (out?.chest) { chestWon = out.chest; tab = 'casse'; afterChest(); draw({ top: true }); void loadAccount(); } else if (out?.ok) void loadAccount(); };
   function ensureHost() {
     if (host) return host;
     host = doc.createElement('div');
@@ -102,6 +111,8 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       if (sheet) return void openSheet(sheet.dataset.shopSheet, sheet.dataset.shopPlay != null);
       const chest = t.closest('[data-shop-chest-try]');
       if (chest) return void tryChest(chest.dataset.shopChestTry);
+      if (t.closest('[data-shop-mega-try]')) return void tryMega();
+      if (t.closest('[data-shop-odds]')) return void import('./wheel-odds.js?v=20261225-3').then(m => m.openWheelOdds({ translate, doc: document }));
       const won = t.closest('[data-shop-chest-open]');
       if (won) return void openWon(won.dataset.shopChestOpen).catch(() => { chestError = 'Il servizio non risponde. La cassa resta tua: la trovi nel Deposito premi.'; draw(); });
       const purchase = t.closest('[data-shop-buy]');
@@ -138,7 +149,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     detail = tab === 'personalizzazione' && product ? DETAIL_OF[product] ?? null : null;
     ensureHost();
     lastFocus = doc.activeElement;
-    opened = true; host.hidden = false; try { onToggle(true); } catch { /* the ads follow the shop: never a reason to fail */ }
+    if (!opened) { host.classList.add('is-entering'); setTimeout(() => host?.classList.remove('is-entering'), 260); } opened = true; host.hidden = false; try { onToggle(true); } catch { /* the ads follow the shop: never a reason to fail */ }
     doc.documentElement.classList.add('shop-open');
     draw();
     // a locked item of the editor opens the shop ON the product that sells it: the card is brought into view and marked

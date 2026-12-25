@@ -147,7 +147,7 @@
 .hq-relation b { color:var(--ink-2); font:700 12px Manrope,sans-serif; text-align:right; }
 .hq-relation .hq-bar { grid-column:1/-1; }
 
-.hq-ended { padding:22px 24px; border:1px solid #504121; border-radius:6px; background:#29210e; }
+.hq-ended { padding:22px 24px; border:1px solid #504121; border-radius:6px; background:var(--panel-2); }
 .hq-ended h2 { margin:6px 0; color:var(--ink-2); font:700 24px Manrope,sans-serif; letter-spacing:-.04em; }
 .hq-ended p { color:var(--sage); font-size:12px; }
 

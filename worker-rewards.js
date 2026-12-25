@@ -207,7 +207,8 @@ export async function historyOf(db, userId) {
 // A second copy of a free general prize for one completed video: one for each prize, whatever the video (the completion id is booked by the caller, once for all the kinds of reward).
 export async function doubleStatements(db, userId, ledgerId, when) {
   const row = await voucherById(db, userId, ledgerId);
-  if (!row || row.source !== 'giornaliera') return { error: [409, { error: 'Questo premio non si può raddoppiare.', code: 'not-doublable' }] };
+  // the free prizes only: the one of the day and the free spin of the wheel (never the Premium spins)
+  if (!row || !(row.source === 'giornaliera' || (row.source === 'ruota' && /:free:/.test(row.source_id)))) return { error: [409, { error: 'Questo premio non si può raddoppiare.', code: 'not-doublable' }] };
   const spec = { source: 'raddoppio', sourceId: ledgerId, payload: payloadOf(row) };
   if (await voucherById(db, userId, (await voucherIds(userId, spec)).ledgerId)) return { error: [409, { error: 'Hai già raddoppiato questo premio.', code: 'already-doubled' }] };
   return issueStatements(db, userId, spec, { when });

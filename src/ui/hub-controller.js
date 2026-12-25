@@ -4,6 +4,8 @@ import { renderDeposit } from './hub-deposit.js?v=20261225-3';
 import { renderAchievements } from './hub-achievements.js?v=20261225-3';
 import { renderProfile } from './hub-profile.js?v=20261225-3';
 import { firstSelection, renderPass } from './hub-pass.js?v=20261225-3';
+import { angleOf, leftText, renderRewards } from './hub-rewards.js?v=20261225-3';
+import { createWheelService } from './wheel-service.js?v=20261225-3';
 import { createProfileService, forgetProfile } from './profile-service.js?v=20261225-3';
 import { stopPreview } from './preview-player.js?v=20261225-3';
 import { SHOWCASE_MAX } from '../data/cosmetics.js?v=20261225-3';
@@ -11,13 +13,15 @@ import { empty, esc, glyph, loading, loadHubStyle } from './hub-kit.js?v=2026122
 import { seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261225-3';
 export { forgetProfile };
 
-export const HUB_TABS = Object.freeze([['profilo', 'Profilo', 'user'], ['pass', 'Politicando Pass', 'route'], ['premi', 'Deposito premi', 'bag'], ['traguardi', 'Traguardi', 'trophy']]);
+export const HUB_TABS = Object.freeze([['profilo', 'Profilo', 'user'], ['pass', 'Politicando Pass', 'route'], ['ricompense', 'Ricompense', 'star'], ['premi', 'Deposito premi', 'bag'], ['traguardi', 'Traguardi', 'trophy']]);
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
 
-export function createHub({ rewards, api = null, onItems = () => {}, onRights = () => {}, username = () => null, openAccount = () => {}, openShop = () => {}, linkCareer = async () => {}, onToggle = () => {}, translate = () => {}, doc = globalThis.document }) {
+export function createHub({ rewards, api = null, billing = () => null, onItems = () => {}, onRights = () => {}, username = () => null, openAccount = () => {}, openShop = () => {}, linkCareer = async () => {}, onToggle = () => {}, translate = () => {}, doc = globalThis.document }) {
   let host = null, opened = false, tab = 'profilo', lastFocus = null, deposit = null, scrolls = {}, problem = null;
   const view = { options: {}, confirm: null, filter: null, career: null, limit: 8, category: null, factsOf: id => deposit?.factsOf(id) ?? null, claimable: id => deposit?.claimable(id) ?? [] };
   const me = createProfileService({ api, username, onItems, onRights, onChange: () => { if (opened && tab !== 'traguardi') draw(); } });
+  const wheel = createWheelService({ api, username, billing, onChange: () => { if (opened && tab === 'ricompense') draw(); }, onPrize: () => { void deposit?.refresh?.().then(draw); } }), spinView = { kind: 'free', angle: 0, result: null };
+  const freeSpin = () => Number(wheel.snapshot().data?.free.left ?? 0) + Number(wheel.snapshot().data?.premium.left ?? 0);
   const tabs = () => HUB_TABS.filter(([id]) => id !== 'pass' || me.snapshot().passOn !== false);
   const waiting = () => deposit?.waiting() ?? 0;
   const guest = () => empty('users', 'Accedi per aprire il tuo profilo', 'Premi, traguardi e oggetti appartengono al tuo account: li ritrovi su ogni dispositivo e in ogni carriera. Senza account i premi vanno subito alla carriera aperta.', '<button type="button" class="hb-button" data-hub-login>Accedi o crea un account</button>');
@@ -27,22 +31,25 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (!username()) return guest();
     if (tab === 'profilo' || tab === 'pass') {
       const mine = me.snapshot();
-      if (tab === 'profilo' ? mine.profile : mine.pass || mine.passOn === false) return qaBox(mine) + (tab === 'profilo' ? renderProfile(mine, view) : renderPass(mine, rewards()?.snapshot?.() ?? null, view));
+      if (tab === 'profilo' ? mine.profile : mine.pass || mine.passOn === false) return qaBox(mine) + (tab === 'profilo' ? renderProfile(mine, view, { spins: freeSpin(), waiting: waiting() }) : renderPass(mine, rewards()?.snapshot?.() ?? null, view));
       return mine.error ? empty('alert', 'Servizio non disponibile', 'Non è stato possibile aprire questa pagina: riprova quando torna la rete.', '<button type="button" class="hb-button" data-hub-refresh>Riprova</button>') : loading(4);
     }
     if (problem) return empty('alert', 'Servizio non disponibile', 'Non è stato possibile aprire questa pagina. I tuoi premi sono al sicuro sul tuo account.', '<button type="button" class="hb-button" data-hub-refresh>Riprova</button>');
     if (!deposit) return loading(4);
     const snap = deposit.snapshot();
+    if (tab === 'ricompense') { const now = wheel.snapshot(), free = now.data?.free.spin; if (!spinView.result && free && spinView.kind === 'free') { spinView.result = free; spinView.angle = angleOf(free); } else if (spinView.result?.kind === 'free' && free) spinView.result = free; return renderRewards(now, snap, rewards()?.snapshot?.() ?? null, { ...spinView, now: wheel.now() }, wheel.offer(), me.snapshot().pass, me.snapshot().passOn !== false); }
     return tab === 'traguardi' ? renderAchievements(snap, view) : renderDeposit(snap, rewards()?.snapshot?.() ?? null, view, me.snapshot().pass, me.snapshot().profile);
   };
+  let turning = null, late = false;
   function draw() {
     if (!host || !opened) return;
+    if (turning) { late = true; return; }   // the wheel is moving: the page is drawn again when it stops
     const old = host.querySelector('.hb-body'); if (old) scrolls[old.dataset.tab] = old.scrollTop;
     const lane = host.querySelector('[data-hub-track]'); if (lane) view.lane = lane.scrollLeft;
     const folds = [...host.querySelectorAll('details[open] > summary')].map(item => item.textContent);
     const active = doc.activeElement, caret = active?.dataset?.hubDraft ? active.selectionStart : null, key = active && host.contains(active) ? [...active.attributes].find(item => item.name.startsWith('data-hub')) : null;
     host.innerHTML = `<div class="hb-sheet" role="dialog" aria-modal="true" aria-labelledby="hb-title" tabindex="-1"><header class="hb-top"><div class="hb-top-text"><span class="hb-kicker">IL TUO ACCOUNT</span><h2 id="hb-title">${username() ? `<span data-no-translate>${esc(me.snapshot().profile?.name ?? username())}</span>` : 'Profilo'}</h2></div><button type="button" class="hb-close" data-hub-close aria-label="Chiudi"><span aria-hidden="true">×</span></button></header>
-      <nav class="hb-tabs" role="tablist" aria-label="Sezioni dell’account">${tabs().map(([id, label, icon]) => `<button type="button" role="tab" id="hb-tab-${id}" class="hb-tab${id === tab ? ' is-on' : ''}" aria-selected="${id === tab}" aria-controls="hb-panel" data-hub-tab="${id}">${glyph(icon, 18)}<span>${label}</span>${id === 'premi' && waiting() ? `<b class="hb-tab-n" aria-label="${waiting()} da aprire o assegnare">${waiting() > 99 ? '99+' : waiting()}</b>` : id === 'pass' && me.snapshot().pass?.claimable.length ? `<b class="hb-tab-n" aria-label="${me.snapshot().pass.claimable.length} da riscattare">${me.snapshot().pass.claimable.length}</b>` : ''}</button>`).join('')}</nav>
+      <nav class="hb-tabs" role="tablist" aria-label="Sezioni dell’account">${tabs().map(([id, label, icon]) => `<button type="button" role="tab" id="hb-tab-${id}" class="hb-tab${id === tab ? ' is-on' : ''}" aria-selected="${id === tab}" aria-controls="hb-panel" data-hub-tab="${id}">${glyph(icon, 18)}<span>${label}</span>${id === 'premi' && waiting() ? `<b class="hb-tab-n" aria-label="${waiting()} da aprire o assegnare">${waiting() > 99 ? '99+' : waiting()}</b>` : id === 'ricompense' && freeSpin() ? `<b class="hb-tab-n" aria-label="${freeSpin()} giri della ruota">${freeSpin()}</b>` : id === 'pass' && me.snapshot().pass?.claimable.length ? `<b class="hb-tab-n" aria-label="${me.snapshot().pass.claimable.length} da riscattare">${me.snapshot().pass.claimable.length}</b>` : ''}</button>`).join('')}</nav>
       <div class="hb-body" id="hb-panel" role="tabpanel" aria-labelledby="hb-tab-${tab}" data-tab="${tab}">${body()}</div></div>`;
     host.querySelector('.hb-body').scrollTop = scrolls[tab] ?? 0;
     const showTab = () => host.querySelector('.hb-tab.is-on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); showTab(); globalThis.requestAnimationFrame?.(() => requestAnimationFrame(showTab)); setTimeout(showTab, 300);   // (again once the words are in the language of the player: they can be longer)
@@ -57,7 +64,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
   const readMore = () => (tab === 'traguardi' ? deposit?.loadAchievements() : tab === 'premi' ? Promise.all([deposit?.loadHistory(), deposit?.snapshot().achievements ? null : deposit?.loadAchievements()]) : null);
   async function refresh() {
     if (!username()) { draw(); return; }
-    problem = null; void me.refresh();
+    problem = null; void me.refresh(); void wheel.refresh();
     try { deposit = await rewards()?.openDeposit?.(); if (!deposit) problem = 'assente'; else if (deposit.snapshot().known === false) problem = 'assente'; } catch { problem = 'offline'; }
     await readMore();
     draw();
@@ -68,7 +75,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (t.closest('[data-hub-login]')) { close(); return openAccount(); }
     if (t.closest('[data-hub-refresh]')) return void refresh();
     let value;
-    if ((value = data('tab')) != null) { tab = value; me.clearMessage(); draw(); if (tab === 'traguardi' || tab === 'premi') void Promise.resolve(readMore()).then(draw); return; }
+    if ((value = data('tab')) != null) { stopTurn(); tab = value; me.clearMessage(); wheel.clear(); if (tab === 'ricompense') void wheel.refresh(); draw(); if (tab === 'traguardi' || tab === 'premi') void Promise.resolve(readMore()).then(draw); return; }
     if ((value = data('career')) != null) { view.career = value; view.confirm = null; return draw(); }
     if ((value = data('filter')) != null) { view.filter = value; view.limit = 8; return draw(); }
     if ((value = data('state')) != null) { view.state = value; view.confirm = null; return draw(); }
@@ -84,7 +91,10 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if ((value = data('chest')) != null) return void openChest(value);
     if ((value = data('reaction')) != null) { const art = t.closest('button')?.querySelector('.rx,.rxp'); art?.classList.remove('is-still'); setTimeout(() => art?.classList.add('is-still'), 1800); return; }
     if ((value = data('release')) != null) return void deposit.release(value).then(draw);
-    if ((value = data('double')) != null) return void rewards()?.double?.(value).then(() => deposit.refresh()).then(draw);
+    if ((value = data('double')) != null) return void rewards()?.double?.(value).then(out => { if (tab === 'ricompense' && out && out.status !== 'completed') wheel.say('warn', out.reason === 'sospeso' ? 'Video completato: il premio arriva appena torna la rete.' : 'Il video non è stato completato: il premio base resta tuo.'); return Promise.all([deposit.refresh(), wheel.refresh()]); }).then(draw);
+    if ((value = data('wheel')) != null) { if (wheel.snapshot().busy) return; const premium = wheel.snapshot().data; spinView.kind = value; const last = value === 'free' ? premium?.free.spin : premium?.today.find(item => item.kind === 'premium'); spinView.result = last ?? null; spinView.angle = last ? angleOf(last) : 0; return draw(); }
+    if ((value = data('spin')) != null) return void turn(value);
+    if ((value = data('wheel-day')) != null) return void (value === 'activate' ? wheel.activate() : askDay(value === 'ask-test'));
     if (t.closest('[data-hub-edit]')) { view.editing = !view.editing; if (!view.editing) view.draft = null; draw(); if (view.editing) { const form = host.querySelector('.hb-form'); form?.scrollIntoView({ block: 'nearest' }); form?.querySelector('input:not([readonly]), textarea')?.focus({ preventScroll: true }); } return; }
     if ((value = data('slot')) != null) { view.slot = value; return draw(); }
     if ((value = data('item')) != null) { const [slot, id] = value.split('|'); view.tryOn = { ...(view.tryOn ?? {}), [slot]: id || null }; return draw(); }
@@ -106,12 +116,30 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     const link = t.closest('[data-hub-link]'); if (link) { link.disabled = true; link.setAttribute('aria-busy', 'true'); return void linkCareer().then(refresh); }
     if ((value = data('shop')) != null) { close(); openShop(value || undefined); }
   }
+  // One spin: the Worker decides and writes, then the wheel turns to what it answered. Leaving the page, closing it or losing it half way changes nothing: the prize is already in the deposit.
+  async function turn(kind) {
+    const spin = await wheel.spin(kind); if (!spin) return;
+    const from = ((spinView.angle % 360) + 360) % 360, to = angleOf(spin), end = from - 360 * 6 + (((to - from) % 360) - 360) % 360, plain = ['reduced', 'off'].includes(doc.documentElement.dataset.sceneMotion) || Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const finish = () => { if (turning !== finish) return; clearTimeout(finish.timer); turning = null; late = false; spinView.angle = to; spinView.result = spin; wheel.settle(); draw(); host?.querySelector('.wh-won')?.scrollIntoView?.({ block: 'nearest', behavior: plain ? 'auto' : 'smooth' }); };
+    spinView.result = null; if (!opened || tab !== 'ricompense') { spinView.angle = to; spinView.result = spin; return wheel.settle(); }
+    spinView.angle = from; draw(); const disc = host.querySelector('[data-hub-disc]');
+    if (!disc || plain) { turning = finish; return finish(); }
+    turning = finish; host.querySelector('.wh-stage')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    disc.classList.add('is-turning'); disc.getBoundingClientRect(); disc.style.transform = `rotate(${end}deg)`;
+    disc.addEventListener('transitionend', finish, { once: true }); finish.timer = setTimeout(finish, 5600);   // (a hidden page fires no transitionend)
+  }
+  const stopTurn = () => { if (turning) turning(); };
   // the opening of a chest (ui/chest-scene.js); its objects are of the account at once, in the profile and in the wardrobe
   async function openChest(id) {
     const chest = deposit?.snapshot().data?.chests?.find(item => item.id === id); if (!chest) return;
     const { openChestScene } = await import('./chest-scene.js?v=20261225-3'); if (!opened) return;
     const out = await openChestScene({ chest, avatar: me.snapshot().profile?.avatar ?? {}, open: deposit.openChest, seen: deposit.seenChest, translate, doc });
     if (out.opened) { void me.refresh(); await deposit.refresh(); } if (opened && out.item) { await me.refresh(); draw(); return void openSheet(out.item); } if (opened) { draw(); host.querySelector('.hb-chests [data-hub-chest], .hb-state.is-on')?.focus({ preventScroll: true }); }
+  }
+  // the Premium day is asked for only after its odds and its expiry were on screen (ui/wheel-odds.js)
+  async function askDay(test) {
+    const { openWheelOdds } = await import('./wheel-odds.js?v=20261225-3'); if (!opened) return;
+    if (await openWheelOdds({ price: test ? null : wheel.offer().price, action: test ? 'Prova senza pagare' : 'Continua con lo store', note: test ? 'Solo su questo sito di TEST: nessun pagamento.' : '', translate, doc })) await (test ? wheel.tryDay() : wheel.buy());
   }
   // the sheet of an object (ui/item-sheet.js): `id`, or «pass|track|level» for a reward of the track with everything it holds
   async function openSheet(value, play = false) {
@@ -162,20 +190,23 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (next && HUB_TABS.some(([id]) => id === next)) tab = next;
     await loadHubStyle(doc); ensureHost();
     if (!opened) lastFocus = doc.activeElement;
-    opened = true; host.hidden = false; clock ??= setInterval(tick, 5000); doc.documentElement.classList.add('shop-open'); try { onToggle(true); } catch { /* the ads follow the overlay: never a reason to fail */ }
+    if (!opened) { host.classList.add('is-entering'); setTimeout(() => host?.classList.remove('is-entering'), 260); } opened = true; host.hidden = false; clock ??= setInterval(tick, 1000); doc.documentElement.classList.add('shop-open'); try { onToggle(true); } catch { /* the ads follow the overlay: never a reason to fail */ }
     draw(); host.querySelector('.hb-tab.is-on')?.focus({ preventScroll: true });
     await refresh();
   }
   // The countdown of the season moves while the page is open; when it reaches one of its two instants the server is asked again (it alone opens and closes the season).
   let clock = null, asked = '';
+  // the wheel: the countdown to midnight in Italy, once a second; at midnight the new day is asked to the Worker
+  function midnight() { const data = wheel.snapshot().data, el = host.querySelector('[data-hub-midnight]'); if (!data) return; const left = data.resetAt - wheel.now(); if (el) el.textContent = leftText(left); if (left <= 0 && !turning && !wheel.snapshot().loading) { spinView.result = null; spinView.angle = 0; void wheel.refresh(); } }
   function tick() {
+    if (opened && tab === 'ricompense') return void midnight();
     const pass = me.snapshot().pass; if (!opened || tab !== 'pass' || !pass?.season) return;
     const now = seasonNowOf(pass.season.now, pass.receivedAt), phase = seasonPhase(pass.season, now), text = host.querySelector('[data-hub-season]'), said = seasonWhen(pass.season, now);
     if (text && text.dataset.said !== said) { text.dataset.said = said; text.textContent = said; translate(text); }
     if (phase !== pass.season.state && asked !== phase) { asked = phase; void me.refresh(); }
   }
   function close() {
-    if (!opened) return; stopPreview(); clearInterval(clock); clock = null; asked = '';
+    if (!opened) return; stopTurn(); spinView.result = null; spinView.angle = 0; spinView.kind = 'free'; wheel.clear(); stopPreview(); clearInterval(clock); clock = null; asked = '';
     opened = false; host.hidden = true; host.innerHTML = ''; view.confirm = null; view.tryOn = null; view.showcase = null; view.editing = false; view.draft = null; view.lane = null; view.cell = null; doc.documentElement.classList.remove('shop-open'); try { onToggle(false); } catch { /* as above */ }
     try { lastFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ }
   }
@@ -183,7 +214,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
   let seen = '';
   function sync() {
     if (!opened || !deposit || tab === 'profilo' || tab === 'pass') return;
-    const daily = rewards()?.snapshot?.()?.daily, clockEl = host.querySelector('[data-hub-daily]'), snap = deposit.snapshot(), now = [daily?.state, snap.loading, snap.busy, snap.message?.at, snap.data?.vouchers.length, snap.data?.chests?.map(item => item.state).join(), snap.data?.weekly?.claims, snap.data?.today.claimed, snap.data?.today.doubled, snap.history?.length, Boolean(snap.achievements), snap.error].join('|');
+    const daily = rewards()?.snapshot?.()?.daily, clockEl = host.querySelector('[data-hub-daily]'), snap = deposit.snapshot(), now = [daily?.state, snap.loading, snap.busy, snap.message?.at, snap.data?.vouchers.length, snap.data?.chests?.map(item => item.state).join(), snap.data?.weekly?.claims, snap.data?.today.claimed, snap.data?.today.doubled, snap.history?.length, Boolean(snap.achievements), snap.error, tab === 'ricompense' ? rewards()?.snapshot?.()?.ads?.available : ''].join('|');
     if (now !== seen) { seen = now; return draw(); }
     if (clockEl && daily) { const s = Math.floor(Math.max(0, daily.ms) / 1000); clockEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} di ${daily.minutes}:00`; const fill = clockEl.parentElement.querySelector('.hb-bar i'); if (fill) fill.style.width = `${Math.min(100, daily.ms / (daily.minutes * 600))}%`; }
   }

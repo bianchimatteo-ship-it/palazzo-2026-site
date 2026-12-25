@@ -31,7 +31,9 @@ export const PASS_SCHEMA = [
 export const PASS_TABLES = ['pass_xp_events', 'pass_missions', 'pass_claims', 'pass_rights', 'adfree_grants', 'pass_save_events'];
 export const passEnabled = env => env?.PASS_ENABLED === '1';
 const DAY = 86_400_000;
-export const currentSeason = (env, now = Date.now()) => seasonNow(now, Number.isFinite(Date.parse(env?.PASS_STARTS_AT)) ? { startsAt: env.PASS_STARTS_AT } : {});
+// The dates are those of src/data/season-clock.js. PASS_STARTS_AT moves them only for rehearsals: with no public address (the local checks) or on a host named «test». Anywhere else it is ignored: no variable can contradict the calendar.
+const rehearsal = env => { if (!env?.PUBLIC_BASE_URL) return true; try { return /(^|[.-])test([.-]|$)/.test(new URL(env.PUBLIC_BASE_URL).hostname); } catch { return false; } };
+export const currentSeason = (env, now = Date.now()) => seasonNow(now, Number.isFinite(Date.parse(env?.PASS_STARTS_AT)) && rehearsal(env) ? { startsAt: env.PASS_STARTS_AT } : {});
 const all = async statement => (await statement.all()).results ?? [];
 const iso = now => new Date(now).toISOString();
 
@@ -166,6 +168,10 @@ async function rightsOf(db, userId, season, cfg, now) {
 }
 export const hasPremium = async (env, db, userId, now = Date.now()) => passEnabled(env) && (await rightsOf(db, userId, currentSeason(env, now), configOf(env.PASS_CONFIG), now)).active;
 // Writes a right that was paid for. The ONE door for whoever verifies a purchase (a store, once a product exists; today only the simulation of TEST). `ref` is the id of the transaction: the same purchase twice is one right.
+// The right to the whole season, once: written only if the account has no right to this season yet (never paid twice). For the batch of what gives it.
+export const passRightStatement = (db, userId, seasonId, { id, kind, source }, now) => db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')")
+  .bind(id, userId, kind, seasonId, source, now, iso(now), iso(now), userId, seasonId);
+export const seasonPassOwned = async (env, db, userId, now = Date.now()) => { const season = currentSeason(env, now); return { season, owned: (await rightsOf(db, userId, season, configOf(env.PASS_CONFIG), now)).active }; };
 export async function grantPass(env, db, userId, { kind, ref, endsAt = null, source = 'test' }, now = Date.now()) {
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG), at = iso(now), id = `${kind}:${ref}`;
   if (!['stagione', 'abbonamento', 'bundle'].includes(kind) || !/^[\w:.-]{4,100}$/.test(String(ref ?? ''))) return { ok: false, code: 'invalid' };
@@ -173,8 +179,7 @@ export async function grantPass(env, db, userId, { kind, ref, endsAt = null, sou
   if (await db.prepare('SELECT 1 AS yes FROM pass_rights WHERE id = ?').bind(id).first()) return { ok: true, repeated: true };
   if (kind === 'abbonamento') { await db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) VALUES (?, ?, 'abbonamento', NULL, ?, 'attivo', ?, ?, NULL, ?, ?)").bind(id, userId, source, now, endsAt ?? now + SEASON_ONE.days * DAY, at, at).run(); return { ok: true }; }
   if ((await rightsOf(db, userId, season, cfg, now)).active) return { ok: false, code: 'owned' };   // never paid twice
-  const made = "NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')";
-  const statements = [db.prepare(`INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE ${made}`).bind(id, userId, kind, season.id, source, now, at, at, userId, season.id)];
+  const statements = [passRightStatement(db, userId, season.id, { id, kind, source }, now)];
   if (kind === 'bundle') statements.push(adFreeStatement(db, userId, `bundle:${ref}`, 30, 'bundle', at, { sql: 'EXISTS (SELECT 1 FROM pass_rights WHERE id = ?)', params: [id] }));
   const [written] = await db.batch(statements);
   return written?.meta?.changes > 0 ? { ok: true } : { ok: false, code: 'owned' };
@@ -184,7 +189,7 @@ export const endPassRight = (db, kind, ref, state, now = Date.now()) => (state =
 
 // ---------- the days of Ad-Free ----------
 // Days given by the Pass wait in line: they start when no other Ad-Free is running (a subscription, or days started before), so that none is lost. Read by worker-billing.js together with the subscriptions.
-const adFreeStatement = (db, userId, id, days, source, at, when = null) => db.prepare(`INSERT OR IGNORE INTO adfree_grants (id, user_id, days, source, state, starts_at, ends_at, created_at, updated_at) SELECT ?, ?, ?, ?, 'in-coda', NULL, NULL, ?, ? WHERE ${when?.sql ?? '1 = 1'}`).bind(`${userId}:${id}`, userId, days, source, at, at, ...(when?.params ?? []));
+export const adFreeStatement = (db, userId, id, days, source, at, when = null) => db.prepare(`INSERT OR IGNORE INTO adfree_grants (id, user_id, days, source, state, starts_at, ends_at, created_at, updated_at) SELECT ?, ?, ?, ?, 'in-coda', NULL, NULL, ?, ? WHERE ${when?.sql ?? '1 = 1'}`).bind(`${userId}:${id}`, userId, days, source, at, at, ...(when?.params ?? []));
 export async function adFreeDays(db, userId, subscribed, now = Date.now()) {
   const rows = await all(db.prepare("SELECT id, days, state, starts_at AS startsAt, ends_at AS endsAt FROM adfree_grants WHERE user_id = ? AND state IN ('in-coda', 'attivo') ORDER BY created_at, id").bind(userId));
   if (!rows.length) return null;

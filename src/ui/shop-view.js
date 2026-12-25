@@ -6,6 +6,7 @@ import { paidItems } from '../core/avatar.js?v=20261225-3';
 import { glyph } from './visuals.js?v=20261225-3';
 import { passHero, passPage } from './shop-pass.js?v=20261225-3';
 import { chestSection, chestTiles } from './shop-chests.js?v=20261225-3';
+import { megaCard } from './shop-mega.js?v=20261225-3';
 import { modesSection } from './shop-modes.js?v=20261225-3';
 import { detailSection, personalizationSection } from './shop-avatar.js?v=20261225-3';
 import { reactionsSection } from './shop-reactions.js?v=20261225-3';
@@ -30,12 +31,13 @@ function featured(snap, service, view) {
   const complete = `<article class="shop-complete" data-shop-product="${COMPLETE}"><div>${type('once')}<h3>Pacchetto Completo</h3><p>Tutti i pezzi premium dell’avatar e più spazio per le tue partite, in un acquisto solo.</p>${priceBlock(priceOf(snap, COMPLETE), 'una tantum')}<div class="shop-cta">${buyButton(COMPLETE, whole)}</div>${whyLine(whole)}</div>
       <ul>${part(packOwned(snap, 'wardrobe_presidential'), PACK.wardrobe_presidential.title, `${count(['outfit', 'trousers', 'shoes'])} capi singoli`)}${part(packOwned(snap, 'accessories'), PACK.accessories.title, `${count(['accessory', 'wrist', 'earring', 'piercing', 'headwear'])} accessori`)}${part(Boolean(snap.entitlements?.archive_plus?.active), 'Archivio Plus', '5 slot manuali in più')}</ul></article>`;
   return `<section class="shop-section" aria-label="Consigliato">${view.pass ? passHero(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }) : advice}
-    <div class="shop-block"><header class="shop-block-h"><h3>Casse</h3><button type="button" class="shop-link" data-shop-tab="casse">Vedi contenuti e probabilità</button></header>${chestTiles(view)}</div>${view.pass ? advice : ''}${complete}
+    <div class="shop-block"><header class="shop-block-h"><h3>Casse</h3><button type="button" class="shop-link" data-shop-tab="casse">Vedi contenuti e probabilità</button></header>${chestTiles(view)}</div>${view.pass ? advice : ''}${complete}${megaCard(snap, service, view)}
     <div class="shop-tiles">
       ${tile('reazioni', reactionSvg('react-esultanza', 74), 'once', 'Reazioni', 'Quindici personaggi animati per la chat e per le partite Multiplayer. Provale tutte prima di scegliere.', '', 'data-shop-tab="reazioni">Provale')}
       ${tile('adfree', glyph('shield', 30), 'sub', 'Ad-Free', 'Niente banner, riquadri e annunci a schermo intero. I video con premio restano una tua scelta.', adfree?.active ? `<p class="shop-tile-state">${glyph('shield', 14)}<span>Attivo${adfree.expiresAt ? ` fino al ${esc(dateText(adfree.expiresAt))}` : ''}</span></p>` : monthly?.formattedPrice ? `<p class="shop-tile-price">${esc(monthly.formattedPrice)} <small>al mese</small></p>` : '', 'data-shop-tab="adfree">Vedi i piani')}
       ${tile('fondi', coins(3), 'funds', 'Fondi personali', 'Soldi per il conto del tuo politico. Non scadono e non danno vantaggi nelle partite Multiplayer.', (snap.credits ?? []).length ? `<p class="shop-tile-state">${glyph('wallet', 14)}<span>${snap.credits.length === 1 ? '1 acquisto da accreditare' : `${snap.credits.length} acquisti da accreditare`}</span></p>` : '', 'data-shop-tab="fondi">Vedi gli importi')}
       ${tile('modalita', glyph('crown', 30), 'mode', 'Modalità alternative', 'La Monarchia assoluta e la Crisi di regime: due carriere con regole e finali propri.', '', 'data-shop-tab="modalita">Scoprile')}
+      ${!view.mega?.wheel ? '' : tile('ruota', glyph('star', 30), 'day', 'Ruota Premium', 'Quattro giri in più nella stessa giornata, oltre a quello gratuito. Una giornata al giorno, i giri scadono a mezzanotte.', priceOf(snap, 'politicando_wheel_day') ? `<p class="shop-tile-price">${esc(priceOf(snap, 'politicando_wheel_day'))} <small>una giornata</small></p>` : '', 'data-shop-hub="ricompense">Vai alla ruota')}
       ${tile('gratis', glyph('trophy', 30), 'free', 'Premi gratuiti', 'Il premio del giorno, i traguardi e il tempo di gioco: sono tuoi senza comprare nulla.', '', 'data-shop-hub="premi">Apri il deposito')}
     </div></section>`;
 }
@@ -75,7 +77,7 @@ function purchasesSection(snap) {
   const e = snap.entitlements ?? {};
   const ad = e.adfree;
   const sub = (snap.purchases ?? []).find(item => item.productId === AD_FREE.id && item.state === 'PURCHASED');
-  const consumed = (snap.purchases ?? []).filter(item => item.kind === KIND.CONSUMABLE && item.state === 'PURCHASED'), chests = consumed.filter(item => getProduct(item.productId)?.effect.type === 'chest').length, bought = consumed.length - chests;
+  const consumed = (snap.purchases ?? []).filter(item => item.kind === KIND.CONSUMABLE && item.state === 'PURCHASED'), many = kind => consumed.filter(item => getProduct(item.productId)?.effect.type === kind).length, chests = many('chest'), days = many('wheel-day'), bought = consumed.length - chests - days;
   const items = [
     ad?.active && ['shield', 'Ad-Free', adDetail(ad, sub), 'Abbonamento'],
     e.archive_plus?.active && ['book', 'Archivio Plus', '10 slot manuali', 'Permanente'],
@@ -83,6 +85,7 @@ function purchasesSection(snap) {
     e.accessories?.active && ['trophy', 'Accessori Politici', 'Accessori, orologi, orecchini, piercing e copricapi sbloccati nell’editor dell’avatar', 'Permanente'],
     e.reactions_pack?.active && ['megaphone', 'Pacchetto Reazioni', '15 reazioni per la chat e le partite Multiplayer', 'Permanente'],
     bought > 0 && ['wallet', 'Pacchetti di fondi', bought === 1 ? '1 acquisto registrato' : `${bought} acquisti registrati`, 'Fondi'],
+    days > 0 && ['star', 'Ruota Premium', days === 1 ? '1 giornata acquistata' : `${days} giornate acquistate`, 'Ricompense'],
     chests > 0 && ['bag', 'Casse', chests === 1 ? '1 cassa acquistata' : `${chests} casse acquistate`, 'Nel deposito']
   ].filter(Boolean);
   const stores = snap.store === 'apple' ? 'App Store' : 'Google Play';

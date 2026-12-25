@@ -284,6 +284,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const askBackground = () => { try { return Promise.resolve(needBackground?.()).catch(() => null); } catch { return Promise.resolve(); } };
   const dataLoading = () => bootPhase() === 'loading';
   let wizard = null;
+  const homeWheel = { user: null, at: 0, data: null };   // the last answer on the wheel (readHomeWheel): here because the opening page is drawn before the services below exist
   // Reassigned once the ad manager exists (below); a plain no-op until then so `render()` can call it unconditionally
   // from its very first invocation (createCareer and other early store mutations render before that point).
   let syncBanner = () => {};
@@ -797,7 +798,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const menuContext = () => {
     const collections = realDatabase.manifest?.collections ?? {};
     return {
-      passCard: menu.open ? passPromo?.card() ?? '' : '', mpNews: mpNews.current, hallIdentity, loading: dataLoading(), logos: logoCatalogView(),
+      passCard: menu.open ? passPromo?.card() ?? '' : '', rewards: menu.open ? { daily: rewardsApi?.snapshot?.()?.daily ?? null, wheel: homeWheel.user && homeWheel.user === account.user?.username ? homeWheel.data : null } : null, mpNews: mpNews.current, hallIdentity, loading: dataLoading(), logos: logoCatalogView(),
       ...(store.hasCareer() && store.getState().regime && !store.getState().regime.ended ? { guideForm: stateFormOf(store.getState()), modeGuide: modeGuideOf(stateFormOf(store.getState()), regimeRoleOf(store.getState().career)) } : {}),
       hasCareer: store.hasCareer(), meta: store.currentMeta(), slotCloud: cloudStateOf, cloudSaves: menu.view === 'carica' ? cloudRows() : [], identity: store.hasCareer() ? careerIdentity(store.getState()) : null, identityOf: metaIdentity, hall: store.hallOfFame(id => !careerBlocked(id)), slots: store.listSlots().filter(slot => !careerBlocked(slot.careerId)).map(slot => menu.view === 'carica' ? { ...slot, info: store.slotInfo(slot.id) } : slot), versions: ['carica', 'account'].includes(menu.view) ? store.localVersions().filter(item => !careerBlocked(item.careerId)) : [], protectedCount: store.listSlots().filter(slot => careerBlocked(slot.careerId)).length + (menu.view === 'carica' ? store.localVersions().filter(item => careerBlocked(item.careerId)).length : 0), saving: store.saveStatus(), lastSaved: store.getLastSaved(), unsaved: store.hasUnsavedChanges(), settings, error: menu.error, account, gate: gateOf(),
       stats: [[realDatabase.manifest?.politiciansInOffice ?? collections.politicians ?? 0, 'parlamentari in carica'], [collections.laws ?? 0, 'atti della XIX legislatura'], [collections.twoPerThousand ?? 0, 'partiti reali nel 2×1000'], [collections.parliamentaryGroups ?? 0, 'gruppi parlamentari']]
@@ -931,6 +932,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   };
   // What waits in the Multiplayer, said on the opening screen and on the Home (ui/mp-notice.js): the counters are asked only when somebody is signed in, at most every few minutes.
   const mpNews = createMpNews({ call: async path => { const { mpCall } = await import('../core/mp-client.js?v=20261225-3'); return mpCall('GET', path); }, signedIn: () => (accountApiBase() && currentAccount()?.username) || '', changed: () => softRender() });
+  // the wheel on the opening page: read once a minute at most, again when the page of the prizes is closed and at midnight in Italy; without an answer the card speaks of the prize of the day only
+  const readHomeWheel = (force = false) => { const user = account.user?.username; if (MATCH || !menu.open || !user) return; const due = homeWheel.user !== user || Date.now() - homeWheel.at > 60_000 || (homeWheel.data && Date.now() > homeWheel.data.resetAt); if (!force && !due) return; homeWheel.user = user; homeWheel.at = Date.now(); const before = JSON.stringify(homeWheel.data?.free) + JSON.stringify(homeWheel.data?.premium);
+    accountApi.accountCall('/api/account/wheel').then(data => { homeWheel.data = data; }, error => { if (error?.status === 404) homeWheel.data = null; }).then(() => { if (menu.open && account.user?.username === user && JSON.stringify(homeWheel.data?.free) + JSON.stringify(homeWheel.data?.premium) !== before) render(store.getState(), store.getLastSaved()); }); };
   let passPromo = null, startPassPromo = () => {};   // the invitation to the Pass (ui/pass-promo.js), loaded when the game is at rest
   const askMpNews = () => (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1200)))(() => mpNews.refresh(), { timeout: 2500 });
   // What the tutorial's practice needs to know that the interface does not keep (the explicit save): a memory of this session only, cleared at every step; nothing of it is saved.
@@ -1786,6 +1790,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // Unreachable service: the welcome says so and offers “Inizia senza account” (and “Riprova”) at once.
         else if (data.menu === 'nuova' && account.status !== 'none' && !account.user && !menu.localStart) { menu.view = 'benvenuto'; menu.needAccount = true; menu.reveal = true; playSound('click'); }
         else if (data.menu === 'profilo') { playSound('click'); hub.open(data.hubTab || undefined); return; }
+        else if (data.menu === 'ricompense') { playSound('click'); hub.open('ricompense'); return; }
         else if (data.menu === 'negozio') { playSound('click'); shop.open('evidenza'); return; }
         else if (data.menu === 'nuova') { playSound('confirm'); await openNewGame(); return; }
         else if (data.menu === 'account' && data.accountMode) { menu.view = 'account'; account.mode = data.accountMode; account.error = ''; account.message = ''; menu.reveal = true; playSound('click'); }
@@ -4452,8 +4457,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   let hubReal = null;
   const loadHub = lazyModule(() => import('./hub-controller.js?v=20261225-3'));
   // the finger or the pointer is on the button: the module of the Profile and of the Shop starts to arrive before the click
-  root.addEventListener('pointerover', event => { const at = event.target?.closest?.('[data-menu="profilo"],[data-hub-open],[data-menu="negozio"],[data-shop-open]'); if (at) void (at.matches('[data-shop-open],[data-menu="negozio"]') ? loadShop : loadHub)().catch(() => {}); }, { passive: true });
-  const hub = { open: tab => loadHub().then(m => (hubReal ??= m.createHub({ rewards: () => rewardsApi, onItems: items => entitlements.setItems(account.user?.username ?? null, items), onRights: () => { billing.refresh().catch(() => {}); }, api: accountApi.accountCall, store, username: () => account.user?.username ?? null, onToggle: () => syncBanner?.(), openShop: tab => shop.open(tab ?? 'evidenza'), openAccount: shopOptions.openAccount, linkCareer: async () => { const owner = accountApi.ownerOf(careerIdNow()); if (owner && owner !== account.user?.username) { hubReal.close(); shopOptions.openAccount(); return; } store.save(); await syncCareer({ silent: false, explicit: true }); } })).open(tab)), isOpen: () => Boolean(hubReal?.isOpen()), sync: () => hubReal?.sync() };
+  root.addEventListener('pointerover', event => { const at = event.target?.closest?.('[data-menu="profilo"],[data-menu="ricompense"],[data-hub-open],[data-menu="negozio"],[data-shop-open]'); if (at) void (at.matches('[data-shop-open],[data-menu="negozio"]') ? loadShop : loadHub)().catch(() => {}); }, { passive: true });
+  const hub = { open: tab => loadHub().then(m => (hubReal ??= m.createHub({ rewards: () => rewardsApi, billing: () => billing, onItems: items => entitlements.setItems(account.user?.username ?? null, items), onRights: () => { billing.refresh().catch(() => {}); }, api: accountApi.accountCall, store, username: () => account.user?.username ?? null, onToggle: on => { syncBanner?.(); if (!on) readHomeWheel(true); }, openShop: tab => shop.open(tab ?? 'evidenza'), openAccount: shopOptions.openAccount, linkCareer: async () => { const owner = accountApi.ownerOf(careerIdNow()); if (owner && owner !== account.user?.username) { hubReal.close(); shopOptions.openAccount(); return; } store.save(); await syncCareer({ silent: false, explicit: true }); } })).open(tab)), isOpen: () => Boolean(hubReal?.isOpen()), sync: () => hubReal?.sync() };
   billing.start().catch(() => {});
   // The player of the ceremonies of the regimes (and, on the private TEST site only, the Director Mode studio).
   // The ceremonies and the studio live in their own modules, fetched the first time one is opened (a scene is never part of the first screen). The facade keeps the same calls: `open` waits for the module,
@@ -4598,7 +4603,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const pageNow = () => String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0];
   let promoAt = 0;
   const somethingOpen = () => [...document.querySelectorAll('[aria-modal="true"], [data-tutorial-panel], .tutorial-coach, .toast.is-error')].some(el => el.getClientRects().length);
-  startPassPromo = () => { if (MATCH || !account.user || settings.promotions === 'off' || Date.now() - promoAt < 60_000) return; promoAt = Date.now(); (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1500)))(() => { loadPassPromo().then(async m => {
+  startPassPromo = () => { readHomeWheel(); if (MATCH || !account.user || settings.promotions === 'off' || Date.now() - promoAt < 60_000) return; promoAt = Date.now(); (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1500)))(() => { loadPassPromo().then(async m => {
     passPromo ??= m.createPassPromo({ call: accountApi.accountCall, signedIn: () => account.user?.username ?? '', seasonOn: () => entitlements.seasonOn(), enabled: () => settings.promotions !== 'off', page: pageNow,
       blockers: () => { const why = adBlockers(); if (somethingOpen()) why.push('finestra aperta'); return why; },
       home: () => (!menu.open || menu.view !== 'home' || wizard ? null : !(pendingConfirm || dataLoading() || document.hidden || shop.isOpen?.() || hubReal?.isOpen?.() || saveDialog?.isOpen?.() || somethingOpen() || document.querySelector('.boot-splash:not([hidden])'))),

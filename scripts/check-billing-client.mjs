@@ -219,7 +219,7 @@ assert.ok(!/sconto|risparmi|offerta lampo|scade tra|solo oggi|(^|\W)prima:/i.tes
 // ---- top bar and menu ----
 const app = await read('src/ui/app.js'), menu = await read('src/ui/menu.js'), css = await read('src/shop.css'), idx = await read('index.html');
 assert.match(app, /data-action="shop"[^>]*>\$\{icon\('bag'/); assert.ok(!/data-action="adfree"/.test(app) && !/action === 'adfree'/.test(app)); assert.match(app, /action === 'shop'\) shop\.open\('evidenza'\)/); ok('top bar: only «Negozio» (shopping bag, opens the first section); Ad-Free lives in the shop');
-assert.ok(!/\['negozio'/.test(menu)); assert.equal((menu.match(/data-menu="negozio"/g) ?? []).length, 1); assert.match(menu, /<strong>Negozio<\/strong>/); assert.match(app, /data\.menu === 'negozio'/); ok('home: one compact shop card, no duplicate menu entry');
+assert.ok(!/\['negozio'/.test(menu)); assert.equal((menu.match(/data-menu="negozio"/g) ?? []).length, 1); assert.match(menu, /<strong>Negozio( Politicando)?<\/strong>/); assert.match(app, /data\.menu === 'negozio'/); ok('home: one compact shop card, no duplicate menu entry');
 assert.match(css, /\.shop-chip span \{ display: none; \}/); assert.match(css, /--touch-min/); assert.match(idx, /shop\.css/); ok('mobile: compact icon buttons with a touch target; stylesheet linked');
 // the formula of the ledger id is the Worker's
 assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await tokenHash('tok-check-0123456789abcdef')}`); ok('client and Worker derive the same ledger id from a token');

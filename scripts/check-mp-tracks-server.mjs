@@ -379,7 +379,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- rankings, season, awards ----------
 {
   const h = mk({ start: '2027-02-05T08:00:00.000Z' });
-  eq([seasonOf('2026-12-26T22:58:59.999Z'), seasonOf('2026-12-26T22:59:00.000Z'), seasonOf('2027-01-26T22:58:59.999Z'), seasonOf('2027-01-26T22:59:00.000Z')], ['2026-Q4', 'S1', 'S1', 'S2'], 'la stagione comincia e finisce alle 23:59 di Roma, dopo 31 giorni');
+  eq([seasonOf('2026-12-27T22:58:59.999Z'), seasonOf('2026-12-27T22:59:00.000Z'), seasonOf('2027-01-27T22:58:59.999Z'), seasonOf('2027-01-27T22:59:00.000Z')], ['2026-Q4', 'S1', 'S1', 'S2'], 'la stagione comincia e finisce alle 23:59 di Roma, dopo 31 giorni');
   const winners = [];
   for (let i = 0; i < 3; i++) {
     const a = ['anna', 'carla', 'elena'][i], b = ['bruno', 'dario', 'fabio'][i];

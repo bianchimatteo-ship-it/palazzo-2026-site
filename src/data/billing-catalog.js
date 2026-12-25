@@ -77,6 +77,11 @@ export const PRODUCTS = freeze([
   product({
     id: 'politicando_reactions_pack', kind: KIND.PERMANENT, toCreate: true, entitlement: 'reactions_pack',
     effect: freeze({ type: 'reactions', count: 15 })
+  }),
+  // The Premium day of the wheel (data/wheel.js, worker-wheel.js): four more spins on the same day, once a day for each account. The same product from the shop and from the page of the prizes. NOT yet created in the stores.
+  product({
+    id: 'politicando_wheel_day', kind: KIND.CONSUMABLE, toCreate: true,
+    effect: freeze({ type: 'wheel-day', spins: 4 })
   })
 ]);
 // The entitlements a product grants (one, or several for the bundle).
@@ -86,7 +91,7 @@ export const entitlementsOfProduct = item => item ? freeze(item.entitlements ? [
 export function missingInstead(item, has) {
   const keys = entitlementsOfProduct(item), missing = keys.filter(key => !has(key)); if (keys.length < 2 || !missing.length || missing.length === keys.length) return null;
   const exact = PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === missing.length && own.every(key => missing.includes(key)); });
-  return exact ? [exact.id] : missing.map(key => PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === 1 && own[0] === key; }).id);
+  return exact ? [exact.id] : missing.map(key => PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === 1 && own[0] === key; })?.id).filter(Boolean);   // (a right without a product of its own — the two modes — has nothing to lead to)
 }
 
 // THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
@@ -98,7 +103,17 @@ export const CHEST_SALE_AUTHORIZED = false;
 const chest = (kind, edition, draw) => product({ id: `politicando_chest_${kind}`, kind: KIND.CONSUMABLE, chest: kind, edition, draw, effect: freeze({ type: 'chest', chest: kind, edition }) });
 export const CHEST_PRODUCTS = freeze([chest('argento', null, true), chest('tricolore', 'bandiera', true), chest('presidenziale', 'palazzo', true)]);
 export const chestProduct = id => CHEST_PRODUCTS.find(item => item.id === id) ?? null;
-const BY_ID = new Map([...PRODUCTS, ...CHEST_PRODUCTS].map(item => [item.id, item]));
+
+// «COMPRA TUTTO»: one purchase, everything below, delivered all together or not at all (worker-bundle.js). Another product than `politicando_complete_bundle`, which stays what it is. Bought once; never offered to who already owns one of its
+// permanent parts or the Pass of the season (nobody pays twice), nor outside the season whose Pass it holds. Its sale has a switch OF ITS OWN: opening it does not open the chests nor the modes one by one, and theirs do not open this one.
+// While MEGA_SALE_AUTHORIZED is false the stores are never asked for it and the Worker refuses it (MEGA_SALES_ENABLED, fail closed). On the private TEST site the whole delivery is tried without paying (MEGA_TEST_PURCHASES).
+export const MEGA_SALE_AUTHORIZED = false;
+export const MEGA_PRODUCT = product({
+  id: 'politicando_mega_bundle', kind: KIND.PERMANENT, toCreate: true, entitlement: 'wardrobe_presidential', entitlements: freeze(['wardrobe_presidential', 'accessories', 'reactions_pack', 'archive_plus', 'mode_monarchia', 'mode_crisi']),
+  effect: freeze({ type: 'mega-bundle', pass: true, wheelDays: 1, funds: 100000, adFreeDays: 365, chests: freeze([freeze({ chest: 'argento', edition: null }), freeze({ chest: 'tricolore', edition: 'bandiera' }), freeze({ chest: 'presidenziale', edition: 'palazzo' })]) }),
+  onRevoke: freeze({ deleteSaves: false, existingSavesReadable: true, blockNewSlotsBeyondFreeLimit: true })
+});
+const BY_ID = new Map([...PRODUCTS, ...CHEST_PRODUCTS, MEGA_PRODUCT].map(item => [item.id, item]));
 export const PRODUCT_IDS = freeze(PRODUCTS.map(item => item.id));
 export const FUNDS_PRODUCT_IDS = freeze(PRODUCTS.filter(item => item.effect.type === 'personal-funds').map(item => item.id));
 
@@ -118,7 +133,7 @@ export const fundsLedgerId = purchaseTokenHash => {
 // is FOUR subscription products of ONE group («Politicando Ad-Free», same level), each of which grants the one entitlement `adfree`. The price of every id is always read from its store.
 export const APPLE_ADFREE = freeze({ weekly: 'politicando_adfree_weekly', monthly: 'politicando_adfree_monthly', 'six-months': 'politicando_adfree_six_months', yearly: 'politicando_adfree_yearly' });
 export const APPLE_SUBSCRIPTION_GROUP = 'Politicando Ad-Free';
-const ON_SALE = CHEST_SALE_AUTHORIZED ? CHEST_PRODUCTS.map(item => item.id) : [];
+const ON_SALE = [...(CHEST_SALE_AUTHORIZED ? CHEST_PRODUCTS.map(item => item.id) : []), ...(MEGA_SALE_AUTHORIZED ? [MEGA_PRODUCT.id] : [])];
 const SINGLES = [...PRODUCTS.filter(item => item.id !== AD_FREE.id).map(item => item.id), ...ON_SALE];
 export const STORE_PRODUCT_IDS = freeze({ [STORE_GOOGLE]: freeze([...PRODUCT_IDS, ...ON_SALE]), [STORE_APPLE]: freeze([...SINGLES, ...Object.values(APPLE_ADFREE)]) });
 const APPLE_ADFREE_BY_ID = new Map(Object.entries(APPLE_ADFREE).map(([plan, id]) => [id, plan]));

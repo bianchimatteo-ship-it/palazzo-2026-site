@@ -26,6 +26,8 @@ I prezzi già registrati nelle Console (tabella del 6/12/2026 in [acquisti-in-ap
 | Cassa Argento | `politicando_chest_argento` | consumabile, **vendita spenta** | no: la cassa sta nel deposito | non creato | 0,99 €, indicativo |
 | Cassa Tricolore | `politicando_chest_tricolore` | consumabile, **vendita spenta** | no | non creato | 2,49 €, indicativo |
 | Cassa Presidenziale | `politicando_chest_presidenziale` | consumabile, **vendita spenta** | no | non creato | 3,99 €, indicativo |
+| **Ruota Premium**, una giornata | `politicando_wheel_day` | consumabile | no: giri e gettoni stanno sul server | **da creare** | 0,99 € |
+| **Compra tutto** | `politicando_mega_bundle` | permanente, **vendita spenta** | sì, dall'account | **da creare** | da decidere: vedi sotto |
 
 (*) La richiesta riporta due prezzi per le reazioni: 1,49 € nel testo e 2,99 € nella tabella. Qui c'è quello della tabella: lo sceglie il titolare quando crea il prodotto.
 
@@ -40,6 +42,16 @@ Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si deci
 - **Mai pagare due volte**: chi possiede già una parte di un pacchetto non può comprarlo; il Negozio porta al prodotto che manca. Con il Pacchetto Avatar viene proposto Archivio Plus, con Archivio Plus il Pacchetto Avatar. Nessun prezzo «su misura».
 - **Reazioni**: il diritto è controllato dal server a ogni invio, in chat e in partita. Le otto di prima restano com'erano: quattro di tutti, due del Pass gratuito, due del Premium.
 - Nessun prodotto dà vantaggi nelle partite competitive.
+
+## «Compra tutto»: contenuto, prezzo, vendita
+
+`politicando_mega_bundle` è diverso da `politicando_complete_bundle`. Contiene: Pass Premium della Stagione 1, un gettone per una giornata di Ruota Premium, 100.000 € di fondi personali, un anno di Ad-Free, Guardaroba e Accessori, Pacchetto Reazioni, una cassa Argento, una Tricolore e una Presidenziale, Archivio Plus, Monarchia assoluta, Crisi di regime.
+
+- **Prezzo**: non è scritto nel codice e non lo proponiamo noi. Si calcola con i prezzi veri delle Console: somma dei componenti già in vendita (fondi 100.000, Ad-Free annuale, Pacchetto Avatar, Reazioni, Archivio Plus, Pass, giornata della ruota) e poi lo sconto che il titolare sceglie. Pass, casse e modalità non hanno ancora un prezzo pubblico: finché manca, la somma non esiste e non si mostra nessun confronto né prezzo barrato.
+- **Consegna** (`worker-bundle.js`): tutto in un solo gruppo di istruzioni D1, o tutto o niente; ripetuta, non assegna due volte. `GET /api/account/bundle` rilegge ogni contenuto dalle sue tabelle.
+- **Chi possiede già un componente** (o ha il Pass della stagione, o un Ad-Free in corso) non può comprarlo: non paga due volte.
+- **Vendita**: dipende da `MEGA_SALE_AUTHORIZED` nel catalogo e da `MEGA_SALES_ENABLED` sul Worker, entrambe spente. Sono separate da `CHEST_SALE_AUTHORIZED` e `MODES_SALE_AUTHORIZED`, che restano come prima: accendere il pacchetto non mette in vendita le casse o le modalità da sole.
+- **TEST**: `MEGA_TEST_PURCHASES=1` prova l'intera consegna, senza ricevuta e senza riga d'acquisto.
 
 ## Pass Premium: quale tipo di acquisto
 
@@ -56,7 +68,7 @@ Il ripristino è già risolto dal gioco: il diritto sta sul server, legato all'a
 
 ## Da fare nelle Console
 
-1. Google Play Console → Monetizzazione → Prodotti singoli: creare `politicando_complete_bundle` e `politicando_reactions_pack`, attivarli e dare il prezzo per l'Italia.
+1. Google Play Console → Monetizzazione → Prodotti singoli: creare `politicando_complete_bundle`, `politicando_reactions_pack` e `politicando_wheel_day` (consumabile), attivarli e dare il prezzo per l'Italia.
 2. App Store Connect → Acquisti in-app: gli stessi due ID, tipo **non consumabile**, con testo e immagine per la revisione.
 3. Aggiornare i prezzi che cambiano rispetto alle Console.
 4. Pubblicare di nuovo il verificatore Google con `billing-verifier/products.json` aggiornato: senza, l'acquisto dei due prodotti nuovi non viene riconosciuto.
