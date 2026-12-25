@@ -1,4 +1,4 @@
-# Collaudo del titolare: procedure esatte (ZIP59, 25/12/2026)
+# Collaudo del titolare: procedure esatte (aggiornate a ZIP61, 25/12/2026)
 
 Qui c'è solo ciò che non si può provare da questo computer: servono telefoni, password, account degli store o chiavi. Finché non è stato fatto, ogni voce resta **BLOCKED**. Le prove automatiche sullo stesso argomento non la sostituiscono.
 
@@ -48,6 +48,18 @@ Servono due telefoni (meglio un Android e un iPhone), due reti diverse (uno in W
 Poi due prove con quattro account: una partita **2 contro 2** (chat visibile solo alla squadra) e una sfida fra **due club** nella stessa coppa.
 
 Da annotare per ogni passo: modello del telefono, sistema, browser, ora, esito, e una schermata se qualcosa non va.
+
+### Due account sul sito di TEST (ZIP61)
+
+1. Due computer, o due browser diversi (non due schede): entra nel sito con la password e accedi con due account.
+2. Account A: Multiplayer → «Partito contro partito» → «Crea una partita» → 26 settimane → «Chi vuole le stesse regole».
+3. Account B: stessa pagina. Entro sei secondi compare la ricerca di A: «Unisciti», crea il personaggio, conferma.
+4. A entra da solo nella partita. Su tutti e due: stessa data, stessi fondi, stesse statistiche, stesso sondaggio.
+5. B chiude la settimana due volte senza aspettare A. A gioca poi le sue due settimane: B non deve perdere nulla.
+6. Ripeti con «Corsa a Palazzo Chigi», «In diretta», 8 settimane. Chiudi il browser di B durante una settimana: allo scadere deve chiudersi da sola, e B deve ritrovare il punto quando torna.
+7. In `/admin`, «Lavori periodici»: tutti «completato», nessun errore nuovo.
+
+Se un passo non riesce, annota l'ora: nei registri del server si ritrova.
 
 ## 4. Fluidità su un telefono medio
 

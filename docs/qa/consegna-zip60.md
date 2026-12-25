@@ -214,3 +214,10 @@ Le altre differenze sono quasi tutte il numero di versione nelle righe di import
 **Lavori periodici sul server**: osservati il 25/12/2026 dalle 12:15 alle 12:21. Giro ogni quarto d'ora: riuscito, 20 ms di calcolo. Giro ogni minuto: cinque su cinque riusciti, da 0 a 4 ms di calcolo. Nessun errore. Il costo con molte partite Live aperte non è misurato.
 
 **Per tornare indietro**: `npx wrangler@4 rollback e53a5ee1-62c0-4c76-9586-8d2a80a069b0 --name politicando-test`. Le tabelle nuove possono restare: la versione precedente non le usa.
+
+## Nota di coerenza (ZIP61, 25/12/2026)
+
+- Il primo giro ha dato 584 suite passate su 599. Le altre 15 sono spiegate una per una; `check-published-site` resta **SKIPPED** perché serve la password.
+- Sul codice corretto sono state ripetute 34 suite, sulla versione `20261225-5`; sulla `20261225-6` solo quelle di impaginazione e pubblicazione. Le 599 suite **non** sono state ripetute sulla versione finale.
+- Il segnaposto del deploy era già stato sostituito con i dati veri: TEST `9e593684-2cd6-4c3f-854c-9ba3a2cfc36d`, Production invariata.
+- Questa consegna è superata da `docs/qa/consegna-zip61.md`.
