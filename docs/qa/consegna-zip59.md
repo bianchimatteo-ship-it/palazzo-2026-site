@@ -83,6 +83,7 @@ Carriera sul server, squadre, spettatori, club e coppe, pause, sostituti, tesser
 - Coriandoli che scendono in congressi vinti, elezioni, cariche, vittorie Multiplayer e traguardi. Mai dopo una sconfitta; niente movimento se è ridotto.
 - Casse che si aprono toccandole.
 - Sfondo marrone solo in Negozio, Profilo e premi e nelle pagine aperte dalla Home iniziale. Home iniziale e gioco hanno i colori di prima.
+- **Home iniziale: layout di prima.** La versione compatta non è piaciuta ed è stata tolta. Ordine, gruppi, misure e colori sono di nuovo quelli di ZIP58 (`e2220a64`). Differenze rimaste: niente grande cerchio, niente riquadro grigio dietro ai gruppi, e il riquadro «Salvata in questo browser» compare solo se c'è un problema (conflitto, errore, carriera di un altro account). La Home dentro la partita non era stata cambiata: stessa struttura e stessa altezza.
 
 ### Fluidità delle scene
 
@@ -125,7 +126,25 @@ Una migrazione, `0029_multiplayer_career.sql`: 34 istruzioni che aggiungono tabe
 
 ## 13. Prove eseguite
 
-@PROVE@
+| Prova | Esito |
+|---|---|
+| Regressione completa: 578 suite del repository | **PASS**: 558 al primo giro; le altre 20 corrette o ripetute, tutte verdi |
+| Otto carriere, quattro da **30 anni**, con esportazione e importazione a ogni tappa | **PASS**, con trattative, social, incarichi, tessere e campagne usati davvero; esito numero per numero uguale prima e dopo l'alleggerimento dei salvataggi |
+| Calendario elettorale su quattordici anni, tre livelli | **PASS** |
+| Coerenza fra sondaggi ed elezioni, quattro tipi di voto da 100 partite | **PASS** |
+| Equivalenza fra carriera e Multiplayer | **PASS**, 100 attività e 315 confronti di pagina |
+| Interfaccia Multiplayer (duelli, amici, carriera, richieste lente) | **PASS**, 236 + 423 + 65 + 102 + 16 controlli |
+| Impaginazione: 12 misure di `check-responsive`, 19 di telefoni, tablet e computer in verticale e orizzontale, 9 larghezze da 320 a 1920 | **PASS** |
+| Home e Negozio a 320 px in cinque lingue | **PASS** dopo le ultime correzioni |
+| Inglese: 31.070 testi dei cruscotti, cambio lingua dal vivo, audit indipendente | **PASS** |
+| Avvio | **PASS**: 183 moduli, 5,64 MiB, 1.428 KiB compressi |
+| Fluidità delle scene | **PASS** su Chrome per Mac |
+| Compilazione Kotlin contro la libreria InMobi vera (una parte di `check-inmobi-native`) | **SKIPPED**: Gradle non trovato |
+| Sito pubblicato (`check-published-site`) | **SKIPPED**: TEST è protetto da password |
+
+Da sapere: `check-career` gioca una carriera casuale e chiede che entro circa 200 settimane passi una legge di bilancio. Su sei esecuzioni una non l'ha vista passare, le altre cinque sì: è il caso, non un errore, ma la prova può tornare rossa.
+
+Le prove aggiornate perché obsolete (e non il gioco) sono: gesti dei personaggi (la mano è ridisegnata), attività del Quirinale (una ora si può fare davvero), nomi ufficiali dei gruppi e cognomi, documento finto di cinque prove senza browser.
 
 ## 14. Prove vere ancora da fare
 
@@ -156,7 +175,7 @@ Tutte **BLOCKED**, con la procedura passo per passo in `docs/qa/collaudo-titolar
 
 ## 17. Ramo, commit e versione
 
-@VERSIONE@
+Ramo `feature/inmobi-integrazione`, PR n. 8 aperta e **non unita**. Versione del gioco `20261225-3`. Il commit pubblicato è indicato al punto 18.
 
 ## 18. Stato di TEST
 

@@ -141,7 +141,7 @@ html.shop-open, html.shop-open body { overflow: hidden; }
   .shop-owned-list li { grid-template-columns: auto minmax(0, 1fr); } .shop-chipline { grid-column: 2; justify-self: start; }
   .shop-chip span { display: none; } .shop-chip { width: var(--touch-min, 44px); min-width: var(--touch-min, 44px); height: var(--touch-min, 44px); justify-content: center; padding: 0; }
 }
-@media (max-width: 340px) { .shop-tab { font-size: 11.5px; } .menu-shop-preview { display: none; } .menu-shop { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; padding: 12px 12px 10px; } }
+@media (max-width: 340px) { .shop-tab { font-size: 11.5px; } .menu-shop-preview { display: none; } .menu-shop { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; padding: 12px 12px 10px; } } @media (max-width: 340px) { .shop-head { gap: 8px; } .shop-head h2 { font-size: 20px; } .shop-head .shop-banner { max-width: 41%; font-size: 11.5px; } .shop-card .shop-buy { padding: 12px 6px 10px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .shop-sheet { animation: none; } .shop-chip, .menu-shop, .menu-shop-go { transition: none; } }
 @media (forced-colors: active) { .shop-sheet, .shop-card, .shop-tile, .shop-lede, .menu-shop, .shop-thumb, .sf-chip, .shop-tag, .shop-buy, .shop-chip { border: 1px solid CanvasText; background: Canvas; color: CanvasText; } .shop-tab.is-on { outline: 2px solid Highlight; } }
 /* avatar editor: the gallery of the purchasable items (owned and locked are told apart at a glance) */

@@ -1819,6 +1819,12 @@ In breve:
 | Scene | 60 fotogrammi al secondo in Chrome, anche con il processore quattro volte più lento |
 | Production | Non modificata |
 
+### Correzione del 25/12/2026: Home iniziale e salvataggi lunghi
+
+- **Home iniziale riportata al layout di ZIP58** (`e2220a64`): lingua, logo, «Nuova partita», «Continua», Multiplayer, Negozio, poi «Il tuo account», «Le tue carriere», «Aiuto e opzioni». Restano fuori il grande cerchio, il riquadro grigio dietro ai gruppi e il riquadro «Salvata in questo browser», che ora compare solo per conflitto, errore o carriera di un altro account. Confronto fotografico a 320, 390, 768 e 1280 px; `check-start-screen` ha di nuovo le attese originali.
+- **Salvataggi**: dopo 30 anni una carriera da deputato pesava 4.068 KB (limite 3.906). Ora 3.887. Tolti solo i dati di lavoro di ministri e mandati conclusi; le rilevazioni regionali scrivono ogni partito una volta sola e si rileggono identiche. Il limite della prova non è stato alzato e l'andamento delle otto carriere è lo stesso, numero per numero.
+- **Multiplayer**: il pulsante premuto è di nuovo segnato subito (l'ascolto dei club faceva aspettare ogni clic).
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: da ZIP59 ci sono popolazione, nascite, migrazioni, redditi e imprese da fonti ufficiali, con anno e fonte. Alcune voci esistono solo per area o per l'Italia e lo dicono; i valori dei comuni sono stime dichiarate.

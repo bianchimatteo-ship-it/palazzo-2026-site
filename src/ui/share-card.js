@@ -1,10 +1,10 @@
 // The cards a player can take outside the game: an electoral poster of the career, drawn on a canvas in the size each place wants. Nothing is published by the game: the system sheet opens when the device has one, otherwise the picture is saved.
 // The figures are those of the career at that moment; the footer says it is a simulation.
-import { avatarSvg } from './avatar-svg.js?v=20261225-2';
-import { esc, num } from './sections-kit.js?v=20261225-2';
-import { careerFacts } from '../core/legacy-engine.js?v=20261225-2';
-import { localeOf, translateText } from '../core/i18n.js?v=20261225-2';
-import { trapFocus } from './focus-trap.js?v=20261225-2';
+import { avatarSvg } from './avatar-svg.js?v=20261225-3';
+import { esc, num } from './sections-kit.js?v=20261225-3';
+import { careerFacts } from '../core/legacy-engine.js?v=20261225-3';
+import { localeOf, translateText } from '../core/i18n.js?v=20261225-3';
+import { trapFocus } from './focus-trap.js?v=20261225-3';
 
 export const FORMATS = Object.freeze({
   storia: { label: 'Storia di Instagram', size: [1080, 1920], safe: [250, 300], name: 'storia' },

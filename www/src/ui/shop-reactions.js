@@ -1,9 +1,9 @@
 // The page of the shop with the fifteen reactions: a stage where the chosen one plays, the five collections to try (trying never gives anything), and the eight that are already free or in the Pass.
-import { REACTIONS, REACTION_COLLECTIONS, reactionAllowed } from '../data/reactions.js?v=20261225-2';
-import { reactionSvg } from './prize-art.js?v=20261225-2';
-import { loadItemStyle } from './profile-items.js?v=20261225-2';
-import { FITS, PERMANENT, REACTIONS_PACK, buyButton, facts, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261225-2';
-import { esc } from './charts.js?v=20261225-2';
+import { REACTIONS, REACTION_COLLECTIONS, reactionAllowed } from '../data/reactions.js?v=20261225-3';
+import { reactionSvg } from './prize-art.js?v=20261225-3';
+import { loadItemStyle } from './profile-items.js?v=20261225-3';
+import { FITS, PERMANENT, REACTIONS_PACK, buyButton, facts, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261225-3';
+import { esc } from './charts.js?v=20261225-3';
 
 const PACK_LIST = REACTIONS.filter(item => item.pack);
 export const reactionStage = (id, { still = false } = {}) => { const item = REACTIONS.find(entry => entry.id === id) ?? PACK_LIST[0]; return `<div class="sr-picture">${reactionSvg(item.id, 230, { still, label: esc(item.name) })}</div><p><b>${esc(item.name)}</b><small>${esc(item.pack ? REACTION_COLLECTIONS[item.collection] : item.item ? 'Politicando Pass' : 'Gratis')}</small></p><button type="button" class="shop-buy ghost" data-shop-reaction="${item.id}">Riproduci</button>`; };

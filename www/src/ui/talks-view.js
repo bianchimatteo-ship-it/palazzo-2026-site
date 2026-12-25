@@ -1,8 +1,8 @@
 // The page «Trattative»: the tables that are open, with what each side has put on them and why the other side leans one way or the other; the agreements to keep; who can be met; what happened with everybody.
-import { CONCESSIONS, MOVES, PHASES, SUBJECTS, TALK_RULES } from '../core/talks-engine.js?v=20261225-2';
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-2';
-import { glyph } from './visuals.js?v=20261225-2';
-import { esc, num, sectionHero, weeksLabel } from './sections-kit.js?v=20261225-2';
+import { CONCESSIONS, MOVES, PHASES, SUBJECTS, TALK_RULES } from '../core/talks-engine.js?v=20261225-3';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-3';
+import { glyph } from './visuals.js?v=20261225-3';
+import { esc, num, sectionHero, weeksLabel } from './sections-kit.js?v=20261225-3';
 
 const KINDS = [['partito', 'Partiti', 'flag'], ['gruppo', 'Gruppi parlamentari', 'users'], ['politico', 'Politici', 'user']];
 const NONE = { partito: 'Non ci sono altri partiti attivi.', gruppo: 'Per trattare con i gruppi serve un seggio con un gruppo parlamentare.', politico: 'Nessuna figura politica disponibile.' };
