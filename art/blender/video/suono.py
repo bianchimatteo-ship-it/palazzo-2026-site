@@ -55,16 +55,26 @@ class Mix:
         # the music goes down a little under the effects
         e = np.abs(s.fx).max(0); w = int(.08 * SR); e = np.convolve(e, np.ones(w) / w, 'same'); duck = 1 - .45 * np.clip(e / .5, 0, 1); x = (s.dry * duck * .8 + s.fx + np.array(out) * .55)[:, :s.n]; g = np.interp(np.arange(s.n), [0, s.hook, s.hook + SR * .4], [1.45, 1.45, 1]); x = x * g
         for c in (0, 1): X = np.fft.rfft(x[c]); f = np.fft.rfftfreq(s.n, 1 / SR); x[c] = np.fft.irfft(X * (1 + 1.5 / (1 + (2600 / np.maximum(f, 1)) ** 3)) * (1 - .97 / (1 + (f / 42) ** 6)), s.n)   # clear also from the speaker of a phone
-        loud = np.sqrt(np.mean(band(x.mean(0), 90, 12000) ** 2)); x *= .135 / loud; x = np.tanh(x * 1.05) / 1.05; x *= min(1, .84 / np.abs(x).max()); f = int(.5 * SR); x[:, -f:] *= np.linspace(1, 0, f) ** 1.3
+        f = int(.5 * SR); x[:, -f:] *= np.linspace(1, 0, f) ** 1.3
+        for _ in range(4): x = limiter(x * 10 ** ((-14.5 - loudness(x)) / 20))   # the level that the social apps expect
         with wave.open(path, 'wb') as w_: w_.setnchannels(2); w_.setsampwidth(2); w_.setframerate(SR); w_.writeframes((x.T * 32767).astype('<i2').tobytes())
-        print(os.path.basename(path), round(s.n / SR, 2), 's · media', round(20 * np.log10(np.sqrt(np.mean(x ** 2))), 1), 'dB · picco', round(20 * np.log10(np.abs(x).max()), 1), 'dB')
+        print(os.path.basename(path), round(s.n / SR, 2), 's ·', round(loudness(x), 1), 'LUFS · picco', round(20 * np.log10(np.abs(x).max()), 1), 'dB')
 
+def loudness(x):   # integrated loudness (ITU-R BS.1770, with its two gates), in LUFS
+    n = x.shape[1]; f = np.fft.rfftfreq(n, 1 / SR); z = np.exp(-2j * np.pi * f / SR); H = (1.53512485958697 - 2.69169618940638 * z + 1.19839281085285 * z * z) / (1 - 1.69065929318241 * z + .73248077421585 * z * z) * (1 - 2 * z + z * z) / (1 - 1.99004745483398 * z + .99007225036621 * z * z)
+    y = np.fft.irfft(np.fft.rfft(x, axis=1) * H, n, axis=1); w, h = int(.4 * SR), int(.1 * SR); p = np.array([(y[:, i:i + w] ** 2).mean(1).sum() for i in range(0, n - w, h)]); L = -.691 + 10 * np.log10(p + 1e-12); p = p[L > -70]; L = L[L > -70]; k = p[L > -.691 + 10 * np.log10(p.mean()) - 10]; return -.691 + 10 * np.log10(k.mean())
+def limiter(x, top=.84):   # the peaks are held for a few thousandths of a second, without squashing the rest
+    w = int(.004 * SR); m = np.maximum(np.abs(x).max(0), 1e-9); g = np.minimum(1, top / m); n = len(g) // w + 2; b = np.pad(g, (0, n * w - len(g)), constant_values=1).reshape(n, w).min(1); b = np.minimum(np.minimum(b, np.r_[b[1:], 1]), np.r_[1, b[:-1]])
+    for i in range(1, n): b[i] = min(b[i], b[i - 1] + .012)   # it lets go slowly
+    return np.clip(x * np.interp(np.arange(x.shape[1]), np.arange(n) * w + w / 2, b), -top, top)
 def places(v): out, f = [], 0; [out.append((n, f, d)) or None for n, f, d in ((s[0], sum(q[1] for q in v[:i]), s[1]) for i, s in enumerate(v))]; return out
 B = 15   # a beat
 def common(mix, P):   # what every advert does: a breath at the cuts, the taps on the phone, the sounds of the scenes
     for i, (n, f, d) in enumerate(P):
         if i: mix.add(whoosh(.36, .28 if n.startswith('tele') else .2), f - 7, .5 * (-1) ** i, .15, True)
         if n == 'comizio': mix.add(crowd(d / 30 + .3, .7), f, 0, .4, True); mix.add(claps(d / 30 + .2, .45), f + 4, .2, .35, True)
+        if n[8:] in ('ruota', 'pass', 'profilo'): [mix.add(bell(m, 1.4, .13), f + 2 + k * 3, -.4 + k * .27, .6, True) for k, m in enumerate((84, 88, 91, 96))]; mix.add(whoosh(.5, .4), f - 9, 0, .3, True)   # something new comes in
+        if n.endswith('-ruota'): [mix.add(tick(.3), f + 6 + k * 4, .2, .2, True) for k in range(int((d - 10) / 4))]
         if n == 'stretta': mix.add(thud(.22), f + 14, 0, .2, True)
         if n == 'chiusura': mix.add(bell(79, 2.6, .28), f + 14, .1, .6, True); mix.add(bell(86, 2.4, .16), f + 20, -.2, .6, True)
         if n == 'v1-portone': mix.add(creak(1.4, .5), f + 12, 0, .6, True); mix.add(riser(1.8, .3), f + 14, 0, .5, True)
@@ -73,11 +83,12 @@ def v1(mix, P):   # plucked strings and a double bass, a step that sneaks; the w
     F = {n: f for n, f, d in P}; end = P[-1][1]; add = mix.add
     add(whoosh(.24, .8, True), 1, 0, .1, True); add(thud(1.25), 7, 0, .4, True); add(slide(.12, .5), 9, 0, .2, True); add(thud(.5), 15, .1, .3, True); add(thud(.25), 19, -.1, .2, True)
     for k, m in enumerate((62, 65, 69)): add(pizz(m + 12, .5, .55), 28 + k * 7, -.4 + k * .4, .4)
+    add(crowd(3.2, .5), 3, 0, .4, True); add(claps(1.5, .3), 50, 0, .4, True); add(timp(38, .9), 46, 0, .4); [add(brass(m, .7, .5), 46, p, .4) for m, p in ((62, -.4), (65, 0), (69, .4))]; add(crowd(4.5, .3), 294, 0, .4, True)   # the two parties cheer
     add(pizz(74, .5, .7), 52, 0, .4); [add(tick(.35), 58 + k * 8, 0, .3) for k in range(5)]; add(whoosh(.3, .6), 66, 0, .2, True); add(thud(.35), 76, 0, .2, True)
     prog = [(38, (62, 65, 69)), (38, (62, 65, 69)), (43, (62, 67, 70)), (45, (61, 64, 69)), (46, (62, 65, 70)), (43, (62, 67, 70)), (45, (61, 67, 69)), (45, (61, 64, 67))]; tune = (74, 77, 76, 74, 69, None, 70, 69, 67, 70, 69, 67, 64, None, 65, 61)
     f0 = P[1][1]; beats = (F['v1-portone'] - f0) // B
     for b in range(beats):
-        f = f0 + b * B; root, ch = prog[(b // 4) % 8]; full = f >= F['tele-v1-modi']; more = f >= F['comizio']
+        f = f0 + b * B; root, ch = prog[(b // 4) % 8]; full = f >= F['tele-v1-regole']; more = f >= F['comizio']
         if b % 2 == 0: add(bass(root + (7 if b % 4 == 2 else 0), .42, .75), f, 0, .1)
         else: [add(pizz(m, .35, .3), f, .35, .3) for m in ch]
         if full or b % 8 < 6: n = tune[b % 16]; n and add(pizz(n, .5, .55), f, -.35, .35); n and b % 4 == 3 and add(pizz(n + 1, .3, .35), f + 7.5, -.35, .35)
@@ -93,24 +104,23 @@ def finale(mix, f, root, chord, up):   # the same four notes close all the adver
     mix.add(piano(root + 12, 2.4, .5), f + 45, 0, .5); mix.add(timp(root, .6), f + 45, 0, .4)
 def v2(mix, P):   # knocks; then a piano that walks, and strings that grow at every door
     F = {n: f for n, f, d in P}; end = P[-1][1]; add = mix.add
-    for k, f in enumerate((1, 12, 23, 34, 41)): add(knock(1.15 + k * .12), f, .1, .3, True); add(knock(.5), f + 2, -.1, .3, True)
-    add(riser(.5, .7), 34, 0, .2, True); add(thud(1.25), 50, 0, .5, True); add(creak(.35, .6), 51, -.4, .3, True); add(crowd(2.4, .85), 53, 0, .4, True); [add(shutter(.8), f, p, .3, True) for f, p in ((64, -.6), (73, .5), (80, 0), (92, -.4), (104, .5))]
-    prog = [(45, (57, 60, 64)), (41, (57, 60, 65)), (48, (55, 60, 64)), (43, (55, 59, 62))]; tune = (76, None, 74, 72, 72, None, 69, 72, 67, None, 72, 74, 74, 71, 67, None); f0 = P[1][1]; stop, back = F['v2-crisi'], F['tele-v2-ruota']
-    add(piano(45, 2, .7), 56, 0, .5)
+    for k, f in enumerate((1, 6)): add(knock(1.2 + k * .15), f, .1, .3, True); add(knock(.5), f + 2, -.1, .3, True)
+    add(thud(1.25), 13, 0, .5, True); add(creak(.35, .6), 14, -.4, .3, True); add(crowd(3.4, .8), 16, 0, .4, True); add(claps(3.0, .5), 24, 0, .4, True); add(timp(33, 1), 14, 0, .4); [add(brass(m, .5, .5), 14, p, .4) for m, p in ((57, -.4), (60, 0), (64, .4))]; add(timp(36, 1), 44, 0, .4); [add(brass(m, 1.3, .55), 44, p, .45) for m, p in ((60, -.4), (64, 0), (67, .4), (72, .1))]; [add(bell(m, 1.4, .25), 46 + k * 5, .3 - k * .2, .6) for k, m in enumerate((79, 84, 88, 91))]; [add(shutter(.8), f, p, .3, True) for f, p in ((25, -.6), (34, .5), (45, 0), (66, -.4), (84, .5), (104, -.3))]
+    prog = [(45, (57, 60, 64)), (41, (57, 60, 65)), (48, (55, 60, 64)), (43, (55, 59, 62))]; tune = (76, None, 74, 72, 72, None, 69, 72, 67, None, 72, 74, 74, 71, 67, None); f0 = P[1][1]; stop, back = F['v2-crisi'], F['aula']
     for b in range((F['aula'] - f0) // B):
-        f = f0 + b * B; root, ch = prog[(b // 4) % 4]; lv = min(1, .35 + .65 * (f - f0) / (stop - f0))
+        f = f0 + b * B; root, ch = prog[(b // 4) % 4]; new = f < F['v2-consiglio']; lv = .85 if new else min(1, .35 + .65 * (f - f0) / (stop - f0))
         if stop <= f < back:   # the crisis: only the heart, and a held string
             add(timp(33, .5), f, 0, .3); add(timp(33, .3), f + 4, 0, .3); f == stop and [add(strings(m, (back - stop) / 30, .45, .6), f, p, .5) for m, p in ((45, 0), (52, -.3), (57, .3), (58, -.5), (64, .5))]; b % 2 or add(piano(69 + (b // 2) % 2, 1.2, .4), f, .3, .5); continue
         for k, m in enumerate((ch[0], ch[2], ch[1], ch[2])): add(piano(m, .7, .34 + .1 * lv), f + k * 3.75, -.2, .3)
         if b % 4 == 0: add(piano(root, 2, .6), f, 0, .3); add(bass(root - 12 if root > 45 else root, 1.8, .55), f); [add(strings(m + 12 * (lv > .8 and m > 58), 2.15, .2 + .3 * lv, .15), f, p, .45) for m, p in zip((root, *ch), (0, -.5, .1, .5))]
         n = tune[b % 16]; n and add(piano(n, 1.1, .55), f, .2, .4)
-        if f >= F['tele-v2-scelta']: add(kick(.55), f) if b % 4 in (0, 2) else add(brush(1), f, .1, .2); add(hat(.35), f + 7.5, .3)
-        if f >= F['tele-v2-scena']: b % 4 in (1, 3) and add(snap(.45), f, 0, .3); n and add(strings(n, .55, .4, .03), f, 0, .4)
+        if new or f >= F['tele-v2-scelta']: add(kick(.55), f) if b % 4 in (0, 2) else add(brush(1), f, .1, .2); add(hat(.35), f + 7.5, .3)
+        if new or f >= F['tele-v2-scena']: b % 4 in (1, 3) and add(snap(.45), f, 0, .3); n and add(strings(n, .55, .4, .03), f, 0, .4)
     add(drop_power(.5), stop, 0, .3, True); add(riser(1.0, .5), back - 30, 0, .3, True); g = F['aula']; [add(strings(m, 2.3, .5, .3), g, p, .5) for m, p in ((43, 0), (55, -.4), (59, .4), (62, -.1), (67, .2))]; [add(timp(43, .3 + .1 * k), g + k * 7.5, 0, .3) for k in range(8)]
     finale(mix, end, 36, (60, 64, 67, 72), (67, 72, 76, 79))
 def v3(mix, P):   # a light beat with a clock in it; it stops for a moment whenever somebody loses something
     F = {n: f for n, f, d in P}; end = P[-1][1]; add = mix.add
-    [add(pizz(m, .4, .5), 1 + k * 5, .2 * k - .2, .3) for k, m in enumerate((72, 76, 79))]; add(slide(.35, .9), 14, .4, .2, True); add(whoosh(.35, .8, False), 18, .2, .2, True); add(thud(1.1), 30, 0, .3, True); add(slide(.4, .6), 44, -.2, .2, True); add(thud(.4), 57, 0, .2, True); [add(pizz(m, .35, .5), 62 + k * 6, 0, .3) for k, m in enumerate((67, 66, 65, 64))]; add(tick(.6), 90, 0, .3)
+    [add(pizz(m, .4, .5), 1 + k * 5, .2 * k - .2, .3) for k, m in enumerate((72, 76, 79))]; add(slide(.35, .9), 14, .4, .2, True); add(whoosh(.35, .8, False), 18, .2, .2, True); add(thud(1.1), 30, 0, .3, True); add(slide(.4, .6), 44, -.2, .2, True); add(thud(.4), 57, 0, .2, True); [add(pizz(m, .35, .5), 62 + k * 6, 0, .3) for k, m in enumerate((67, 66, 65, 64))]; add(tick(.6), 90, 0, .3); add(timp(36, .8), 45, 0, .4); [add(brass(m, .5, .42), 45, p, .4) for m, p in ((60, -.4), (64, 0), (67, .4))]
     prog = [(48, (60, 64, 67, 70)), (45, (61, 64, 67, 69)), (50, (60, 62, 65, 69)), (43, (59, 62, 65, 67))]; tune = (79, 76, None, 72, 73, None, 76, None, 77, 74, None, 72, 71, None, 74, 77); f0 = P[1][1]; hold = F['v3-telefono']
     for b in range((hold - f0) // B):
         f = f0 + b * B; root, ch = prog[(b // 4) % 4]; full = f >= F['tele-v3-regole']; big = f >= F['tele-v3-corsa']; up = 2 if big else 0
@@ -124,6 +134,7 @@ def v4(mix, P):   # a music box in three; the orchestra comes in piece by piece,
     F = {n: f for n, f, d in P}; end = P[-1][1]; add = mix.add
     for k, m in enumerate((79, 83, 86, 83, 79, 74)): add(bell(m, .9, .4), 1 + k * 5, .3, .5)
     add(slide(.8, 1.0), 5, .4, .2, True); add(thud(.6), 27, .5, .2, True); [add(knock(.3), 24 + k * 4, .5, .2, True) for k in range(3)]; add(slide(.8, .9), 33, -.3, .2, True); add(thud(.5), 50, -.5, .2, True); add(slide(.4, .5), 60, .1, .2, True); [add(knock(.2), 64 + k * 5, 0, .2, True) for k in range(3)]; [add(bell(m, .7, .3), 80 + k * 7, 0, .5) for k, m in enumerate((74, 79, 83))]
+    add(timp(43, .8), 42, 0, .4); [add(brass(m, 1.0, .42), 42, p, .45) for m, p in ((59, -.4), (62, 0), (67, .4))]
     prog = [(43, (59, 62, 67)), (43, (59, 62, 67)), (40, (59, 64, 67)), (48, (60, 64, 67)), (45, (60, 64, 69)), (50, (57, 60, 66)), (43, (59, 62, 67)), (50, (57, 62, 66))]; tune = (83, None, 86, 83, 81, 79, 76, None, 79, 84, 83, 79, 81, None, 84, 78, 81, 86, 83, None, 79, 81, 78, 74); f0 = P[1][1]; stop, back = F['v4-buio'], F['tele-v4-ruota']
     for b in range((end - f0) // B):
         f = f0 + b * B; root, ch = prog[(b // 3) % 8]; s = f >= F['tele-v4-scelta']; o = f >= F['v4-timbro']; h = f >= back

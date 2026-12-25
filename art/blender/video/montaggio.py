@@ -25,9 +25,10 @@ def words():
         if kind == 'titolo':
             f, z = fit(lines, BOLD, 138, 940); step = int(z * 1.1); y = 300 if len(lines) > 1 else 262; shade = Image.new('RGBA', im.size); sd = ImageDraw.Draw(shade)
             for k, l in enumerate(lines): sd.text((540, y + k * step + 6), l.replace('*', ''), font=f, fill=(4, 12, 9, 235), anchor='ms', stroke_width=10, stroke_fill=(4, 12, 9, 235))
-            im = Image.alpha_composite(shade.filter(ImageFilter.GaussianBlur(16)), im); d = ImageDraw.Draw(im); [write(d, 540 - width(l, f) / 2, y + k * step, l, f, gold=(222, 188, 112)) for k, l in enumerate(lines)]
+            low = y + step * (len(lines) - 1) + 150; veil = Image.new('L', (1, 1920)); [veil.putpixel((0, q), int(130 * min(1, max(0, (low + 130 - q) / 260)))) for q in range(1920)]; im.paste((8, 20, 15), (0, 0, 1080, 1920)); im.putalpha(veil.resize(im.size)); im = Image.alpha_composite(im, shade.filter(ImageFilter.GaussianBlur(16))); d = ImageDraw.Draw(im); [write(d, 540 - width(l, f) / 2, y + k * step, l, f, gold=(222, 188, 112)) for k, l in enumerate(lines)]
         if kind == 'sotto':
             f, z = fit(lines, TEXT, 64, 780); step = int(z * 1.24); w = max(width(l, f) for l in lines); h = step * len(lines) + 34; b = 1396; d.rounded_rectangle((500 - w / 2 - 32, b - h, 500 + w / 2 + 32, b), 20, fill=(*DARK, 236), outline=(*GOLD, 130), width=2); [write(d, 500 - width(l, f) / 2, b - h + 17 + int(z * .96) + k * step, l, f) for k, l in enumerate(lines)]
+        if kind == 'gioco': f = font(BOLD, 40); w = f.getlength(text); d.rounded_rectangle((540 - w / 2 - 32, 0, 540 + w / 2 + 32, 72), 36, fill=(*GOLD, 255)); d.text((540, 51), text, font=f, fill=DARK, anchor='ms')   # moved under the big words by frame()
         if kind == 'cartello':
             f = font(TEXT, 42); w = f.getlength(text); d.rounded_rectangle((540 - w / 2 - 34, 168, 540 + w / 2 + 34, 246), 39, fill=(20, 56, 43, 236), outline=(*GOLD, 255), width=3); d.text((540, 222), text, font=f, fill=IVORY, anchor='ms')
         if kind == 'logo': l = Image.open(os.path.join(ROOT, 'icons/logo-politicando-640.webp')).convert('RGBA'); im.alpha_composite(l, (220, 292))
@@ -40,6 +41,8 @@ def words():
         if a < 1: im = im.copy(); im.putalpha(im.getchannel('A').point(lambda p: int(p * a)))
         base.alpha_composite(im, (0, int(dy))) if dy >= 0 else base.alpha_composite(im, (0, 0), (0, int(-dy)))
     soft = lambda x: 1 - (1 - max(0, min(1, x))) ** 3
+    def under(titles, i):   # just below the big words that are there now
+        now = [t for t in titles if t[1] <= i <= (t[2] or 10 ** 6)] or titles[-1:]; lines = now[0][3].split('|'); f, z = fit(lines, BOLD, 138, 940); return int((300 if len(lines) > 1 else 262) + int(z * 1.1) * (len(lines) - 1) + z * .28 + 26)
     def frame(base, i, d, w, first):
         base = base.convert('RGBA')
         for kind, a, b, text in w:
@@ -48,6 +51,7 @@ def words():
             k = i - a + 1
             if kind == 'titolo': p = 1 if first and a == 1 else soft(k / 5); lay(base, card(kind, text), p, 0, 1 + .16 * (1 - soft(k / 6)))   # it arrives large and stops
             elif kind == 'sotto': lay(base, card(kind, text), soft(k / 4), 12 * (1 - soft(k / 5)))
+            elif kind == 'gioco': lay(base, card(kind, text), 1, under([x for x in w if x[0] == 'titolo'], i))
             elif kind == 'cartello': lay(base, card(kind, text), soft(k / 5), -14 * (1 - soft(k / 6)))
             else: line, cta = text.split('|'); lay(base, card('logo', ''), soft((i + 2) / 10), 0, .94 + .06 * soft((i + 2) / 16), (540, 612)); lay(base, card('frase', line), soft((k - 4) / 9), 14 * (1 - soft((k - 4) / 10))); lay(base, card('tasto', cta), soft((k - 14) / 8), 14 * (1 - soft((k - 14) / 9)))
         return base.convert('RGB')

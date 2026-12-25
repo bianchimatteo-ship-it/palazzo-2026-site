@@ -188,6 +188,12 @@ class Person:
     def blink(self, *frames):
         for f in frames:
             for e in self.eyes: s = tuple(e.scale); key(e, 'scale', {f - 2: s, f: (s[0], s[1], s[2] * .08), f + 2: s})
+    def mood(self, frame, kind):
+        """the face: 'calmo', 'duello' (frowning), 'ansia' (eyebrows up in the middle), 'gioia' (eyebrows up, a wide smile, the mouth open)"""
+        turn, up, wide, open_ = dict(calmo=(5, 0, 1, 0), duello=(-17, -.007, .8, 0), ansia=(17, .012, .8, 0), gioia=(2, .017, 1.35, 1))[kind]
+        if not hasattr(self, 'laugh'): self.laugh = tie_to(ball(.03, (0, -.139, .055), mat('#5a1f1c', 0, .6)), self.head); self.brow0 = [tuple(b.location) for b in self.brows]
+        for b, x, p in zip(self.brows, (-1, 1), self.brow0): key(b, 'rot', {frame: (0, x * turn, x * -14)}); key(b, 'loc', {frame: (p[0], p[1], p[2] + up)})
+        key(self.mouth, 'scale', {frame: (wide, 1, 1)}); key(self.laugh, 'scale', {frame: (1.0, .35, .8) if open_ else (.02, .02, .02)}); return self
     def walk(self, f0, f1, a, b, step=15, lift=24):
         """from a to b: legs and arms alternate, the body goes up and down a little"""
         self.root.rotation_euler = (0, 0, math.atan2(b[1] - a[1], b[0] - a[0]) + rad(90)); key(self.root, 'loc', {f0: a, f1: b}, 'LINEAR'); f, k = f0, 1
