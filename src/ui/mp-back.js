@@ -20,7 +20,8 @@ function oneLevel(host, act) {
 export function watchBack(host, act) {
   let leaving = false; const page = globalThis.location.hash;
   hold();
-  const onBack = () => { if (leaving || held()) return; if (oneLevel(host, act)) hold(); else { leaving = true; host.querySelector('.mpn-exit')?.click(); } };
+  const onBack = () => { if (leaving || held() || globalThis.location.hash !== page) return;   // another address (a link, a page chosen by its name) is not a «back»: the game opens it
+    if (oneLevel(host, act)) hold(); else { leaving = true; host.querySelector('.mpn-exit')?.click(); } };
   globalThis.addEventListener('popstate', onBack);
   return () => { globalThis.removeEventListener('popstate', onBack); if (!leaving && held() && globalThis.location.hash === page) globalThis.history.back(); };
 }

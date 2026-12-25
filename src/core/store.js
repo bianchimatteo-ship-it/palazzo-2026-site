@@ -45,7 +45,7 @@ import { actRegime, advanceRegime, createRegime, decideRegime, pushRegime, regim
 import { actOnMember, advanceOrgs, orgsView } from './regime-people.js?v=20261225-6';
 import { canStartMode } from '../data/mode-access.js?v=20261225-6';
 import { settleMinistry, syncMandates } from './mandate-register.js?v=20261225-6';
-import { FORMS, REGIME_ROLES as REGIME_ROLE_SPECS, candidacyRoleBlock, partyRoleBlock, homePlaceOf, altStartOf, careerFieldsOf, electoralModeOf, formHasPresident, formOf, formAllows, isScenarioStart, modeProfile, positionOf, regimeRoleCaps, regimeRoleOf, startTitleOf } from './game-modes.js?v=20261225-6';
+import { FORMS, REGIME_ROLES as REGIME_ROLE_SPECS, candidacyRoleBlock, partyRoleBlock, homePlaceOf, altStartOf, careerFieldsOf, electoralModeOf, formHasPresident, formOf, crownText, formAllows, isScenarioStart, modeProfile, positionOf, regimeRoleCaps, regimeRoleOf, startTitleOf } from './game-modes.js?v=20261225-6';
 import { actOnFigure, actOnPerson, advanceFigures, advancePeople, appointInRoster, candidatesFor, compatibility, refreshAppointments, POSITIONS as PEOPLE_POSITIONS, POSITION_BY_ID as PEOPLE_POSITION_BY_ID, composeList as composeListOf, createPeople, figuresView, listStrength, moveOnList as moveOnListOf, peopleView as peopleViewOf, rememberListMove } from './people-engine.js?v=20261225-6';
 import { actOnLaw, advanceLawCycle, createLawCycle, lawCycleView as lawCycleViewOf } from './law-cycle-engine.js?v=20261225-6';
 import { advancePersonal, createPersonal, decidePersonal, doPersonal, personalView as personalViewOf } from './personal-engine.js?v=20261225-6';
@@ -4228,7 +4228,7 @@ function nationalDecision(s, special) {
     const text = { coalizione: 'Alle consultazioni il tuo partito entra nella coalizione di governo.', esterno: 'Alle consultazioni il tuo partito dà solo un sostegno esterno al nuovo governo, senza ministri.', rifiuto: 'Alle consultazioni il tuo partito annuncia che resterà all’opposizione.', rinviato: 'Alle consultazioni il tuo partito rinvia: nessun consenso, resta fuori dalla maggioranza.' }[kind];
     return { ...s, national: nationalHistory({ ...national, formation: next }, date, 'consultazioni', text) };
   }
-  if (special.type === 'national-mandate-decline') return { ...s, national: nationalHistory({ ...national, formation: { ...formation, playerDeclined: true } }, date, 'incarico', 'Rinunci all’incarico: il Presidente della Repubblica lo affida a un’altra figura della coalizione.') };
+  if (special.type === 'national-mandate-decline') return { ...s, national: nationalHistory({ ...national, formation: { ...formation, playerDeclined: true } }, date, 'incarico', crownText('Rinunci all’incarico: il Presidente della Repubblica lo affida a un’altra figura della coalizione.', formOf(s))) };
   if (special.type === 'national-mandate-accept' && s.parliament) {
     const out = acceptMandate({ formation, parliament: s.parliament, date, labelOf: nationalLabel(s, national.lastPolitiche) });
     if (out.parliament === s.parliament) return s;
@@ -4308,14 +4308,17 @@ function tickNational(s, date) {
     // The Chambers are not dissolved when the calendar cannot give the country a vote soon (a round just held or under way keeps the distance): the President goes on with the consultations,
     // with a Government of the President if need be, instead of leaving a Government for the current affairs in office for months.
     if (out.dissolve && dissolutionWait(next.game, date) > CALENDAR_RULES.dissolveWithinDays) {
-      const text = 'Le Camere non possono essere sciolte ora, perché il calendario elettorale non consente di votare a breve: il Presidente della Repubblica prosegue le consultazioni e tenta un governo di scopo.';
+      const text = crownText('Le Camere non possono essere sciolte ora, perché il calendario elettorale non consente di votare a breve: il Presidente della Repubblica prosegue le consultazioni e tenta un governo di scopo.', formOf(next));
       out = { ...out, dissolve: false, formed: false, events: [], lines: formation.presidentChoice === 'tech' ? [] : [text], parliament: next.parliament, formation: { ...formation, phase: 'consultazioni', attempts: 0, presidentChoice: 'tech', offeredToPlayer: true, playerAccepted: false, consultationsEnd: advanceDays(date, LEGISLATURE_RULES.consultationDays), deadline: advanceDays(date, 8 * 7), steps: [...(formation.steps ?? []), { date, phase: 'consultazioni', text }] } };
     }
+    const crowned = formOf(next) === 'monarchia-costituzionale' ? text => crownText(text, formOf(next)) : null;
+    if (crowned) out = { ...out, lines: out.lines.map(crowned), formation: { ...out.formation, steps: (out.formation.steps ?? []).map(item => ({ ...item, text: crowned(item.text) })) } };
     national = { ...national, formation: out.formation };
     for (const line of out.lines) national = nationalHistory(national, date, 'formazione', line);
     if (out.parliament !== next.parliament) next = computeParliamentUpdate(next, withCapital(out.parliament, next.game), next.ui.toast);
     let game = next.game;
     for (const event of out.events) game = addSituationEvent(game, event.id, { ...event.params, dedupe: `${formation.resultId}|${event.id}` }, true, { holdUntil: event.params.holdUntil ?? null });
+    if (crowned && out.events.length) game = { ...game, inbox: game.inbox.map(item => out.events.some(event => event.id === item.templateId) ? { ...item, title: crowned(item.title), body: crowned(item.body) } : item) };
     if (out.lines.length && game.lastReport) game = { ...game, lastReport: { ...game.lastReport, lines: [...game.lastReport.lines, ...out.lines] } };
     next = { ...next, game };
     if (out.formed) {
@@ -4323,7 +4326,7 @@ function tickNational(s, date) {
       next = { ...next, world: setGoverningForces(next.world, out.formation.majority?.partyIds ?? [], date, { label: next.parliament.government?.name ?? 'un nuovo governo', log: false }) };
     }
     if (out.dissolve) {
-      next = { ...next, game: scheduleEarlyElection(next.game, date), world: addWorldEffects(next.world, [], date, { title: 'Sciolte le Camere: si torna al voto', body: 'Nessuna maggioranza ottiene la fiducia: il Presidente della Repubblica scioglie le Camere e indice elezioni anticipate (simulazione).', icon: 'alert', tone: 'bad' }) };
+      next = { ...next, game: scheduleEarlyElection(next.game, date), world: addWorldEffects(next.world, [], date, { title: 'Sciolte le Camere: si torna al voto', body: crownText('Nessuna maggioranza ottiene la fiducia: il Presidente della Repubblica scioglie le Camere e indice elezioni anticipate (simulazione).', formOf(next)), icon: 'alert', tone: 'bad' }) };
       next = addTimeline(next, [{ kind: 'governo', title: 'Camere sciolte: elezioni anticipate', detail: 'Nessuna maggioranza dopo il voto', tone: 'bad' }]);
     }
   }

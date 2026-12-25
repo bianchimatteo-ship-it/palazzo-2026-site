@@ -1,7 +1,7 @@
 // The career as four tracks that move at different speeds: institutions won at the polls, the party, Parliament and
 // the Government. For each one: where the player stands, the next step, what it takes, the odds (the same functions
 // the engines use to decide) and what is blocking it. Nothing here is granted: it only reads the state.
-import { candidacyRoleBlock, isScenarioStart, partyRoleBlock } from './game-modes.js?v=20261225-6';
+import { candidacyRoleBlock, formHasPresident, formOf, isScenarioStart, partyRoleBlock } from './game-modes.js?v=20261225-6';
 import { costProblem, nextPartyRank, partyAdvancementOdds, upcomingElections } from './career-engine.js?v=20261225-6';
 import { activeMinisters, canManageParliament, CONTEST_COST, CONTEST_WINDOW_DAYS, governmentPostOdds, governmentPostProblems, nextParliamentaryRole, PARLIAMENTARY_ROLES } from './parliament-engine.js?v=20261225-6';
 import { isPrimeMinister } from './roles.js?v=20261225-6';
@@ -174,7 +174,7 @@ function presidencyTrack(state) {
 export function careerOverview(state) {
   if (!state?.game) return null;
   const stats = playerStatsOf(state);
-  const tracks = [institutionTrack(state), partyTrack(state, stats), parliamentTrack(state, stats), governmentTrack(state, stats), ...(state.presidency ? [presidencyTrack(state)] : [])];
+  const tracks = [institutionTrack(state), partyTrack(state, stats), parliamentTrack(state, stats), governmentTrack(state, stats), ...(state.presidency && formHasPresident(formOf(state)) ? [presidencyTrack(state)] : [])];
   const contests = tracks.flatMap(track => (track.contests ?? []).map(item => ({ ...item, track: track.id, trackLabel: track.label })))
     .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))).slice(0, 12);
   // The next useful move: an open vote first, then an attempt that is possible right now.

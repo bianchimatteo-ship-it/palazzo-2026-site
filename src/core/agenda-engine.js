@@ -2,7 +2,7 @@
 // candidate selection, congresses, promises to verify, pending consequences, decrees to convert, allies' demands,
 // investments that expire and decisions held until a date. Read-only: it derives everything from the state.
 import { advanceDays, formatDate } from './time.js?v=20261225-6';
-import { formAllows, formOf } from './game-modes.js?v=20261225-6';
+import { crownText, formAllows, formHasPresident, formOf } from './game-modes.js?v=20261225-6';
 import { isSecretary, upcomingElections, upcomingRounds } from './career-engine.js?v=20261225-6';
 import { SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261225-6';
 import { presidencySchedule, termEndOf, whiteSemester } from './presidency-engine.js?v=20261225-6';
@@ -131,8 +131,8 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   if (national?.campaign && !national.campaign.fixed) add({ id: `liste-${national.campaign.electionId}`, date: national.campaign.filingDate, kind: 'legislatura', title: 'Deposito delle liste per le politiche', detail: 'Da quel giorno le coalizioni sono fissate fino al voto.', tone: 'warn', action: { type: 'tab', section: 'elezioni', tab: 'nazionali' } });
   const formation = national?.formation;
   if (formation && !['completata', 'fallita'].includes(formation.phase)) {
-    const step = formation.phase === 'insediamento' ? [formation.firstSitting, formation.crisis ? 'Consultazioni al Quirinale' : 'Prima seduta delle nuove Camere', 'Poi si aprono le consultazioni.']
-      : formation.phase === 'consultazioni' ? [formation.consultationsEnd, 'Si chiudono le consultazioni', 'Il Presidente della Repubblica affida l’incarico.']
+    const step = formation.phase === 'insediamento' ? [formation.firstSitting, formation.crisis ? crownText('Consultazioni al Quirinale', formOf(state)) : 'Prima seduta delle nuove Camere', 'Poi si aprono le consultazioni.']
+      : formation.phase === 'consultazioni' ? [formation.consultationsEnd, 'Si chiudono le consultazioni', crownText('Il Presidente della Repubblica affida l’incarico.', formOf(state))]
       : formation.phase === 'incarico' ? [formation.playerAccepted ? formation.confidenceAt : formation.mandateEnd, formation.playerAccepted ? 'Il tuo governo davanti alle Camere' : 'Scade l’incarico', formation.playerAccepted ? 'Entro questa data chiedi la fiducia (sezione Governo).' : 'Accetta o rinuncia all’incarico.']
       : [formation.confidenceAt, 'Voto di fiducia al nuovo governo', 'Camera e Senato votano la fiducia.'];
     add({ id: `formazione-${formation.resultId}-${formation.phase}`, date: step[0], kind: 'legislatura', title: step[1], detail: step[2], tone: formation.phase === 'incarico' ? 'warn' : 'neutral', action: { type: 'tab', section: 'elezioni', tab: 'nazionali' } });
@@ -141,7 +141,7 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   if (national?.legislature?.naturalEnd) add({ id: `fine-legislatura-${national.legislature.number}`, date: national.legislature.naturalEnd, kind: 'legislatura', title: `Scadenza della ${national.legislature.label}`, detail: 'Le Camere scadono cinque anni dopo la prima seduta.' });
   // The Quirinale: the election of the President (negotiations, first ballot, end of the term), the white semester.
   const presidency = state.presidency;
-  if (presidency?.incumbent) {
+  if (presidency?.incumbent && formHasPresident(formOf(state))) {
     const schedule = presidencySchedule(presidency.incumbent);
     const mine = presidency.incumbent.kind === 'giocatore';
     if (presidency.election && presidency.election.phase !== 'conclusa') {

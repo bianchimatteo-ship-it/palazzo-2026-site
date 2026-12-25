@@ -65,6 +65,9 @@ export const ELECTORAL_MODES = Object.freeze({ libere: 'Elezioni libere', contro
 export const electoralModeOf = form => !form ? 'libere' : knownForm(form) === 'regime-autoritario' ? 'controllate' : formAllows(form, 'elections') ? 'libere' : 'sospese';
 // The Chambers elect a President of the Republic only where there is a republic with a Parliament (never under a Crown).
 export const formHasPresident = form => !form || (formAllows(form, 'parliament') && knownForm(form) !== 'monarchia-costituzionale');
+// Under a Crown the texts of the ordinary institutions (consultations, mandate, dissolution, treaties) name who holds that office there: the Sovereign, not a President of the Republic nobody elects.
+const CROWN_WORDS = Object.freeze([['nelle mani del Presidente della Repubblica', 'nelle mani del Sovrano'], ['un governo del Presidente', 'un governo della Corona'], ['Consultazioni al Quirinale', 'Consultazioni dal Sovrano'], ['consultazioni al Quirinale', 'consultazioni dal Sovrano'], ['al Quirinale', 'a Palazzo Reale'], ['dal Quirinale', 'da Palazzo Reale'], ['il Quirinale', 'la Corona'], ['Quirinale', 'Palazzo Reale'], ['Presidente della Repubblica', 'Sovrano']]);
+export const crownText = (text, form) => typeof text === 'string' && form && knownForm(form) === 'monarchia-costituzionale' ? CROWN_WORDS.reduce((out, [from, to]) => out.replaceAll(from, to), text) : text;
 export const formAllows = (form, what) => {
   if (!form) return true;
   const known = knownForm(form);

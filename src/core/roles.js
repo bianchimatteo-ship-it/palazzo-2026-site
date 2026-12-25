@@ -1,5 +1,6 @@
 // Roles and powers: what the player may do depends on the offices actually held.
 // Every power listed here is checked again by the store before the action runs.
+import { formHasPresident, formOf } from './game-modes.js?v=20261225-6';
 import { activeMinisters, playerInMajority } from './parliament-engine.js?v=20261225-6';
 import { heldOffices, hasPower, institutionOffice, officeDetails, officeLabel } from './office-engine.js?v=20261225-6';
 import { bandOfMunicipality, residentsOfUnit } from './municipal-rules.js?v=20261225-6';
@@ -136,12 +137,14 @@ export function playerRoles(state) {
     ['Decreti-legge, solo con un’emergenza aperta (da convertire in 60 giorni)', isPrimeMinister(parliament), 'Solo il Presidente del Consiglio'],
     ['Ministri, rimpasti, vertici di maggioranza, questione di fiducia', isPrimeMinister(parliament), 'Solo il Presidente del Consiglio'],
     // The Quirinale: a different office from the Prime Minister's (it names, promulgates, dissolves; it does not govern).
+    ...(formHasPresident(formOf(state)) ? [
     [`Consultazioni, incarico di governo e scioglimento delle Camere${semester?.active ? ' (oggi non: semestre bianco)' : ''}`, president, 'Solo il Presidente della Repubblica'],
     ['Promulgare o rinviare alle Camere le leggi approvate', president, 'Solo il Presidente della Repubblica'],
     ['Messaggi alle Camere, moral suasion, visite e cerimonie di Stato', president, 'Solo il Presidente della Repubblica'],
     ['Nominare senatori a vita (fino a cinque) e presiedere CSM e Consiglio supremo di difesa', president, 'Solo il Presidente della Repubblica'],
     ['Votare per il Presidente della Repubblica in seduta comune (scrutinio segreto)', elector, 'Serve essere grande elettore (deputato, senatore o delegato regionale) quando si apre l’elezione'],
     [`Candidarsi al Quirinale (${PRESIDENCY_RULES.minAge} anni compiuti e il consenso dei grandi elettori)`, eligibility.eligible && !president, president ? 'Sei già il Presidente della Repubblica' : eligibility.problems[0] ?? 'Non eleggibile']
+    ] : [])
   ].map(([label, enabled, reason]) => ({ label, enabled: Boolean(enabled), reason: enabled ? null : reason }));
   // The offices held with what each brings: powers, duties and risks (for the roles panel).
   const offices = held.map(id => ({ id, label: OFFICES[id]?.label ?? id, scope: OFFICES[id]?.scope ?? null, powers: (OFFICES[id]?.powers ?? []).map(power => POWERS[power]?.label ?? power), duties: OFFICES[id]?.duties ?? [], risks: OFFICES[id]?.risks ?? [] }));
