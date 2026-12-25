@@ -27,7 +27,7 @@ I prezzi già registrati nelle Console (tabella del 6/12/2026 in [acquisti-in-ap
 | Cassa Tricolore | `politicando_chest_tricolore` | consumabile, **vendita spenta** | no | non creato | 2,49 €, indicativo |
 | Cassa Presidenziale | `politicando_chest_presidenziale` | consumabile, **vendita spenta** | no | non creato | 3,99 €, indicativo |
 | **Ruota Premium**, una giornata | `politicando_wheel_day` | consumabile | no: giri e gettoni stanno sul server | **da creare** | 0,99 € |
-| **Compra tutto** | `politicando_mega_bundle` | permanente, **vendita spenta** | sì, dall'account | **da creare** | da decidere: vedi sotto |
+| **Compra tutto** | `politicando_mega_bundle` | permanente, **vendita spenta** | sì, dall'account | **da creare** | 34,99 €, proposta: vedi sotto |
 
 (*) La richiesta riporta due prezzi per le reazioni: 1,49 € nel testo e 2,99 € nella tabella. Qui c'è quello della tabella: lo sceglie il titolare quando crea il prodotto.
 
@@ -47,7 +47,9 @@ Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si deci
 
 `politicando_mega_bundle` è diverso da `politicando_complete_bundle`. Contiene: Pass Premium della Stagione 1, un gettone per una giornata di Ruota Premium, 100.000 € di fondi personali, un anno di Ad-Free, Guardaroba e Accessori, Pacchetto Reazioni, una cassa Argento, una Tricolore e una Presidenziale, Archivio Plus, Monarchia assoluta, Crisi di regime.
 
-- **Prezzo**: non è scritto nel codice e non lo proponiamo noi. Si calcola con i prezzi veri delle Console: somma dei componenti già in vendita (fondi 100.000, Ad-Free annuale, Pacchetto Avatar, Reazioni, Archivio Plus, Pass, giornata della ruota) e poi lo sconto che il titolare sceglie. Pass, casse e modalità non hanno ancora un prezzo pubblico: finché manca, la somma non esiste e non si mostra nessun confronto né prezzo barrato.
+- **Prezzo proposto: 34,99 €** (ZIP61). È una proposta da creare e confermare nelle Console, non un numero nel codice: il gioco mostra solo il prezzo restituito dallo store; se lo store non restituisce il prodotto si legge «Non ancora disponibile» e non si può comprare.
+- **Confronto**: con i prezzi proposti qui sopra i componenti fanno circa 49,90 €. Più della metà non esiste ancora negli store o ha un prezzo solo proposto (Pass, reazioni, giornata della ruota, casse, modalità): perciò nel gioco non compaiono né prezzo barrato né risparmio. Si potrà mostrare un confronto solo quando ogni componente avrà un prezzo vero e il prodotto sarà in vendita.
+- **Pagina** (`src/ui/shop-mega.js`, ZIP61): «Compra tutto» ha una pagina sua nel Negozio, con gli undici contenuti divisi fra «Subito attivo» e «Nel Deposito premi», chi non può comprarlo, le probabilità delle casse e della Ruota prima del pulsante, lo stato di ogni contenuto dopo la consegna.
 - **Consegna** (`worker-bundle.js`): tutto in un solo gruppo di istruzioni D1, o tutto o niente; ripetuta, non assegna due volte. `GET /api/account/bundle` rilegge ogni contenuto dalle sue tabelle.
 - **Chi possiede già un componente** (o ha il Pass della stagione, o un Ad-Free in corso) non può comprarlo: non paga due volte.
 - **Vendita**: dipende da `MEGA_SALE_AUTHORIZED` nel catalogo e da `MEGA_SALES_ENABLED` sul Worker, entrambe spente. Sono separate da `CHEST_SALE_AUTHORIZED` e `MODES_SALE_AUTHORIZED`, che restano come prima: accendere il pacchetto non mette in vendita le casse o le modalità da sole.

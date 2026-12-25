@@ -1,6 +1,6 @@
 // The map of the career wizard: Italy with its 20 regions (the same ISTAT boundaries of the national maps, src/data/real/italy-boundaries.json), then the region chosen, drawn large with its provinces. It only chooses: the region goes in the
 // same field as the list beside it, the province in the same filter. One stop for the Tab key, then the arrows move to the nearest area in that direction; Enter or Space chooses. Every area says its name and how many comuni it has.
-import { esc } from './charts.js?v=20261225-7';
+import { esc } from './charts.js?v=20261225-8';
 
 const numbers = d => { const out = []; let x = 0, y = 0, sx = 0, sy = 0; for (const [, c, args] of d.matchAll(/([MlLzZ])([^MlLzZ]*)/g)) { if (c === 'z' || c === 'Z') { x = sx; y = sy; continue; } const n = args.trim().split(/[\s,]+|(?=-)/).filter(Boolean).map(Number); for (let i = 0; i + 1 < n.length; i += 2) { if (c === 'l') { x += n[i]; y += n[i + 1]; } else { x = n[i]; y = n[i + 1]; if (i === 0) { sx = x; sy = y; } } out.push([x, y]); } } return out; };
 const boxes = new WeakMap();

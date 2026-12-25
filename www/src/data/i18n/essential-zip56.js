@@ -5596,6 +5596,8 @@ export const ZIP56 = [
   ['Nuova forza civica', 'Nouvelle force civique', 'Nueva fuerza cívica', 'Новая гражданская сила'],
   ['Nuova forza civic…', 'Nouvelle force civ…', 'Nueva fuerza cív…', 'Новая гражданск…'],
   ['Nuova forza civica (simulata n.#)', 'Nouvelle force civique (simulée n° #)', 'Nueva fuerza cívica (simulada n.º #)', 'Новая гражданская сила (симулированная № #)'],
+  ['compatibilità bassa: peggiora', 'compatibilité faible : cela empire', 'compatibilidad baja: empeora', 'низкая совместимость: становится хуже'],
+  ['compatibilità media: nessun effetto', 'compatibilité moyenne : aucun effet', 'compatibilidad media: sin efecto', 'средняя совместимость: без эффекта'],
   ['(compatibilità bassa: peggiora)', '(compatibilité faible : cela empire)', '(compatibilidad baja: empeora)', '(низкая совместимость: становится хуже)'],
   ['(compatibilità media: nessun effetto)', '(compatibilité moyenne : aucun effet)', '(compatibilidad media: sin efecto)', '(средняя совместимость: без эффекта)'],
   ['Sotto la soglia del #%: {} (#%).', 'Sous le seuil de #% : {} (#%).', 'Por debajo del umbral del #%: {} (#%).', 'Ниже порога #%: {} (#%).'],

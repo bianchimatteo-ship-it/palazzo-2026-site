@@ -31,6 +31,8 @@ Non ci sono account amministrativi: si entra con un PIN, e il ruolo è uno solo,
 - **`/admin`**: stato del servizio (che cosa è acceso, senza valori), account e carriere, segnalazioni dei giocatori, registro delle operazioni, cambio del PIN, uscita.
 - **Catalogo** (partiti, politici, loghi, cifre delle installazioni): nel gioco, all'indirizzo `/#amministrazione`, con lo stesso PIN. Su Production il gioco non è pubblicato sul web, quindi il catalogo si corregge da TEST o da un ambiente locale.
 
+- **Lavori periodici** (ZIP61): per ognuno degli otto lavori lo stato, l'ultimo giro finito, la durata, quante partite ha guardato e mosso, l'ultimo errore con la sua ora. Significato degli stati in `docs/lavori-periodici.md`. L'ora mostrata è quella della **fine**, non dell'inizio.
+
 ## PIN e segreti
 
 | Nome | Dove sta | A che cosa serve |

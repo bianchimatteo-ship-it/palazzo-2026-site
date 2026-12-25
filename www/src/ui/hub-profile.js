@@ -1,18 +1,18 @@
 // «Profilo»: who the player is for the others — the public name, the portrait, the title, what is worn, the numbers and the achievements shown — apart from the leader of any career. Drawn from GET /api/account/profile.
-import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261225-7';
-import { avatarItemOf, BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261225-7';
-import { medal } from './profile-art.js?v=20261225-7';
-import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait, titleHtml } from './profile-items.js?v=20261225-7';
-import { WHERE, pieceKind, pieceName } from './item-where.js?v=20261225-7';
-import { itemPicture, originOf } from './prize-view.js?v=20261225-7';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-7';
-import { CHEST_ITEMS } from '../data/chests.js?v=20261225-7';
-import { reactionSvg } from './prize-art.js?v=20261225-7';
-import './reaction-play.js?v=20261225-7';
-import { REACTIONS, reactionAllowed } from '../data/reactions.js?v=20261225-7';
-import { entitlements } from '../core/entitlements.js?v=20261225-7';
-import { levelProgress } from './hub-pass.js?v=20261225-7';
-import { bar, dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261225-7';
+import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261225-8';
+import { avatarItemOf, BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261225-8';
+import { medal } from './profile-art.js?v=20261225-8';
+import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait, titleHtml } from './profile-items.js?v=20261225-8';
+import { WHERE, pieceKind, pieceName } from './item-where.js?v=20261225-8';
+import { itemPicture, originOf } from './prize-view.js?v=20261225-8';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-8';
+import { CHEST_ITEMS } from '../data/chests.js?v=20261225-8';
+import { reactionSvg } from './prize-art.js?v=20261225-8';
+import './reaction-play.js?v=20261225-8';
+import { REACTIONS, reactionAllowed } from '../data/reactions.js?v=20261225-8';
+import { entitlements } from '../core/entitlements.js?v=20261225-8';
+import { levelProgress } from './hub-pass.js?v=20261225-8';
+import { bar, dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261225-8';
 
 const icon = (d, size = 12) => `<svg viewBox="0 0 16 16" width="${size}" height="${size}" aria-hidden="true">${d}</svg>`;
 const LOCK = icon('<rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/>'), CHECK = icon('<path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'), PLAY = icon('<path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/>', 10);

@@ -15,4 +15,25 @@
 
 La fonte è il file. Quando `triggers.crons` è presente, ogni `wrangler deploy` imposta esattamente quell'elenco, anche se dalla Dashboard era stato cambiato. Quando la proprietà manca, gli orari già attivi restano come sono: ometterla non li cancella. Per spegnerli serve un elenco vuoto, `"crons": []`.
 
-Controllo dopo una pubblicazione: `npx wrangler tail politicando-test` al quarto d'ora successivo, oppure Dashboard → Workers → `politicando-test` → Settings → Triggers. Nella pagina `/admin` la riga «Ultimo giro del Multiplayer» mostra l'ora dell'ultimo.
+Controllo dopo una pubblicazione: `npx wrangler tail politicando-test` al quarto d'ora successivo, oppure Dashboard → Workers → `politicando-test` → Settings → Triggers, oppure la pagina `/admin`.
+
+## Come si sa se un lavoro è finito (ZIP61)
+
+Prima si scriveva l'ora in cui il giro **cominciava**, e quella compariva come «ultimo giro»; un errore restava nascosto. Ora ogni lavoro ha una riga in `job_runs` (`worker-jobs.js`, `runJob`), scritta all'inizio e di nuovo alla fine:
+
+| Stato in `/admin` | Significato |
+| --- | --- |
+| completato | finito senza errori: ora, durata, partite guardate, partite mosse |
+| errore | finito, ma almeno una partita ha dato errore: il testo dell'errore resta anche dopo i giri riusciti, con la sua ora |
+| in corso | cominciato da meno di dieci minuti |
+| interrotto | cominciato da più di dieci minuti e mai finito |
+| in ritardo | il giro successivo doveva essere già partito |
+| mai | nessun giro registrato |
+
+I lavori sono otto: partite in diretta, turni e fine delle partite, ricerche e inviti, club e coppe, duelli con i propri tempi, stagione del Pass, notifiche, pulizie del giorno. Un errore in uno non ferma gli altri.
+
+## Quali partite guarda il giro di un quarto d'ora
+
+`sweepCareers` legge `mp_room_due`: per ogni partita il prossimo istante in cui deve succedere qualcosa, pause comprese (`nextDue`). Prima ordinava per scadenza e si fermava a dodici: dodici partite in pausa in testa alla fila bloccavano quelle davvero scadute. Una partita che dà errore si riprova dopo un'attesa crescente e non trattiene le altre.
+
+La fine di una partita passa da `mp_room_endings`: classifica, club e coppa si scrivono da lì (`finalise`). Se il server si ferma a metà, il giro dopo riprende; ripeterla non assegna punti due volte.

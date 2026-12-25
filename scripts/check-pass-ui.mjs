@@ -42,6 +42,9 @@ try {
     await click('[data-hub-cell="premium|30"]'); await show('.hb-prize'); await pause(300); await shot('pass-livello-30-1280');
     // Premium in the test environment: no payment, no price invented; the levels already reached open at once
     await click('[data-hub-premium]'); await until(`document.querySelector('.hb-premium')`, 'le vie del Premium'); await show('.hb-premium'); const offers = await text('.hb-premium'); ok(/30 giorni completi di Ad-Free/.test(offers) && /nessun pagamento/.test(offers) && !/€/.test(offers), 'Le tre vie e il loro stato, senza prezzi non approvati.'); await shot('pass-premium-1280');
+    // the paid path holds a chest whose content is drawn: its odds are one tap away, before any payment
+    ok(await evaluate(`!!document.querySelector('.hb-premium [data-hub-odds]')`), 'Accanto alle offerte del Premium: le probabilità della cassa a sorpresa.'); await click('.hb-premium [data-hub-odds]'); await until(`document.querySelector('dialog.wo[open]')`, 'le probabilità della cassa');
+    ok(/28\s?%/.test(await text('dialog.wo[open]')), 'La finestra dice la probabilità di ogni premio della Cassa Argento.'); await evaluate(`(() => { document.querySelector('dialog.wo[open]').close(); return true; })()`); await pause(300);
     const kind = await evaluate(`document.querySelector('[data-hub-test]').dataset.hubTest`); await click(`[data-hub-test="${kind}"]`); await until(`document.querySelectorAll('.hb-cell.is-premium.is-ready').length === 12`, 'dodici Premium già aperte'); checks++;
     await click('[data-hub-pass-claim="all"]'); await until(`document.querySelectorAll('.hb-cell.is-premium.is-got').length === 12`, 'riscattate'); ok(owned().includes('avatar-outfit-rappresentanza'), 'Il completo è dell’account.');
     // the piece just won is worn by the avatar of the account

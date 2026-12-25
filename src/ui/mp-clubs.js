@@ -1,8 +1,8 @@
 // CLUBS AND TEAM CUPS in the pages of the Multiplayer: the club of the player (members, roles, messages, results), the clubs one may enter, the ladder of the clubs, the cups with their bracket. Real data only (worker-mp-clubs.js).
-import { mpCall } from '../core/mp-client.js?v=20261225-7';
-import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261225-7';
-import { modeText } from './mp-career-view.js?v=20261225-7';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-7';
+import { mpCall } from '../core/mp-client.js?v=20261225-8';
+import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261225-8';
+import { modeText } from './mp-career-view.js?v=20261225-8';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-8';
 const K = { data: null, cups: null, error: '', form: null, open: null, lineup: [], sent: '' };
 let redraw = () => {}, room = () => {};
 export const connectClubs = ({ draw, openRoom }) => { redraw = draw; room = openRoom; };

@@ -1,8 +1,8 @@
 // THE ONE MATRIX: Mode → Form of State → Role → Powers → Institutions → Organisations → Pages. Every screen asks this module what exists in the career, so no page keeps its own (and contradictory) rule:
 // the institutions of a form come from game-modes.js (FORM_INSTITUTIONS), the roles and their powers from REGIME_ROLES, the organisations from regime-people.js (ORG_SPECS); what this file adds is which PAGES
 // the form really has, what each is called there and where the person goes when a page does not exist. A classic career (no form, or a form that is a republic) is never touched: everything stays.
-import { FORMS, FORM_INSTITUTIONS, SCENARIOS, SCENARIO_ROLES, REGIME_ROLES, formAllows } from './game-modes.js?v=20261225-7';
-import { orgSpecsOf } from './regime-people.js?v=20261225-7';
+import { FORMS, FORM_INSTITUTIONS, SCENARIOS, SCENARIO_ROLES, REGIME_ROLES, formAllows } from './game-modes.js?v=20261225-8';
+import { orgSpecsOf } from './regime-people.js?v=20261225-8';
 
 // The page → the institution it needs. A page whose institution the form does not have is not listed, and when reached by address it says so and points to the page that replaces it.
 export const PAGE_REQUIRES = Object.freeze({

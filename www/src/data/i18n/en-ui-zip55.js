@@ -1520,6 +1520,8 @@ export const PHRASES = [
   ['Nuova forza civic…', 'New civic force…'],
   ['Nuova forza civica (simulata n.#)', 'New civic force (simulated no. #)'],
   ['Coalizione {}', '{} coalition'],
+  ['compatibilità bassa: peggiora', 'low compatibility: it gets worse'],
+  ['compatibilità media: nessun effetto', 'average compatibility: no effect'],
   ['(compatibilità bassa: peggiora)', '(low compatibility: it gets worse)'],
   ['(compatibilità media: nessun effetto)', '(average compatibility: no effect)'],
   ['Sotto la soglia del #%: {} (#%).', 'Below the #% threshold: {} (#%).'],

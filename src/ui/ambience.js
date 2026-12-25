@@ -1,6 +1,6 @@
 // What stands behind a heading: the building, low and still, only where the page IS that place (the institution of «Le mie amministrazioni», the Chamber one sits in, the Government, the Quirinale, the vote). Every other page
 // has a plain surface. The drawing enters as ONE picture (a background, not three hundred nodes), is made once and is hidden from the screen readers.
-import { watchStrips } from './strips.js?v=20261225-7';
+import { watchStrips } from './strips.js?v=20261225-8';
 
 const PLACE = Object.freeze({ quirinale: 'quirinale', parlamento: 'camera', leggi: 'camera', governo: 'governo', elezioni: 'camera', risultati: 'camera' });
 const pictures = new Map(); let shown = '', seats = null;
@@ -19,11 +19,11 @@ const layer = (host, kind, date, where) => {
     const el = document.createElement('i'); el.className = `amb${fresh ? ' amb-fresh' : ''}`; shown = key;
     el.dataset.amb = kind; el.style.backgroundImage = `url("${picture(kind, date)}")`; el.setAttribute('aria-hidden', 'true'); host.prepend(el);
   };
-  if (!seats) import('./seat-art.js?v=20261225-7').then(module => { seats = module; put(); }).catch(() => {}); else put();
+  if (!seats) import('./seat-art.js?v=20261225-8').then(module => { seats = module; put(); }).catch(() => {}); else put();
 };
 // `seat`: the institution open in «Le mie amministrazioni»; `chamber`: the one of the player
 // the confetti come in with the first page of the game, not with the opening Home
-let rain = null; const falls = name => (...args) => { (rain ??= import('./confetti.js?v=20261225-7')).then(module => module[name](...args)).catch(() => { rain = null; }); };
+let rain = null; const falls = name => (...args) => { (rain ??= import('./confetti.js?v=20261225-8')).then(module => module[name](...args)).catch(() => { rain = null; }); };
 export const cheer = falls('cheer'), cheerOffices = falls('cheerOffices');
 export function paintAmbience(root, { page = '', seat = null, date = null, chamber = null } = {}) {
   watchStrips(); document.documentElement.dataset.place = root.querySelector(':scope > .menu-shell') ? 'menu' : page;

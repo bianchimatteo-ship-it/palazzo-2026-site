@@ -1,12 +1,12 @@
 // THE CHALLENGE — what the players of a Multiplayer career have in common, on one page: who is ahead and why, agreements and public attacks, the debate, the team, what happened, the rules and the pauses.
 // The same page is read by who plays (inside the career), by who watches and by who opens a match that is over. It draws; the answers of its buttons are given by whoever shows it (data-mc-*).
-import { badge, card, empty, esc, kpiStrip, num, pct, sectionHero, sectionTabs, shareButton, table } from './sections-kit.js?v=20261225-7';
-import { emblem, glyph, resText } from './visuals.js?v=20261225-7';
-import { avatarSvg } from './avatar-svg.js?v=20261225-7';
-import { avatarForGender } from '../core/avatar.js?v=20261225-7';
-import { localeOf } from '../core/i18n.js?v=20261225-7';
-import { DEBATE_TOPICS, PHASES } from '../data/match-debate.js?v=20261225-7';
-import { DEBATE, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, MATCH_DAYS, TURN_DAYS, PACTS, PACT_LIMITS, PARTS, PAUSE, ROLES, SCENARIOS, STARTS, ladderLabel } from '../data/match-rules.js?v=20261225-7';
+import { badge, card, empty, esc, kpiStrip, num, pct, sectionHero, sectionTabs, shareButton, table } from './sections-kit.js?v=20261225-8';
+import { emblem, glyph, resText } from './visuals.js?v=20261225-8';
+import { avatarSvg } from './avatar-svg.js?v=20261225-8';
+import { avatarForGender } from '../core/avatar.js?v=20261225-8';
+import { localeOf } from '../core/i18n.js?v=20261225-8';
+import { DEBATE_TOPICS, PHASES } from '../data/match-debate.js?v=20261225-8';
+import { DEBATE, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, MATCH_DAYS, TURN_DAYS, PACTS, PACT_LIMITS, PARTS, PAUSE, ROLES, SCENARIOS, STARTS, ladderLabel } from '../data/match-rules.js?v=20261225-8';
 
 const when = iso => new Date(iso).toLocaleString(localeOf(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export const clockText = ms => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 3600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; const h = Math.floor(s / 3600); return h < 48 ? `${h} ore` : `${Math.floor(h / 24)} giorni`; };
@@ -147,4 +147,4 @@ export async function submitted(event, ui, api, redraw) {
   redraw(); return true;
 }
 export function tickClocks(root, now) { for (const el of root.querySelectorAll('[data-mc-until]')) { const left = Date.parse(el.dataset.mcUntil) - now; el.textContent = clockText(left); el.classList.toggle('is-short', left < 20000); } }
-export const matchStyle = (doc = document) => doc.querySelector('link[data-match-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.matchCss = ''; link.href = new URL('../match.css?v=20261225-7', import.meta.url).href; link.onload = link.onerror = resolve; doc.head.append(link); });
+export const matchStyle = (doc = document) => doc.querySelector('link[data-match-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.matchCss = ''; link.href = new URL('../match.css?v=20261225-8', import.meta.url).href; link.onload = link.onerror = resolve; doc.head.append(link); });

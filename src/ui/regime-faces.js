@@ -1,8 +1,8 @@
 // The faces of who holds the power in an alternative career: the same shared avatar of every other character (core/avatar.js), dressed for the place held — uniform for the commands, court dress for the dynasty and the
 // nobility, crown for who reigns — and the title in the gender of the person. The player always keeps the avatar chosen (or the photo).
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261225-7';
-import { characterAvatar, genderOf } from '../core/avatar.js?v=20261225-7';
-import { esc } from './charts.js?v=20261225-7';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261225-8';
+import { characterAvatar, genderOf } from '../core/avatar.js?v=20261225-8';
+import { esc } from './charts.js?v=20261225-8';
 
 const ARMED = /general|coman|guardi|colonnell|capitan|marescial|ufficial|stato maggiore|intelligence|scorta|polizia|giunta|servizi/i, NOBLE = /princip|cugin|reggente|duc|cont[ei]|contessa|marches|baron/i, COURT = /ciambellan|cancellier|favorit|cerimoni|corona|sovrano|casa reale/i, PLAIN = /cellula|esule|clandestin|sindacal|giornal|dissident/i;
 const FEMININE = Object.freeze({

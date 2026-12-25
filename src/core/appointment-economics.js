@@ -60,7 +60,7 @@ export function appointmentPreview({ positionId, fit = null, leader = false, has
     else if ((resources.politicalCapital ?? 0) < cost.capital) blocked = `Servono ${cost.capital} punti di capitale politico.`;
   }
   const expires = current?.since != null ? current.since + TERM_WEEKS : null;
-  const lines = [fit === null ? 'Incarico lasciato vacante: nessun costo, ma si perde il bonus allo staff.' : `${effects.map(effectText).join(' · ')}${scale < 0 ? ' (compatibilità bassa: peggiora)' : scale === 0 ? ' (compatibilità media: nessun effetto)' : ''}`];
+  const lines = [fit === null ? 'Incarico lasciato vacante: nessun costo, ma si perde il bonus allo staff.' : `${effects.map(effectText).join(' · ')}${scale < 0 ? ' · compatibilità bassa: peggiora' : scale === 0 ? ' · compatibilità media: nessun effetto' : ''}`];
   return { cost, effects, lines, blocked, fromTreasury, expires, says: rule.says, termWeeks: TERM_WEEKS };
 }
 // Applies the effects to the organization (a copy made by the caller). Returns the lines for the chronicle.

@@ -1,6 +1,6 @@
 # Ruota di Politicando
 
-Le tabelle stanno in un solo posto, `src/data/wheel.js` (versione 2, quattordici premi per ruota): il Worker estrae da lì, la pagina disegna gli spicchi, le prove le sommano e le verificano su molte estrazioni.
+Le tabelle stanno in un solo posto, `src/data/wheel.js` (`WHEEL_VERSION` 3, quattordici premi per ruota): il Worker estrae da lì, la pagina disegna gli spicchi, le prove le sommano e le verificano su molte estrazioni.
 
 ## Regole
 
@@ -36,29 +36,31 @@ In media per giro: 192,5 € fondi, 100 € tesoreria, 0,66 capitale, 0,66 prepa
 
 | Premio | Probabilità |
 |---|---:|
-| 1.000 € Fondi personali | 17,0 % |
+| 1.100 € Fondi personali | 17,0 % |
 | +4 Capitale politico | 15,0 % |
 | +4 Preparazione elettorale | 15,0 % |
-| 1.500 € Tesoreria del partito | 11,5 % |
-| 1.500 € Fondi personali | 9,0 % |
-| 3.000 € Fondi personali | 7,0 % |
-| +7 Preparazione elettorale | 6,0 % |
-| +7 Capitale politico | 6,0 % |
-| 2.500 € Tesoreria del partito | 5,0 % |
-| 6.000 € Fondi personali | 2,5 % |
-| 5.000 € Tesoreria del partito | 2,0 % |
+| 1.650 € Tesoreria del partito | 11,5 % |
+| 1.650 € Fondi personali | 9,0 % |
+| 3.300 € Fondi personali | 7,0 % |
+| +9 Preparazione elettorale | 6,0 % |
+| +9 Capitale politico | 6,0 % |
+| 2.750 € Tesoreria del partito | 5,0 % |
+| 6.600 € Fondi personali | 2,5 % |
+| 5.500 € Tesoreria del partito | 2,0 % |
 | +12 Capitale politico | 1,6 % |
 | +12 Preparazione elettorale | 1,6 % |
-| 15.000 € Fondi personali | 0,8 % |
+| 16.500 € Fondi personali | 0,8 % |
 | **Totale** | **100,0 %** |
 
-In media per giro: 785 € fondi, 397,5 € tesoreria, 1,21 capitale, 1,21 preparazione.
+In media per giro: 863,5 € fondi, 437,25 € tesoreria, 1,33 capitale, 1,33 preparazione.
+
+**Che cosa è cambiato con la versione 3 (ZIP61)**: le probabilità sono le stesse; crescono del 10 % circa gli importi in fondi e tesoreria (per esempio 1.000 → 1.100 €, 15.000 → 16.500 €) e i premi da +7 diventano +9. Gli identificativi dei premi non cambiano: i giri già registrati conservano il premio vinto allora. Il giro gratuito, il premio del giorno e il suo raddoppio con video sono identici a prima.
 
 ## Perché questi valori
 
 - Il premio del giorno vale 500 € o +4 punti; un video 1.000 €, 1.200 € di tesoreria o +4. Il giro gratuito rende in media meno del premio del giorno.
-- Quattro giri Premium valgono in media circa 4.730 € fra fondi e tesoreria e 10 punti: meno del pacchetto di fondi più piccolo (6.000 €). La ruota non sostituisce il lavoro della carriera né i pacchetti.
-- Il premio più alto (5.000 € e 15.000 €) resta sotto il pacchetto di fondi intermedio.
+- Quattro giri Premium valgono in media circa 5.200 € fra fondi e tesoreria e 10,7 punti (prima 4.730 € e 9,7 punti): meno del pacchetto di fondi più piccolo (6.000 €). La ruota non sostituisce il lavoro della carriera né i pacchetti.
+- Il premio più alto (5.000 € e 16.500 €) resta sotto il pacchetto di fondi intermedio.
 
 ## Dove si leggono le probabilità
 
@@ -71,7 +73,7 @@ Nei questionari sull'età delle due Console va dichiarata la presenza di acquist
 
 ## Chi decide
 
-Il Worker (`worker-wheel.js`): numero casuale crittografico da 0 a 999, stessa tabella per tutti. Il giro e il buono si scrivono nello stesso gruppo di istruzioni D1. Ogni richiesta ha un numero: ripeterla restituisce lo stesso premio. La pagina riceve l'esito e poi muove la ruota fino a quello spicchio.
+Il Worker (`worker-wheel.js`): numero casuale crittografico da 0 a 999, stessa tabella per tutti. Il giro e il buono si scrivono nello stesso gruppo di istruzioni D1. Ogni richiesta ha un numero: ripeterla restituisce lo stesso premio. Dalla migrazione 0033 anche l'attivazione di un gettone ricorda la sua richiesta (`wheel_activations`: ripeterla non consuma un secondo gettone) e l'acquisto ricorda il giorno (`wheel_purchase_days`: una giornata Premium comprata al giorno per account). La pagina riceve l'esito e poi muove la ruota fino a quello spicchio.
 
 ## Accensione
 
@@ -83,6 +85,8 @@ Il Worker (`worker-wheel.js`): numero casuale crittografico da 0 a 999, stessa t
 Non serve nessun lavoro programmato (cron): il giorno si calcola a ogni richiesta. Prezzo e vendita dipendono solo dallo store: finché `politicando_wheel_day` non esiste nelle Console, il pulsante resta «Non disponibile».
 
 ## Grafica
+
+La pagina mostra la ruota che gira davvero: parte al tocco, prende velocità e si ferma sullo spicchio deciso dal server; con «movimento ridotto» lo spicchio compare senza rotazione. Un secondo tocco durante il giro non chiede un altro giro (`check-wheel-ui`).
 
 `art/blender/ruota.py` crea le due cornici (argento per il giro gratuito, oro per Premium), il gettone e le quattro illustrazioni dei premi; i `.blend` sono in `art/blender/`:
 

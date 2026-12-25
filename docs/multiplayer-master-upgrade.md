@@ -160,3 +160,18 @@ Suite nuove: `check-mp-tracks` (motore e regole), `check-mp-tracks-server` (Work
 ## 10. ZIP59 (25/12/2026): la Carriera Multiplayer
 
 Le righe sopra che dicono «2 contro 2, club e spettatori non realizzati» e «nessuna pausa» valgono per i duelli rapidi. Dalla ZIP59 esiste la **Carriera Multiplayer** (`worker-mp-career.js`, `worker-mp-clubs.js`, `src/core/mp-engine.js`): carriera intera sul server, squadre, spettatori, club, coppe, pause e sostituti. Matrice: [multiplayer-equivalence.md](multiplayer-equivalence.md). Rapporto: [qa/consegna-zip59.md](qa/consegna-zip59.md).
+
+## 11. ZIP61 (25/12/2026): due modalità, partenza uguale, sala delle ricerche
+
+**Che cosa sceglie chi gioca.** Solo «Partito contro partito» e «Corsa a Palazzo Chigi». Ognuna si gioca come *Partita completa* (tutte le pagine della carriera) o come *Duello rapido*. Lo scenario è sempre «Classica realistica»: una richiesta che ne nomina un altro riceve 422 (`newMatchConfig` in `duel/duel-engine.js`, `matchConfig` in `src/data/match-rules.js`), non viene trasformata in un'altra partita. Il motore della carriera (`game: 'carriera'`) resta per le coppe e per le partite già aperte: chi le ha le finisce, nessuno ne crea di nuove.
+
+**Partenza uguale** (`matchTerms`, `matchPrint`, `equalStart` in `src/core/mp-engine.js`; `startRoom` in `worker-mp-career.js`). Il server assegna a tutti lo stesso seme, luogo, data, difficoltà, età, ruolo di segretario nazionale, consenso di partenza, risorse, statistiche, contatti, comitati, sondaggio. Restano personali nome, volto, partito, colore, logo e idee. Prima di cominciare si confrontano le impronte: se una differisce la partita non parte. La fotografia comune resta in `mp_room_snapshots`.
+
+**Partite Live**: cominciano alla vigilia del voto. La vigilia si calcola per ogni giocatore; se in un Paese la legislatura finisce prima, quella vigilia si rigioca con un altro sorteggio del server, così tutti partono dallo stesso giorno; se le altre forze superano il 100 % insieme ai partiti dei giocatori, lo spazio si toglie a loro in proporzione. Prima di questa correzione circa una partenza Live su dieci veniva rifiutata.
+
+**Tempi.** Con i propri tempi: 7 giorni reali per ogni settimana, contati per ciascun giocatore, 60 giorni per l'intera partita, pause comprese. Durate a scelta: 26, 52, 104 o 260 settimane, sempre dentro i 60 giorni; nelle Live 8, 12 o 20 settimane. Chi resta da solo e salta due settimane di fila chiude la partita.
+
+**Sala delle ricerche** (`GET /api/mp/lobby`, `POST /api/mp/lobby/join`; `src/ui/mp-lobby.js`). Mostra le ricerche vere del server, rilette ogni sei secondi finché la pagina è aperta; senza rete tiene l'elenco e lo dice. Di chi cerca si leggono il nome pubblico, il formato, le regole e da quanto aspetta; chi nasconde la presenza compare come «Giocatore riservato». Due persone che entrano insieme nella stessa ricerca: ne entra una. Non esistono giocatori finti né contatori simulati. La coda è quella di prima: nessuna seconda fonte.
+
+**Prove**: `check-mp-equal-start`, `check-mp-lobby`, `check-mp-lobby-ui` (due browser separati, due account del server locale), `check-mp-recovery`, `check-mp-timing`, `check-multiplayer-v2-contracts`. Restano da fare con persone vere: due account sul sito di TEST, due telefoni, due reti.
+
