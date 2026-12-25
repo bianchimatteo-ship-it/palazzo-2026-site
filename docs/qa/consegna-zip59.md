@@ -179,8 +179,20 @@ Ramo `feature/inmobi-integrazione`, PR n. 8 aperta e **non unita**. Versione del
 
 ## 18. Stato di TEST
 
-@TEST@
+Pubblicato il 25/12/2026 alle 02:26 (ora di Roma) dal commit `f86cf694`.
+
+| Voce | Valore |
+|---|---|
+| Worker | `politicando-test`, versione `e53a5ee1-62c0-4c76-9586-8d2a80a069b0` |
+| Indirizzo | https://politicando-test.bianchimatteo657.workers.dev (con password: dall'esterno risponde 401) |
+| Copia del database prima | `politicando-accounts-test-20261225-prima-zip59.sql`, fuori dal repository |
+| Migrazione | `0029` provata due volte sulla copia, poi applicata con `d1-reconcile.mjs`: 34 istruzioni, registro e schema coincidono |
+| Dati | 17 tabelle nuove vuote; tutte le altre con lo stesso numero di righe |
+| Lavoro ogni 15 minuti | Eseguito alle 02:30, esito `ok`, 19 ms di calcolo |
+| Tornare indietro | Ripubblicare la versione `c1c2e206-e9b8-4c1f-a0e3-39ca51cd1131` di ZIP58: le tabelle nuove non le danno fastidio |
+
+Due vecchie versioni di prova del Worker (`e8045f6f`, `c9c0b096`) esistono ma non sono mai state attivate. Le pagine dentro il sito protetto non le ho aperte: la password è del titolare.
 
 ## 19. Production
 
-@PRODUCTION@
+Invariata: `palazzo-2026-site` è alla versione `393bff42-ef48-46f4-9b7d-da75aa9cae0a` del 7/12/2026, prima e dopo questa pubblicazione. Nessun segreto, database, prezzo o configurazione di Production è stato toccato. La vendita delle casse resta spenta.
