@@ -25,3 +25,6 @@ plugins/*/android/build/
 # Local iOS build products (archives, DerivedData)
 ios/build-release/
 ios/build-test/
+
+# compilati di Python (art/blender)
+__pycache__/
