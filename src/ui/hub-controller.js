@@ -74,6 +74,7 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
     if (t === host || t.closest('[data-hub-close]')) return close();
     if (t.closest('[data-hub-login]')) { close(); return openAccount(); }
     if (t.closest('[data-hub-refresh]')) return void refresh();
+    if (t.closest('[data-hub-odds]')) return void Promise.all([import('./wheel-odds.js?v=20261225-6'), import('../data/chests.js?v=20261225-6')]).then(async ([m, c]) => m.openPrizeOdds({ title: 'Probabilità della Cassa Argento', lead: 'Con un account nuovo. Se possiedi già alcuni oggetti Argento, quelli non escono di nuovo.', body: await m.chestOdds('argento', c.promiseOf('argento')), translate, doc }));
     let value;
     if ((value = data('tab')) != null) { stopTurn(); tab = value; me.clearMessage(); wheel.clear(); if (tab === 'ricompense') void wheel.refresh(); draw(); if (tab === 'traguardi' || tab === 'premi') void Promise.resolve(readMore()).then(draw); return; }
     if ((value = data('career')) != null) { view.career = value; view.confirm = null; return draw(); }

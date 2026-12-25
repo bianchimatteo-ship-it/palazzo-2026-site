@@ -8,7 +8,7 @@ import { resumeReactions, startReaction } from './reaction-play.js?v=20261225-6'
 
 const RETURN_KEY = 'politicando.shop.return';
 const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
-const TAB_OF = Object.freeze({ politicando_reactions_pack: 'reazioni', politicando_archive_plus: 'archivio', politicando_complete_bundle: 'evidenza', politicando_mega_bundle: 'evidenza', politicando_wheel_day: 'evidenza' });
+const TAB_OF = Object.freeze({ politicando_reactions_pack: 'reazioni', politicando_archive_plus: 'archivio', politicando_complete_bundle: 'evidenza', politicando_mega_bundle: 'tutto', politicando_wheel_day: 'evidenza' });
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not([tabindex="-1"])';
 
 export function createShop({ avatar = () => null, translate = () => {}, service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, api = null, afterChest = () => {}, onToggle = () => {}, doc = globalThis.document }) {
@@ -19,9 +19,9 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   let reaction = null, cat = null, mode = 'dopo', pin = null, player = null, profile = null;
   const looks = {}, objects = {};
   let mega = null, megaBusy = false, megaError = null, megaTry = null;
-  let pass = null, chests = null, chestBusy = null, chestWon = null, chestError = null;   // the answers of the Worker for this account: the Pass and what each chest would give
+  let pass = null, chests = null, waiting = [], chestBusy = null, chestWon = null, chestError = null;   // the answers of the Worker for this account: the Pass and what each chest would give
   const tries = {};   // the request of a trial purchase not answered yet: asked again with the same number, it is the same chest
-  const view = () => ({ avatar: avatar(), tab, reaction, careerLabel: careerLabel(), looks, objects, detail, cat, mode, pin, profile, passState: pass, mega, megaBusy, megaError, chests, chestBusy, chestWon, chestError, ...(passView() ?? {}) });
+  const view = () => ({ avatar: avatar(), tab, reaction, careerLabel: careerLabel(), looks, objects, detail, cat, mode, pin, profile, passState: pass, mega, megaBusy, megaError, chests, chestsWaiting: waiting, chestBusy, chestWon, chestError, ...(passView() ?? {}) });
   // ---- the fitting room changes in place: the figure, the name beside it and the mark on the piece; the page does not move and nothing else is drawn again ----
   function mountObject() {
     player?.destroy(); player = null; const box = host?.querySelector('[data-shop-fit] [data-pv]'); if (!box) return;
@@ -59,9 +59,9 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   }
   // what the shop shows of the account: read when it opens and after a chest; without network the pages stay complete, only without the player's own progress
   async function loadAccount() {
-    if (!api || !service.snapshot().loggedIn) { pass = null; chests = null; profile = null; mega = null; return; }
-    const [a, b, c, d] = await Promise.allSettled([api('/api/account/pass'), api('/api/account/deposit/chest/shop'), api('/api/account/profile'), api('/api/account/bundle')]);
-    if (d.status === 'fulfilled') mega = d.value;
+    if (!api || !service.snapshot().loggedIn) { pass = null; chests = null; waiting = []; profile = null; mega = null; return; }
+    const [a, b, c, d, e] = await Promise.allSettled([api('/api/account/pass'), api('/api/account/deposit/chest/shop'), api('/api/account/profile'), api('/api/account/bundle'), api('/api/account/deposit')]);
+    if (d.status === 'fulfilled') mega = d.value; if (e.status === 'fulfilled') waiting = (e.value.chests ?? []).filter(item => item.state !== 'aperta' && item.state !== 'rimborsata');
     if (a.status === 'fulfilled') pass = a.value.enabled === false ? null : a.value; if (b.status === 'fulfilled') chests = b.value; if (c.status === 'fulfilled') profile = c.value.profile ?? null;
     draw();
   }
@@ -78,6 +78,13 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     try { mega = await api('/api/account/bundle/test-buy', { method: 'POST', body: { requestId: megaTry } }); megaTry = null; afterChest(); await service.refresh(); }
     catch (error) { if (error?.status && error.status < 500) megaTry = null; megaError = error?.status && error.status < 500 ? error.data?.error ?? error.message : 'Il servizio non ha risposto. Riprova: se la consegna è già avvenuta la ritrovi, senza doppioni.'; }
     megaBusy = false; draw(); void loadAccount();
+  }
+  // every random prize of the bundle with its odds for this account, and under them the button that goes on (never a payment without having passed here)
+  async function askMega(pay) {
+    if (megaBusy) return; const [{ chestOdds, oddsList, openPrizeOdds }, { CHEST_PRODUCTS }, { promiseOf }] = await Promise.all([import('./wheel-odds.js?v=20261225-6'), import('../data/billing-catalog.js?v=20261225-6'), import('../data/chests.js?v=20261225-6')]); if (!opened) return;
+    const parts = await Promise.all(CHEST_PRODUCTS.map(item => chestOdds(item.chest, chests?.offers?.find(offer => offer.id === item.id)?.promise ?? promiseOf(item.chest, { edition: item.edition })))), test = Boolean(mega?.test);
+    const on = await openPrizeOdds({ body: `${parts.join('')}<section class="wo-chest"><header><h3>Giornata di Ruota Premium</h3></header><p class="wo-sure">Quattro giri: a ogni giro esce uno di questi premi.</p>${oddsList('premium')}</section>`, lead: 'Questi sono i premi casuali di «Compra tutto». Tutto il resto è certo.', price: pay && !test ? service.snapshot().products?.politicando_mega_bundle?.formattedPrice ?? null : null, action: pay ? (test ? 'Prova senza pagare' : 'Continua con lo store') : '', note: pay && test ? 'Solo su questo sito di TEST: nessun pagamento.' : '', translate, doc });
+    if (on && opened) await (test ? tryMega() : buy('politicando_mega_bundle', null));
   }
   async function openWon(id) {
     const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261225-6'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
@@ -112,7 +119,8 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       if (sheet) return void openSheet(sheet.dataset.shopSheet, sheet.dataset.shopPlay != null);
       const chest = t.closest('[data-shop-chest-try]');
       if (chest) return void tryChest(chest.dataset.shopChestTry);
-      if (t.closest('[data-shop-mega-try]')) return void tryMega();
+      if (t.closest('[data-shop-mega-ask]')) return void askMega(true);
+      if (t.closest('[data-shop-mega-odds]')) return void askMega(false);
       if (t.closest('[data-shop-odds]')) return void import('./wheel-odds.js?v=20261225-6').then(m => m.openWheelOdds({ translate, doc: document }));
       const won = t.closest('[data-shop-chest-open]');
       if (won) return void openWon(won.dataset.shopChestOpen).catch(() => { chestError = 'Il servizio non risponde. La cassa resta tua: la trovi nel Deposito premi.'; draw(); });
@@ -145,7 +153,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     return host;
   }
   function open(next = null, { product = null } = {}) {
-    if (next && SHOP_TABS.some(([id]) => id === next)) tab = next; else if (product && TAB_OF[product]) tab = TAB_OF[product];
+    if (next && (next === 'tutto' || SHOP_TABS.some(([id]) => id === next))) tab = next; else if (product && TAB_OF[product]) tab = TAB_OF[product];
     // a piece of the editor opens the page of the pack that sells it, with everything to try on
     detail = tab === 'personalizzazione' && product ? DETAIL_OF[product] ?? null : null;
     ensureHost();

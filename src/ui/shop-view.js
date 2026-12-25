@@ -6,7 +6,7 @@ import { paidItems } from '../core/avatar.js?v=20261225-6';
 import { glyph } from './visuals.js?v=20261225-6';
 import { passHero, passPage } from './shop-pass.js?v=20261225-6';
 import { chestSection, chestTiles } from './shop-chests.js?v=20261225-6';
-import { megaCard } from './shop-mega.js?v=20261225-6';
+import { megaCard, megaPage } from './shop-mega.js?v=20261225-6';
 import { modesSection } from './shop-modes.js?v=20261225-6';
 import { detailSection, personalizationSection } from './shop-avatar.js?v=20261225-6';
 import { reactionsSection } from './shop-reactions.js?v=20261225-6';
@@ -98,15 +98,15 @@ function purchasesSection(snap) {
 
 // `view`: { tab, careerLabel, detail, looks, pass }. Returns the inside of the overlay. `view.pass` (ui/shop-pass.js) draws what concerns the Pass.
 export function renderShop(snap, service, view = {}) {
-  const tab = SHOP_TABS.some(([id]) => id === view.tab && (id !== 'pass' || view.pass)) ? view.tab : 'evidenza', detail = tab === 'personalizzazione' && ['bundle', 'wardrobe_presidential', 'accessories'].includes(view.detail) ? view.detail : null;
+  const tab = view.tab === 'tutto' ? 'tutto' : SHOP_TABS.some(([id]) => id === view.tab && (id !== 'pass' || view.pass)) ? view.tab : 'evidenza', detail = tab === 'personalizzazione' && ['bundle', 'wardrobe_presidential', 'accessories'].includes(view.detail) ? view.detail : null;
   setShopRights(snap);
-  const body = { reazioni: () => reactionsSection(snap, service, view), evidenza: () => featured(snap, service, view), pass: () => passPage(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }), casse: () => chestSection(snap, { ...view, avatar: { ...SAMPLE, ...(view.avatar ?? {}) } }, { buy: id => { const why = service.reason(id); return `${buyButton(id, why)}${whyLine(why)}`; } }), adfree: () => adFreeSection(snap, service), fondi: () => fundsSection(snap, service, view.careerLabel), archivio: () => archiveSection(snap, service), modalita: () => modesSection(snap), acquisti: () => purchasesSection(snap),
+  const body = { tutto: () => megaPage(snap, service, view), reazioni: () => reactionsSection(snap, service, view), evidenza: () => featured(snap, service, view), pass: () => passPage(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }), casse: () => chestSection(snap, { ...view, avatar: { ...SAMPLE, ...(view.avatar ?? {}) } }, { buy: id => { const why = service.reason(id); return `${buyButton(id, why).replace('class="shop-buy" data-shop-buy', 'class="primary-button is-hero sc-cta" data-shop-buy')}${whyLine(why)}`; } }), adfree: () => adFreeSection(snap, service), fondi: () => fundsSection(snap, service, view.careerLabel), archivio: () => archiveSection(snap, service), modalita: () => modesSection(snap), acquisti: () => purchasesSection(snap),
     personalizzazione: () => (detail ? detailSection(snap, service, { ...view, detail }) : personalizationSection(snap, service, { ...view, detail: null })) }[tab]();
   const gate = snap.native && !snap.loggedIn ? '<div class="shop-gate" role="note"><p>Per acquistare serve un account: gli acquisti restano legati a te e li ritrovi su ogni dispositivo.</p><button type="button" class="shop-buy" data-shop-login>Accedi o crea un account</button></div>' : '';
   const soon = !snap.native ? '<p class="shop-banner">Prezzi e acquisti disponibili nell’app</p>' : snap.loggedIn && !snap.purchasesEnabled ? '<p class="shop-banner">Acquisti non ancora attivi.</p>' : '';   // said once, beside the title
   const note = snap.message ? `<p class="shop-notice is-${esc(snap.message.kind)}" role="status">${esc(snap.message.text)}</p>` : '';
   return `<div class="shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-title" tabindex="-1">
     <header class="shop-head"><div class="shop-head-text"><span class="shop-kicker">POLITICANDO 2026</span><h2 id="shop-title">Negozio</h2></div>${soon}<button type="button" class="shop-close" data-shop-close aria-label="Chiudi il negozio">×</button></header>
-    <nav class="shop-tabs" role="tablist" aria-label="Categorie">${SHOP_TABS.filter(([id]) => id !== 'pass' || view.pass).map(([id, label, ico]) => `<button type="button" role="tab" class="shop-tab${id === tab ? ' is-on' : ''}" aria-selected="${id === tab}" data-shop-tab="${id}">${glyph(ico, 18)}<span>${esc(label)}</span></button>`).join('')}</nav>
+    <nav class="shop-tabs" role="tablist" aria-label="Categorie">${SHOP_TABS.filter(([id]) => id !== 'pass' || view.pass).map(([id, label, ico]) => `<button type="button" role="tab" class="shop-tab${id === (tab === 'tutto' ? 'evidenza' : tab) ? ' is-on' : ''}" aria-selected="${id === (tab === 'tutto' ? 'evidenza' : tab)}" data-shop-tab="${id}">${glyph(ico, 18)}<span>${esc(label)}</span></button>`).join('')}</nav>
     <div class="shop-body" data-tab="${tab}">${gate}${note}${body}</div></div>`;
 }

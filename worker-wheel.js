@@ -34,16 +34,18 @@ const spinView = (row, doubled = null) => ({ id: row.id, day: row.day, kind: row
 
 export async function wheelState(env, db, userId, now = Date.now()) {
   const day = wheelDay(now);
-  const [today, before, days, doubled, bought] = await Promise.all([
+  const [today, before, days, doubled, bought, waiting] = await Promise.all([
     all(db.prepare('SELECT * FROM wheel_spins WHERE user_id = ? AND day = ? ORDER BY id').bind(userId, day)),
     all(db.prepare('SELECT * FROM wheel_spins WHERE user_id = ? AND day < ? ORDER BY id DESC LIMIT 30').bind(userId, day)),
     all(db.prepare("SELECT id, source, state, day FROM wheel_days WHERE user_id = ? AND (state = 'gettone' OR (state = 'attivo' AND day = ?)) ORDER BY created_at, id").bind(userId, day)),
     all(db.prepare("SELECT source_id AS id FROM credit_ledger WHERE user_id = ? AND source = 'raddoppio' ORDER BY created_at DESC LIMIT 60").bind(userId)),
-    db.prepare('SELECT 1 AS yes FROM wheel_purchase_days WHERE user_id = ? AND day = ?').bind(userId, day).first()
+    db.prepare('SELECT 1 AS yes FROM wheel_purchase_days WHERE user_id = ? AND day = ?').bind(userId, day).first(),
+    // what waits in the deposit (vouchers still to be given to a career, chests still closed): the home says it without opening the deposit
+    db.prepare("SELECT (SELECT COUNT(*) FROM credit_ledger WHERE user_id = ?1 AND state = 'pending' AND (expires_at IS NULL OR expires_at >= ?2)) + (SELECT COUNT(*) FROM reward_chests WHERE user_id = ?1 AND state = 'disponibile') AS n").bind(userId, new Date(now).toISOString()).first()
   ]);
   const twice = new Set(doubled.map(row => row.id)), free = today.find(row => row.kind === 'free') ?? null, used = today.filter(row => row.kind === 'premium').length, active = days.some(row => row.state === 'attivo'), tokens = days.filter(row => row.state === 'gettone').length;
   return {
-    ok: true, enabled: true, version: WHEEL_VERSION, day, now, resetAt: nextMidnight(now),
+    ok: true, enabled: true, version: WHEEL_VERSION, day, now, resetAt: nextMidnight(now), waiting: Number(waiting?.n) || 0,
     free: { left: free ? 0 : 1, spin: free ? spinView(free, twice) : null },
     premium: { active, spins: PREMIUM_SPINS, used, left: active ? Math.max(0, PREMIUM_SPINS - used) : 0, tokens, canBuy: !active && !tokens && !bought, bought: Boolean(bought), test: testSite(env, 'WHEEL_TEST_PURCHASES') },
     today: today.map(row => spinView(row, twice)).reverse(), history: before.map(row => spinView(row, twice))
