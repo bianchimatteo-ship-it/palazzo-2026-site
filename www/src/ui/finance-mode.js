@@ -1,19 +1,19 @@
 // Money of the career and of the party: balance, flows, budget, reports and sustainability.
-import { donut } from './chart-kit.js?v=20261225-6';
-import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261225-6';
-import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261225-6';
-import { costProblem } from '../core/career-engine.js?v=20261225-6';
-import { costText, planAddButton } from './plan-view.js?v=20261225-6';
-import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261225-6';
-import { artTile, glyph } from './visuals.js?v=20261225-6';
-import { illustration } from './illustrations.js?v=20261225-6';
-import { foldPanel } from './sections-kit.js?v=20261225-6';
-import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261225-6';
-import { fundsOffer, rewardOffer } from './funds-ad.js?v=20261225-6';
-import { rememberPairs } from '../core/i18n.js?v=20261225-6';
-import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261225-6';
-import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261225-6';
-import { ring } from './rings.js?v=20261225-6';
+import { donut } from './chart-kit.js?v=20261225-7';
+import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261225-7';
+import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261225-7';
+import { costProblem } from '../core/career-engine.js?v=20261225-7';
+import { costText, planAddButton } from './plan-view.js?v=20261225-7';
+import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261225-7';
+import { artTile, glyph } from './visuals.js?v=20261225-7';
+import { illustration } from './illustrations.js?v=20261225-7';
+import { foldPanel } from './sections-kit.js?v=20261225-7';
+import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261225-7';
+import { fundsOffer, rewardOffer } from './funds-ad.js?v=20261225-7';
+import { rememberPairs } from '../core/i18n.js?v=20261225-7';
+import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261225-7';
+import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261225-7';
+import { ring } from './rings.js?v=20261225-7';
 
 const STATUS_KIND = { solida: 'solida', calo: 'calo', rischio: 'rischio', crisi: 'crisi' };
 
@@ -129,9 +129,9 @@ function transfersPanel(game) {
     </section>`;
   return `<div class="transfers">
     <div class="tr-balances" role="group" aria-label="Saldi">
-      <article class="tr-balance is-personal"><span class="tr-balance-ico">${glyph('wallet', 22)}</span><div><small>I tuoi fondi</small><strong>${euro(funds)}</strong><em>per campagne, staff e spese tue</em></div></article>
+      <article class="tr-balance is-personal"><span class="tr-balance-ico">${glyph('res:funds', 26)}</span><div><small>I tuoi fondi</small><strong>${euro(funds)}</strong><em>per campagne, staff e spese tue</em></div></article>
       <div class="tr-link" aria-hidden="true"><span class="tr-link-to-you">${FLOW_ICON.request}</span><span class="tr-link-to-party">${FLOW_ICON.give}</span></div>
-      <article class="tr-balance is-treasury"><span class="tr-balance-ico">${glyph('flag', 22)}</span><div><small>Tesoreria del partito</small><strong>${euro(treasury)}</strong><em>cassa comune del partito</em></div></article>
+      <article class="tr-balance is-treasury"><span class="tr-balance-ico">${glyph('res:treasury', 26)}</span><div><small>Tesoreria del partito</small><strong>${euro(treasury)}</strong><em>cassa comune del partito</em></div></article>
     </div>
     <div class="tr-ops">
       ${op('request', { dir: 'DAL PARTITO → A TE', title: 'Richiedi fondi al partito', tag: askMode[0], tagTone: askMode[1], note: rule, facts: rules.allowed ? [['Massimo per volta', euro(rules.cap)], ['Risposta', rules.approval ? 'alla chiusura della settimana' : 'subito'], ['Esito', rules.approval ? 'non garantito' : 'garantito']] : [['Massimo per volta', '—']], chips: ask, field: { group: 'Importo da richiedere' }, button: 'Richiedi', off: ended || !rules.allowed, reason: !rules.allowed ? esc(rules.reason) : '' })}
@@ -166,7 +166,7 @@ function potTabs(state, game, outlook, view) {
   const still = (icon, title, amount, note) => `<div class="fin-pot is-ente is-still"><span class="fin-pot-ico">${glyph(icon, 20)}</span><small>${esc(title)}</small><strong>${amount}</strong><em>${esc(note)}</em></div>`;
   const led = (state.local?.institutions ?? []).filter(item => item.status === 'active' && item.executive?.leader === 'player' && item.budget);
   const bodies = led.length ? led.map(inst => `<button type="button" class="fin-pot is-ente" data-nav="territori" data-scroll="istituzione-${esc(inst.id)}"><span class="fin-pot-ico">${glyph('dome', 20)}</span><small>${esc(inst.name)}</small><strong>${num(inst.budget.margin, 0)}<i>/100 di margine</i></strong><em>${inst.budget.provisional ? 'Esercizio provvisorio: niente nuove opere finché non passa il bilancio.' : 'Soldi pubblici: si decidono in Territorio'}</em></button>`).join('') : still('dome', 'Bilancio di un ente', '—', 'Non guidi un governo locale o regionale');
-  return `<div class="fin-pots" data-fin-pots role="group" aria-label="Chi paga cosa">${tab('mio', 'wallet', 'I tuoi fondi', esc(euro(game.resources.funds)), week(outlook.net))}${org ? tab('partito', 'flag', 'Tesoreria del partito', esc(euro(org.treasury.balance)), `${week(tre.net)} · ${isPartyLeader(game.party) ? 'la guidi tu' : 'la gestisce la direzione'}`) : still('flag', 'Tesoreria del partito', '—', 'Non appartieni a un partito')}${bodies}</div>`;
+  return `<div class="fin-pots" data-fin-pots role="group" aria-label="Chi paga cosa">${tab('mio', 'res:funds', 'I tuoi fondi', esc(euro(game.resources.funds)), week(outlook.net))}${org ? tab('partito', 'res:treasury', 'Tesoreria del partito', esc(euro(org.treasury.balance)), `${week(tre.net)} · ${isPartyLeader(game.party) ? 'la guidi tu' : 'la gestisce la direzione'}`) : still('res:treasury', 'Tesoreria del partito', '—', 'Non appartieni a un partito')}${bodies}</div>`;
 }
 // The account of an average week, line by line, down to the result.
 function weekAccount(outlook) {
@@ -192,7 +192,7 @@ function financeDashboard(game) {
   const byCategory = {}; for (const week of history.slice(-4)) for (const [key, value] of Object.entries(week.byCategory ?? {})) byCategory[key] = (byCategory[key] ?? 0) + value;
   const flows = categoryRows(byCategory, FINANCE_CATEGORIES), span = Math.min(4, history.length);
   const flow = (title, list, none) => `<div><h4>${title}</h4>${list.length ? breakdown(list.slice(0, 4), { format: euro }) : `<p class="quiet-copy">${none}</p>`}</div>`;
-  return `<div class="fd" data-fin-part="mio" data-finance-dashboard><div class="fd-tiles">${tile('saldo', 'wallet', 'Saldo in cassa', euro(game.resources.funds), 'balance', true)}${tile('entrate', 'chart', 'Entrate della settimana', euro(last.income), 'income', true)}${tile('uscite', 'briefcase', 'Uscite della settimana', euro(last.expense), 'expense', false)}${tile('risultato', 'scales', 'Risultato della settimana', `${signed(last.net, 0)} €`, 'net', true)}</div>
+  return `<div class="fd" data-fin-part="mio" data-finance-dashboard><div class="fd-tiles">${tile('saldo', 'res:funds', 'Saldo in cassa', euro(game.resources.funds), 'balance', true)}${tile('entrate', 'chart', 'Entrate della settimana', euro(last.income), 'income', true)}${tile('uscite', 'briefcase', 'Uscite della settimana', euro(last.expense), 'expense', false)}${tile('risultato', 'scales', 'Risultato della settimana', `${signed(last.net, 0)} €`, 'net', true)}</div>
     <div class="fd-more"><section><h3>Confronto con le settimane precedenti</h3>${compare}</section><section><h3>${span === 1 ? 'Da dove arrivano e dove vanno: ultima settimana' : `Da dove arrivano e dove vanno: ultime ${span} settimane`}</h3><div class="fd-flows">${flow('Entrate', flows.income, 'Nessuna entrata.')}${flow('Uscite', flows.expense, 'Nessuna uscita.')}</div></section></div></div>`;
 }
 
@@ -233,8 +233,8 @@ export function renderFinancePage(state, { view: asked = 'mio' } = {}) {
     ${part('mio', foldPanel({ id: 'fin-investimenti', tone: 'verde', icon: 'briefcase', title: 'Investimenti e patrimonio', summary: 'Cosa possiedi e dove investire', open: 'closed', body: panel('INVESTIMENTI E PATRIMONIO', 'Cosa possiedi e dove investire', investmentsPanel(game, outlook)) }))}
     ${part('mio', foldPanel({ id: 'fin-raccolte', tone: 'azzurro', icon: 'ballot', title: 'Raccolte fondi ed eventi', summary: 'Operazioni con un costo oggi e un esito domani', open: 'closed', body: panel('RACCOLTE FONDI ED EVENTI', 'Operazioni con un costo oggi e un esito domani', operationsPanel(game, state)) }))}
     ${part('mio', foldPanel({ id: 'fin-registri', tone: 'viola', icon: 'book', title: 'Registri e storico', summary: `${finance.ledger.length ? `${Math.min(18, finance.ledger.length)} movimenti recenti` : 'nessun movimento'}${finance.annual.length ? ` · ${finance.annual.length} chiusure` : ''}`, open: 'closed', body: `${panel('MOVIMENTI', 'Registro contabile', `<div class="ledger">${ledger || '<p class="quiet-copy">Nessun movimento.</p>'}</div>`)}${panel('BILANCI ANNUALI', 'Chiusure d’esercizio', annual)}` }))}
-    ${game.party?.org ? foldPanel({ id: 'fin-fondi-partito', tone: 'oro', icon: 'wallet', title: 'Fondi e partito', summary: 'Trasferimenti tra te e la tesoreria', body: panel('FONDI E PARTITO', 'Trasferimenti tra te e la tesoreria del partito', transfersPanel(game)) }) : panel('FONDI E PARTITO', 'Trasferimenti tra te e la tesoreria del partito', transfersPanel(game))}
-    ${game.party?.org ? part('partito', foldPanel({ id: 'fin-tesoreria', tone: 'corallo', icon: 'flag', title: 'Tesoreria del partito', summary: 'Priorità di bilancio e operazioni della direzione', body: renderTreasuryPanel(state) })) : ''}
+    ${game.party?.org ? foldPanel({ id: 'fin-fondi-partito', tone: 'oro', icon: 'res:funds', title: 'Fondi e partito', summary: 'Trasferimenti tra te e la tesoreria', body: panel('FONDI E PARTITO', 'Trasferimenti tra te e la tesoreria del partito', transfersPanel(game)) }) : panel('FONDI E PARTITO', 'Trasferimenti tra te e la tesoreria del partito', transfersPanel(game))}
+    ${game.party?.org ? part('partito', foldPanel({ id: 'fin-tesoreria', tone: 'corallo', icon: 'res:treasury', title: 'Tesoreria del partito', summary: 'Priorità di bilancio e operazioni della direzione', body: renderTreasuryPanel(state) })) : ''}
     <p class="poll-footnote">Importi di gioco: non corrispondono a indennità, rimborsi o bilanci reali di persone o partiti.</p>
   </div>`;
 }
@@ -291,5 +291,5 @@ export function renderFinanceCard(state) {
   if (!game?.finance) return '';
   const outlook = financeOutlook(game);
   const org = game.party?.org;
-  return `<div class="dash-body"><div class="dash-number"><strong>${euro(game.resources.funds)}</strong><small>in cassa</small>${stateBadge(STATUS_KIND[outlook.status], outlook.statusLabel)}</div>${sparkline(game.finance.history.slice(-12).map(item => item.balance))}<dl class="dash-facts"><div><dt>Risultato</dt><dd>${signed(outlook.net, 0)} €/sett.</dd></div><div><dt>Spese fisse</dt><dd>${euro(outlook.recurring)}</dd></div><div><dt>Fondo elettorale</dt><dd>${euro(outlook.fund)}</dd></div><div><dt>Debito</dt><dd>${euro(outlook.debt)}</dd></div>${org ? `<div class="dash-wide"><dt>Tesoreria del partito</dt><dd>${euro(org.treasury.balance)} · ${esc(treasuryOutlook(org).statusLabel.toLowerCase())}</dd></div>` : ''}</dl></div>`;
+  return `<div class="dash-body"><div class="dash-number"><strong>${euro(game.resources.funds)}</strong><small>${glyph('res:funds', 14)}in cassa</small>${stateBadge(STATUS_KIND[outlook.status], outlook.statusLabel)}</div>${sparkline(game.finance.history.slice(-12).map(item => item.balance))}<dl class="dash-facts"><div><dt>Risultato</dt><dd>${signed(outlook.net, 0)} €/sett.</dd></div><div><dt>Spese fisse</dt><dd>${euro(outlook.recurring)}</dd></div><div><dt>Fondo elettorale</dt><dd>${euro(outlook.fund)}</dd></div><div><dt>Debito</dt><dd>${euro(outlook.debt)}</dd></div>${org ? `<div class="dash-wide"><dt>${glyph('res:treasury', 14)}Tesoreria del partito</dt><dd>${euro(org.treasury.balance)} · ${esc(treasuryOutlook(org).statusLabel.toLowerCase())}</dd></div>` : ''}</dl></div>`;
 }

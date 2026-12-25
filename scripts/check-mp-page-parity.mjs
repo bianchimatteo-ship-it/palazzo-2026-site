@@ -22,7 +22,7 @@ await waitFor(() => fetch(`http://127.0.0.1:${port}/api/mp/status`).then(r => r.
 // who opens a match in a special mode needs its right: the row a purchase would write
 await api('marco', 'GET', P); db.sqlite.exec('CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT, entitlement TEXT, active INTEGER, source_token_hash TEXT, expires_at INTEGER, state TEXT, updated_at TEXT)');
 for (const key of ['mode_monarchia', 'mode_crisi']) db.sqlite.prepare('INSERT INTO entitlements (user_id, entitlement, active, expires_at, state, updated_at) VALUES (?, ?, 1, NULL, NULL, ?)').run('u-marco', key, new Date().toISOString());
-const made = await api('marco', 'POST', P, { config: { game: 'carriera', weeks: 26, start: START, scenario: SCENARIO }, draft: draftOf('Marco', 'Lombardia', 'Bergamo', '016024', '016') }); if (!made.room) throw new Error(made.error);
+const made = await api('marco', 'POST', P, { config: { game: 'partito', weeks: 26, start: START, scenario: SCENARIO }, draft: draftOf('Marco', 'Lombardia', 'Bergamo', '016024', '016') }); if (!made.room) throw new Error(made.error);
 const joined = await api('giulia', 'POST', `${P}/join`, { code: made.room.code, draft: draftOf('Giulia', 'Toscana', 'Siena', '052032', '052') }), id = joined.room.id;
 try {
   await withBrowser(async ({ evaluate, send, viewport, goto, errors }) => {

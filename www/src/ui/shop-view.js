@@ -1,20 +1,20 @@
 // The shop («Negozio»): pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). A category at a time, each product with its real picture (the clothes on the character), what it is
 // (once, subscription, funds), its state and one action: «Acquista» only when the service says it can be bought, «Già tuo», «Anteprima», «Non disponibile» with the reason. The prices are the ones the store returned: none
 // is written here, and nothing is invented (no discount, no previous price, no timer).
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261225-6';
-import { paidItems } from '../core/avatar.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { passHero, passPage } from './shop-pass.js?v=20261225-6';
-import { chestSection, chestTiles } from './shop-chests.js?v=20261225-6';
-import { megaCard } from './shop-mega.js?v=20261225-6';
-import { modesSection } from './shop-modes.js?v=20261225-6';
-import { detailSection, personalizationSection } from './shop-avatar.js?v=20261225-6';
-import { reactionsSection } from './shop-reactions.js?v=20261225-6';
-import { reactionSvg } from './prize-art.js?v=20261225-6';
-import { BUNDLE, BUNDLE_LOOK, COMPLETE, setShopRights, packOwned, PACK, CHECK, LOCK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261225-6';
-import { esc } from './charts.js?v=20261225-6';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261225-7';
+import { paidItems } from '../core/avatar.js?v=20261225-7';
+import { glyph } from './visuals.js?v=20261225-7';
+import { passHero, passPage } from './shop-pass.js?v=20261225-7';
+import { chestSection, chestTiles } from './shop-chests.js?v=20261225-7';
+import { megaCard, megaPage } from './shop-mega.js?v=20261225-7';
+import { modesSection } from './shop-modes.js?v=20261225-7';
+import { detailSection, personalizationSection } from './shop-avatar.js?v=20261225-7';
+import { reactionsSection } from './shop-reactions.js?v=20261225-7';
+import { reactionSvg } from './prize-art.js?v=20261225-7';
+import { BUNDLE, BUNDLE_LOOK, COMPLETE, setShopRights, packOwned, PACK, CHECK, LOCK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261225-7';
+import { esc } from './charts.js?v=20261225-7';
 
-export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['reazioni', 'Reazioni', 'megaphone'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
+export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['reazioni', 'Reazioni', 'megaphone'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'res:funds'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 const PLAN_TEXT = Object.freeze({ weekly: ['Settimanale', 'ogni settimana'], monthly: ['Mensile', 'ogni mese'], 'six-months': ['Semestrale', 'ogni 6 mesi'], yearly: ['Annuale', 'ogni anno'] });
 const PLAN_NOTE = Object.freeze({ weekly: 'Sette giorni alla volta: per provare.', monthly: 'Un mese alla volta.', 'six-months': 'Sei mesi di gioco senza pubblicità automatica.', yearly: 'Dodici mesi di gioco senza pubblicità automatica.' });
 
@@ -35,7 +35,7 @@ function featured(snap, service, view) {
     <div class="shop-tiles">
       ${tile('reazioni', reactionSvg('react-esultanza', 74), 'once', 'Reazioni', 'Quindici personaggi animati per la chat e per le partite Multiplayer. Provale tutte prima di scegliere.', '', 'data-shop-tab="reazioni">Provale')}
       ${tile('adfree', glyph('shield', 30), 'sub', 'Ad-Free', 'Niente banner, riquadri e annunci a schermo intero. I video con premio restano una tua scelta.', adfree?.active ? `<p class="shop-tile-state">${glyph('shield', 14)}<span>Attivo${adfree.expiresAt ? ` fino al ${esc(dateText(adfree.expiresAt))}` : ''}</span></p>` : monthly?.formattedPrice ? `<p class="shop-tile-price">${esc(monthly.formattedPrice)} <small>al mese</small></p>` : '', 'data-shop-tab="adfree">Vedi i piani')}
-      ${tile('fondi', coins(3), 'funds', 'Fondi personali', 'Soldi per il conto del tuo politico. Non scadono e non danno vantaggi nelle partite Multiplayer.', (snap.credits ?? []).length ? `<p class="shop-tile-state">${glyph('wallet', 14)}<span>${snap.credits.length === 1 ? '1 acquisto da accreditare' : `${snap.credits.length} acquisti da accreditare`}</span></p>` : '', 'data-shop-tab="fondi">Vedi gli importi')}
+      ${tile('fondi', coins(3), 'funds', 'Fondi personali', 'Soldi per il conto del tuo politico. Non scadono e non danno vantaggi nelle partite Multiplayer.', (snap.credits ?? []).length ? `<p class="shop-tile-state">${glyph('res:funds', 14)}<span>${snap.credits.length === 1 ? '1 acquisto da accreditare' : `${snap.credits.length} acquisti da accreditare`}</span></p>` : '', 'data-shop-tab="fondi">Vedi gli importi')}
       ${tile('modalita', glyph('crown', 30), 'mode', 'Modalità alternative', 'La Monarchia assoluta e la Crisi di regime: due carriere con regole e finali propri.', '', 'data-shop-tab="modalita">Scoprile')}
       ${!view.mega?.wheel ? '' : tile('ruota', glyph('star', 30), 'day', 'Ruota Premium', 'Quattro giri in più nella stessa giornata, oltre a quello gratuito. Una giornata al giorno, i giri scadono a mezzanotte.', priceOf(snap, 'politicando_wheel_day') ? `<p class="shop-tile-price">${esc(priceOf(snap, 'politicando_wheel_day'))} <small>una giornata</small></p>` : '', 'data-shop-hub="ricompense">Vai alla ruota')}
       ${tile('gratis', glyph('trophy', 30), 'free', 'Premi gratuiti', 'Il premio del giorno, i traguardi e il tempo di gioco: sono tuoi senza comprare nulla.', '', 'data-shop-hub="premi">Apri il deposito')}
@@ -98,15 +98,15 @@ function purchasesSection(snap) {
 
 // `view`: { tab, careerLabel, detail, looks, pass }. Returns the inside of the overlay. `view.pass` (ui/shop-pass.js) draws what concerns the Pass.
 export function renderShop(snap, service, view = {}) {
-  const tab = SHOP_TABS.some(([id]) => id === view.tab && (id !== 'pass' || view.pass)) ? view.tab : 'evidenza', detail = tab === 'personalizzazione' && ['bundle', 'wardrobe_presidential', 'accessories'].includes(view.detail) ? view.detail : null;
+  const tab = view.tab === 'tutto' ? 'tutto' : SHOP_TABS.some(([id]) => id === view.tab && (id !== 'pass' || view.pass)) ? view.tab : 'evidenza', detail = tab === 'personalizzazione' && ['bundle', 'wardrobe_presidential', 'accessories'].includes(view.detail) ? view.detail : null;
   setShopRights(snap);
-  const body = { reazioni: () => reactionsSection(snap, service, view), evidenza: () => featured(snap, service, view), pass: () => passPage(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }), casse: () => chestSection(snap, { ...view, avatar: { ...SAMPLE, ...(view.avatar ?? {}) } }, { buy: id => { const why = service.reason(id); return `${buyButton(id, why)}${whyLine(why)}`; } }), adfree: () => adFreeSection(snap, service), fondi: () => fundsSection(snap, service, view.careerLabel), archivio: () => archiveSection(snap, service), modalita: () => modesSection(snap), acquisti: () => purchasesSection(snap),
+  const body = { tutto: () => megaPage(snap, service, view), reazioni: () => reactionsSection(snap, service, view), evidenza: () => featured(snap, service, view), pass: () => passPage(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }), casse: () => chestSection(snap, { ...view, avatar: { ...SAMPLE, ...(view.avatar ?? {}) } }, { buy: id => { const why = service.reason(id); return `${buyButton(id, why).replace('class="shop-buy" data-shop-buy', 'class="primary-button is-hero sc-cta" data-shop-buy')}${whyLine(why)}`; } }), adfree: () => adFreeSection(snap, service), fondi: () => fundsSection(snap, service, view.careerLabel), archivio: () => archiveSection(snap, service), modalita: () => modesSection(snap), acquisti: () => purchasesSection(snap),
     personalizzazione: () => (detail ? detailSection(snap, service, { ...view, detail }) : personalizationSection(snap, service, { ...view, detail: null })) }[tab]();
   const gate = snap.native && !snap.loggedIn ? '<div class="shop-gate" role="note"><p>Per acquistare serve un account: gli acquisti restano legati a te e li ritrovi su ogni dispositivo.</p><button type="button" class="shop-buy" data-shop-login>Accedi o crea un account</button></div>' : '';
   const soon = !snap.native ? '<p class="shop-banner">Prezzi e acquisti disponibili nell’app</p>' : snap.loggedIn && !snap.purchasesEnabled ? '<p class="shop-banner">Acquisti non ancora attivi.</p>' : '';   // said once, beside the title
   const note = snap.message ? `<p class="shop-notice is-${esc(snap.message.kind)}" role="status">${esc(snap.message.text)}</p>` : '';
   return `<div class="shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-title" tabindex="-1">
     <header class="shop-head"><div class="shop-head-text"><span class="shop-kicker">POLITICANDO 2026</span><h2 id="shop-title">Negozio</h2></div>${soon}<button type="button" class="shop-close" data-shop-close aria-label="Chiudi il negozio">×</button></header>
-    <nav class="shop-tabs" role="tablist" aria-label="Categorie">${SHOP_TABS.filter(([id]) => id !== 'pass' || view.pass).map(([id, label, ico]) => `<button type="button" role="tab" class="shop-tab${id === tab ? ' is-on' : ''}" aria-selected="${id === tab}" data-shop-tab="${id}">${glyph(ico, 18)}<span>${esc(label)}</span></button>`).join('')}</nav>
+    <nav class="shop-tabs" role="tablist" aria-label="Categorie">${SHOP_TABS.filter(([id]) => id !== 'pass' || view.pass).map(([id, label, ico]) => `<button type="button" role="tab" class="shop-tab${id === (tab === 'tutto' ? 'evidenza' : tab) ? ' is-on' : ''}" aria-selected="${id === (tab === 'tutto' ? 'evidenza' : tab)}" data-shop-tab="${id}">${glyph(ico, 18)}<span>${esc(label)}</span></button>`).join('')}</nav>
     <div class="shop-body" data-tab="${tab}">${gate}${note}${body}</div></div>`;
 }

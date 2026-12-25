@@ -1,12 +1,12 @@
 // «Ricompense»: the daily reward, the time played, the rewarded videos and what was received. A video says what it gives and when: +points on the next national polls (three of them, one a week),
 // counted only when really added; a video waiting (no party yet, no room on the poll) says so. Where the points come from is not told (no donors anywhere in the game).
-import { rotationOf } from '../data/rewards-center.js?v=20261225-6';
-import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261225-6';
-import { t } from '../core/i18n.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { esc } from './charts.js?v=20261225-6';
-import { fundsOffer } from './funds-ad.js?v=20261225-6';
-import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261225-6';
+import { rotationOf } from '../data/rewards-center.js?v=20261225-7';
+import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261225-7';
+import { t } from '../core/i18n.js?v=20261225-7';
+import { glyph } from './visuals.js?v=20261225-7';
+import { esc } from './charts.js?v=20261225-7';
+import { fundsOffer } from './funds-ad.js?v=20261225-7';
+import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261225-7';
 // euros with the thousands point also for four digits (toLocaleString('it-IT') writes 1500): the amounts here are 500 and 1.500
 const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 
@@ -76,7 +76,7 @@ export function renderRewardsPage(state, snapshot = null) {
   const taken = daily.state === 'claimed' || daily.state === 'claimed-elsewhere';
   const dailyFraction = taken ? 1 : daily.ms / (daily.minutes * 60000);
   const card = (tone, kicker, title, body, extra = '') => `<section class="reward-card is-${tone}" ${extra}><header class="reward-card-head"><span class="section-kicker">${kicker}</span><h2>${title}</h2></header>${body}</section>`;
-  const block = (spec, progress, key, name) => `<div class="reward-row" data-reward-row="${key}"><div class="reward-row-name"><strong>${name}</strong><small>Ogni ${spec.everyMinutes} minuti di gioco: +${spec.amount} ${esc(spec.resource.toLowerCase())}</small></div>${bar(progress.fraction, key, name)}<span class="reward-meta"><b data-reward-text="${key}">${progress.minutes} di ${spec.everyMinutes} minuti</b><small>${progress.blocks} ${progress.blocks === 1 ? 'premio ottenuto' : 'premi ottenuti'}</small></span></div>`;
+  const block = (spec, progress, key, name) => `<div class="reward-row" data-reward-row="${key}"><div class="reward-row-name"><strong>${glyph(key === 'capital' ? 'res:capital' : key === 'preparation' ? 'res:prep' : 'res:funds', 16)} ${name}</strong><small>Ogni ${spec.everyMinutes} minuti di gioco: +${spec.amount} ${esc(spec.resource.toLowerCase())}</small></div>${bar(progress.fraction, key, name)}<span class="reward-meta"><b data-reward-text="${key}">${progress.minutes} di ${spec.everyMinutes} minuti</b><small>${progress.blocks} ${progress.blocks === 1 ? 'premio ottenuto' : 'premi ottenuti'}</small></span></div>`;
   const rows = history.length ? `<div class="reward-history" role="table" aria-label="Storico delle ricompense"><div class="reward-history-head" role="row"><span role="columnheader">Data e ora</span><span role="columnheader">Ricompensa</span><span role="columnheader">Ricevuto</span><span role="columnheader">Risorsa</span></div>${history.map(entry => `<div class="reward-history-row is-${KIND_TONE[entry.kind] ?? 'gold'} ${entry.amount ? '' : 'is-zero'}" role="row"><time role="cell" datetime="${esc(entry.at)}">${esc(whenText(entry.at))}</time><span role="cell" class="reward-history-kind">${esc((entry.kind === 'community' && COMMUNITY_PLATFORM[entry.reward] ? `Community ${COMMUNITY_PLATFORM[entry.reward]}` : KIND_LABEL[entry.kind] ?? 'Ricompensa'))}</span><b role="cell">${esc(amountText(entry))}</b><span role="cell">${esc(entry.resource ?? '')}</span></div>`).join('')}</div>` : '<p class="quiet-copy">Nessuna ricompensa ancora: gioca qualche minuto per ottenere la prima.</p>';
   // one card for each community profile: the reward is a self-declaration after the profile was opened from the game; a profile whose reward is off (TikTok) shows the link and no incentive at all
   const communityCard = (id, data) => {
@@ -87,7 +87,7 @@ export function renderRewardsPage(state, snapshot = null) {
     const attrs = `data-reward-community="${esc(id)}" data-community-state="${esc(data.state)}" data-community-enabled="${data.enabled ? 'yes' : 'no'}"`;
     if (!data.enabled && data.linkWhenOff) return card('rose', 'COMMUNITY', `Community ${name}`, `<p>Il profilo ufficiale del gioco su ${name}.</p><div class="reward-actions"><a class="secondary-button" href="${esc(data.url)}" target="_blank" rel="noopener noreferrer" data-community-profile="${esc(id)}">Apri il profilo su ${name}</a></div>`, attrs);
     return card('rose', 'COMMUNITY', `Community ${name}`, `
-      <p>Segui il profilo ufficiale del gioco e ricevi una volta sola:</p><ul class="reward-perks"><li><strong>+${euro(data.funds)}</strong> <span>ai fondi personali</span></li><li><strong>+${data.capital}</strong> <span>capitale politico</span></li></ul>
+      <p>Segui il profilo ufficiale del gioco e ricevi una volta sola:</p><ul class="reward-perks"><li>${glyph('res:funds', 15)}<strong>+${euro(data.funds)}</strong> <span>ai fondi personali</span></li><li>${glyph('res:capital', 15)}<strong>+${data.capital}</strong> <span>capitale politico</span></li></ul>
       <div class="reward-state"><span class="badge badge-${data.enabled ? tone : 'warn'}" data-community-label>${data.enabled ? esc(label) : 'Non disponibile'}</span><small>${data.guest ? 'Senza accesso vale una volta per questo dispositivo.' : 'Una volta sola per account, su qualunque carriera e dispositivo.'}</small></div>
       ${data.enabled && !done ? `<div class="reward-actions"><a class="secondary-button" href="${esc(data.url)}" target="_blank" rel="noopener noreferrer" data-community-follow data-community-id="${esc(id)}">Segui su ${name}</a><button type="button" class="primary-button" data-community-claim data-community-id="${esc(id)}" ${data.state === 'visited' && snapshot.playing && !busy ? '' : 'disabled aria-disabled="true"'}>Ho seguito, riscuoti</button></div>
       <p class="quiet-copy" data-community-note>${data.state === 'idle' ? 'Apri il profilo, poi torna qui e riscuoti.' : busy ? 'La richiesta è in attesa: si completa da sola appena possibile.' : snapshot.playing ? `È una tua dichiarazione: non controlliamo il tuo account ${name} e non ti chiediamo credenziali.` : 'Servono una carriera aperta e la partita in primo piano.'}</p>` : ''}

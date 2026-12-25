@@ -19,6 +19,7 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-tabs { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; border-right: 1px solid var(--sh-line); overflow: auto; }
 .shop-tab { display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 0 12px 0 8px; border: 0; border-radius: 11px; background: transparent; color: var(--sh-ink-2); font: 600 14.5px/1.2 var(--font-ui); text-align: left; cursor: pointer; }
 .shop-tab svg { flex: none; box-sizing: content-box; padding: 7px; border-radius: 9px; background: var(--ac-deep); color: var(--ac); }
+.shop-tab .res-ico { flex: none; box-sizing: border-box; width: 32px; height: 32px; margin: 0; padding: 5px; border-radius: 9px; background: var(--ac-deep); vertical-align: 0; }   /* the icon of a resource sits in the same square as the drawn ones */
 .shop-tab:hover { background: var(--sh-1); color: var(--sh-ink); }
 .shop-tab.is-on { background: var(--sh-2); color: var(--sh-ink); box-shadow: inset 0 0 0 1px var(--ac); } .shop-tab.is-on svg { background: var(--ac); color: #1a1815; }
 .shop-body { min-width: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 22px 26px 34px; }
@@ -133,7 +134,7 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 @media (max-width: 1000px) { .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 820px) {
   .shop-sheet { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } .shop-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 0 2px; padding: 6px 8px 0; border-right: 0; border-bottom: 1px solid var(--sh-line); overflow: visible; }
-  .shop-tab { flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 4px 1px 6px; border-radius: 8px 8px 0 0; font-size: 12px; text-align: center; } .shop-tab svg { padding: 0; width: 17px; height: 17px; background: none !important; } .shop-tab.is-on svg { color: var(--sh-gold-2); } .shop-tab.is-on { box-shadow: inset 0 -3px 0 var(--ac); }
+  .shop-tab { flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 4px 1px 6px; border-radius: 8px 8px 0 0; font-size: 12px; text-align: center; } .shop-tab svg { padding: 0; width: 17px; height: 17px; background: none !important; } .shop-tab .res-ico { padding: 0; width: 20px; height: 17px; background: none; } .shop-tab.is-on svg { color: var(--sh-gold-2); } .shop-tab.is-on { box-shadow: inset 0 -3px 0 var(--ac); }
 }
 @media (max-width: 600px) {
   .shop-overlay { padding: 0; } .shop-sheet { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }

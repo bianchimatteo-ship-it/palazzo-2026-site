@@ -1,28 +1,28 @@
-import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261225-6';
-import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261225-6';
-import { formatDate } from '../core/time.js?v=20261225-6';
-import { isEnglish } from '../core/i18n.js?v=20261225-6';
-import { chronicleText, foldPanel } from './sections-kit.js?v=20261225-6';
-import { floorOffer } from './floor-view.js?v=20261225-6';
-import { competenceIn } from '../core/standing-engine.js?v=20261225-6';
-import { heldOfficesOf } from '../core/roles.js?v=20261225-6';
-import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
+import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261225-7';
+import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261225-7';
+import { formatDate } from '../core/time.js?v=20261225-7';
+import { isEnglish } from '../core/i18n.js?v=20261225-7';
+import { chronicleText, foldPanel } from './sections-kit.js?v=20261225-7';
+import { floorOffer } from './floor-view.js?v=20261225-7';
+import { competenceIn } from '../core/standing-engine.js?v=20261225-7';
+import { heldOfficesOf } from '../core/roles.js?v=20261225-7';
+import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-7';
 const GOVERNMENT_LINE_LABELS = Object.fromEntries(Object.entries(GOVERNMENT_LINES).map(([id, item]) => [id, item.label]));
-import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261225-6';
-import { DATA_SOURCES } from '../data/schema.js?v=20261225-6';
-import { careerOverview } from '../core/career-overview.js?v=20261225-6';
-import { voteSummary } from '../core/vote-engine.js?v=20261225-6';
-import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261225-6';
-import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261225-6';
-import { dossierPanel } from './dossier-view.js?v=20261225-6';
-import { ministryPanel } from './ministry-view.js?v=20261225-6';
-import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261225-6';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-6';
-import { avatarOf } from '../core/avatar.js?v=20261225-6';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261225-6';
-import { legislatureLabel } from '../core/legislature-engine.js?v=20261225-6';
-import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261225-6';
-import { donut, stackedBar } from './chart-kit.js?v=20261225-6';
+import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261225-7';
+import { DATA_SOURCES } from '../data/schema.js?v=20261225-7';
+import { careerOverview } from '../core/career-overview.js?v=20261225-7';
+import { voteSummary } from '../core/vote-engine.js?v=20261225-7';
+import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261225-7';
+import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261225-7';
+import { dossierPanel } from './dossier-view.js?v=20261225-7';
+import { ministryPanel } from './ministry-view.js?v=20261225-7';
+import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261225-7';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-7';
+import { avatarOf } from '../core/avatar.js?v=20261225-7';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261225-7';
+import { legislatureLabel } from '../core/legislature-engine.js?v=20261225-7';
+import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261225-7';
+import { donut, stackedBar } from './chart-kit.js?v=20261225-7';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -115,7 +115,7 @@ function renderParliament(parliament, party, politicians, player, currentDate, o
   const currentGroup = seat?.groupId ? groupsFor(parliament).find(group => group.groupId === seat.groupId) : null;
   const roleText = seat ? CHAMBERS[seat.chamber].label : 'Nessun incarico parlamentare nella carriera';
   const majorityLabel = seat?.groupId && ['active', 'crisis'].includes(parliament.government?.status) ? (playerInMajority(parliament) ? 'Il tuo gruppo sostiene il governo' : 'Il tuo gruppo è all’opposizione') : '';
-  return '<div class="parliament-mode"><section class="parliament-mode-hero"><div><span class="section-kicker">POLITICA IN AULA' + (parliament.legislature?.label ? ' · ' + esc(parliament.legislature.label.toUpperCase()) : '') + '</span><h2>Due Camere, una partita.</h2><p>' + (parliament.legislature?.reference === 'simulation' ? 'Le Camere nate dal voto della partita: gruppi, seggi, maggioranze e posizione del giocatore sono simulati. La XIX legislatura reale resta nell’archivio.' : 'Composizione reale usata come riferimento; maggioranze, posizione del giocatore e conseguenze appartengono al salvataggio simulato.') + '</p></div><div class="parliament-player"><span class="player-avatar has-avatar">' + (player ? playerPortrait(player, { size: 48, label: '' }) : 'P') + '</span><span><small>' + esc(roleText) + '</small><strong>' + esc(seat ? currentGroup?.officialName || 'Gruppo da scegliere' : 'Osservatore') + '</strong></span></div></section>' + playerParty(party) + (seat && !seat.groupId ? playerGroupSelector(parliament) : '') + (seat ? '<section class="parliament-status-line">' + dataMarker(DATA_SOURCES.SIMULATION, 'RUOLO DI GIOCO') + '<span>' + esc(seat.position) + '</span><span>Capitale politico <b>' + whole(parliament.resources?.politicalCapital) + ' / 100</b></span>' + (majorityLabel ? '<span>' + esc(majorityLabel) + '</span>' : '') + '<span>Approvazione e seggi non sono dati ufficiali.</span></section>' : '') + rolePanel(parliament, currentDate, odds) + (seat?.groupId ? playerGroupSelector(parliament) : '') + '<div class="parliament-chamber-grid">' + chamberPanel(parliament, 'camera', politicians) + chamberPanel(parliament, 'senato', politicians) + '</div>' + accessNote(parliament) + timeline(parliament) + '</div>';
+  return '<div class="parliament-mode"><section class="parliament-mode-hero"><div><span class="section-kicker">POLITICA IN AULA' + (parliament.legislature?.label ? ' · ' + esc(parliament.legislature.label.toUpperCase()) : '') + '</span><h2>Due Camere, una partita.</h2><p>' + (parliament.legislature?.reference === 'simulation' ? 'Le Camere nate dal voto della partita: gruppi, seggi, maggioranze e posizione del giocatore sono simulati. La XIX legislatura reale resta nell’archivio.' : 'Composizione reale usata come riferimento; maggioranze, posizione del giocatore e conseguenze appartengono al salvataggio simulato.') + '</p></div><div class="parliament-player"><span class="player-avatar has-avatar">' + (player ? playerPortrait(player, { size: 48, label: '' }) : 'P') + '</span><span><small>' + esc(roleText) + '</small><strong>' + esc(seat ? currentGroup?.officialName || 'Gruppo da scegliere' : 'Osservatore') + '</strong></span></div></section>' + playerParty(party) + (seat && !seat.groupId ? playerGroupSelector(parliament) : '') + (seat ? '<section class="parliament-status-line">' + dataMarker(DATA_SOURCES.SIMULATION, 'RUOLO DI GIOCO') + '<span>' + esc(seat.position) + '</span><span>' + glyph('res:capital', 13) + 'Capitale politico <b>' + whole(parliament.resources?.politicalCapital) + ' / 100</b></span>' + (majorityLabel ? '<span>' + esc(majorityLabel) + '</span>' : '') + '<span>Approvazione e seggi non sono dati ufficiali.</span></section>' : '') + rolePanel(parliament, currentDate, odds) + (seat?.groupId ? playerGroupSelector(parliament) : '') + '<div class="parliament-chamber-grid">' + chamberPanel(parliament, 'camera', politicians) + chamberPanel(parliament, 'senato', politicians) + '</div>' + accessNote(parliament) + timeline(parliament) + '</div>';
 }
 
 function groupChecks(parliament, selectedIds = [], politicians = []) {
@@ -280,7 +280,7 @@ function lawAction(law, canAct) {
 function negotiationControls(law, parliament) {
   const options = (parliament.chambers[law.currentChamber]?.groups ?? []).filter(group => group.groupId !== parliament.player?.groupId && !law.negotiatedGroupIds.includes(group.groupId)).map(group => '<option value="' + esc(group.groupId) + '">' + esc(group.officialName) + '</option>').join('');
   const negotiate = '<label>Gruppo da coinvolgere · ' + esc(CHAMBERS[law.currentChamber]?.shortLabel) + '<select data-law-group-select data-law-id="' + esc(law.id) + '"><option value="">Scegli un gruppo</option>' + options + '</select></label><button class="secondary-button" data-law-negotiate data-law-id="' + esc(law.id) + '">Cerca un compromesso · 4 cap.</button>';
-  const hint = '<small>Capitale politico: ' + whole(parliament.resources?.politicalCapital) + ' · Il voto è deterministico e usa solo rapporti e impegni simulati.' + (law.stage === 'amendments' ? ' Forzare il voto compatta il tuo schieramento ma irrigidisce gli altri gruppi.' : '') + '</small>';
+  const hint = '<small>' + glyph('res:capital', 13) + ' Capitale politico: ' + whole(parliament.resources?.politicalCapital) + ' · Il voto è deterministico e usa solo rapporti e impegni simulati.' + (law.stage === 'amendments' ? ' Forzare il voto compatta il tuo schieramento ma irrigidisce gli altri gruppi.' : '') + '</small>';
   if (law.stage === 'final-vote') return '<div class="law-negotiation"><div class="law-negotiation-actions">' + negotiate + '</div>' + hint + '</div>';
   return '<div class="law-negotiation"><form data-law-amend-form data-law-id="' + esc(law.id) + '"><label>Testo emendamento<input name="amendment" maxlength="300" placeholder="Modifica un articolo o aggiungi una garanzia" /></label><button class="secondary-button" type="submit">Aggiungi</button></form><div class="law-negotiation-actions">' + negotiate + '<button class="secondary-button" data-law-compromise data-law-id="' + esc(law.id) + '">Modifica la proposta · 2 cap.</button><button class="text-link" data-law-action="force-vote" data-law-id="' + esc(law.id) + '">Forza il voto</button></div>' + hint + '</div>';
 }
@@ -488,7 +488,7 @@ function renderParliamentBody(page, state, options = {}) {
     const error = options.status?.error;
     return '<section class="parliament-empty"><span class="section-kicker">DATI ISTITUZIONALI</span><h2>' + (error ? 'Camere e gruppi non disponibili.' : 'Carico le Camere e i gruppi…') + '</h2><p>' + esc(error || 'La schermata usa i gruppi parlamentari verificati nel database locale del gioco.') + '</p><button class="secondary-button" data-action="retry-parliament">Riprova a caricare i gruppi</button></section>';
   }
-  const days = state.game && parliament.player ? `<div class="parliament-access-note parliament-time-note">Ogni azione in Aula usa 1 giorno della settimana: ne restano <b>${state.game.week.ap}</b> su ${state.game.week.maxAp}. Capitale politico <b>${whole(parliament.resources?.politicalCapital)}</b>.</div>` : '';
+  const days = state.game && parliament.player ? `<div class="parliament-access-note parliament-time-note">Ogni azione in Aula usa 1 giorno della settimana: ne restano <b>${state.game.week.ap}</b> su ${state.game.week.maxAp}. ${glyph('res:capital', 13)}Capitale politico <b>${whole(parliament.resources?.politicalCapital)}</b>.</div>` : '';
   if (page === 'governo') {
     const stats = Object.fromEntries((state.dataset?.statistics ?? []).filter(item => item.subjectId === state.career?.playerId).map(item => [item.metric, item.value]));
     // The room of the Government: the overview first, then the sections (majority, cabinet, direction, measures, budget, progress); the panels are the same ones, placed by what they are for.

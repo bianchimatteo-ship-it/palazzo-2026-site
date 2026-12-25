@@ -1,13 +1,13 @@
 // THE MULTIPLAYER CAREERS in the pages of the mode: the choice of a match, its rules, the creator of the character (the one of the career), the room that waits for its players, the matches in progress, the
 // invitations, the ladders, the matches one may watch. Once a match runs it is played inside the career (core/match-guest.js).
-import { mpCall } from '../core/mp-client.js?v=20261225-6';
-import { enterMatch } from '../core/match-guest.js?v=20261225-6';
-import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261225-6';
-import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, SCENARIOS, STARTS, TURN_DAYS } from '../data/match-rules.js?v=20261225-6';
-import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261225-6';
-import { S } from './mp-state.js?v=20261225-6';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
+import { mpCall } from '../core/mp-client.js?v=20261225-7';
+import { enterMatch } from '../core/match-guest.js?v=20261225-7';
+import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261225-7';
+import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, SCENARIOS, STARTS, TURN_DAYS } from '../data/match-rules.js?v=20261225-7';
+import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261225-7';
+import { S } from './mp-state.js?v=20261225-7';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-7';
+import { glyph } from './visuals.js?v=20261225-7';
 const KEEP = 'politicando.mp.person.v1';
 export const C = { data: null, at: 0, form: null, room: null, code: '', preview: null, ladder: null, ladderId: '', error: '', busy: '', ui: { tab: 'confronto', metric: 's', error: '' }, watch: false };
 // where the page goes back to: the lobby of the mode when the player came from there

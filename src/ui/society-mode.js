@@ -1,22 +1,22 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { formatDate } from '../core/time.js?v=20261225-6';
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-6';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261225-6';
-import { illustration } from './illustrations.js?v=20261225-6';
-import { radar, rangeChart } from './chart-kit.js?v=20261225-6';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261225-6';
+import { formatDate } from '../core/time.js?v=20261225-7';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-7';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261225-7';
+import { illustration } from './illustrations.js?v=20261225-7';
+import { radar, rangeChart } from './chart-kit.js?v=20261225-7';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261225-7';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, inkOn, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261225-6';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261225-6';
-import { renderInstitutions } from './local-mode.js?v=20261225-6';
-import { kpiStrip } from './local-life-view.js?v=20261225-6';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261225-6';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261225-6';
-import { placeFigures } from '../core/territory-model.js?v=20261225-6';
-import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261225-6';
-import { renderTerritoryChart } from './territory-chart-view.js?v=20261225-6';
-import { ringRow } from './rings.js?v=20261225-6';
-import { renderCountryDashboards } from './country-dashboards.js?v=20261225-6';
+import { breakdown, esc, levelState, lineChart, inkOn, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261225-7';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261225-7';
+import { renderInstitutions } from './local-mode.js?v=20261225-7';
+import { kpiStrip } from './local-life-view.js?v=20261225-7';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261225-7';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261225-7';
+import { placeFigures } from '../core/territory-model.js?v=20261225-7';
+import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261225-7';
+import { renderTerritoryChart } from './territory-chart-view.js?v=20261225-7';
+import { ringRow } from './rings.js?v=20261225-7';
+import { renderCountryDashboards } from './country-dashboards.js?v=20261225-7';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({

@@ -1,6 +1,6 @@
 // The social networks of a career (data/simulation/social-rules.js): what the player publishes, who answers, what the others say in the same days, the groups, the followers. It lives in game.social and moves only with a week or a command.
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { CATEGORIES, CATEGORY_AREAS, CLIPS, CLIP_LINES, COMMENTS, GROUP_WORK, MY_TEXTS, NETS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261225-6';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { AREA_ASKS, BACKS, CATEGORIES, CATEGORY_AREAS, CLIPS, CLIP_COMMENTS, CLIP_LINES, COMMENTS, GROUP_WORK, MY_TEXTS, NETS, NPC_CLIPS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261225-7';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value)), round1 = value => Math.round(value * 10) / 10, round2 = value => Math.round(value * 100) / 100;
 const clone = value => typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
@@ -57,7 +57,7 @@ export function forecast(s, { net = 'piazza', kind, tone = 'misurato', area }) {
 function commentsFor(s, post, count) {
   const privacy = socialOf(s).profile.privacy.commenti; if (privacy === 'nessuno') return [];
   const said = new Set();
-  return Array.from({ length: Math.min(SOCIAL.comments, count) }, (_, index) => { const key = `${seed(s)}|${post.id}|c${index}`, roll = chance(key), hard = post.heat * (privacy === 'sostenitori' ? 0.5 : 1), mood = roll < hard ? 'male' : roll < hard + 0.32 ? 'chiede' : 'bene'; return { id: `${post.id}-c${index + 1}`, who: pick(PEOPLE, `${key}|chi`), mood, text: pick(COMMENTS[mood], `${key}|testo`), reply: null, hidden: false }; }).filter(item => !said.has(item.text) && said.add(item.text));
+  return Array.from({ length: Math.min(SOCIAL.comments, count) }, (_, index) => { const key = `${seed(s)}|${post.id}|c${index}`, roll = chance(key), hard = post.heat * (privacy === 'sostenitori' ? 0.5 : 1), mood = roll < hard ? 'male' : roll < hard + 0.32 ? 'chiede' : 'bene', about = mood === 'chiede' && AREA_ASKS[post.area] && chance(`${key}|tema`) < 0.5; return { id: `${post.id}-c${index + 1}`, who: pick(PEOPLE, `${key}|chi`), mood, text: about ? AREA_ASKS[post.area] : pick((post.net === 'visione' ? CLIP_COMMENTS : COMMENTS)[mood], `${key}|testo`), reply: null, hidden: false }; }).filter(item => !said.has(item.text) && said.add(item.text));
 }
 const start = s => { const game = clone(s.game); game.social = clone(socialOf(s)); game.social.used = usedOf(game.social, game.week.index); return game; };
 
@@ -74,14 +74,14 @@ export function publish(s, { net = 'piazza', kind, tone = 'misurato', area = nul
   const post = { id: `post-${social.seq}`, net, kind, tone: clip ? null : tone, area: fact ? null : area, week, date: s.clock?.currentDate ?? null, text: clip ? null : own || fill(MY_TEXTS[kind][tone], subject), own: Boolean(own), lines: clip ? CLIP_LINES[kind].map(line => fill(line, fact ? fact.text : subject)) : null, trust: plan.trust, heat: plan.heat, views: 0, target: Math.round(plan.views * (0.75 + chance(`${seed(s)}|${social.seq}|corsa`) * 0.6)), likes: 0, against: 0, shares: 0, pinned: false, hidden: false, comments: [], settled: 0 };
   grow(post, 0.45); post.comments = commentsFor(s, post, 2 + Math.round(post.views / 1400) + (kind === 'domanda' ? 2 : 0));
   social.posts = [post, ...social.posts].slice(0, SOCIAL.kept); social.used[clip ? 'clips' : 'posts'] += 1; if (clip) game.week = { ...game.week, ap: game.week.ap - 1 };
-  return { game, post, stats: {}, toast: clip ? 'Clip pubblicata su Visione.' : 'Post pubblicato su Piazza.' };
+  return { game, post, stats: {}, toast: clip ? 'Clip pubblicata su Facepolis.' : 'Post pubblicato su Politigram.' };
 }
 function grow(post, share) { const more = Math.round((post.target - post.views) * share); post.views += Math.max(0, more); const active = post.views * (post.net === 'visione' ? 0.085 : 0.06); post.likes = Math.round(active * (1 - post.heat * 0.7)); post.against = Math.round(active * post.heat * 0.55); post.shares = Math.round(active * (0.12 + post.heat * 0.2)); }
 const mine = (social, id) => { const post = social.posts.find(item => item.id === id); if (!post) throw new Error('Il contenuto non c’è più.'); return post; };
 export function reply(s, commentId, style) {
   const game = start(s), social = game.social, post = mine(social, String(commentId).split('-c')[0]), comment = post.comments.find(item => item.id === commentId), spec = REPLIES[style];
   if (!comment || comment.hidden || !spec) throw new Error('Commento non trovato.'); if (comment.reply) throw new Error('Hai già risposto.'); if (social.used.replies >= SOCIAL.replies) throw new Error('Per questa settimana hai risposto abbastanza.');
-  social.used.replies += 1; comment.reply = spec.text;
+  social.used.replies += 1; comment.reply = pick(spec.texts[comment.mood] ?? spec.texts.chiede, `${seed(s)}|${comment.id}|risposta`); if (chance(`${seed(s)}|${comment.id}|ancora`) < 0.55) comment.back = pick(BACKS[style], `${seed(s)}|${comment.id}|${style}`);
   const good = style === 'spiega' ? comment.mood !== 'bene' : style === 'ringrazia' ? comment.mood === 'bene' : false; post.trust = round2(post.trust + (good ? 0.07 : style === 'ribatti' ? -0.05 : 0.01)); if (style === 'ribatti') { post.heat = round2(clamp(post.heat + 0.05, 0, 0.95)); post.target = Math.round(post.target * 1.06); }
   return { game, stats: {}, toast: 'Risposta pubblicata.' };
 }
@@ -132,11 +132,13 @@ export function group(s, action, id, values = {}) {
 export function npcPosts(s, social = socialOf(s)) {
   const week = s.game.week.index, key = `${seed(s)}|${week}`, parties = (s.world?.parties ?? []).filter(item => item.active !== false && !item.isPlayer), poll = s.world?.polls?.at(-1), trends = trendsOf(s), out = [];
   const share = id => poll?.results?.find(row => row.partyId === id), top = [...parties].sort((a, b) => (share(b.id)?.share ?? 0) - (share(a.id)?.share ?? 0)).slice(0, 7), event = (s.world?.events ?? []).find(item => item.kind === 'evento' && week - item.week <= 1);
-  const recent = [...(s.parliament?.laws ?? []), ...(s.parliament?.lawArchive ?? [])].filter(law => ['approved', 'rejected'].includes(law.stage)).at(-1), fresh = law => { const gap = Date.parse(s.clock?.currentDate) - Date.parse(law.closedAt ?? law.updatedAt); return gap >= 0 && gap <= 8 * 864e5; }, known = new Set(social.feed.map(item => item.text)), name = social.profile.name, myLast = social.posts.find(post => week - post.week <= 1 && post.net === 'piazza');
+  const recent = [...(s.parliament?.laws ?? []), ...(s.parliament?.lawArchive ?? [])].filter(law => ['approved', 'rejected'].includes(law.stage)).at(-1), fresh = law => { const gap = Date.parse(s.clock?.currentDate) - Date.parse(law.closedAt ?? law.updatedAt); return gap >= 0 && gap <= 8 * 864e5; }, known = new Set(social.feed.map(item => `${item.author}|${item.text}`)), name = social.profile.name, myLast = social.posts.find(post => week - post.week <= 1 && post.net === 'piazza');
   const add = (author, situation, subject, extra = {}) => {
-    const lines = NPC_TEXTS[situation], text = fill(lines[hash(`${key}|${author.label}|${situation}`) % lines.length], subject); if (known.has(`${author.label}: ${text}`) || out.some(item => item.text === text)) return;
-    const net = extra.net ?? (chance(`${key}|${author.label}|rete`) < 0.22 ? 'visione' : 'piazza'), weight = 900 + (author.weight ?? 10) * 420, views = Math.round(weight * (0.5 + chance(`${key}|${author.label}|viste`))), heat = (situation === 'opposizione' || situation === 'verso' ? 0.42 : 0.24) + (chance(`${key}|${author.label}|umore`) - 0.5) * 0.24;
-    out.push({ id: `altri-${week}-${out.length + 1}`, net, author: author.label, role: author.role ?? null, partyId: author.partyId, figureId: author.figureId ?? null, color: author.color ?? null, week, date: s.clock?.currentDate ?? null, situation, area: extra.area ?? null, text, about: Boolean(extra.about), views, likes: Math.round(views * 0.05 * (1 - heat)), against: Math.round(views * 0.03 * heat), shares: Math.round(views * 0.008), mine: null });
+    // on Facepolis one films, on Politigram one writes: the same person never says the same sentence on both, nor twice in the days that are still on the page
+    const net = extra.net ?? (chance(`${key}|${author.label}|rete`) < 0.28 && NPC_CLIPS[situation] ? 'visione' : 'piazza'), stock = net === 'visione' ? NPC_CLIPS[situation] : NPC_TEXTS[situation], from = hash(`${key}|${author.label}|${situation}`), written = stock.map((_, index) => { const item = stock[(from + index) % stock.length]; return Array.isArray(item) ? item.map(line => fill(line, subject)) : fill(item, subject); });
+    const said = written.find(item => { const text = Array.isArray(item) ? item.join(' ') : item; return !known.has(`${author.label}|${text}`) && !out.some(other => other.text === text); }); if (!said) return;
+    const lines = Array.isArray(said) ? said : null, text = lines ? lines.join(' ') : said, weight = 900 + (author.weight ?? 10) * 420, views = Math.round(weight * (0.5 + chance(`${key}|${author.label}|viste`))), heat = (situation === 'opposizione' || situation === 'verso' ? 0.42 : 0.24) + (chance(`${key}|${author.label}|umore`) - 0.5) * 0.24;
+    out.push({ id: `altri-${week}-${out.length + 1}`, net, author: author.label, role: author.role ?? null, partyId: author.partyId, figureId: author.figureId ?? null, color: author.color ?? null, week, date: s.clock?.currentDate ?? null, situation, area: extra.area ?? null, text, ...(lines ? { lines } : {}), about: Boolean(extra.about), views, likes: Math.round(views * 0.05 * (1 - heat)), against: Math.round(views * 0.03 * heat), shares: Math.round(views * 0.008), mine: null });
   };
   for (const [index, party] of top.entries()) {
     if (index > 1 && chance(`${key}|${party.id}|parla`) > 0.62) continue;
@@ -157,10 +159,10 @@ export function npcPosts(s, social = socialOf(s)) {
 // ---------- a week ----------
 export function socialWeek(s) {
   const game = start(s), social = game.social, week = game.week.index; if (social.week >= week) return { game: s.game, stats: {}, line: null };
-  const rep = stat(s, 'reputation'), raw = { notoriety: 0, reputation: 0, popularity: 0, influence: 0 }; let views = 0, gained = { piazza: 0, visione: 0 };
+  const rep = stat(s, 'reputation'), raw = { notoriety: 0, reputation: 0, popularity: 0, influence: 0 }; let views = 0; const gained = { piazza: 0, visione: 0 }, watched = { piazza: 0, visione: 0 };
   for (const post of social.posts) {
     if (post.settled >= 3) continue;
-    const before = post.views; grow(post, [0.7, 0.8, 1][post.settled]); post.settled += 1; const seen = post.views - before + (post.settled === 1 ? before : 0), loud = Math.min(1, seen / (2500 + (social.followers[post.net] ?? 0))); views += seen;
+    const before = post.views; grow(post, [0.7, 0.8, 1][post.settled]); post.settled += 1; const seen = post.views - before + (post.settled === 1 ? before : 0), loud = Math.min(1, seen / (2500 + (social.followers[post.net] ?? 0))); views += seen; watched[post.net] += seen;
     raw.notoriety += loud * 0.55; raw.reputation += clamp(post.trust, -1, 1) * loud * 0.7; raw.influence += loud * Math.max(0, post.trust) * 0.25;
     // approval moves only when who listens believes: attention alone is not consent
     if (post.trust > 0.2 && rep >= 45) raw.popularity += loud * post.trust * 0.35; else if (post.heat > 0.6) raw.popularity -= loud * 0.15;
@@ -170,7 +172,7 @@ export function socialWeek(s) {
   for (const item of social.groups) { const active = week - (item.lastWork ?? -9) <= 2; item.members = Math.max(5, Math.round(item.members * (active ? 1.02 : item.joined ? 1.003 : 1))); item.trust = round1(clamp(item.trust + (50 - item.trust) * 0.03, 0, 100)); if (chance(`${seed(s)}|${week}|${item.id}|filo`) < 0.35) item.threads = [{ week, title: pick(THREADS, `${week}|${item.id}`), replies: 2 + hash(`${item.id}|${week}`) % 24, mine: false }, ...item.threads].slice(0, 6); }
   social.trends = trendsOf(s); social.feed = [...npcPosts(s, social), ...social.feed].slice(0, SOCIAL.feed); social.week = week;
   const stats = {}; for (const [key, cap] of Object.entries(SOCIAL.caps)) { const value = round2(clamp(raw[key], -cap, cap)); if (Math.abs(value) >= 0.02) stats[key] = value; }
-  social.history = [...social.history, { week, piazza: social.followers.piazza, visione: social.followers.visione, views, stats }].slice(-26);
+  social.history = [...social.history, { week, piazza: social.followers.piazza, visione: social.followers.visione, views, watched, stats }].slice(-26);
   return { game, stats, line: views > 0 && Object.keys(stats).length ? 'Social: la settimana ha lasciato un segno, lo trovi nelle statistiche del profilo.' : null };
 }
 export function socialView(s) {

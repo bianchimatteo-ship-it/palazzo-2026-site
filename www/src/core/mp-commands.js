@@ -7,7 +7,7 @@
 //   BARRED saves, rewards, purchases, vouchers, the Test Lab, a new career: impossible in a match.
 const words = text => Object.freeze(text.trim().split(/\s+/));
 export const PLAY = words(`
-  castOpenVote startDebateScene sceneChoose sceneAbandon sceneSkip startRallyScene startActivityScene startTalkShowScene countrySceneStart countrySceneChoose countrySceneClose cinematicDone euAct diplomacyAction
+  castOpenVote startDebateScene sceneChoose sceneAbandon sceneSkip startRallyScene startActivityScene startTalkShowScene countrySceneStart countrySceneChoose countryScenePause countrySceneClose cinematicDone euAct diplomacyAction
   regimeOrgAct regimeLand regimeDecide regimePush regimeAct civicAct personAct appoint figureAct composeList moveOnList lawCycleAct personalToggle personalAct personalDecide civicDecide radicalPromote radicalFound radicalMovementAct
   radicalMovementDecide radicalAction cabinetAction ministryAction markPromisesReminded actOnRequest startInitiative organizeInitiative depositInitiative withdrawInitiative startChallenge abandonChallenge addProposal editProposal
   setProposalState moveProposal deleteProposal linkProposal makePromise modifyPromise setPromisePriority negotiatePromise proposalToBill withdrawPromise announcePromise advanceElectionNight answerElectionNight concludeElectionNight

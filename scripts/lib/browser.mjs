@@ -13,10 +13,14 @@ import { fileURLToPath } from 'node:url';
 export const CHROME = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(path => path && existsSync(path));
 export const chromeAvailable = Boolean(CHROME);
 // A picture that is already in docs/qa/screenshots is evidence of its day: no check writes over it (`--overwrite-shots` to redo them on purpose; the folder of the round in progress is free). `--no-shots` writes nothing at all.
-const ROUND = 'zip57';
+const ROUND = 'zip61';
 const mayNotWrite = file => process.argv.includes('--no-shots') || (!process.argv.includes('--overwrite-shots') && file.includes('/docs/qa/screenshots/') && !file.includes(`/${ROUND}/`) && existsSync(file));
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const waitFor = async (check, timeout = 25000) => { const start = Date.now(); for (;;) { try { const value = await check(); if (value) return value; } catch { /* not yet */ } if (Date.now() - start > timeout) throw new Error('Tempo scaduto'); await pause(150); } };
+
+// Nothing waits for ever (a time that runs out is a FAILURE, never a pass): the start of the browser, one answer of the browser, a page that loads, the whole check. A longer check says so with its own `limit`; POLITICANDO_LIMITE_PROVA (seconds) for all.
+export const LIMITS = Object.freeze({ start: 40_000, answer: Number(process.env.POLITICANDO_LIMITE_RISPOSTA ?? 600) * 1000, page: 45_000, check: Number(process.env.POLITICANDO_LIMITE_PROVA ?? 1500) * 1000 });
+const inTime = (promise, ms, what) => { let timer; return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`TIMEOUT: ${what} (${Math.round(ms / 1000)} s)`)), ms); })]).finally(() => clearTimeout(timer)); };
 
 // A port nobody listens on: a browser or a server left behind by an interrupted check on the same number would answer in the place of the new one, and the check would talk to it and never end.
 const listening = port => new Promise(done => { const probe = connect({ port, host: '127.0.0.1' }); probe.once('connect', () => { probe.destroy(); done(true); }); probe.once('error', () => done(false)); });
@@ -24,20 +28,21 @@ const freePort = async from => { for (let i = 0; i < 60; i++) { const port = fro
 
 // `serverPort`: the game is already served there (a test that runs its own server, such as the local Worker of scripts/lib/local-worker.mjs); then no server.mjs is started.
 // `fresh`: a new clean Chrome profile is the default; two calls of withBrowser are two browsers that share nothing (no cache, no storage).
-export async function withBrowser(callback, { root = fileURLToPath(new URL('../..', import.meta.url)), serverPort = null, language = null, night = false, voter = true } = {}) {
+export async function withBrowser(callback, { root = fileURLToPath(new URL('../..', import.meta.url)), serverPort = null, language = null, night = false, voter = true, limit = LIMITS.check } = {}) {
   const port = serverPort ?? await freePort(4600);
   const server = serverPort ? { kill() {} } : spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
   const profile = await mkdtemp(join(tmpdir(), 'politicando-browser-'));
   // Chrome refuses to start its sandbox as root (containers, CI): there it runs without it.
   const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-features=OptimizationHints,MediaRouter', '--disable-extensions', '--hide-scrollbars', '--mute-audio', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
   const cleanup = async () => { chrome.kill('SIGKILL'); server.kill('SIGKILL'); await pause(200); await rm(profile, { recursive: true, force: true }).catch(() => {}); };
+  const alarm = setTimeout(() => { console.error(`TIMEOUT: la prova non è finita in ${Math.round(limit / 1000)} s: è un FALLIMENTO, non un esito positivo.`); cleanup().finally(() => process.exit(124)); }, limit);
   try {
-    await waitFor(() => fetch(`http://127.0.0.1:${port}/index.html`).then(response => response.ok));
+    await waitFor(() => fetch(`http://127.0.0.1:${port}/index.html`).then(response => response.ok), LIMITS.start).catch(() => { throw new Error('TIMEOUT: il server della prova non risponde'); });
     // Chrome picks a port of its own and writes it in its profile: two checks started together can never share one (a check that talks to the browser of another waits for ever when that one closes).
-    const debug = await waitFor(async () => Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]));
+    const debug = await waitFor(async () => Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]), LIMITS.start).catch(() => { throw new Error('TIMEOUT: il browser della prova non parte'); });
     const target = await waitFor(async () => (await (await fetch(`http://127.0.0.1:${debug}/json/list`)).json()).find(item => item.type === 'page'));
     const socket = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+    await inTime(new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }), LIMITS.start, 'il browser della prova non accetta il collegamento');
     let id = 0;
     const pending = new Map();
     const errors = [];
@@ -48,15 +53,15 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
       else if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text);
     };
     socket.onclose = () => { for (const { reject } of pending.values()) reject(new Error('Il browser della prova si è chiuso')); pending.clear(); };
-    const send = (method, params = {}) => new Promise((resolve, reject) => { if (socket.readyState !== 1) return reject(new Error('Il browser della prova si è chiuso')); const key = ++id; pending.set(key, { resolve, reject }); socket.send(JSON.stringify({ id: key, method, params })); });
+    const send = (method, params = {}) => inTime(new Promise((resolve, reject) => { if (socket.readyState !== 1) return reject(new Error('Il browser della prova si è chiuso')); const key = ++id; pending.set(key, { resolve, reject }); socket.send(JSON.stringify({ id: key, method, params })); }), LIMITS.answer, `il browser non risponde a ${method}`);
     const evaluate = async expression => { const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text); return result.result.value; };
     const viewport = (width, height, mobile = width < 800) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     const base = `http://127.0.0.1:${port}/`;
     // The heavy engines of a career arrive lazily (core/late-engines.js): main.js waits for them before it mounts a career, but a test that talks to the store straight away (createCareer, advanceTurn…) would race the load, so the
     // page is given the same wait after every navigation (the same module instance the page uses: same version in the address).
     const goto = async (path = '') => {
-      await send('Page.navigate', { url: base + path }); await pause(300);
-      await evaluate(`(async () => { const tag = document.querySelector('script[type=module][src*="main.js"]'); const stamp = tag?.src.split('v=')[1]; if (!stamp) return false; const { ensureEngines } = await import('/src/core/late-engines.js?v=' + stamp); await ensureEngines(); return true; })()`).catch(() => {});
+      await inTime(send('Page.navigate', { url: base + path }), LIMITS.page, 'la pagina non si apre'); await pause(300);
+      await inTime(evaluate(`(async () => { const tag = document.querySelector('script[type=module][src*="main.js"]'); const stamp = tag?.src.split('v=')[1]; if (!stamp) return false; const { ensureEngines } = await import('/src/core/late-engines.js?v=' + stamp); await ensureEngines(); return true; })()`), LIMITS.page, 'i moduli della pagina non arrivano').catch(error => { if (/^TIMEOUT/.test(error?.message)) throw error; });
     };
     const screenshot = async file => { if (mayNotWrite(String(file))) return; const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(shot.data, 'base64')); };
     await send('Page.enable');
@@ -82,7 +87,7 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
     const outcome = await callback({ evaluate, send, viewport, goto, screenshot, waitFor, pause, errors, base, version });
     if (textsFile) { let old = []; try { old = JSON.parse(readFileSync(textsFile, 'utf8')); } catch { /* the first run */ } writeFileSync(textsFile, JSON.stringify([...new Set([...old, ...seenTexts])], null, 1)); }
     return outcome;
-  } finally { await cleanup(); }
+  } finally { clearTimeout(alarm); await cleanup(); }
 }
 
 // A career created through the game's own store, in the page: `party` and `group` of the database (Lega in the Camera by default), a level and some weeks on.

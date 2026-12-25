@@ -1,6 +1,6 @@
-import { SUPPORTERS, TRANSFERS, TREASURY_OPERATIONS, TREASURY_OPERATIONS_KEPT } from '../data/simulation/finance-rules.js?v=20261225-6';
-import { treasuryBook } from './organization-engine.js?v=20261225-6';
-import { BUDGET_LINES, DEBT_CRISIS_THRESHOLD, DEBT_WEEKLY_INTEREST, ELECTION_FUND_MATCH, FINANCE_CATEGORIES, FINANCE_SHOCKS, HISTORY_WEEKS, INVESTMENTS, LEDGER_SIZE, RESERVE, RESERVE_BEFORE_REPAYING, ROLE_COST_SHARE } from '../data/simulation/finance-rules.js?v=20261225-6';
+import { SUPPORTERS, TRANSFERS, TREASURY_OPERATIONS, TREASURY_OPERATIONS_KEPT } from '../data/simulation/finance-rules.js?v=20261225-7';
+import { treasuryBook } from './organization-engine.js?v=20261225-7';
+import { BUDGET_LINES, DEBT_CRISIS_THRESHOLD, DEBT_WEEKLY_INTEREST, ELECTION_FUND_MATCH, FINANCE_CATEGORIES, FINANCE_SHOCKS, HISTORY_WEEKS, INVESTMENTS, LEDGER_SIZE, RESERVE, RESERVE_BEFORE_REPAYING, ROLE_COST_SHARE } from '../data/simulation/finance-rules.js?v=20261225-7';
 
 const SIM = 'simulation';
 const blankPeriod = () => ({ income: 0, expense: 0, byCategory: {} });
@@ -369,7 +369,7 @@ export function supporterIncome(game, stats, rand = () => 0.5) {
 // ---------- transfers between the politician's funds and the party's treasury ----------
 // Two separate pots: the funds of the politician (game.resources.funds, with the committee budget) and the treasury of the party (game.party.org.treasury). A transfer is written in both registers
 // (the same amount, once each side), never creates money, never leaves a balance below zero. The membership fees are income of the party and never pass through here.
-const log = game => (game.finance.transfers ??= []);
+const log = game => game.finance.transfers ?? [];   // reading never writes: a page that shows the register must not change the career (in a match the server would see another state)
 function addTransfer(game, entry) {
   game.finance.transfers = [entry, ...log(game)].slice(0, TRANSFERS.historyKept);
   return entry;

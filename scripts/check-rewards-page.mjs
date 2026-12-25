@@ -84,7 +84,8 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, errors, v
   assert.match(card, /Il profilo ufficiale del gioco su Instagram/); assert.ok(!/€|capitale|riscuoti|ricompensa/i.test(card), `La carta non promette premi (${card}).`);
   assert.equal(await has('[data-community-claim]'), false, 'Nessun pulsante di riscossione.');
   assert.equal(await evaluate(`document.querySelectorAll('[data-reward-community] img, [data-reward-community] svg, [data-reward-community] picture, [data-reward-community] canvas, [data-reward-community] [style*="url("]').length`), 0, 'Nessun logo, icona o immagine nella carta.');
-  assert.equal(await evaluate(`document.querySelectorAll('[data-rewards-page] img').length`), 0, 'E nessuna immagine nelle altre carte.');
+  // the other cards may have a picture of the game's own registry (the wheel, the daily reward): never one from elsewhere
+  assert.equal(await evaluate(`[...document.querySelectorAll('[data-rewards-page] img')].filter(i => !new URL(i.src).pathname.includes('/src/art/')).length`), 0, 'Le altre carte hanno solo immagini del registro del gioco.');
   const link = await evaluate(`(() => { const a = document.querySelector('[data-community-profile="instagram"]'); return [a.href, a.target, a.rel]; })()`);
   assert.equal(link[0], 'https://www.instagram.com/politicandoitalia2026/'); assert.equal(link[1], '_blank'); assert.match(link[2], /noopener/);
 

@@ -23,7 +23,9 @@ import { moduleGraph } from './lib/module-graph.mjs';
 // (referendums, results by territory) are lazy chunks and are not counted. Announced by modulepreload with the rest; depth and the 4x-CPU timings are unchanged.
 // raw 5.80 → 5.95 MB (22/12/2026; modules 184 of 185, compressed 1.46 of 1.50 MB and depth are inside the old limits): the register of the mandates and the continuity of the acts of a body, the QA accounts, the notices and the
 // phrase engine of five languages (+~90 KB raw). The scenes, sheets, previews, the books of the languages and the pages stay lazy chunks and are not counted.
-const BUDGET = { modules: 185, raw: 5_950_000, compressed: 1_500_000, depth: 18 };
+// raw 5.95 → 6.00 MB (25/12/2026; modules 184 of 185, compressed 1.48 of 1.50 MB and depth are inside the old limits): the scenes of society with their decisions, the movements of the radical change, the start that is the same for
+// everybody in a match and the register of the pictures (+~60 KB raw). Shop, wheel, chests, social networks and lobby stay lazy chunks and are not counted.
+const BUDGET = { modules: 185, raw: 6_000_000, compressed: 1_500_000, depth: 18 };
 const graph = await moduleGraph();
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const stamp = html.match(/main\.js\?v=([^"']+)/)?.[1];

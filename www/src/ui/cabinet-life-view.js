@@ -1,16 +1,16 @@
 // The team of the Government (cabinet-life-engine.js): each minister with the grade of the last evaluation, competence, loyalty, bond with the Prime Minister, ambition and pressure; what waits for the
 // Prime Minister (requests, conflicts, the cabinet meeting) with its buttons; the latest decisions. Read only for whoever is not the Prime Minister: the page then tells what is going on.
-import { identityOf } from '../core/identity.js?v=20261225-6';
-import { GRADE_LABELS, cabinetView } from '../core/cabinet-life-engine.js?v=20261225-6';
-import { esc } from './charts.js?v=20261225-6';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { avatarSvg } from './avatar-svg.js?v=20261225-6';
-import { characterAvatar } from '../core/avatar.js?v=20261225-6';
+import { identityOf } from '../core/identity.js?v=20261225-7';
+import { GRADE_LABELS, cabinetView } from '../core/cabinet-life-engine.js?v=20261225-7';
+import { esc } from './charts.js?v=20261225-7';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { glyph, resText } from './visuals.js?v=20261225-7';
+import { avatarSvg } from './avatar-svg.js?v=20261225-7';
+import { characterAvatar } from '../core/avatar.js?v=20261225-7';
 
 const meter = (value, tone = '') => `<b class="cl-meter ${tone}" role="img" aria-label="${esc(String(Math.round(value ?? 0)))}"><i style="width:${Math.max(0, Math.min(100, Number(value) || 0))}%"></i></b>`;
 const gradeChip = grade => grade ? `<span class="cl-grade grade-${esc(grade)}">${esc(GRADE_LABELS[grade])}</span>` : '<span class="cl-grade grade-none">Non ancora valutato</span>';
-const explain = (options, cost = 'Costo: 1 capitale politico.') => `<small class="cl-explain">${options.map(([name, text]) => `<span class="cl-opt"><b>${esc(name)}</b> <i>${esc(text)}</i></span>`).join('')}<span class="cl-opt"><i>${esc(cost)}</i></span></small>`;
+const explain = (options, cost = 'Costo: 1 capitale politico.') => `<small class="cl-explain">${options.map(([name, text]) => `<span class="cl-opt"><b>${esc(name)}</b> <i>${esc(text)}</i></span>`).join('')}<span class="cl-opt"><i>${resText(cost)}</i></span></small>`;
 const button = (kind, id, choice, label, tone = 'ghost-button') => `<button type="button" class="${tone}" data-cabinet-kind="${esc(kind)}" data-cabinet-id="${esc(id)}" data-cabinet-choice="${esc(choice)}">${esc(label)}</button>`;
 
 export function renderCabinetLife(state) {

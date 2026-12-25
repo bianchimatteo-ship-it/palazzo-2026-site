@@ -1,11 +1,11 @@
 // The page «Referendum»: the abrogative one (art. 75) and the constitutional confirmatory one (art. 138), kept apart in rules, phases, quorum and effects. Every button calls the store: nothing is decorative.
 // Figures of the votes are a simulation of the game (never a real result).
-import { REVISION_TOPICS, ABROGATIVE, CONSTITUTIONAL, CAMPAIGN_ACTIONS, COUNCIL_ROUTE, EXCLUDED, PHASES, pathOf, isActive } from '../core/referendum-engine.js?v=20261225-6';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-6';
-import { badge, card, empty, esc, foldPanel, kpi, sectionTabs } from './sections-kit.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { abrogativeSuggestions, CUSTOM_DRAFT, revisionDrafts } from '../data/referendum-drafts.js?v=20261225-6';
-import { formatDate } from '../core/time.js?v=20261225-6';
+import { REVISION_TOPICS, ABROGATIVE, CONSTITUTIONAL, CAMPAIGN_ACTIONS, COUNCIL_ROUTE, EXCLUDED, PHASES, pathOf, isActive } from '../core/referendum-engine.js?v=20261225-7';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-7';
+import { badge, card, empty, esc, foldPanel, kpi, sectionTabs } from './sections-kit.js?v=20261225-7';
+import { resText, glyph } from './visuals.js?v=20261225-7';
+import { abrogativeSuggestions, CUSTOM_DRAFT, revisionDrafts } from '../data/referendum-drafts.js?v=20261225-7';
+import { formatDate } from '../core/time.js?v=20261225-7';
 
 const number = value => Math.round(Number(value) || 0).toLocaleString('it-IT');
 const pct = value => `${(Math.round(value * 10) / 10).toLocaleString('it-IT')}%`;
@@ -28,7 +28,7 @@ function campaignBlock(ref, state) {
   const quorum = ref.kind === 'abrogativo';
   const sides = `<div class="ref-sides" data-ref-sides><span>La tua parte:</span> ${['si', 'no'].map(value => `<button type="button" class="${mine === value ? 'primary-button' : 'secondary-button'} compact" data-ref-side="${esc(ref.id)}" data-ref-choice="${value}" aria-pressed="${mine === value}">${side(value)}</button>`).join('')}</div>`;
   const polls = last ? `<p class="ref-poll" data-ref-poll>Sondaggio (${esc(formatDate(last.date))}): SÌ ${pct(last.yes)} · NO ${pct(100 - last.yes)} · affluenza stimata ${pct(last.turnout)}${quorum ? ` (quorum: più del ${Math.round(ABROGATIVE.quorum * 100)}%)` : ' (nessun quorum)'}. I sondaggi hanno un margine d’errore.</p><div class="ref-bars"><span>SÌ</span>${bar(last.yes, 'is-yes')}<span>NO</span>${bar(100 - last.yes, 'is-no')}</div>` : '<p class="quiet-copy">Il primo sondaggio esce a metà della prima settimana di campagna.</p>';
-  const actions = mine ? `<div class="ref-actions" data-ref-actions>${Object.values(CAMPAIGN_ACTIONS).filter(item => !item.only || item.only === mine).filter(item => item.id !== 'astensione' || ref.kind === 'abrogativo').map(item => { const off = funds < item.cost.funds || capital < item.cost.capital; const costText = [item.cost.funds ? `${number(item.cost.funds)} €` : '', item.cost.capital ? `${item.cost.capital} capitale` : '', `${item.cost.days} g`].filter(Boolean).join(' · '); return `<button type="button" class="secondary-button compact" data-ref-act="${esc(ref.id)}" data-ref-action="${esc(item.id)}" title="${esc(item.hint)}"${off ? ' disabled' : ''}>${esc(item.label)} <small>${esc(costText)}</small></button>`; }).join('')}</div><p class="quiet-copy">Al massimo tre iniziative a settimana. ${esc(mine === 'si' ? 'Spingi il SÌ.' : 'Spingi il NO.')}</p>` : '<p class="quiet-copy">Scegli da che parte stare per fare campagna.</p>';
+  const actions = mine ? `<div class="ref-actions" data-ref-actions>${Object.values(CAMPAIGN_ACTIONS).filter(item => !item.only || item.only === mine).filter(item => item.id !== 'astensione' || ref.kind === 'abrogativo').map(item => { const off = funds < item.cost.funds || capital < item.cost.capital; const costText = [item.cost.funds ? `${number(item.cost.funds)} €` : '', item.cost.capital ? `${item.cost.capital} capitale politico` : '', `${item.cost.days} g`].filter(Boolean).map(text => resText(text)).join(' · '); return `<button type="button" class="secondary-button compact" data-ref-act="${esc(ref.id)}" data-ref-action="${esc(item.id)}" title="${esc(item.hint)}"${off ? ' disabled' : ''}>${esc(item.label)} <small>${costText}</small></button>`; }).join('')}</div><p class="quiet-copy">Al massimo tre iniziative a settimana. ${esc(mine === 'si' ? 'Spingi il SÌ.' : 'Spingi il NO.')}</p>` : '<p class="quiet-copy">Scegli da che parte stare per fare campagna.</p>';
   const stances = `<p class="ref-stances" data-ref-stances>Gruppi per il SÌ: ${c.stances.si.length} · per il NO: ${c.stances.no.length} · liberi: ${c.stances.free.length}.</p>`;
   const events = c.events.length ? `<ul class="ref-events" data-ref-events>${c.events.slice(0, 4).map(item => `<li class="${esc(item.tone)}">${esc(item.text)}</li>`).join('')}</ul>` : '';
   return `<div class="ref-campaign" data-ref-campaign><h4>Campagna · si vota il ${esc(formatDate(ref.voteDate))}</h4>${sides}${stances}${polls}${actions}${events}</div>`;

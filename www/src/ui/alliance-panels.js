@@ -1,13 +1,13 @@
 // The alliance page of the player's party, section by section (polls-mode.js: myCoalitionPanel): A the overview, B composition and relations, C the common programme theme by theme,
 // D the negotiating table of each election (requests, partners' answers, counter-proposals, the register), E the coalition of each election. Everything is read from the engine
 // (world-engine.js, negotiation-engine.js, alliance-rules.js): this module decides nothing and invents no figure; a missing reading is said, never counted as zero.
-import { THEME_BY_ID } from '../core/alliance-rules.js?v=20261225-6';
-import { ACCORD_STATES, COUNTER_STATUS, NEGOTIATION_STATUS, TALK_KINDS, TERM_STATUS } from '../core/negotiation-engine.js?v=20261225-6';
-import { formatDate } from '../core/time.js?v=20261225-6';
-import { donut, stackedBar } from './chart-kit.js?v=20261225-6';
-import { sparkline } from './charts.js?v=20261225-6';
-import { emblem, glyph } from './visuals.js?v=20261225-6';
-import { documentedProgramOf, programTexts } from '../data/party-program-values.js?v=20261225-6';
+import { THEME_BY_ID } from '../core/alliance-rules.js?v=20261225-7';
+import { ACCORD_STATES, COUNTER_STATUS, NEGOTIATION_STATUS, TALK_KINDS, TERM_STATUS } from '../core/negotiation-engine.js?v=20261225-7';
+import { formatDate } from '../core/time.js?v=20261225-7';
+import { donut, stackedBar } from './chart-kit.js?v=20261225-7';
+import { sparkline } from './charts.js?v=20261225-7';
+import { emblem, glyph } from './visuals.js?v=20261225-7';
+import { documentedProgramOf, programTexts } from '../data/party-program-values.js?v=20261225-7';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nf1 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

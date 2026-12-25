@@ -1,12 +1,12 @@
 // «Persone e liste»: four rooms of the same page. The politicians around the player (cards with bond, ambition and strengths; the table to compare them), the posts of the party (who holds each one, what it needs,
 // what a nomination costs and does before confirming, what the last ones did), the lists of an election (a numbered ballot, moved by the secretary) and the figures of the other parties.
 // Nothing here computes: it draws peopleView, appointmentsView, partyLists and figuresView, and every button is one of the store's actions.
-import { avatarOf } from '../core/avatar.js?v=20261225-6';
-import { avatarSvg } from './avatar-svg.js?v=20261225-6';
-import { donut, radar, stackedBar } from './chart-kit.js?v=20261225-6';
-import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261225-6';
-import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261225-6';
-import { emblem, glyph } from './visuals.js?v=20261225-6';
+import { avatarOf } from '../core/avatar.js?v=20261225-7';
+import { avatarSvg } from './avatar-svg.js?v=20261225-7';
+import { donut, radar, stackedBar } from './chart-kit.js?v=20261225-7';
+import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261225-7';
+import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261225-7';
+import { emblem, glyph, resText } from './visuals.js?v=20261225-7';
 
 // The face of a person: the avatar system of the game (stable by id, the base follows the stated gender; no gender → the neutral default), never a second engine.
 let GENDERS = new Map();
@@ -15,7 +15,7 @@ const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)}/100"><i data-grow style="width:${clamp(value)}%"></i></span>`;
 const meter = (label, value, tone = '') => `<div class="ro-meter"><dt>${label}</dt><dd><b>${Math.round(value ?? 0)}</b>${gauge(value ?? 0, tone)}</dd></div>`;
 const toneOf = value => value >= 60 ? '' : value < 45 ? 'is-bad' : 'is-progress';
-const button = (attr, value, action) => { const tag = action.priceText ?? (action.cost ? `${action.cost} capitale politico` : 'Gratuita'); return `<button type="button" class="pp-act${tag === 'Gratuita' ? ' is-free' : ''}" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${esc(action.available ? tag : action.reason)}</small></button>`; };
+const button = (attr, value, action) => { const tag = action.priceText ?? (action.cost ? `${action.cost} capitale politico` : 'Gratuita'); return `<button type="button" class="pp-act${tag === 'Gratuita' ? ' is-free' : ''}" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${action.available ? resText(tag) : esc(action.reason)}</small></button>`; };
 // The actions of a card: those possible now as buttons (each with its price); those blocked are not a column of grey buttons but one short line that still says why each is blocked.
 const actionBlock = (attr, id, actions) => {
   const open = actions.filter(action => action.available), shut = actions.filter(action => !action.available);

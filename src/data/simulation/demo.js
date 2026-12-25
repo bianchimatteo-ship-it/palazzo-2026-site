@@ -1,4 +1,4 @@
-import { DATA_SOURCES, emptyDataset } from '../schema.js?v=20261225-6';
+import { DATA_SOURCES, emptyDataset } from '../schema.js?v=20261225-7';
 
 // All sample names, events, and numbers are invented for interface demonstration.
 export function makeDemoParties() {

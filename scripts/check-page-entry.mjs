@@ -9,8 +9,8 @@ await withBrowser(async browser => {
   const setMotion = value => evaluate(`(() => { const s = JSON.parse(localStorage.getItem('politicando.settings.v1') || '{}'); s.interfaceMotion = ${JSON.stringify(value)}; localStorage.setItem('politicando.settings.v1', JSON.stringify(s)); return true; })()`);
   await createCareerInPage(browser, { weeks: 2 });
   await viewport(1280, 900, false);
-  const probe = `(() => { window.__anim = { start: [], end: [], cancel: [] }; for (const kind of ['start', 'end', 'cancel']) document.addEventListener('animation' + kind, e => window.__anim[kind].push({ name: e.animationName, wrap: e.target.classList?.contains('page-wrap') || false, child: e.target.parentElement?.classList?.contains('page-wrap') || false, cls: String(e.target.className?.baseVal ?? e.target.className ?? '').slice(0, 30) }), true); return true; })()`;
-  const counts = () => evaluate(`(() => { const a = window.__anim; const wrap = n => a.start.filter(x => x.wrap && x.name === n).length; return { wrapFull: wrap('mu-page'), wrapSoft: wrap('mu-page-soft'), children: a.start.filter(x => x.child).length, seats: a.start.filter(x => /ui-seat/.test(x.name)).length, entering: Boolean(document.querySelector('.page-wrap.is-entering')) }; })()`);
+  const probe = `(() => { window.__anim = { start: [], end: [], cancel: [] }; for (const kind of ['start', 'end', 'cancel']) document.addEventListener('animation' + kind, e => window.__anim[kind].push({ t: performance.now(), at: e.target.getAnimations().find(a => a.animationName === e.animationName)?.currentTime ?? 0, name: e.animationName, wrap: e.target.classList?.contains('page-wrap') || false, child: e.target.parentElement?.classList?.contains('page-wrap') || false, cls: String(e.target.className?.baseVal ?? e.target.className ?? '').slice(0, 30) }), true); return true; })()`;
+  const counts = () => evaluate(`(() => { const a = window.__anim; const wrap = n => { let first = null, plays = 0; for (const x of a.start.filter(x => x.wrap && x.name === n)) { if (first !== null && x.at >= x.t - first - 60) continue; plays++; first = x.t - x.at; } return plays; }; return { wrapFull: wrap('mu-page'), wrapSoft: wrap('mu-page-soft'), children: a.start.filter(x => x.child).length, seats: a.start.filter(x => /ui-seat/.test(x.name)).length, entering: Boolean(document.querySelector('.page-wrap.is-entering')) }; })()`);
   const reset = () => evaluate('(() => { window.__anim.start.length = 0; window.__anim.end.length = 0; window.__anim.cancel.length = 0; return true; })()');
   const go = async page => { await evaluate(`location.hash = ${JSON.stringify('#' + page)}, true`); await pause(1600); };
 
@@ -19,6 +19,7 @@ await withBrowser(async browser => {
   await openCareer(browser); await pause(1200); await evaluate(probe);
   await go('parlamento');
   let c = await counts();
+  // (a page drawn again while it comes in goes on from the same instant, see app.js: what is counted is an entry that starts again FROM THE BEGINNING, not the event of the new element)
   // the first draw of Parlamento is the frame (the lazy modules are not loaded yet): the entry may start on it, or the module may arrive before the first frame and the content just appears; never twice
   check(c.wrapFull <= 1, `Parlamento, primo ingresso con moduli lazy da caricare: al più una entrata (${c.wrapFull}).`);
   check(!c.entering, 'Finita l’entrata la classe is-entering non resta sul contenitore.');

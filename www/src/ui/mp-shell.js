@@ -1,19 +1,19 @@
 // MULTIPLAYER — the frame of the mode: its own, not the one of the career. A header across the whole width (the mark of the mode, its six places, who is playing, the way back to the game); in a match a scoreboard with the two
 // parties, the week and its clock, and the pages of the match right under it. On a phone the places are the bar at the bottom and its «Altro». The pages inside keep the cards, tables and KPIs of the career.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the header, the scroll or what the player is writing.
-import { sameDrawing } from './reaction-play.js?v=20261225-6';
-import { esc } from './sections-kit.js?v=20261225-6';
-import { glyph, emblem } from './visuals.js?v=20261225-6';
-import { identityVars, partyIdentity } from './party-identity.js?v=20261225-6';
-import { partyLogoDataUrl } from './party-logo.js?v=20261225-6';
-import { avatarSvg } from './avatar-svg.js?v=20261225-6';
-import { avatarForGender } from '../core/avatar.js?v=20261225-6';
-import { realLogoOf } from './mp-parties.js?v=20261225-6';
-import { mpLink } from '../core/mp-client.js?v=20261225-6';
-import { modeLine } from './multiplayer-v2.js?v=20261225-6';
-import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261225-6';
-import { itemInfo, portrait } from './profile-items.js?v=20261225-6';
-import { watchStrips } from './strips.js?v=20261225-6';
+import { sameDrawing } from './reaction-play.js?v=20261225-7';
+import { esc } from './sections-kit.js?v=20261225-7';
+import { glyph, emblem } from './visuals.js?v=20261225-7';
+import { identityVars, partyIdentity } from './party-identity.js?v=20261225-7';
+import { partyLogoDataUrl } from './party-logo.js?v=20261225-7';
+import { avatarSvg } from './avatar-svg.js?v=20261225-7';
+import { avatarForGender } from '../core/avatar.js?v=20261225-7';
+import { realLogoOf } from './mp-parties.js?v=20261225-7';
+import { mpLink } from '../core/mp-client.js?v=20261225-7';
+import { modeLine } from './multiplayer-v2.js?v=20261225-7';
+import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261225-7';
+import { itemInfo, portrait } from './profile-items.js?v=20261225-7';
+import { watchStrips } from './strips.js?v=20261225-7';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');
@@ -164,7 +164,7 @@ export function drawShell(host, ctx) {
   put(page, `<div class="mp-root">${subnav()}${ctx.body}</div>`, ctx.page);
   put(r('wizard'), ctx.wizard ?? '');
   for (const name of ['side', 'bar', 'sheet']) r(name).inert = Boolean(ctx.wizard); root.querySelector('.main-area').inert = Boolean(ctx.wizard);
-  if (root.querySelector('[data-confetti]')) import('./confetti.js?v=20261225-6').then(module => module.cheer(root)).catch(() => {});   // the match just won (once for each match on this device)
+  if (root.querySelector('[data-confetti]')) import('./confetti.js?v=20261225-7').then(module => module.cheer(root)).catch(() => {});   // the match just won (once for each match on this device)
   if (ctx.top) root.querySelectorAll('.wizard-body,.wizard-main').forEach(el => { el.scrollTop = 0; });
   if (fresh) {
     if (host.__page !== null) { closeSheet(host); if (!ctx.wizard) globalThis.scrollTo?.({ top: 0, behavior: 'instant' }); }

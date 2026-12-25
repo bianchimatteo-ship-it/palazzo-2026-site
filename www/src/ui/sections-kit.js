@@ -1,7 +1,7 @@
 // Shared building blocks of the main sections (Elezioni, Carriera, Partito, Agenda): hero, internal tabs,
 // indicators, cards and tables with the same visual language as the rest of POLITICANDO 2026.
-import { glyph } from './visuals.js?v=20261225-6';
-import { ring } from './rings.js?v=20261225-6';
+import { glyph, resText } from './visuals.js?v=20261225-7';
+import { ring } from './rings.js?v=20261225-7';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const numFormats = new Map();
@@ -22,9 +22,9 @@ export function sectionHero({ kicker, title, lead = '', icon = 'star', tone = 'd
 export function kpi({ label, value, note = '', tone = '', bar = null, title = '', ring: asRing = false }) {
   if (asRing && bar !== null && Number.isFinite(Number(bar))) {
     const shown = String(value).replace(/<i>.*?<\/i>/g, '').replace(/<[^>]+>/g, '').replace(/\/100$/, '');
-    return `<div class="sx-kpi has-ring ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}>${ring({ value: Number(bar), display: shown, tone: ['good', 'warn', 'bad'].includes(tone) ? tone : null, size: 'sm', label: '' })}<span class="sx-kpi-copy"><small>${esc(label)}</small>${note ? `<em>${note}</em>` : ''}</span></div>`;
+    return `<div class="sx-kpi has-ring ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}>${ring({ value: Number(bar), display: shown, tone: ['good', 'warn', 'bad'].includes(tone) ? tone : null, size: 'sm', label: '' })}<span class="sx-kpi-copy"><small>${resText(label)}</small>${note ? `<em>${note}</em>` : ''}</span></div>`;
   }
-  return `<div class="sx-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><small>${esc(label)}</small><strong>${value}</strong>${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<em>${note}</em>` : ''}</div>`;
+  return `<div class="sx-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><small>${resText(label)}</small><strong>${value}</strong>${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<em>${note}</em>` : ''}</div>`;
 }
 // The management strip: tiles with the value, the change since the last reading (an arrow and a signed figure, green when it is good news), a bar and a note.
 export function fmKpi({ label, value, delta = null, goodUp = true, deltaLabel = '', note = '', bar = null, tone = '', icon = '', title = '', ring: asRing = false }) {
@@ -34,9 +34,9 @@ export function fmKpi({ label, value, delta = null, goodUp = true, deltaLabel = 
   const trend = moved ? `<span class="fm-trend ${change === 0 ? 'is-flat' : change > 0 ? 'is-up' : 'is-down'} ${good}"><b aria-hidden="true">${change === 0 ? '■' : change > 0 ? '▲' : '▼'}</b> ${change === 0 ? '<span>stabile</span>' : `${signed(change, 1)}`}${deltaLabel ? ` <span>${esc(deltaLabel)}</span>` : ''}</span>` : '';
   if (asRing && bar !== null && Number.isFinite(Number(bar))) {
     const shown = String(value).replace(/<i>.*?<\/i>/g, '').replace(/<[^>]+>/g, '').replace(/\/100$/, '');
-    return `<div class="fm-kpi has-ring ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}>${ring({ value: Number(bar), display: shown, tone: ['good', 'warn', 'bad'].includes(tone) ? tone : null, size: 'sm', label: '' })}<span class="fm-kpi-copy"><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${esc(label)}</span></span>${trend}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</span></div>`;
+    return `<div class="fm-kpi has-ring ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}>${ring({ value: Number(bar), display: shown, tone: ['good', 'warn', 'bad'].includes(tone) ? tone : null, size: 'sm', label: '' })}<span class="fm-kpi-copy"><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${icon ? esc(label) : resText(label)}</span></span>${trend}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</span></div>`;
   }
-  return `<div class="fm-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${esc(label)}</span></span><strong class="fm-kpi-value${/^[^<\d]{9,}$/.test(String(value)) ? ' is-text' : ''}">${value}</strong>${trend}${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</div>`;
+  return `<div class="fm-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${icon ? esc(label) : resText(label)}</span></span><strong class="fm-kpi-value${/^[^<\d]{9,}$/.test(String(value)) ? ' is-text' : ''}">${value}</strong>${trend}${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</div>`;
 }
 export function kpiStrip(items = [], { label = 'Indicatori', className = '' } = {}) {
   const list = items.filter(Boolean);
@@ -58,9 +58,11 @@ export function card({ kicker = '', title = '', body = '', action = '', tone = '
 }
 // A block that is a panel to open on a phone (title, a line on what is inside, the arrow that says whether it is open) and the block it always was on a computer. The state is remembered (ui/app.js, restoreDetails);
 // `lead` is the heading of the block on a computer, hidden on a phone where the summary already says it.
-export function phoneFold(id, { title, hint = '', icon = '', start = 'closed', lead = '', className = '' }, body) {
-  return `<details class="ph-fold ${esc(className)}" data-remember="tenda-${esc(id)}" data-fold-responsive data-fold-start="${start === 'open' ? 'open' : 'closed'}"><summary>${icon ? `<span class="ph-ico">${glyph(icon, 20)}</span>` : ''}<span class="ph-text"><strong>${esc(title)}</strong>${hint ? `<small>${esc(hint)}</small>` : ''}</span><span class="fold-chevron" aria-hidden="true"></span></summary><div class="ph-body">${lead ? `<div class="ph-lead">${lead}</div>` : ''}${body}</div></details>`;
+export function phoneFold(id, { title, hint = '', icon = '', start = 'closed', lead = '', className = '', wide = '' }, body) {
+  return `<details class="ph-fold ${wide ? 'is-page ' : ''}${esc(className)}"${wide ? ` data-fold-wide="${wide === 'open' ? 'open' : 'closed'}"` : ''} data-remember="tenda-${esc(id)}" data-fold-responsive data-fold-start="${start === 'open' ? 'open' : 'closed'}"><summary>${icon ? `<span class="ph-ico">${glyph(icon, 20)}</span>` : ''}<span class="ph-text"><strong>${esc(title)}</strong>${hint ? `<small>${esc(hint)}</small>` : ''}</span><span class="fold-chevron" aria-hidden="true"></span></summary><div class="ph-body">${lead ? `<div class="ph-lead">${lead}</div>` : ''}${body}</div></details>`;
 }
+// The accordions of a page (`wide` in phoneFold): panels one opens and closes at every width, with the first ones already open, and the two commands for all of them (ui/app.js, data-fold-all)
+export const foldTools = (label = 'Sezioni della pagina') => `<div class="fold-tools" role="group" aria-label="${esc(label)}"><button type="button" class="text-button" data-fold-all="open">Apri tutte</button><button type="button" class="text-button" data-fold-all="closed">Chiudi tutte</button></div>`;
 export function badge(label, tone = 'neutral') {
   return `<span class="sx-badge tone-${esc(tone)}">${esc(label)}</span>`;
 }

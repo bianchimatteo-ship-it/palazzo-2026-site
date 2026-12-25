@@ -3,24 +3,24 @@
 // free JSON: a value that is not of the declared type, outside its range or not among the options is refused before anything changes. The commands call the real engines (local life, civic, radical
 // change, regime, parliament, career calendar), so what they change is what the simulation then reads week after week. A career that went through the lab carries state.lab = { active: true, seed, log[] }:
 // the production archive refuses such a save, and the lab panels exist only when the server says «allowed». No multiplayer.
-import { forceProtest } from './local-life-engine.js?v=20261225-6';
-import { rescheduleElection } from './career-engine.js?v=20261225-6';
-import { CIVIC_DECISIONS, GROUPS } from './civic-engine.js?v=20261225-6';
-import { createRadical } from './radical-change.js?v=20261225-6';
-import { triggerGovernmentCrisis, canManageParliament, changePartner } from './parliament-engine.js?v=20261225-6';
-import { PROTEST_CAUSES, PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261225-6';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261225-6';
-import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261225-6';
-import { AMBITIONS, createPeople } from './people-engine.js?v=20261225-6';
-import { STAGE_ORDER as LAW_STAGES, createLawCycle } from './law-cycle-engine.js?v=20261225-6';
-import { createPersonal } from './personal-engine.js?v=20261225-6';
-import { REGIME_ROLES, SCENARIO_ROLES } from './game-modes.js?v=20261225-6';
-import { forcePartyEvent, largestOtherParty } from './world-engine.js?v=20261225-6';
-import { FIGURE_ROLES, composeList as composePartyList, ensureFigures } from './people-engine.js?v=20261225-6';
-import { DIRECTIVE_TOPICS, EU_PROGRAMMES, INFRINGEMENT_STAGES, normalizeEu } from './eu-engine.js?v=20261225-6';
-import { COUNTRY_SCENES, CINEMATICS, cinematicOf, startCountryScene } from './civic-scenes.js?v=20261225-6';
-import { playerIncumbent, termEndOf } from './presidency-engine.js?v=20261225-6';
-import { createDiplomacy } from './diplomacy-engine.js?v=20261225-6';
+import { forceProtest } from './local-life-engine.js?v=20261225-7';
+import { rescheduleElection } from './career-engine.js?v=20261225-7';
+import { CIVIC_DECISIONS, GROUPS } from './civic-engine.js?v=20261225-7';
+import { createRadical } from './radical-change.js?v=20261225-7';
+import { triggerGovernmentCrisis, canManageParliament, changePartner } from './parliament-engine.js?v=20261225-7';
+import { PROTEST_CAUSES, PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261225-7';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261225-7';
+import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261225-7';
+import { AMBITIONS, createPeople } from './people-engine.js?v=20261225-7';
+import { STAGE_ORDER as LAW_STAGES, createLawCycle } from './law-cycle-engine.js?v=20261225-7';
+import { createPersonal } from './personal-engine.js?v=20261225-7';
+import { REGIME_ROLES, SCENARIO_ROLES } from './game-modes.js?v=20261225-7';
+import { forcePartyEvent, largestOtherParty } from './world-engine.js?v=20261225-7';
+import { FIGURE_ROLES, composeList as composePartyList, ensureFigures } from './people-engine.js?v=20261225-7';
+import { DIRECTIVE_TOPICS, EU_PROGRAMMES, INFRINGEMENT_STAGES, normalizeEu } from './eu-engine.js?v=20261225-7';
+import { COUNTRY_SCENES, CINEMATICS, cinematicOf, startCountryScene } from './civic-scenes.js?v=20261225-7';
+import { playerIncumbent, termEndOf } from './presidency-engine.js?v=20261225-7';
+import { createDiplomacy } from './diplomacy-engine.js?v=20261225-7';
 
 export const LAB_VERSION = 2;
 export const MAX_ADVANCE_WEEKS = 520;

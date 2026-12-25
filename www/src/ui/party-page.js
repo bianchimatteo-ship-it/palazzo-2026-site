@@ -1,25 +1,25 @@
 // PARTITO — the organisation seen from inside: identity, the player's role and odds, internal areas, members and
 // sections, the secretary's desk and the history. The real party stays a reference; everything inside is simulated.
-import { renderIndependentPath } from './independent-view.js?v=20261225-6';
-import { careerOverview } from '../core/career-overview.js?v=20261225-6';
-import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261225-6';
-import { playerRoles } from '../core/roles.js?v=20261225-6';
-import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261225-6';
-import { formatDate } from '../core/time.js?v=20261225-6';
-import { lineChart, SERIES } from './charts.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261225-6';
-import { renderOrganizationPanel } from './organization-mode.js?v=20261225-6';
-import { renderOddsCard } from './career-page.js?v=20261225-6';
-import { renderCommitteesPanel } from './committees-view.js?v=20261225-6';
-import { renderPartyLife } from './party-life-view.js?v=20261225-6';
-import { partyOpsAvailability } from '../core/career-engine.js?v=20261225-6';
-import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261225-6';
-import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261225-6';
-import { renderActionFirst } from './action-first.js?v=20261225-6';
-import { renderCardStudio, renderOperations, renderOrgDashboard } from './party-office-view.js?v=20261225-6';
-import { canPartyAct } from '../core/party-roles.js?v=20261225-6';
-import { donut } from './chart-kit.js?v=20261225-6';
+import { renderIndependentPath } from './independent-view.js?v=20261225-7';
+import { careerOverview } from '../core/career-overview.js?v=20261225-7';
+import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261225-7';
+import { playerRoles } from '../core/roles.js?v=20261225-7';
+import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261225-7';
+import { formatDate } from '../core/time.js?v=20261225-7';
+import { lineChart, SERIES } from './charts.js?v=20261225-7';
+import { glyph, resText } from './visuals.js?v=20261225-7';
+import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261225-7';
+import { renderOrganizationPanel } from './organization-mode.js?v=20261225-7';
+import { renderOddsCard } from './career-page.js?v=20261225-7';
+import { renderCommitteesPanel } from './committees-view.js?v=20261225-7';
+import { renderPartyLife } from './party-life-view.js?v=20261225-7';
+import { partyOpsAvailability } from '../core/career-engine.js?v=20261225-7';
+import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261225-7';
+import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261225-7';
+import { renderActionFirst } from './action-first.js?v=20261225-7';
+import { renderCardStudio, renderOperations, renderOrgDashboard } from './party-office-view.js?v=20261225-7';
+import { canPartyAct } from '../core/party-roles.js?v=20261225-7';
+import { donut } from './chart-kit.js?v=20261225-7';
 
 const SOURCE_LABELS = { real: 'Dato reale verificato', user: 'Creato da te', simulation: 'Simulazione' };
 const partyName = party => party?.officialName ?? party?.name ?? 'Partito';
@@ -65,7 +65,7 @@ function alerts(state) {
   const congress = org && !org.founder ? org.congress.nextWeek - game.week.index : null;
   if (congress !== null && congress >= 0 && congress <= 6) items.push(['warn', 'crown', `Congresso tra ${congress} ${congress === 1 ? 'settimana' : 'settimane'}`, party.alignedCurrentId ? 'La tua area si gioca la guida del partito.' : 'Schierati prima del voto degli iscritti.']);
   for (const conflict of (org?.conflicts ?? []).filter(item => item.intensity >= 55).slice(0, 2)) items.push([conflict.intensity >= 70 ? 'bad' : 'warn', 'split', conflict.title, `Intensità ${num(conflict.intensity, 0)}/100: pesa sulla coesione e sulle nomine.`]);
-  if (org && org.treasury.balance < 0) items.push(['bad', 'money', 'Tesoreria in rosso', 'Le sezioni chiudono e la coesione cala finché i conti non tornano in ordine.']);
+  if (org && org.treasury.balance < 0) items.push(['bad', 'res:treasury', 'Tesoreria in rosso', 'Le sezioni chiudono e la coesione cala finché i conti non tornano in ordine.']);
   if (!items.length) return '';
   return `<ul class="pp-alerts">${items.map(([tone, icon, title, text]) => `<li class="tone-${tone}">${glyph(icon, 16)}<span><strong>${esc(title)}</strong><small>${esc(text)}</small></span></li>`).join('')}</ul>`;
 }
@@ -152,7 +152,7 @@ function independentPaths(state) {
   const ops = partyOpsAvailability(game, { neighbours: [] }).found;
   const have = { capital: Math.round(game.resources?.politicalCapital ?? 0), funds: Math.round(game.resources?.funds ?? 0) };
   const need = OP_COSTS.found;
-  const req = (label, ok, detail) => `<li class="${ok ? 'is-ok' : 'is-missing'}"><span aria-hidden="true">${ok ? '✓' : '•'}</span><b>${esc(label)}</b> <small>${esc(detail)}</small></li>`;
+  const req = (label, ok, detail) => `<li class="${ok ? 'is-ok' : 'is-missing'}"><span aria-hidden="true">${ok ? '✓' : '•'}</span><b>${resText(label)}</b> <small>${esc(detail)}</small></li>`;
   const office = (playerRoles(state).roles ?? []).filter(([kind]) => !['fondatore', 'segretario', 'direzione', 'dirigente', 'iscritto'].includes(kind)).map(([, title]) => title).filter(Boolean).slice(0, 2);
   return card({ className: 'pp-independent', kicker: 'INDIPENDENTE', title: 'Fonda un nuovo partito o aderisci a uno esistente', body: `<p class="parliament-note">Senza un partito decidi da solo, ma non hai una struttura alle spalle. Puoi fondarne uno tuo, con nome, sigla, identità, logo, orientamento e posizioni, oppure aderire a un partito che esiste.</p>
     <div class="sx-grid two"><div><h4 class="pp-sub">Requisiti per fondare</h4><ul class="pp-reqs">${req('Capitale politico', have.capital >= (need.capital ?? 0), `${have.capital} disponibili, ne servono ${need.capital}`)}${req('Fondi', have.funds >= (need.funds ?? 0), `${euro(have.funds)} disponibili, ne servono ${euro(need.funds)}`)}${req('Tempo dall’ultima fondazione', !/settiman/i.test(ops.reason ?? ''), `una fondazione ogni ${OP_COOLDOWNS.found} settimane`)}</ul>${ops.ok ? '' : `<p class="pl-reason">${esc(ops.reason ?? '')}</p>`}</div>

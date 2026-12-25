@@ -81,6 +81,23 @@ export const EVENTS = Object.freeze([
     { id: 'tenere-la-linea', label: 'Tenere la linea non violenta', detail: 'Rischi una scissione, ma il metodo non cambia.', effects: { cohesion: -7, heat: -4, support: 1 } }] }
 ]);
 
+// The last stage is never watched: the reckoning opens with this decision. It can move the end (`compromise`, `vote`) but does not decide it: the meters still do. Left unanswered, the movement waits (last option).
+export const FINAL_EVENT = Object.freeze({ id: 'resa-dei-conti', label: 'La resa dei conti', detail: 'Le Camere sono riunite, la piazza è piena, il Governo aspetta una tua parola. Come porti a termine il movimento?', options: [
+  { id: 'accordo', label: 'Firmare un accordo con il Governo', detail: 'Meno di quello che volevi, ma scritto nero su bianco: apre la strada a una riforma concordata.', effects: { institutions: 6, cohesion: -5, heat: -6 }, compromise: true },
+  { id: 'voto', label: 'Chiedere che decidano gli elettori', detail: 'Se il movimento regge si torna alle urne; se è debole, il Paese lo dimentica.', effects: { support: 3, organisation: 2 }, vote: true },
+  { id: 'oltranza', label: 'Restare in piazza a oltranza', detail: 'Tutto o niente: più slancio e più rischio di spaccarsi o di degenerare.', effects: { support: 7, heat: 12, cohesion: -6 } },
+  { id: 'attendere', label: 'Lasciare che parlino i fatti', detail: 'Nessuna mossa: l’esito dipende solo da come hai costruito il movimento.', effects: {} }] });
+
+// How the social groups of «Società e istituzioni» take an action of the movement (the same groups, the same relationship: civic-engine.js), shown on the action before it is done.
+export const ACTION_GROUPS = Object.freeze({ 'finanziamento-popolare': { pensionati: 1 }, 'assemblee-territoriali': { agricoltori: 2, pensionati: 1 }, 'campagna-digitale': { studenti: 2 }, 'sindacati-associazioni': { sindacati: 4, imprese: -1 }, 'manifestazione-nazionale': { studenti: 2, sindacati: 1, imprese: -2 }, 'sciopero-civico': { sindacati: 3, imprese: -4 }, 'presidi-fiaccolate': { ambientalisti: 2 }, 'petizione-nazionale': { pensionati: 2 }, 'tavolo-governo': { imprese: 2, sindacati: -1 }, 'rilancio-pubblico': { imprese: -2, studenti: 1 } });
+
+// The direct attempt has three roads: `chance` moves the probability shown, `cost` is added to the capital, `softer` halves what a failure takes from the player.
+export const PROMOTE_PATHS = Object.freeze([
+  { id: 'piazza', label: 'Mobilitazione nelle città', detail: 'La strada di sempre: tutto si gioca sul consenso che hai oggi.', chance: 0, cost: 0 },
+  { id: 'fronte', label: 'Un fronte in Parlamento', detail: 'Convinci prima gli eletti: costa di più, riesce più spesso e porta più facilmente al voto.', chance: 0.05, cost: 2 },
+  { id: 'appello', label: 'Un appello al Paese', detail: 'Esponi un’idea, non la tua persona: meno probabilità, ma se fallisce perdi la metà.', chance: -0.04, cost: 0, softer: true }
+]);
+
 // What each end leaves for good (weekly small effects on the country, plus one-off ones on the party and the player). `legacy` entries are kept in the save.
 export const OUTCOME_LEGACY = Object.freeze({
   'transizione-costituzionale': { id: 'costituente', label: 'Fase costituente', weekly: { trust: 0.05, satisfaction: 0.03 }, party: { cohesion: 4, support: 5 }, detail: 'Il Paese ha una fase costituente aperta: più fiducia nelle regole, ma ogni riforma è contesa.' },

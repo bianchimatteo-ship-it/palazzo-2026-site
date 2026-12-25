@@ -2,15 +2,15 @@
 // new party with logo, programme and positions, and the editor of the avatar are the SAME functions; what is written here is only the adapter (which steps, which texts, how the draft becomes the player the server
 // wants) and the two steps the career does not have (the opponent, the rules of the match). Nothing here creates or saves a career: the draft lives in the page and ends in the request to the Worker.
 // Scenario and Comune are not choices: the server gives both players the same ones (duel-engine newMatchConfig), so they are neither asked nor sent.
-import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261225-6';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261225-6';
-import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261225-6';
-import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261225-6';
-import { avatarFullSvg } from './stage-art.js?v=20261225-6';
-import { esc } from './sections-kit.js?v=20261225-6';
-import { logoOf, playerFace } from './mp-shell.js?v=20261225-6';
-import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261225-6';
+import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, paintWizardLogo, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261225-7';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261225-7';
+import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261225-7';
+import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261225-7';
+import { avatarFullSvg } from './stage-art.js?v=20261225-7';
+import { esc } from './sections-kit.js?v=20261225-7';
+import { logoOf, playerFace } from './mp-shell.js?v=20261225-7';
+import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261225-7';
 
 // the limits of the server (duel-engine PARTY_LIMITS), the ones of the career: the form never lets one write what would be cut
 const LIMITS = { name: 60, abbreviation: 8, description: 240 };
@@ -75,7 +75,7 @@ function rulesStep(d, ctx) {
   if (d.opponent === 'join') {
     if (!preview) return '<p class="wizard-hint">Le regole le ha scelte chi ti ha invitato.</p>';
     const c = preview.config, host = preview.host ?? {};
-    return hostCard(host, preview) + section('REGOLE', 'Le ha scelte chi ti ha invitato', facts(termsOf(c, rules)) + '<small>Prima di cominciare le confermate entrambi. Dopo la conferma non cambiano più.</small>') + (isEndless(c) ? endlessBox(rules) : goalBox(c.game, rules, c.objective)) + howWon(c, rules);
+    return hostCard(host, preview) + section('REGOLE', preview.lobby ? 'Le ha scelte chi cerca' : 'Le ha scelte chi ti ha invitato', facts(termsOf(c, rules)) + '<small>Prima di cominciare le confermate entrambi. Dopo la conferma non cambiano più.</small>') + (isEndless(c) ? endlessBox(rules) : goalBox(c.game, rules, c.objective)) + howWon(c, rules);
   }
   const live = d.format === 'live' && !ownPace(d), corsa = d.game === 'corsa', endless = !live && d.weeks === 0;
   const lengths = [...(corsa ? v2.corsaDurations : rules.durations).map(id => ({ id, label: `${id} settimane`, detail: { 6: 'Rapida', 12: 'Equilibrata', 20: 'Lunga' }[id] ?? '' })), ...(v2.endless && d.opponent !== 'tournament' ? [{ id: v2.endless.weeks, label: 'Illimitata', detail: 'Nessuna settimana finale' }] : [])];
@@ -88,7 +88,7 @@ function rulesStep(d, ctx) {
 // who invites: his leader and his party, as the server shows them
 function hostCard(host, preview) {
   const logo = logoOf(host);
-  return `<section class="mpw-host" style="--party:${esc(host.color ?? '#c4a66a')}">${host.avatar ? `<div class="mpw-host-figure">${avatarFullSvg(avatarForGender(host.avatar, host.gender), { size: 150, label: 'Il leader avversario' })}</div>` : ''}<div class="mpw-host-copy"><span class="section-kicker">TI HA INVITATO</span><strong>${esc(host.name ?? 'Un giocatore')}</strong><p>${logo ? `<img src="${esc(logo)}" alt="" width="34" height="34" />` : `<b class="mpw-mark">${esc(host.abbr ?? '?')}</b>`}<span>${esc(host.party ?? '—')}</span></p>${host.leader ? `<small>Il leader dell’host: ${esc(host.leader)}</small>` : ''}<small>${preview.inherits ? 'Nella Corsa a Palazzo Chigi giocate con lo stesso partito: tu scegli il tuo politico.' : 'Tu scegli il tuo partito e il tuo politico: partite alla pari.'}</small></div></section>`;
+  return `<section class="mpw-host" style="--party:${esc(host.color ?? '#c4a66a')}">${host.avatar ? `<div class="mpw-host-figure">${avatarFullSvg(avatarForGender(host.avatar, host.gender), { size: 150, label: 'Il leader avversario' })}</div>` : ''}<div class="mpw-host-copy"><span class="section-kicker">${preview.lobby ? 'CERCA UN AVVERSARIO' : 'TI HA INVITATO'}</span><strong>${esc(host.name ?? 'Giocatore riservato')}</strong>${preview.lobby ? '' : `<p>${logo ? `<img src="${esc(logo)}" alt="" width="34" height="34" />` : `<b class="mpw-mark">${esc(host.abbr ?? '?')}</b>`}<span>${esc(host.party ?? '—')}</span></p>`}${host.leader ? `<small>Il leader dell’host: ${esc(host.leader)}</small>` : ''}<small>${preview.inherits ? 'Nella Corsa a Palazzo Chigi giocate con lo stesso partito: tu scegli il tuo politico.' : 'Tu scegli il tuo partito e il tuo politico: partite alla pari.'}</small></div></section>`;
 }
 function leaderStep(d, ctx) {
   const corsaGuest = inheritsParty(d, ctx.preview);
@@ -250,7 +250,7 @@ function reveal(d, root) {
 }
 // the logo from a file: its editor arrives when it is asked for (ui/mp-logo.js)
 let logo = null;
-const logoTools = async () => (logo ??= await import('./mp-logo.js?v=20261225-6'));
+const logoTools = async () => (logo ??= await import('./mp-logo.js?v=20261225-7'));
 export const paintLogo = (root, d) => { if (logo && d?.partyMode === 'new' && d.partyLogoMode === 'upload') logo.paintLogo(root, d); };
 export const logoPointer = (event, root, d) => logo?.logoPointer(event, root, d);
 export const closeLogo = () => logo?.closeLogo();
@@ -278,7 +278,7 @@ export function handleInput(event, ctx) {
   sync(d, root);
   if (field.closest('.policy-slider')) { const out = field.closest('.policy-slider').querySelector('output'); if (out) out.textContent = field.value; return true; }
   if (field.type === 'color') { const hex = field.closest('.color-input-wrap')?.querySelector('span'); if (hex) hex.textContent = field.value; }
-  if (/^partyLogo|^partyColor|^partyAbbreviation/.test(field.name)) { const box = root.querySelector('[data-wizard-logo-preview]'), src = wizardLogoPreview(d); if (box) box.innerHTML = src ? `<img src="${esc(src)}" alt="Anteprima del logo" />` : ''; }
+  if (/^partyLogo|^partyColor|^partyAbbreviation/.test(field.name)) paintWizardLogo(root, d);
   if (field.matches('[data-wizard-party-search]')) { d.partyListLimit = 12; clearTimeout(searchTimer); searchTimer = setTimeout(() => draw(), 140); return true; }
   if (event.type === 'change' && (field.type === 'radio' || field.tagName === 'SELECT' || field.name === 'mp_staff')) { if (field.matches('[data-wizard-party-facet], [data-wizard-party-filter]')) d.partyListLimit = 12; d.errors = []; draw(); }
   return true;

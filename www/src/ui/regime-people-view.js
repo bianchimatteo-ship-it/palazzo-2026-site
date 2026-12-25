@@ -1,14 +1,15 @@
 // The organisations of a regime as a page of its own (the court, the dynasty, the apparatus, the party of the regime, the commands…): each one a card with its identity, its influence, its loyalty and its
 // resources, and its people with their ambition, bond, grievance, memory and the actions the role of the player allows. Nothing here computes: it draws store.regimeOrgsView().
-import { esc } from './charts.js?v=20261225-6';
-import { playerOf } from './candidacy-cards.js?v=20261225-6';
-import { face, facePlate, titleFor } from './regime-faces.js?v=20261225-6';
-import { ROLE_POWER_TEXT } from '../core/mode-matrix.js?v=20261225-6';
+import { resText } from './visuals.js?v=20261225-7';
+import { esc } from './charts.js?v=20261225-7';
+import { playerOf } from './candidacy-cards.js?v=20261225-7';
+import { face, facePlate, titleFor } from './regime-faces.js?v=20261225-7';
+import { ROLE_POWER_TEXT } from '../core/mode-matrix.js?v=20261225-7';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>`;
 const price = action => action.cost ? `${action.cost} capitale politico` : 'Gratuita';
-const act = (id, action) => `<button type="button" class="pp-act${action.cost ? '' : ' is-free'}" data-regime-org-act="${esc(`${id}|${action.id}`)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${esc(action.available ? price(action) : action.reason)}</small></button>`;
+const act = (id, action) => `<button type="button" class="pp-act${action.cost ? '' : ' is-free'}" data-regime-org-act="${esc(`${id}|${action.id}`)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${action.available ? resText(price(action)) : esc(action.reason)}</small></button>`;
 const person = member => ({ id: member.id, name: member.name, gender: member.gender, title: member.title, age: member.age });
 function memberCard(member, leads = false) {
   const open = member.actions.filter(item => item.available), shut = member.actions.filter(item => !item.available), who = person(member);

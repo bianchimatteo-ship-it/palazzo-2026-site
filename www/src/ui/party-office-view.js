@@ -1,18 +1,18 @@
 // The working pages of the party: the numbers of the organisation with their direction, the studio of the membership card, the operations of the secretariat (meetings, tasks, deadlines, history). It draws what
 // core/party-office.js decides: every figure is read from the career, every button calls a command of the store and says before what it costs and what it does.
-import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261225-6';
-import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261225-6';
-import { POSITIONS } from '../core/people-engine.js?v=20261225-6';
-import { officialsOf } from '../core/party-roles.js?v=20261225-6';
-import { activeCampaigns } from '../core/membership-ops.js?v=20261225-6';
-import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261225-6';
-import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261225-6';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-6';
-import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261225-6';
-import { partyIdentity } from './party-identity.js?v=20261225-6';
-import { lineChart, sparkline } from './charts.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { arrow, esc, euro, num, phoneFold, signed } from './sections-kit.js?v=20261225-6';
+import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261225-7';
+import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261225-7';
+import { POSITIONS } from '../core/people-engine.js?v=20261225-7';
+import { officialsOf } from '../core/party-roles.js?v=20261225-7';
+import { activeCampaigns } from '../core/membership-ops.js?v=20261225-7';
+import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261225-7';
+import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261225-7';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-7';
+import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261225-7';
+import { partyIdentity } from './party-identity.js?v=20261225-7';
+import { lineChart, sparkline } from './charts.js?v=20261225-7';
+import { glyph } from './visuals.js?v=20261225-7';
+import { arrow, esc, euro, num, foldTools, phoneFold, signed } from './sections-kit.js?v=20261225-7';
 
 const weeksText = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const costText = (cost = {}) => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.capital ? `${cost.capital} capitale` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'nessun costo';
@@ -23,7 +23,7 @@ function running(state) {
   const { game } = state, org = game.party.org, week = game.week.index;
   return [
     ...activeCampaigns(org, week).map(item => ({ icon: 'users', label: CAMPAIGN_BY_ID[item.id]?.label ?? item.id, kind: 'Tesseramento', left: item.untilWeek - week + 1 })),
-    ...(org.treasury?.ops ?? []).filter(item => item.status === 'in-corso' && item.dueWeek >= week).map(item => ({ icon: 'money', label: partyOp(item.opId)?.label ?? 'Operazione della tesoreria', kind: 'Tesoreria', left: item.dueWeek - week })),
+    ...(org.treasury?.ops ?? []).filter(item => item.status === 'in-corso' && item.dueWeek >= week).map(item => ({ icon: 'res:treasury', label: partyOp(item.opId)?.label ?? 'Operazione della tesoreria', kind: 'Tesoreria', left: item.dueWeek - week })),
     ...officeOf(org).tasks.map(item => ({ icon: TASK_BY_ID[item.id].icon, label: TASK_BY_ID[item.id].label, kind: item.name === 'Tu' ? 'Incarico tuo' : `Incarico di ${item.name}`, left: item.dueWeek - week }))
   ].sort((a, b) => a.left - b.left);
 }
@@ -137,11 +137,11 @@ export function renderOperations(state, view) {
   const { game } = state, party = game.party, org = party.org, week = view.week, tasks = view.office.tasks;
   const due = deadlines(state), soon = due.filter(item => item.weeks <= 4).length;
   const soonText = soon ? `${soon} entro un mese` : due[0] ? `nulla di urgente, la prima tra ${weeksText(due[0].weeks)}` : 'nulla di urgente';
-  const block = (id, icon, title, hint, body, { start = 'closed', className = '', action = '' } = {}) => `<section class="so-block ${className}">${phoneFold(`segreteria-${id}`, { title, hint, icon, start, lead: `<header><h3>${glyph(icon, 18)} ${title}</h3>${action || `<small>${hint}</small>`}</header>` }, body)}</section>`;
+  const block = (id, icon, title, hint, body, { start = 'closed', wide = start, className = '', action = '' } = {}) => `<section class="so-block ${className}">${phoneFold(`segreteria-${id}`, { title, hint, icon, start, wide, lead: `<header><h3>${glyph(icon, 18)} ${title}</h3>${action || `<small>${hint}</small>`}</header>` }, body)}</section>`;
   const agenda = block('scadenze', 'clock', 'Scadenze', soonText, `${due.length ? `<ol>${due.map(item => `<li class="${item.weeks <= 2 ? 'is-hot' : item.weeks <= 6 ? 'is-near' : ''}"><b>${item.weeks === 0 ? 'ora' : `${item.weeks} sett.`}</b>${glyph(item.icon, 16)}<span><strong>${esc(item.title)}</strong><small>${esc(item.note)}</small></span>${item.go ? `<button type="button" class="text-link" ${item.go}>${item.label} ${arrow}</button>` : ''}</li>`).join('')}</ol>` : '<p class="sx-empty">Nessuna scadenza nei prossimi mesi.</p>'}`, { start: soon ? 'open' : 'closed', className: 'so-agenda' });
   const nextMeeting = view.office.meetings[0], yieldNow = view.meetings[0]?.yield ?? 1, shared = view.meetings.length && view.meetings.every(item => item.blocked && item.blocked === view.meetings[0].blocked) ? view.meetings[0].blocked : null;
   const meetings = block('riunione', 'users', 'Riunione della segreteria', nextMeeting ? `l’ultima alla settimana ${nextMeeting.week}` : 'non si è ancora riunita', `<p class="so-lead">Scegli l’ordine del giorno. Con ${view.meetings[0]?.filled ?? 0} responsabili nominati e la coesione a ${num(org.cohesion, 0)}, una riunione rende il ${num(yieldNow * 100, 0)}%.</p>${shared ? `<p class="so-wait" role="status">${glyph('clock', 16)} ${esc(shared)}</p>` : ''}
-    <div class="so-cards${shared ? ' is-waiting' : ''}">${view.meetings.map(item => `<article class="so-card${item.ok ? '' : ' is-closed'}"><header>${glyph(item.spec.icon, 18)}<strong>${item.spec.label}</strong></header><p>${item.spec.detail}</p><ul>${item.spec.gives.map(text => `<li>${text}</li>`).join('')}</ul><footer><small>${costText(item.spec.cost)}</small><button type="button" class="secondary-button" data-office="meeting" data-office-value="${item.id}" ${item.ok ? '' : 'disabled'}>Riunisci</button></footer>${item.ok || shared ? '' : `<em>${esc(item.blocked)}</em>`}</article>`).join('')}</div>`, { className: 'so-wide' });
+    <div class="so-cards${shared ? ' is-waiting' : ''}">${view.meetings.map(item => `<article class="so-card${item.ok ? '' : ' is-closed'}"><header>${glyph(item.spec.icon, 18)}<strong>${item.spec.label}</strong></header><p>${item.spec.detail}</p><ul>${item.spec.gives.map(text => `<li>${text}</li>`).join('')}</ul><footer><small>${costText(item.spec.cost)}</small><button type="button" class="secondary-button" data-office="meeting" data-office-value="${item.id}" ${item.ok ? '' : 'disabled'}>Riunisci</button></footer>${item.ok || shared ? '' : `<em>${esc(item.blocked)}</em>`}</article>`).join('')}</div>`, { className: 'so-wide', wide: shared ? 'closed' : 'open' });
   const runningTasks = tasks.length ? `<ul class="so-running">${tasks.map(task => { const spec = TASK_BY_ID[task.id], span = Math.max(1, task.dueWeek - task.startWeek), done = Math.min(100, Math.round((week - task.startWeek) / span * 100)); return `<li>${glyph(spec.icon, 20)}<div><strong>${spec.label}</strong><small>${task.name === 'Tu' ? 'Te ne occupi tu' : esc(task.name)} · esito tra ${weeksText(Math.max(0, task.dueWeek - week))}</small><i class="so-bar"><i style="width:${Math.max(4, done)}%"></i></i></div><span class="so-odds tone-${chanceTone(task.chance)}"><b>${Math.round(task.chance * 100)}%</b><small>di riuscita</small></span><span class="so-acts"><button type="button" class="secondary-button" data-office="push" data-office-value="${task.id}" ${task.pushed ? 'disabled' : ''}>${task.pushed ? 'Sollecitato' : 'Sollecita (1 capitale)'}</button><button type="button" class="ghost-button" data-office="drop" data-office-value="${task.id}">Ritira</button></span></li>`; }).join('')}</ul>` : '<p class="sx-empty">Nessun incarico in corso: affidane uno qui sotto.</p>';
   const assign = view.tasks.filter(item => !tasks.some(task => task.id === item.id)).map(item => {
     const people = [...item.officers.filter(officer => !officer.busy).map(officer => officer.postId), 'segretario'].map(postId => view.preview(item.id, postId)).filter(entry => entry?.officer && !entry.officer.busy);
@@ -152,7 +152,7 @@ export function renderOperations(state, view) {
   const nominate = (cls = '') => `<button type="button" class="text-link ${cls}" data-nav="persone">Nomina i responsabili ${arrow}</button>`;
   const DECIDED = { line: 'Linea politica', organs: 'Organi e incarichi', candidacy: 'Regola delle candidature', discipline: 'Disciplina dei parlamentari', expel: 'Espulsione dei dissidenti', program: 'Programma del partito', communication: 'Stile di comunicazione' };
   const story = [...view.office.log.map(item => ({ week: item.week, kind: { riunione: 'Riunione', incarico: 'Incarico', tessera: 'Tessera' }[item.kind] ?? 'Segreteria', text: item.text, tone: item.tone })), ...Object.entries(party.decisions ?? {}).filter(([key]) => DECIDED[key]).map(([key, at]) => ({ week: at, kind: 'Decisione', text: DECIDED[key], tone: 'neutral' })), ...(party.life?.history ?? []).map(item => ({ week: item.week, kind: 'Vita interna', text: item.text, tone: 'neutral' }))].sort((a, b) => b.week - a.week).slice(0, 14);
-  return `<div class="so" data-secretariat>${agenda}${meetings}
+  return `<div class="so" data-secretariat data-fold-group>${foldTools('Lavoro della segreteria')}${agenda}${meetings}
     ${block('incarichi', 'briefcase', 'Incarichi con una scadenza', `${tasks.length} su 3 in corso`, `${runningTasks}<ul class="so-assign">${assign}</ul>`, { start: tasks.length ? 'open' : 'closed', className: 'so-wide' })}
     ${block('squadra', 'star', 'Squadra nazionale', `${POSITIONS.filter(item => game.appointments?.[item.id]).length} su ${POSITIONS.length} nominati`, `<ul class="so-posts">${posts}</ul>${nominate('so-nominate')}`, { action: nominate() })}
     ${block('storico', 'book', 'Che cosa è stato deciso', story.length ? `${story.length === 1 ? 'una voce' : `${story.length} voci`}, l’ultima alla settimana ${story[0].week}` : 'ancora nulla', `${story.length ? `<ul class="so-story">${story.map(item => `<li class="tone-${esc(item.tone)}"><time>S${item.week}</time><small>${item.kind}</small><span>${esc(item.text)}</span></li>`).join('')}</ul>` : '<p class="sx-empty">Riunioni, incarichi e decisioni compariranno qui.</p>'}`)}</div>`;

@@ -1,27 +1,27 @@
 // VITA INTERNA — the people behind the currents, what they ask, the agreements, the congress, the local leaders, the
 // rebuilding of the party and the way it is founded, merged or renamed. All simulated: no real person appears here.
-import { costProblem, lifeOverview, partyOpsAvailability } from '../core/career-engine.js?v=20261225-6';
-import { avatarOf } from '../core/avatar.js?v=20261225-6';
-import { avatarSvg } from './avatar-svg.js?v=20261225-6';
-import { mergeCandidates } from '../core/world-engine.js?v=20261225-6';
-import { OP_COSTS } from '../core/party-ops-engine.js?v=20261225-6';
-import { POSITIONS as PEOPLE_POSITIONS, SKILLS } from '../core/people-engine.js?v=20261225-6';
-import { CADRE_ACTIONS, REBUILD_FOCUS, RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261225-6';
-import { PARTY_LINES } from '../data/simulation/career-rules.js?v=20261225-6';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { badge, bar, card, empty, esc, euro, foldPanel, num, weeksLabel } from './sections-kit.js?v=20261225-6';
-import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261225-6';
-import { planAddButton } from './plan-view.js?v=20261225-6';
-import { renderNewPartyFields } from './career-wizard.js?v=20261225-6';
-import { LOGO_SHAPES, LOGO_SYMBOLS, LOGO_SECONDARY_PALETTE } from './party-logo.js?v=20261225-6';
-import { NAME_MODES } from '../core/merger-identity.js?v=20261225-6';
-import { DISSOLVE_COST, dissolutionPlan, mergerCases } from '../core/merger-dissolution.js?v=20261225-6';
+import { costProblem, lifeOverview, partyOpsAvailability } from '../core/career-engine.js?v=20261225-7';
+import { avatarOf } from '../core/avatar.js?v=20261225-7';
+import { avatarSvg } from './avatar-svg.js?v=20261225-7';
+import { mergeCandidates } from '../core/world-engine.js?v=20261225-7';
+import { OP_COSTS } from '../core/party-ops-engine.js?v=20261225-7';
+import { POSITIONS as PEOPLE_POSITIONS, SKILLS } from '../core/people-engine.js?v=20261225-7';
+import { CADRE_ACTIONS, REBUILD_FOCUS, RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261225-7';
+import { PARTY_LINES } from '../data/simulation/career-rules.js?v=20261225-7';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { badge, bar, card, empty, esc, euro, foldPanel, num, weeksLabel } from './sections-kit.js?v=20261225-7';
+import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261225-7';
+import { planAddButton } from './plan-view.js?v=20261225-7';
+import { renderNewPartyFields } from './career-wizard.js?v=20261225-7';
+import { LOGO_SHAPES, LOGO_SYMBOLS, LOGO_SECONDARY_PALETTE } from './party-logo.js?v=20261225-7';
+import { NAME_MODES } from '../core/merger-identity.js?v=20261225-7';
+import { DISSOLVE_COST, dissolutionPlan, mergerCases } from '../core/merger-dissolution.js?v=20261225-7';
 
 const STANCE = { alleata: ['good', 'Alleata'], neutrale: ['neutral', 'Neutrale'], ostile: ['bad', 'Ostile'] };
 const PACT_STATUS = { attivo: ['good', 'In vigore'], scaduto: ['neutral', 'Scaduto'], rotto: ['bad', 'Rotto'], rinnovato: ['good', 'Rinnovato'] };
 const TREND = { crescita: ['good', 'In crescita'], stabile: ['neutral', 'Stabile'], declino: ['bad', 'In declino'], volatile: ['warn', 'Volatile'] };
 const tone = (value, low, high, invert = false) => { const good = invert ? value <= low : value >= high; const bad = invert ? value >= high : value <= low; return good ? 'good' : bad ? 'bad' : ''; };
-const costChips = cost => Object.entries(cost ?? {}).map(([key, value]) => `<span class="hq-cost-chip">${key === 'ap' ? `${value} giorn${value === 1 ? 'o' : 'i'}` : key === 'capital' ? `${value} cap. politico` : key === 'funds' ? euro(value) : key === 'treasury' ? `${euro(value)} dal partito` : `${value} ${esc(key)}`}</span>`).join(' ');
+const costChips = cost => Object.entries(cost ?? {}).map(([key, value]) => `<span class="hq-cost-chip">${key === 'ap' ? `${value} giorn${value === 1 ? 'o' : 'i'}` : key === 'capital' ? `${glyph('res:capital', 13)}${value} cap. politico` : key === 'funds' ? `${glyph('res:funds', 13)}${euro(value)}` : key === 'treasury' ? `${glyph('res:treasury', 13)}${euro(value)} dal partito` : `${value} ${esc(key)}`}</span>`).join(' ');
 // The identity of an internal area: a colour and an icon fixed by its id (never by the order in which it is drawn), the same on its card, on its delegates and on the congress projection. The
 // three areas of the game have their own; an area that is not among them (a new one) takes a pair from a fixed pool by a hash of its id. The name and the numbers are always written out.
 const AREA_IDENTITY = Object.freeze({ riformisti: { color: '#5b9bd5', icon: 'scales' }, territori: { color: '#5fb58a', icon: 'pin' }, movimento: { color: '#e0875a', icon: 'megaphone' } });
@@ -277,7 +277,7 @@ export function renderPartyLife(state, filters = {}) {
     foldPanel({ id: 'vita-quadri', tone: 'verde', icon: 'comitato', title: 'Quadri e comitati', summary: `${view.cadres.length} ${view.cadres.length === 1 ? 'dirigente' : 'dirigenti'} · ${vacant} ${vacant === 1 ? 'comitato vacante' : 'comitati vacanti'}`, body: cadresCard(view, party, filters) }),
     rebuild ? foldPanel({ id: 'vita-ricostruzione', tone: 'arancio', icon: 'route', title: 'Ricostruzione organizzativa', summary: view.rebuild ? `${esc(view.rebuild.label)} · ${view.rebuild.progress}%` : 'piano disponibile', body: rebuild }) : '',
     foldPanel({ id: 'vita-operazioni', tone: 'rosa', icon: 'split', title: 'Operazioni sul partito', summary: 'fondazione, fusione, nome', open: 'closed', body: opsCard(state, view, party, neighbours, ops) }),
-    chronicle ? foldPanel({ id: 'vita-cronologia', tone: 'turchese', icon: 'clock', title: 'Cronologia interna', summary: `${view.history.length + view.closed.length} eventi`, open: 'closed', body: chronicle }) : ''
+    chronicle ? foldPanel({ id: 'vita-cronologia', tone: 'turchese', icon: 'clock', title: 'Cronologia interna', summary: `${view.history.length + view.closed.length} ${view.history.length + view.closed.length === 1 ? 'evento' : 'eventi'}`, open: 'closed', body: chronicle }) : ''
   ].join('');
   return `<div class="pl-page">${vitalsCard(view)}${urgentStrip(view)}${folds}</div>`;
 }

@@ -1,14 +1,14 @@
 // «Deposito premi»: the prize of the day and its week, the vouchers waiting, the career that receives them with what it would really get, the prizes by state (to take, to unlock, taken, expired). A drawing from the snapshot of deposit-service.js.
-import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261225-6';
-import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261225-6';
-import { chestSvg } from './prize-art.js?v=20261225-6';
-import { coin, itemPicture, natureOf, originOf, prizeName } from './prize-view.js?v=20261225-6';
-import { FREE, rewardAt } from '../data/pass-season.js?v=20261225-6';
-import { levelTotal, partsOf, rewardArt } from './hub-pass.js?v=20261225-6';
-import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261225-6';
-import { medal } from './profile-art.js?v=20261225-6';
-import { tierPrize } from './hub-achievements.js?v=20261225-6';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261225-6';
+import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261225-7';
+import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261225-7';
+import { chestSvg } from './prize-art.js?v=20261225-7';
+import { coin, itemPicture, natureOf, originOf, prizeName } from './prize-view.js?v=20261225-7';
+import { FREE, rewardAt } from '../data/pass-season.js?v=20261225-7';
+import { levelTotal, partsOf, rewardArt } from './hub-pass.js?v=20261225-7';
+import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261225-7';
+import { medal } from './profile-art.js?v=20261225-7';
+import { tierPrize } from './hub-achievements.js?v=20261225-7';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261225-7';
 
 const DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 const KIND = { emissione: 'Ricevuto', assegnazione: 'Assegnato', consegna: 'Accreditato', rifiuto: 'Non applicabile', rimborso: 'Rimborsato', trasferimento: 'Tornato nel deposito', scadenza: 'Scaduto' };
@@ -31,7 +31,7 @@ export function todayCard(data, rewards) {
 function chestCard(list, busy) {
   const chest = list[0], kind = CHEST_KINDS[chest.kind], left = chest.state !== 'disponibile', from = new Map(); for (const item of list) from.set(item.source, (from.get(item.source) ?? 0) + 1);
   const origin = [...from].map(([source, n]) => `${CHEST_SOURCES[source] ?? ''}${from.size > 1 ? ` (${n})` : ''}`).join(', ');
-  return `<li class="hb-chest is-${esc(chest.kind)}" data-chests="${list.length}">${chestSvg(chest.kind, { size: 128, open: left })}<div class="hb-chest-text"><h4>${esc(kind.name)}${list.length > 1 ? ` <span class="hb-chest-n">× ${list.length}</span>` : ''}</h4><small>${left ? 'Aperta a metà: i premi sono già tuoi.' : natureOf(chest.kind, chest.edition)}</small><small class="hb-from">${esc(origin)} · ${esc(dateText(chest.createdAt))}</small></div><button type="button" class="hb-button is-main" data-hub-chest="${esc(chest.id)}"${busy ? ' disabled' : ''}>${left ? 'Guarda i premi' : 'Apri'}</button></li>`;
+  return `<li class="hb-chest is-${esc(chest.kind)}" data-chests="${list.length}">${chestSvg(chest.kind, { size: 128, open: left })}<div class="hb-chest-text"><h4>${esc(kind.name)}${list.length > 1 ? ` <span class="hb-chest-n">× ${list.length}</span>` : ''}</h4><small>${left ? 'Aperta a metà: i premi sono già tuoi.' : natureOf(chest.kind, chest.edition)}</small><small class="hb-from">${esc(origin)} · ${esc(dateText(chest.createdAt))}</small></div><button type="button" class="primary-button is-hero hb-chest-go" data-hub-chest="${esc(chest.id)}"${busy ? ' disabled' : ''}>${left ? 'Guarda i premi' : 'Apri'}</button></li>`;
 }
 const chestGroups = list => { const out = new Map(); for (const item of list) { const key = item.state === 'disponibile' ? `${item.kind}|${natureOf(item.kind, item.edition)}` : item.id; out.set(key, [...(out.get(key) ?? []), item]); } return [...out.values()].sort((a, b) => Number(a[0].state === 'disponibile') - Number(b[0].state === 'disponibile')); };
 // the way to the silver chest of the week, under the prizes of the days that fill it
@@ -47,9 +47,9 @@ const localCareer = snap => (snap.openCareer && !snap.data.careers.some(item => 
 function careerPicker(careers, chosen, openCareer, local) {
   if (!careers.length) return `<div class="hb-recv is-none">${glyph('briefcase', 22)}<div><b>Nessuna carriera online</b>${local ? '' : '<p>Per assegnare un premio serve una carriera salvata online con questo account. I premi restano qui, senza fretta.</p>'}</div>${local}</div>`;
   const now = careers.find(item => item.careerId === chosen);
-  return `<details class="hb-recv"${now ? '' : ' open'}><summary>${glyph('briefcase', 22)}<span class="hb-recv-text"><small>Li riceve</small>${now ? `<b>${esc(now.name)}</b><small>${esc(careerLine(now))}</small><small class="hb-career-meta"><span>Capitale ${esc(now.capital)}</span><span>Preparazione ${esc(now.prep)}</span></small>` : '<b>Scegli una carriera</b>'}</span>${careers.length > 1 || local ? '<span class="hb-recv-change">Cambia</span>' : ''}</summary><div class="hb-career-list" role="radiogroup" aria-label="Carriera che riceve i premi">${careers.map(item => {
+  return `<details class="hb-recv"${now ? '' : ' open'}><summary>${glyph('briefcase', 22)}<span class="hb-recv-text"><small>Li riceve</small>${now ? `<b>${esc(now.name)}</b><small>${esc(careerLine(now))}</small><small class="hb-career-meta"><span>${glyph('res:capital', 13)}Capitale ${esc(now.capital)}</span><span>${glyph('res:prep', 13)}Preparazione ${esc(now.prep)}</span></small>` : '<b>Scegli una carriera</b>'}</span>${careers.length > 1 || local ? '<span class="hb-recv-change">Cambia</span>' : ''}</summary><div class="hb-career-list" role="radiogroup" aria-label="Carriera che riceve i premi">${careers.map(item => {
     const on = item.careerId === chosen;
-    return `<button type="button" role="radio" aria-checked="${on}" class="hb-career${on ? ' is-on' : ''}" data-hub-career="${esc(item.careerId)}"${item.ended ? ' disabled aria-disabled="true"' : ''}><span class="hb-career-dot" aria-hidden="true"></span><span class="hb-career-text"><strong>${esc(item.name)}</strong><small>${esc(careerLine(item))}</small><small class="hb-career-meta">${item.ended ? 'Conclusa' : `<span>Settimana ${esc(item.week)}</span><span>Capitale ${esc(item.capital)}</span><span>Preparazione ${esc(item.prep)}</span>`}</small></span>${item.careerId === openCareer ? chip('Aperta ora', 'ok') : item.ended ? '' : `<small class="hb-career-role">${esc(ROLE[item.role] ?? '')}</small>`}</button>`;
+    return `<button type="button" role="radio" aria-checked="${on}" class="hb-career${on ? ' is-on' : ''}" data-hub-career="${esc(item.careerId)}"${item.ended ? ' disabled aria-disabled="true"' : ''}><span class="hb-career-dot" aria-hidden="true"></span><span class="hb-career-text"><strong>${esc(item.name)}</strong><small>${esc(careerLine(item))}</small><small class="hb-career-meta">${item.ended ? 'Conclusa' : `<span>Settimana ${esc(item.week)}</span><span>${glyph('res:capital', 13)}Capitale ${esc(item.capital)}</span><span>${glyph('res:prep', 13)}Preparazione ${esc(item.prep)}</span>`}</small></span>${item.careerId === openCareer ? chip('Aperta ora', 'ok') : item.ended ? '' : `<small class="hb-career-role">${esc(ROLE[item.role] ?? '')}</small>`}</button>`;
   }).join('')}</div>${local}</details>`;
 }
 

@@ -1,6 +1,6 @@
 // MULTIPLAYER — the state of the page and the small things every screen of the mode needs (money, times, costs of the plan of the week). One object, `S`, at module level: the element can be taken off the page and
 // put back (the menu, the career) without losing a match. Nothing here is saved in localStorage; the browser never computes a result, a share or a seat: it shows what the server says.
-import { esc, euro, num } from './sections-kit.js?v=20261225-6';
+import { esc, euro, num } from './sections-kit.js?v=20261225-7';
 
 export const STAT = { consensus: 'Consenso', popularity: 'Popolarità', reputation: 'Reputazione', notoriety: 'Notorietà', influence: 'Influenza', experience: 'Esperienza' };
 export const STATUS = { lobby: 'In attesa del secondo giocatore', ready: 'Da confermare', running: 'In corso', finished: 'Conclusa', abandoned: 'Annullata' };

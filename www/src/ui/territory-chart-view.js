@@ -1,10 +1,11 @@
 // «La carta del territorio»: the chart of core/territory-model.js on the page. Every entry wears its kind (real with its source, estimate with its method, simulated, not available), and the tabs keep only one kind on the page.
-import { FACT_GROUPS, FACT_KINDS, territoryChart } from '../core/territory-model.js?v=20261225-6';
-import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261225-6';
-import { nationalIndicators } from '../core/society-engine.js?v=20261225-6';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261225-6';
-import { formatDate } from '../core/time.js?v=20261225-6';
-import { esc } from './charts.js?v=20261225-6';
+import { FACT_GROUPS, FACT_KINDS, territoryChart } from '../core/territory-model.js?v=20261225-7';
+import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261225-7';
+import { nationalIndicators } from '../core/society-engine.js?v=20261225-7';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261225-7';
+import { formatDate } from '../core/time.js?v=20261225-7';
+import { esc } from './charts.js?v=20261225-7';
+import { foldTools } from './sections-kit.js?v=20261225-7';
 const it = (value, digits = 0) => Number(value).toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: 'always' });
 const RACE_LEVEL = { comune: 'comunale', provincia: 'provinciale', regione: 'regionale' };
 
@@ -40,20 +41,21 @@ function movement(chart) {
   const top = Math.max(...chart.movement.flatMap(item => [Math.abs(item.per), Math.abs(item.italy)])) * 1.08, at = value => 50 + value / top * 50, same = chart.level === 'nazionale';
   return `<figure class="tc-move" data-territory-movement><figcaption>Come cambia la popolazione <small>in un anno, ogni mille abitanti${chart.area ? ` · ${esc(chart.area)}` : ''}</small></figcaption>${chart.movement.map(item => `<div class="tc-bar" role="img" aria-label="${esc(`${item.label}: ${it(Math.abs(item.per), 1)} ogni mille${same ? '' : `, in Italia ${it(Math.abs(item.italy), 1)}`}`)}"><span>${esc(item.label)}</span><b><i class="${item.per < 0 ? 'is-out' : 'is-in'}" style="left:${Math.min(50, at(item.per)).toFixed(1)}%;width:${Math.abs(at(item.per) - 50).toFixed(1)}%"></i>${same ? '' : `<u style="left:${at(item.italy).toFixed(1)}%"></u>`}</b><strong>${it(Math.abs(item.per), 1)}</strong></div>`).join('')}${same ? '' : '<p class="tc-legend"><u></u> media italiana</p>'}</figure>`;
 }
-export function renderTerritoryChart(state, level, { local = null, filter = 'tutti', group = 'tutte', regionName = null } = {}) {
+export function renderTerritoryChart(state, level, { local = null, filter = 'tutti', group = 'tutte', regionName = null, levels = [], regions = [] } = {}) {
   const chart = chartOf(state, level, { local, regionName });
   const kinds = Object.keys(FACT_KINDS).filter(kind => chart.counts[kind]), kind = kinds.includes(filter) ? filter : 'tutti';
-  // two choices, one state: the subject (the groups of the chart) and the kind of figure. On a phone both are menus; on a computer the kinds are also buttons. The counts follow the other choice, so an option never leads to an empty page by surprise.
+  // the choices are menus in one row, at every width: the level and (for a region) which one, the subject (the groups of the chart) and the kind of figure. The counts follow the other choice, so an option never leads to an empty page by surprise.
   const groups = Object.keys(FACT_GROUPS).filter(id => chart.rows.some(item => item.group === id)), subject = groups.includes(group) ? group : 'tutte';
   const ofGroup = subject === 'tutte' ? chart.rows : chart.rows.filter(item => item.group === subject), ofKind = kind === 'tutti' ? chart.rows : chart.rows.filter(item => item.kind === kind);
   const rows = ofGroup.filter(item => kind === 'tutti' || item.kind === kind), many = (list, key, id) => list.filter(item => item[key] === id).length;
   const menu = (name, label, options, picked, cls = '') => `<label class="tc-pick ${cls}"><span>${label}</span><select data-view-filter-select="${name}">${options.map(([id, text, count]) => `<option value="${esc(id)}"${id === picked ? ' selected' : ''}>${esc(text)} (${count})</option>`).join('')}</select></label>`;
-  const chip = (id, label, count) => `<button type="button" class="tc-chip${id === kind ? ' is-on' : ''}${id === 'tutti' ? '' : ` is-${id}`}" data-view-filter="terrFacts" data-view-filter-value="${id}" aria-pressed="${id === kind}">${esc(label)} <b>${count}</b></button>`;
-  return `<section class="hq-panel tc-panel" data-territory-chart="${esc(level)}"><div class="home-section-heading"><div><span class="section-kicker">La carta del territorio</span><h2>${esc(chart.name ?? 'Il tuo territorio')}</h2></div></div>
-    <div class="tc-picks">${menu('terrGroup', 'Argomento', [['tutte', 'Tutti gli argomenti', ofKind.length], ...groups.map(id => [id, FACT_GROUPS[id], many(ofKind, 'group', id)])], subject)}${menu('terrFacts', 'Tipo di dato', [['tutti', 'Tutti', ofGroup.length], ...kinds.map(id => [id, FACT_KINDS[id], many(ofGroup, 'kind', id)])], kind, 'is-phone')}</div>
-    <div class="tc-chips is-desk" role="group" aria-label="Che tipo di dati mostrare">${chip('tutti', 'Tutti', ofGroup.length)}${kinds.map(id => chip(id, FACT_KINDS[id], many(ofGroup, 'kind', id))).join('')}</div>
-    <p class="tc-count" role="status">${rows.length === chart.rows.length ? `${rows.length} dati` : `${rows.length} dati su ${chart.rows.length}`}</p>
+  const place = (attr, label, options, picked) => `<label class="tc-pick"><span>${label}</span><select ${attr}>${options.map(([id, text]) => `<option value="${esc(id)}"${id === picked ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  // the first subject is open, the others wait closed with their number; one subject alone, or one kind alone, is shown at once
+  const wait = subject === 'tutte' && kind === 'tutti';
+  return `<section class="hq-panel tc-panel" data-fold-group data-territory-chart="${esc(level)}"><div class="home-section-heading"><div><span class="section-kicker">La carta del territorio</span><h2>${esc(chart.name ?? 'Il tuo territorio')}</h2></div></div>
+    <div class="tc-picks">${levels.length ? place('data-territory-level-select', 'Livello', levels, level) : ''}${level === 'regione' && regions.length ? place('data-territory-region-select', 'Regione', regions.map(name => [name, name]), chart.name) : ''}${menu('terrGroup', 'Argomento', [['tutte', 'Tutti gli argomenti', ofKind.length], ...groups.map(id => [id, FACT_GROUPS[id], many(ofKind, 'group', id)])], subject)}${menu('terrFacts', 'Tipo di dato', [['tutti', 'Tutti', ofGroup.length], ...kinds.map(id => [id, FACT_KINDS[id], many(ofGroup, 'kind', id)])], kind)}</div>
+    <div class="tc-line"><p class="tc-count" role="status">${rows.length === chart.rows.length ? `${rows.length} dati` : `${rows.length} dati su ${chart.rows.length}`}</p>${wait ? foldTools('Argomenti della carta') : ''}</div>
     ${rows.length ? '' : '<p class="tc-empty">Nessun dato di questo tipo per questo argomento: scegli un altro tipo.</p>'}
-    <div class="tc-grid">${kind === 'tutti' && ['tutte', 'movimento'].includes(subject) ? movement(chart) : ''}${groups.map(id => { const list = rows.filter(item => item.group === id); return list.length ? `<details class="tc-group" data-remember="carta-${esc(level)}-${id}"${id === 'popolazione' || subject === id ? '' : ' data-fold-default="desktop"'} open><summary>${esc(FACT_GROUPS[id])} <small>${list.length}</small></summary><ul>${list.map(row).join('')}</ul></details>` : ''; }).join('')}</div>
+    <div class="tc-grid" id="tc-dati">${kind === 'tutti' && ['tutte', 'movimento'].includes(subject) ? movement(chart) : ''}${groups.map(id => { const list = rows.filter(item => item.group === id); return list.length ? `<details class="tc-group" data-remember="carta-${wait ? '' : 'scelta-'}${esc(level)}-${id}"${!wait || id === groups[0] ? ' open' : ''}><summary>${esc(FACT_GROUPS[id])} <small>${list.length}</small></summary><ul>${list.map(row).join('')}</ul></details>` : ''; }).join('')}</div>
     <p class="poll-footnote">I dati reali hanno fonte e anno e non cambiano durante la partita. Le stime partono da quei dati e dicono come sono calcolate. I simulati li muove il gioco, settimana dopo settimana.</p></section>`;
 }

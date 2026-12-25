@@ -1,130 +1,130 @@
-import { jsonClone } from './json-clone.js?v=20261225-6';
-import { resolveMergerIdentity, mergerRecord } from './merger-identity.js?v=20261225-6';
-import { territoryWeightsOf } from './territory-weights.js?v=20261225-6';
-import { addPlayTime as engineAddPlayTime, confirmPlayTime as engineConfirmPlayTime, creditCommunity as engineCreditCommunity, creditDaily as engineCreditDaily, normalizeRewards, reconcileRewards as engineReconcileRewards } from './rewards-engine.js?v=20261225-6';
-import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261225-6';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261225-6';
-import { bandOfMunicipality, indexMunicipalPopulation, residentsOfMunicipality, setMunicipalPopulationIndex } from './municipal-rules.js?v=20261225-6';
-import { uniqueId } from './ids.js?v=20261225-6';
-import { DATA_SOURCES, emptyDataset, isSelectableParty, isUsableReal } from '../data/schema.js?v=20261225-6';
-import { makeDemoState } from '../data/demo.js?v=20261225-6';
-import { CAREER_LEVELS, ITALIAN_REGIONS, hasProvincialLevel, initialCareerStatistics, regionIdOf } from '../data/regions.js?v=20261225-6';
-import { isOthersRow, withVotes } from './electorate.js?v=20261225-6';
-import { MAX_AUTO_SLOTS, compareSaveProgress, slotLimit, storage } from './storage.js?v=20261225-6';
-import { loadSettings } from './settings.js?v=20261225-6';
-import { advanceNight, answerStatement, createNight, NIGHT_HOURS } from './night-engine.js?v=20261225-6';
-import { F as FEMALE_FACE, avatarOf, avatarForGender, genderOf, statedGender } from './avatar.js?v=20261225-6';
-import { CAMPAIGN_ACTIVITIES, DEBATE_TOPICS } from '../data/simulation/campaign-rules.js?v=20261225-6';
-import { abandonKindScene, autoPlay, chooseInScene, createDebateScene, createRallyScene, createTalkShowScene, createVoteScene, invitedShows, sceneEffects, showFor, withStats as sceneWithStats } from './late-engines.js?v=20261225-6';
-import { abandonRally } from './rally-abandon.js?v=20261225-6';
-import { answerRivalMove, rivalPulse, rivalsView } from './rival-life-engine.js?v=20261225-6';
-import { abandonChallenge as abandonChallengeRun, challengeView as challengeViewOf, recordVerdict as recordChallengeVerdict, startChallenge as startChallengeRun, tickChallenge } from './challenge-engine.js?v=20261225-6';
-import { tickerFor } from './studio-ticker.js?v=20261225-6';
-import { assessProposal, createProposal, placeProposal, linkProposal as linkProposalTo, moveProposals, programPreview as programPreviewOf, proposalContext, proposalCredibility, proposalsOf, removeProposals, setProposalState as setProposalStateOf, updateProposal as updateProposalOf, linkableTo, FINANCING, TERRITORIES, DEADLINES, PROPOSAL_LIMIT } from './program-proposals.js?v=20261225-6';
-import { isSurveyed } from './world-engine.js?v=20261225-6';
-import { PREP_ACTIONS, applyPrepAction, missingOf, newPrep, openingShare, routeFactor, routesFor } from './candidacy-routes.js?v=20261225-6';
-import { promiseAgenda, promiseFeasibility as promiseFeasibilityOf, accordPromises, areaIndicator as areaIndicatorOf, fiscalRoom, credibility as baseProgramCredibility, derivePriorities, makePromise as makeProgramPromise, modifyPromise as modifyProgramPromise, negotiatePromise as negotiateProgramPromise, promisesOf, PROMISE_SETTLED, rivalProgram, setPromisePriority as setProgramPromisePriority, tickPromises, topicOfArea, withdrawPromise as withdrawProgramPromise } from './program-engine.js?v=20261225-6';
-import { advanceDays, formatDate } from './time.js?v=20261225-6';
-import { CALENDAR_RULES } from './calendar-planner.js?v=20261225-6';
-import { GENDERS, STARTING_OFFICES, STARTING_ROLES, normalizeGender, validateNewCareerDraft } from './career-rules.js?v=20261225-6';
-import { candidateLabel, activityAvailability, advanceCampaign, excludeFromRace, applyCrewProfile, breakCampaignAlliance, campaignDebts, createCampaign, decayEndorsers, decideCampaignEvent, followWorld, mergeEndorsers, mergeRivalRegistry, negotiateCampaignAlliance, performCampaignActivity, rivalLedger, setCampaignStrategy, setExpectation } from './campaign-engine.js?v=20261225-6';
-import { electionAftermath } from './aftermath-engine.js?v=20261225-6';
-import { advancementOdds, progressionFactors } from './progression-engine.js?v=20261225-6';
-import { hasStart, planLines, startMods, startPlan, startStatDeltas } from './start-engine.js?v=20261225-6';
-import { objectiveMods } from './objective-engine.js?v=20261225-6';
-import { END_KINDS, addToHall, careerFacts, hallEntry, legacyBoon, legacyScore, legacyTags, retirementProblem, sortedHall } from './legacy-engine.js?v=20261225-6';
-import { COMMITTEE_ACTIONS, committeeSupport, committeesAfterVote, createCommittees } from './committee-engine.js?v=20261225-6';
-import { changePartner } from './parliament-engine.js?v=20261225-6';
-import { governmentSpendingReview, playerSeatedOn, accordApplies, accordConflicts, parliamentInternals, premierGroupOf, answerCommitment, ensureAccord, offerConcession, tickAccord, changeSeats, checkMajority, record as recordParliament, setConfidenceVote, setGroupDirective, createReferenceGovernment, neverHadGovernment, offerGroupSupport, requestGovernmentPost, withdrawGroupSupport, partnerSatisfaction, acceptLawDemand, activeMinisters, amendLawPolicy, askConfidenceOnLaw, groupProfile, issueDecree, majoritySummit, reshuffleMinister, setGovernmentProgram, settlePartnerDemand, withdrawLaw, playerInMajority, advanceGovernmentWeek, majorityShift, advanceLaw, amendLaw, assignMinister, assignPlayerGroup, canManageParliament, compromiseLaw, contestCommitteeRole, createParliamentState, enterParliament, formGovernment, leaveParliament, negotiateGovernmentSupport, negotiateLaw, normalizeParliamentState, proposeLaw, reviseGovernmentCoalition, triggerGovernmentCrisis, voteGovernmentConfidence } from './parliament-engine.js?v=20261225-6';
-import { secretariatWork, activityProblem, dissolutionWait, situation, addProvincialCalendar, declareAmbition, scheduleEarlyLocalElection, alignLocalCalendar, localCalendarOf, committeeAction, partyTreasuryOp, startTreasuryOperation, requestFundsFromParty, payIntoParty, staffChange, staffGive, staffSetStatus, setCommunication, setPartyProgram, addSituationEvent, addWorldReaction, advanceWeek, alignCurrent, assignOrgans, callEarlyCongress, contestPartyRank, createGameState, disciplineGroup, expelDissidents, isSecretary, joinParty, makeInvestment, nextPartyRank, partyInvestment, lifeBreakPact, lifeCadre, lifeCongress, lifeFound, lifeMerge, lifeOverview, lifeRebuild, lifeRename, lifeRespond, partyOpsAvailability, saveForElection, saveReserve, takeReserve, scheduleEarlyElection, primariesCampaign, setCandidacyRule, setPartyLine, markElectionHeld, markElectionRunning, normalizeGameState, openElection, performActivity, quitParty, recordResignation, refreshObjectives, relationValue, resolveInboxItem, spendTime, resumeElections, suspendElections, upcomingElections } from './career-engine.js?v=20261225-6';
-import { ADVANCE_RULES, AMENDMENT_CAPITAL_COST, COMMUNICATION_STYLES, GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS, PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261225-6';
-import { introduceInitiativeBill, lawState, statutesOf as statutesOfParliament, syncAgendas, advanceLegislativeWeek, amendOthersLaw, amendmentOdds, castFloorVote, floorKeyOf, linkGroupsToParties, setPlayerVote, speakOnLaw, BALLOTS, openVotesNotice, openVotesOf } from './lawmaking-engine.js?v=20261225-6';
-import { seededRandom } from './vote-engine.js?v=20261225-6';
-import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261225-6';
-import { actRegime, advanceRegime, createRegime, decideRegime, pushRegime, regimeView as regimeViewOf } from './late-engines.js?v=20261225-6';
-import { actOnMember, advanceOrgs, orgsView } from './regime-people.js?v=20261225-6';
-import { canStartMode } from '../data/mode-access.js?v=20261225-6';
-import { settleMinistry, syncMandates } from './mandate-register.js?v=20261225-6';
-import { FORMS, REGIME_ROLES as REGIME_ROLE_SPECS, candidacyRoleBlock, partyRoleBlock, homePlaceOf, altStartOf, careerFieldsOf, electoralModeOf, formHasPresident, formOf, formAllows, isScenarioStart, modeProfile, positionOf, regimeRoleCaps, regimeRoleOf, startTitleOf } from './game-modes.js?v=20261225-6';
-import { actOnFigure, actOnPerson, advanceFigures, advancePeople, appointInRoster, candidatesFor, compatibility, refreshAppointments, POSITIONS as PEOPLE_POSITIONS, POSITION_BY_ID as PEOPLE_POSITION_BY_ID, composeList as composeListOf, createPeople, figuresView, listStrength, moveOnList as moveOnListOf, peopleView as peopleViewOf, rememberListMove } from './people-engine.js?v=20261225-6';
-import { actOnLaw, advanceLawCycle, createLawCycle, lawCycleView as lawCycleViewOf } from './law-cycle-engine.js?v=20261225-6';
-import { advancePersonal, createPersonal, decidePersonal, doPersonal, personalView as personalViewOf } from './personal-engine.js?v=20261225-6';
-import { actCivic, advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261225-6';
-import { chargePrice, priceOf, priceText } from './price.js?v=20261225-6';
-import { ageOn } from './birth-date.js?v=20261225-6';
-import { applyLinks, weeklyLinks } from './links-engine.js?v=20261225-6';
-import { MAX_START_WEEKS, applyStartSituation, startDateProblem, startSituation } from './start-situations.js?v=20261225-6';
-import { MAX_ADVANCE_WEEKS, cleanLabParams, describeLabCommand, enableLab, isLab, labCommand, labLog, runLabCommand } from './late-engines.js?v=20261225-6';
+import { jsonClone } from './json-clone.js?v=20261225-7';
+import { resolveMergerIdentity, mergerRecord } from './merger-identity.js?v=20261225-7';
+import { territoryWeightsOf } from './territory-weights.js?v=20261225-7';
+import { addPlayTime as engineAddPlayTime, confirmPlayTime as engineConfirmPlayTime, creditCommunity as engineCreditCommunity, creditDaily as engineCreditDaily, normalizeRewards, reconcileRewards as engineReconcileRewards } from './rewards-engine.js?v=20261225-7';
+import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261225-7';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261225-7';
+import { bandOfMunicipality, indexMunicipalPopulation, residentsOfMunicipality, setMunicipalPopulationIndex } from './municipal-rules.js?v=20261225-7';
+import { uniqueId } from './ids.js?v=20261225-7';
+import { DATA_SOURCES, emptyDataset, isSelectableParty, isUsableReal } from '../data/schema.js?v=20261225-7';
+import { makeDemoState } from '../data/demo.js?v=20261225-7';
+import { CAREER_LEVELS, ITALIAN_REGIONS, hasProvincialLevel, initialCareerStatistics, regionIdOf } from '../data/regions.js?v=20261225-7';
+import { isOthersRow, withVotes } from './electorate.js?v=20261225-7';
+import { MAX_AUTO_SLOTS, compareSaveProgress, slotLimit, storage } from './storage.js?v=20261225-7';
+import { loadSettings } from './settings.js?v=20261225-7';
+import { advanceNight, answerStatement, createNight, NIGHT_HOURS } from './night-engine.js?v=20261225-7';
+import { F as FEMALE_FACE, avatarOf, avatarForGender, genderOf, statedGender } from './avatar.js?v=20261225-7';
+import { CAMPAIGN_ACTIVITIES, DEBATE_TOPICS } from '../data/simulation/campaign-rules.js?v=20261225-7';
+import { abandonKindScene, autoPlay, chooseInScene, createDebateScene, createRallyScene, createTalkShowScene, createVoteScene, invitedShows, sceneEffects, showFor, withStats as sceneWithStats } from './late-engines.js?v=20261225-7';
+import { abandonRally } from './rally-abandon.js?v=20261225-7';
+import { answerRivalMove, rivalPulse, rivalsView } from './rival-life-engine.js?v=20261225-7';
+import { abandonChallenge as abandonChallengeRun, challengeView as challengeViewOf, recordVerdict as recordChallengeVerdict, startChallenge as startChallengeRun, tickChallenge } from './challenge-engine.js?v=20261225-7';
+import { tickerFor } from './studio-ticker.js?v=20261225-7';
+import { assessProposal, createProposal, placeProposal, linkProposal as linkProposalTo, moveProposals, programPreview as programPreviewOf, proposalContext, proposalCredibility, proposalsOf, removeProposals, setProposalState as setProposalStateOf, updateProposal as updateProposalOf, linkableTo, FINANCING, TERRITORIES, DEADLINES, PROPOSAL_LIMIT } from './program-proposals.js?v=20261225-7';
+import { isSurveyed } from './world-engine.js?v=20261225-7';
+import { PREP_ACTIONS, applyPrepAction, missingOf, newPrep, openingShare, routeFactor, routesFor } from './candidacy-routes.js?v=20261225-7';
+import { promiseAgenda, promiseFeasibility as promiseFeasibilityOf, accordPromises, areaIndicator as areaIndicatorOf, fiscalRoom, credibility as baseProgramCredibility, derivePriorities, makePromise as makeProgramPromise, modifyPromise as modifyProgramPromise, negotiatePromise as negotiateProgramPromise, promisesOf, PROMISE_SETTLED, rivalProgram, setPromisePriority as setProgramPromisePriority, tickPromises, topicOfArea, withdrawPromise as withdrawProgramPromise } from './program-engine.js?v=20261225-7';
+import { advanceDays, formatDate } from './time.js?v=20261225-7';
+import { CALENDAR_RULES } from './calendar-planner.js?v=20261225-7';
+import { GENDERS, STARTING_OFFICES, STARTING_ROLES, normalizeGender, validateNewCareerDraft } from './career-rules.js?v=20261225-7';
+import { candidateLabel, activityAvailability, advanceCampaign, excludeFromRace, applyCrewProfile, breakCampaignAlliance, campaignDebts, createCampaign, decayEndorsers, decideCampaignEvent, followWorld, mergeEndorsers, mergeRivalRegistry, negotiateCampaignAlliance, performCampaignActivity, rivalLedger, setCampaignStrategy, setExpectation } from './campaign-engine.js?v=20261225-7';
+import { electionAftermath } from './aftermath-engine.js?v=20261225-7';
+import { advancementOdds, progressionFactors } from './progression-engine.js?v=20261225-7';
+import { hasStart, planLines, startMods, startPlan, startStatDeltas } from './start-engine.js?v=20261225-7';
+import { objectiveMods } from './objective-engine.js?v=20261225-7';
+import { END_KINDS, addToHall, careerFacts, hallEntry, legacyBoon, legacyScore, legacyTags, retirementProblem, sortedHall } from './legacy-engine.js?v=20261225-7';
+import { COMMITTEE_ACTIONS, committeeSupport, committeesAfterVote, createCommittees } from './committee-engine.js?v=20261225-7';
+import { changePartner } from './parliament-engine.js?v=20261225-7';
+import { governmentSpendingReview, playerSeatedOn, accordApplies, accordConflicts, parliamentInternals, premierGroupOf, answerCommitment, ensureAccord, offerConcession, tickAccord, changeSeats, checkMajority, record as recordParliament, setConfidenceVote, setGroupDirective, createReferenceGovernment, neverHadGovernment, offerGroupSupport, requestGovernmentPost, withdrawGroupSupport, partnerSatisfaction, acceptLawDemand, activeMinisters, amendLawPolicy, askConfidenceOnLaw, groupProfile, issueDecree, majoritySummit, reshuffleMinister, setGovernmentProgram, settlePartnerDemand, withdrawLaw, playerInMajority, advanceGovernmentWeek, majorityShift, advanceLaw, amendLaw, assignMinister, assignPlayerGroup, canManageParliament, compromiseLaw, contestCommitteeRole, createParliamentState, enterParliament, formGovernment, leaveParliament, negotiateGovernmentSupport, negotiateLaw, normalizeParliamentState, proposeLaw, reviseGovernmentCoalition, triggerGovernmentCrisis, voteGovernmentConfidence } from './parliament-engine.js?v=20261225-7';
+import { secretariatWork, activityProblem, dissolutionWait, situation, addProvincialCalendar, declareAmbition, scheduleEarlyLocalElection, alignLocalCalendar, localCalendarOf, committeeAction, partyTreasuryOp, startTreasuryOperation, requestFundsFromParty, payIntoParty, staffChange, staffGive, staffSetStatus, setCommunication, setPartyProgram, addSituationEvent, addWorldReaction, advanceWeek, alignCurrent, assignOrgans, callEarlyCongress, contestPartyRank, createGameState, disciplineGroup, expelDissidents, isSecretary, joinParty, makeInvestment, nextPartyRank, partyInvestment, lifeBreakPact, lifeCadre, lifeCongress, lifeFound, lifeMerge, lifeOverview, lifeRebuild, lifeRename, lifeRespond, partyOpsAvailability, saveForElection, saveReserve, takeReserve, scheduleEarlyElection, primariesCampaign, setCandidacyRule, setPartyLine, markElectionHeld, markElectionRunning, normalizeGameState, openElection, performActivity, quitParty, recordResignation, refreshObjectives, relationValue, resolveInboxItem, spendTime, resumeElections, suspendElections, upcomingElections } from './career-engine.js?v=20261225-7';
+import { ADVANCE_RULES, AMENDMENT_CAPITAL_COST, COMMUNICATION_STYLES, GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS, PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261225-7';
+import { introduceInitiativeBill, lawState, statutesOf as statutesOfParliament, syncAgendas, advanceLegislativeWeek, amendOthersLaw, amendmentOdds, castFloorVote, floorKeyOf, linkGroupsToParties, setPlayerVote, speakOnLaw, BALLOTS, openVotesNotice, openVotesOf } from './lawmaking-engine.js?v=20261225-7';
+import { seededRandom } from './vote-engine.js?v=20261225-7';
+import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261225-7';
+import { actRegime, advanceRegime, createRegime, decideRegime, pushRegime, regimeView as regimeViewOf } from './late-engines.js?v=20261225-7';
+import { actOnMember, advanceOrgs, orgsView } from './regime-people.js?v=20261225-7';
+import { canStartMode } from '../data/mode-access.js?v=20261225-7';
+import { settleMinistry, syncMandates } from './mandate-register.js?v=20261225-7';
+import { FORMS, REGIME_ROLES as REGIME_ROLE_SPECS, candidacyRoleBlock, partyRoleBlock, homePlaceOf, altStartOf, careerFieldsOf, electoralModeOf, formHasPresident, formOf, crownText, formAllows, isScenarioStart, modeProfile, positionOf, regimeRoleCaps, regimeRoleOf, startTitleOf } from './game-modes.js?v=20261225-7';
+import { actOnFigure, actOnPerson, advanceFigures, advancePeople, appointInRoster, candidatesFor, compatibility, refreshAppointments, POSITIONS as PEOPLE_POSITIONS, POSITION_BY_ID as PEOPLE_POSITION_BY_ID, composeList as composeListOf, createPeople, figuresView, listStrength, moveOnList as moveOnListOf, peopleView as peopleViewOf, rememberListMove } from './people-engine.js?v=20261225-7';
+import { actOnLaw, advanceLawCycle, createLawCycle, lawCycleView as lawCycleViewOf } from './law-cycle-engine.js?v=20261225-7';
+import { advancePersonal, createPersonal, decidePersonal, doPersonal, personalView as personalViewOf } from './personal-engine.js?v=20261225-7';
+import { actCivic, advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261225-7';
+import { chargePrice, priceOf, priceText } from './price.js?v=20261225-7';
+import { ageOn } from './birth-date.js?v=20261225-7';
+import { applyLinks, weeklyLinks } from './links-engine.js?v=20261225-7';
+import { MAX_START_WEEKS, applyStartSituation, startDateProblem, startSituation } from './start-situations.js?v=20261225-7';
+import { MAX_ADVANCE_WEEKS, cleanLabParams, describeLabCommand, enableLab, isLab, labCommand, labLog, runLabCommand } from './late-engines.js?v=20261225-7';
 const labUndoStack = [];
-import { advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './late-engines.js?v=20261225-6';
-import { advanceEu, euAction, euView as euViewOf } from './eu-engine.js?v=20261225-6';
-import { COUNTRY_SCENE_RULES, applyCountryScene, chooseCountryScene, cinematicOf, cinematicsBetween, countrySceneList, countrySceneNode, countrySceneSummary, sceneCounterpart, startCountryScene } from './civic-scenes.js?v=20261225-6';
-import { GROUPS as CIVIC_GROUPS } from './civic-engine.js?v=20261225-6';
-import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261225-6';
-import { advanceCabinetLife, cabinetView, convokeMeeting as convokeCabinetMeeting, decideMeeting as decideCabinetMeeting, ministerFactor, resolveConflict as resolveCabinetConflict, resolveRequest as resolveCabinetRequest } from './cabinet-life-engine.js?v=20261225-6';
-import { draftDossierBill, fundDossier, openDossiers, postponeDossier, settleProgram, tickDossiers, withdrawDossier } from './dossier-engine.js?v=20261225-6';
-import { carryOverTerm, compactClosedInstitution, yearsAway, EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWeek, castLocalFloorVote, applyLocalEffect, bidRapporteur, concedeToGroup, createInstitution, committeeById, epGroupFor, grantDelega, localAreas, mandateRecord, proposeCofinance, proposeLocalAct, withdrawLocalAct, questionExecutive, requestCommittee, reshuffleLocal, revokeDelega, runForCommitteeRole, sameTerritory, setLocalVote, tableAmendment, territoryOf, territoryValue, weakCityAreas, withLocalState } from './local-engine.js?v=20261225-6';
-import { answerProtest, payUpkeep, planWork, refundWork, resizeWork, resumeWork, setWorkFunding, settleCofinance, settleWorkIssue, suspendWork, workGap, workRequestFor } from './local-works-engine.js?v=20261225-6';
-import { WORK_BY_ID, WORK_RULES } from '../data/simulation/local-works.js?v=20261225-6';
-import { applyObjectiveOutcome, markProtestSeen, performDecision, respondToInitiative, respondToProtest } from './local-life-engine.js?v=20261225-6';
-import { cadreName, cadreRoster as cadreRosterOf, LOCAL_ROLES } from './party-life-engine.js?v=20261225-6';
-import { announceOutcome, celebrate, dismissCelebration, dismissOutcome, electionTone, electionVerdict, electionWin, voteVerdict } from './celebration.js?v=20261225-6';
-import { candidacyBlock, candidacyLapses, candidacyRecord, incompatibleWith, institutionOffice, lapsesFor, lostOffices, officeLabel, officeScope, personalCandidacies } from './office-engine.js?v=20261225-6';
-import { actTypeOf } from '../data/simulation/local-acts.js?v=20261225-6';
-import { SECTOR_GAINS, competenceIn, gainSector, sectorFloors, standingFactors } from './standing-engine.js?v=20261225-6';
-import { AREA_BY_ID, areasOfPortfolio, BILLION_PER_POINT, BUDGET_SESSION, GOVERNMENT_LINES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, areaOf } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { negotiateCompromise as negotiateCompromiseOn, registerCoalition as registerCoalitionOn, withdrawCoalition as withdrawCoalitionOn, programAnalysis as programAnalysisOf, proposeTerm as proposeTermOn, termOptions as termOptionsOf, requestsView as requestsViewOf, refusedUntil, previewTerm as previewTermOn, answerCounter as answerCounterOn, expireNegotiations, settleDueTerms, settleOfficeTerms, negotiationsOf } from './world-engine.js?v=20261225-6';
-import { migrateElectionVotes } from './result-migration.js?v=20261225-6';
-import { positionOf as programPositionOf, THEMES as PROGRAM_THEMES, coalitionBlock, coalitionDeadline, coalitionMembersFor, isElectoralFor, registrationFor } from './alliance-rules.js?v=20261225-6';
-import { addAdTransfer, opinionEffect, recordAccordOutcome, settleElectoralTerms, allianceBlock, allianceOf, inviteBlock, inviteImpact, inviteOdds, inviteToAlliance, playerAlliance, electionRoster, forceProfiles, mergeCandidates, mergeIntoPlayerForce, renamePlayerForce, setPlayerAgenda, splitPlayerForce, localShares, regionalShares, withRegionalLeans, withLocalCalendar, joinCoalition, acceptAlliance, addWorldEffects, advanceWorld, alignWorldToVote, allianceOdds, applyWorldSignals, axisOf, breakAlliance, campaignPollBonus, createWorld, isLegacyWorld, normalizeWorld, proposeAlliance, setGoverningForces, setPlayerParty, withCanonicalForces, withLatentForces, withPartyIdentities, withPositions } from './world-engine.js?v=20261225-6';
-import { candidacyQuotas, FORMATION_PHASES, LEGISLATURE_RULES, NATIONAL_LINES, acceptMandate, crisisFormation, seatResult, startFormation, buildCoalitions, campaignWeekEffects, coalitionOptions, compactResult, contestedDistricts, createNationalState, europeanListSeats, formationStep, groupOfParty, homeDistricts, legislatureGroups, legislatureTerm, nationalCalendar, nationalHistory, nationalProjection, normalizeNationalState, openLegislature, politicheOutcome, regionalBreakdown, runEuropeanVote, runNationalVote, seatOutsider, seatPlayer, voteForces } from './legislature-engine.js?v=20261225-6';
-import { classifyOutcome, nationalListShares, preferenceStanding } from './election-engine.js?v=20261225-6';
-import { DIFFICULTIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261225-6';
-import { POLL_EXTENSIONS, WORLD_PARTY_COUNT } from '../data/simulation/polling-rules.js?v=20261225-6';
-import { hasPower as holdsPower } from './office-engine.js?v=20261225-6';
-import { resignationPosts as resignationPostsOf } from './resignations.js?v=20261225-6';
-import { powerProfile, commitmentGate as commitmentGateOf, commitmentMenu as commitmentMenuOf, commitmentVoice as commitmentVoiceOf } from './powers.js?v=20261225-6';
-import { commitmentAgenda as commitmentAgendaOf, commitmentRegistry as commitmentRegistryOf, commitmentVerifier, evidenceOf, INDICATOR_AREA, isTerritorialPromise, territorialVerdict, weeklyCommitmentItems } from './commitments.js?v=20261225-6';
-import { playerRoles, candidacyFacts, heldOfficesOf, institutionTarget as officeTargetOf, isPrimeMinister, officeFactsDetail, officeFactsDetailOf } from './roles.js?v=20261225-6';
-import { activityFor, costProblem, leavePartyFor, sceneFactor, memoryAbout, memoryBalance, memoryWeight, recordWhy, remember, scheduleFollowUp } from './career-engine.js?v=20261225-6';
-import { addLedger, advanceElection, ledgerLabel, affinity, applyPresidentCredit, composeAssembly, createPresidency, dealWithBloc, declareCandidacy, lineText, normalizePresidency, openElection as openPresidentialElection, playerStanding, presidencySchedule, presidentActivityEffects, presidentActivityProblem, politicalCrisis, presidentWeek, presidentialEligibility, proclaim, projection, quorumFor, resignPresidency, setPlayerLine, setPlayerVote as setPresidentialVote, settleLedger, sponsorCandidate, startPlayerPresidency, termEndOf, vetoCandidate, whiteSemester, withdrawCandidacy } from './presidency-engine.js?v=20261225-6';
-import { PRESIDENCY_RULES, PRESIDENT_ACTIVITIES, PRESIDENT_ACTS } from '../data/simulation/presidency-rules.js?v=20261225-6';
-import { PARTY_LINES, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261225-6';
-import { CADRE_ACTIONS } from '../data/simulation/party-life-rules.js?v=20261225-6';
-import { TREASURY_OPERATIONS } from '../data/simulation/finance-rules.js?v=20261225-6';
-import { FINANCING as MINISTRY_FINANCING, MINISTRY_RULES, answerCrisis as answerMinistryCrisis, holdSession, lobbyColleague, newMinistry, openProposals, prepareProposal, respondAssignment, setPriority as setMinistryPriority, submitProposal, tickMinistry, withdrawProposal } from './ministry-engine.js?v=20261225-6';
-import { dueReminders, markReminded } from './promise-reminders.js?v=20261225-6';
-import { REQUEST_RULES, actionsFor as requestActionsFor, advanceRequest, generateRequest, linkOf as requestLinkOf, openRequests, takeAction as takeRequestAction } from './citizen-requests-engine.js?v=20261225-6';
-import { ALLY_ACTIVITIES, isOpenActivity as allyActivityOpen, oddsOf as allyActivityOdds, resolveActivity as resolveAllyActivity, startActivity as startAllyActivity } from './alliance-activities.js?v=20261225-6';
-import { advanceReferendum, askCouncils, campaignAction as referendumCampaignAction, createAbrogative, eligibility as referendumEligibility, fileRequest as fileReferendumRequest, isActive as referendumActive, late, maybeRevision, requestConstitutional } from './late-engines.js?v=20261225-6';
-import { INITIATIVE_KINDS, advanceCollection, advanceParliamentPhase, createInitiative, depositInitiative as depositInitiativeRecord, endingEffects as initiativeEnding, isActive as initiativeActive, organize as organizeInitiativeRecord, overview as initiativeOverview, settleVerification, weeklyCost as initiativeWeeklyCost, withdraw as withdrawInitiativeRecord } from './initiative-engine.js?v=20261225-6';
-import { repealMeasure, advanceSociety, applyBudgetPlan, applyLawToSociety, applySocialTable, applySpendingReview, calibrateWeights, createSociety, explainMood, measureDesign, mediaEvent, normalizeSociety, provisionalBudget, publicBudgetChoice, regionAttention, revokeMeasure, scheduleRegionalEffects, segmentAttention, societyMood, societyShock, observatorySociety } from './society-engine.js?v=20261225-6';
-import { ACTIVITY_MEDIA, INDICATORS, ISSUE_TOPICS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-6';
-import { book, hasAsset, releaseElectionFund, setBudgetLevel } from './finance-engine.js?v=20261225-6';
-import { WELCOME_PROMO, creditGame as creditWelcomeGame } from './welcome-reward.js?v=20261225-6';
-import { BUDGET_SECTORS, EU_CALLS, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261225-6';
-import { applyCall, projectQuote, proposeProject, reportCall, setProjectFunding, settleProjectIssue, suspendProject } from './project-engine.js?v=20261225-6';
-import { isPartyLeader, setMembershipFee as applyMembershipFee, treasuryBook } from './organization-engine.js?v=20261225-6';
-import { startCampaign as applyMembershipCampaign } from './membership-ops.js?v=20261225-6';
-import { appointmentPreview, applyAppointmentEffects, closePartyPosts, NO_PARTY_POSTS, TERM_WEEKS } from './appointment-economics.js?v=20261225-6';
-import { OFFICIAL_TIERS, PROCEDURES, canPartyAct, installOfficial, officialCandidates, officialPreview, officialsOf, officialsViewOf, partyRoleOf, partyRoleViewOf, runSectionVote, slotId } from './party-roles.js?v=20261225-6';
-import { selectContacts, syncContacts } from './contacts-engine.js?v=20261225-6';
-import { POLL_SCENARIOS, fitCustom, normalizePollScenario, scenarioPoll } from './poll-scenario.js?v=20261225-6';
-import { activityArticle, composeHeadline, markHomeSeen, markRead, newsroomWeek, weeklyNews, weeklyPopup } from './late-engines.js?v=20261225-6';
-import { macroAreaOf, MACRO_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261225-6';
-import { trainingBonus } from './party-treasury-ops.js?v=20261225-6';
-import { humanLabel, isPlaceholderName } from './identity.js?v=20261225-6';
-import { buildSlate, candidateOptions, candidateProfile, profileExtra, profileOrganisation, internalEffect, chooseCandidate, mergeSlate, profileStats, raceDue, raceOutcome, rootingOf, runRace, syncRoundRaces } from './race-engine.js?v=20261225-6';
-import { MEMBER_HISTORY_LIMIT, closeVacancy, drawMemberChange, fillSeat, inOffice, isSeatPerson, leaveSeat, moveSeat, newMember, normalizeSeatPerson, openVacancy, partsWithGuests, rosterInSync, rosterPeople, rosterSeats, seatOf, syncRoster, vacanciesOf, withMemberEntry } from './seat-roster.js?v=20261225-6';
+import { advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './late-engines.js?v=20261225-7';
+import { advanceEu, euAction, euView as euViewOf } from './eu-engine.js?v=20261225-7';
+import { COUNTRY_SCENE_RULES, applyCountryScene, chooseCountryScene, cinematicChoices, cinematicOf, cinematicsBetween, countrySceneList, countrySceneNode, countrySceneSummary, sceneCounterpart, startCountryScene } from './civic-scenes.js?v=20261225-7';
+import { GROUPS as CIVIC_GROUPS } from './civic-engine.js?v=20261225-7';
+import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261225-7';
+import { advanceCabinetLife, cabinetView, convokeMeeting as convokeCabinetMeeting, decideMeeting as decideCabinetMeeting, ministerFactor, resolveConflict as resolveCabinetConflict, resolveRequest as resolveCabinetRequest } from './cabinet-life-engine.js?v=20261225-7';
+import { draftDossierBill, fundDossier, openDossiers, postponeDossier, settleProgram, tickDossiers, withdrawDossier } from './dossier-engine.js?v=20261225-7';
+import { carryOverTerm, compactClosedInstitution, yearsAway, EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWeek, castLocalFloorVote, applyLocalEffect, bidRapporteur, concedeToGroup, createInstitution, committeeById, epGroupFor, grantDelega, localAreas, mandateRecord, proposeCofinance, proposeLocalAct, withdrawLocalAct, questionExecutive, requestCommittee, reshuffleLocal, revokeDelega, runForCommitteeRole, sameTerritory, setLocalVote, tableAmendment, territoryOf, territoryValue, weakCityAreas, withLocalState } from './local-engine.js?v=20261225-7';
+import { answerProtest, payUpkeep, planWork, refundWork, resizeWork, resumeWork, setWorkFunding, settleCofinance, settleWorkIssue, suspendWork, workGap, workRequestFor } from './local-works-engine.js?v=20261225-7';
+import { WORK_BY_ID, WORK_RULES } from '../data/simulation/local-works.js?v=20261225-7';
+import { applyObjectiveOutcome, markProtestSeen, performDecision, respondToInitiative, respondToProtest } from './local-life-engine.js?v=20261225-7';
+import { cadreName, cadreRoster as cadreRosterOf, LOCAL_ROLES } from './party-life-engine.js?v=20261225-7';
+import { announceOutcome, celebrate, dismissCelebration, dismissOutcome, electionTone, electionVerdict, electionWin, voteVerdict } from './celebration.js?v=20261225-7';
+import { candidacyBlock, candidacyLapses, candidacyRecord, incompatibleWith, institutionOffice, lapsesFor, lostOffices, officeLabel, officeScope, personalCandidacies } from './office-engine.js?v=20261225-7';
+import { actTypeOf } from '../data/simulation/local-acts.js?v=20261225-7';
+import { SECTOR_GAINS, competenceIn, gainSector, sectorFloors, standingFactors } from './standing-engine.js?v=20261225-7';
+import { AREA_BY_ID, areasOfPortfolio, BILLION_PER_POINT, BUDGET_SESSION, GOVERNMENT_LINES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, areaOf } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { negotiateCompromise as negotiateCompromiseOn, registerCoalition as registerCoalitionOn, withdrawCoalition as withdrawCoalitionOn, programAnalysis as programAnalysisOf, proposeTerm as proposeTermOn, termOptions as termOptionsOf, requestsView as requestsViewOf, refusedUntil, previewTerm as previewTermOn, answerCounter as answerCounterOn, expireNegotiations, settleDueTerms, settleOfficeTerms, negotiationsOf } from './world-engine.js?v=20261225-7';
+import { migrateElectionVotes } from './result-migration.js?v=20261225-7';
+import { positionOf as programPositionOf, THEMES as PROGRAM_THEMES, coalitionBlock, coalitionDeadline, coalitionMembersFor, isElectoralFor, registrationFor } from './alliance-rules.js?v=20261225-7';
+import { addAdTransfer, opinionEffect, recordAccordOutcome, settleElectoralTerms, allianceBlock, allianceOf, inviteBlock, inviteImpact, inviteOdds, inviteToAlliance, playerAlliance, electionRoster, forceProfiles, mergeCandidates, mergeIntoPlayerForce, renamePlayerForce, setPlayerAgenda, splitPlayerForce, localShares, regionalShares, withRegionalLeans, withLocalCalendar, joinCoalition, acceptAlliance, addWorldEffects, advanceWorld, alignWorldToVote, allianceOdds, applyWorldSignals, axisOf, breakAlliance, campaignPollBonus, createWorld, isLegacyWorld, normalizeWorld, proposeAlliance, setGoverningForces, setPlayerParty, withCanonicalForces, withLatentForces, withPartyIdentities, withPositions } from './world-engine.js?v=20261225-7';
+import { candidacyQuotas, FORMATION_PHASES, LEGISLATURE_RULES, NATIONAL_LINES, acceptMandate, crisisFormation, seatResult, startFormation, buildCoalitions, campaignWeekEffects, coalitionOptions, compactResult, contestedDistricts, createNationalState, europeanListSeats, formationStep, groupOfParty, homeDistricts, legislatureGroups, legislatureTerm, nationalCalendar, nationalHistory, nationalProjection, normalizeNationalState, openLegislature, politicheOutcome, regionalBreakdown, runEuropeanVote, runNationalVote, seatOutsider, seatPlayer, voteForces } from './legislature-engine.js?v=20261225-7';
+import { classifyOutcome, nationalListShares, preferenceStanding } from './election-engine.js?v=20261225-7';
+import { DIFFICULTIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261225-7';
+import { POLL_EXTENSIONS, WORLD_PARTY_COUNT } from '../data/simulation/polling-rules.js?v=20261225-7';
+import { hasPower as holdsPower } from './office-engine.js?v=20261225-7';
+import { resignationPosts as resignationPostsOf } from './resignations.js?v=20261225-7';
+import { powerProfile, commitmentGate as commitmentGateOf, commitmentMenu as commitmentMenuOf, commitmentVoice as commitmentVoiceOf } from './powers.js?v=20261225-7';
+import { commitmentAgenda as commitmentAgendaOf, commitmentRegistry as commitmentRegistryOf, commitmentVerifier, evidenceOf, INDICATOR_AREA, isTerritorialPromise, territorialVerdict, weeklyCommitmentItems } from './commitments.js?v=20261225-7';
+import { playerRoles, candidacyFacts, heldOfficesOf, institutionTarget as officeTargetOf, isPrimeMinister, officeFactsDetail, officeFactsDetailOf } from './roles.js?v=20261225-7';
+import { activityFor, costProblem, leavePartyFor, sceneFactor, memoryAbout, memoryBalance, memoryWeight, recordWhy, remember, scheduleFollowUp } from './career-engine.js?v=20261225-7';
+import { addLedger, advanceElection, ledgerLabel, affinity, applyPresidentCredit, composeAssembly, createPresidency, dealWithBloc, declareCandidacy, lineText, normalizePresidency, openElection as openPresidentialElection, playerStanding, presidencySchedule, presidentActivityEffects, presidentActivityProblem, politicalCrisis, presidentWeek, presidentialEligibility, proclaim, projection, quorumFor, resignPresidency, setPlayerLine, setPlayerVote as setPresidentialVote, settleLedger, sponsorCandidate, startPlayerPresidency, termEndOf, vetoCandidate, whiteSemester, withdrawCandidacy } from './presidency-engine.js?v=20261225-7';
+import { PRESIDENCY_RULES, PRESIDENT_ACTIVITIES, PRESIDENT_ACTS } from '../data/simulation/presidency-rules.js?v=20261225-7';
+import { PARTY_LINES, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261225-7';
+import { CADRE_ACTIONS } from '../data/simulation/party-life-rules.js?v=20261225-7';
+import { TREASURY_OPERATIONS } from '../data/simulation/finance-rules.js?v=20261225-7';
+import { FINANCING as MINISTRY_FINANCING, MINISTRY_RULES, answerCrisis as answerMinistryCrisis, holdSession, lobbyColleague, newMinistry, openProposals, prepareProposal, respondAssignment, setPriority as setMinistryPriority, submitProposal, tickMinistry, withdrawProposal } from './ministry-engine.js?v=20261225-7';
+import { dueReminders, markReminded } from './promise-reminders.js?v=20261225-7';
+import { REQUEST_RULES, actionsFor as requestActionsFor, advanceRequest, generateRequest, linkOf as requestLinkOf, openRequests, takeAction as takeRequestAction } from './citizen-requests-engine.js?v=20261225-7';
+import { ALLY_ACTIVITIES, isOpenActivity as allyActivityOpen, oddsOf as allyActivityOdds, resolveActivity as resolveAllyActivity, startActivity as startAllyActivity } from './alliance-activities.js?v=20261225-7';
+import { advanceReferendum, askCouncils, campaignAction as referendumCampaignAction, createAbrogative, eligibility as referendumEligibility, fileRequest as fileReferendumRequest, isActive as referendumActive, late, maybeRevision, requestConstitutional } from './late-engines.js?v=20261225-7';
+import { INITIATIVE_KINDS, advanceCollection, advanceParliamentPhase, createInitiative, depositInitiative as depositInitiativeRecord, endingEffects as initiativeEnding, isActive as initiativeActive, organize as organizeInitiativeRecord, overview as initiativeOverview, settleVerification, weeklyCost as initiativeWeeklyCost, withdraw as withdrawInitiativeRecord } from './initiative-engine.js?v=20261225-7';
+import { repealMeasure, advanceSociety, applyBudgetPlan, applyLawToSociety, applySocialTable, applySpendingReview, calibrateWeights, createSociety, explainMood, measureDesign, mediaEvent, normalizeSociety, provisionalBudget, publicBudgetChoice, regionAttention, revokeMeasure, scheduleRegionalEffects, segmentAttention, societyMood, societyShock, observatorySociety } from './society-engine.js?v=20261225-7';
+import { ACTIVITY_MEDIA, INDICATORS, ISSUE_TOPICS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-7';
+import { book, hasAsset, releaseElectionFund, setBudgetLevel } from './finance-engine.js?v=20261225-7';
+import { WELCOME_PROMO, creditGame as creditWelcomeGame } from './welcome-reward.js?v=20261225-7';
+import { BUDGET_SECTORS, EU_CALLS, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261225-7';
+import { applyCall, projectQuote, proposeProject, reportCall, setProjectFunding, settleProjectIssue, suspendProject } from './project-engine.js?v=20261225-7';
+import { isPartyLeader, setMembershipFee as applyMembershipFee, treasuryBook } from './organization-engine.js?v=20261225-7';
+import { startCampaign as applyMembershipCampaign } from './membership-ops.js?v=20261225-7';
+import { appointmentPreview, applyAppointmentEffects, closePartyPosts, NO_PARTY_POSTS, TERM_WEEKS } from './appointment-economics.js?v=20261225-7';
+import { OFFICIAL_TIERS, PROCEDURES, canPartyAct, installOfficial, officialCandidates, officialPreview, officialsOf, officialsViewOf, partyRoleOf, partyRoleViewOf, runSectionVote, slotId } from './party-roles.js?v=20261225-7';
+import { selectContacts, syncContacts } from './contacts-engine.js?v=20261225-7';
+import { POLL_SCENARIOS, fitCustom, normalizePollScenario, scenarioPoll } from './poll-scenario.js?v=20261225-7';
+import { activityArticle, composeHeadline, markHomeSeen, markRead, newsroomWeek, weeklyNews, weeklyPopup } from './late-engines.js?v=20261225-7';
+import { macroAreaOf, MACRO_AREAS } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261225-7';
+import { trainingBonus } from './party-treasury-ops.js?v=20261225-7';
+import { humanLabel, isPlaceholderName } from './identity.js?v=20261225-7';
+import { buildSlate, candidateOptions, candidateProfile, profileExtra, profileOrganisation, internalEffect, chooseCandidate, mergeSlate, profileStats, raceDue, raceOutcome, rootingOf, runRace, syncRoundRaces } from './race-engine.js?v=20261225-7';
+import { MEMBER_HISTORY_LIMIT, closeVacancy, drawMemberChange, fillSeat, inOffice, isSeatPerson, leaveSeat, moveSeat, newMember, normalizeSeatPerson, openVacancy, partsWithGuests, rosterInSync, rosterPeople, rosterSeats, seatOf, syncRoster, vacanciesOf, withMemberEntry } from './seat-roster.js?v=20261225-7';
 
 const STATE_VERSION = 10;
 const POSITIONS_SET = new Set(['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra']);
 const PARLIAMENTARY_CAMPAIGN_ROLES = Object.freeze({ deputato: 'camera', uninominale: 'camera', senatore: 'senato' });
 const isRestorableSave = saved => saved && typeof saved === 'object' && saved.career && typeof saved.career === 'object' && saved.clock?.currentDate && saved.dataset && Array.isArray(saved.dataset.politicians);
 
-import { isHiddenFrom, signedInUsername } from '../data/repositories/career-visibility.js?v=20261225-6';
-import { PREMIUM_FIELDS, defaultAvatarFor, normalizeAvatar, premiumItemAllowed } from './avatar.js?v=20261225-6';
+import { isHiddenFrom, signedInUsername } from '../data/repositories/career-visibility.js?v=20261225-7';
+import { PREMIUM_FIELDS, defaultAvatarFor, normalizeAvatar, premiumItemAllowed } from './avatar.js?v=20261225-7';
 // The career that was running when the player left the account stays in the browser but is not opened for anybody else: the game starts empty and the career is back for its account.
 const storedRaw = storage.load();
 const careerHiddenAtStart = Boolean(storedRaw?.career?.id && isHiddenFrom(storedRaw.career.id, signedInUsername()));
@@ -186,6 +186,8 @@ function adRewardBlock(s) {
 }
 // The player on the stage of a country scene or a ceremony: the saved avatar, the name, the title the player really holds (the office in the regime, else the most important office held)
 const PARTY_ROLE_KINDS = new Set(['fondatore', 'segretario', 'direzione', 'dirigente', 'iscritto']);
+// what the choices of a scene look at: the capital in hand and the qualities of the player
+const sceneContext = s => { const stats = statsOf(s); return { capital: s.game?.resources?.politicalCapital ?? 0, stats: Object.fromEntries(['experience', 'influence', 'reputation', 'notoriety'].map(key => [key, stats[key] ?? 50])) }; };
 function scenePlayer(s) {
   const player = playerOf(s);
   const role = s.regime && !s.regime.ended ? REGIME_ROLE_SPECS[s.regime.playerRole] : null;
@@ -200,7 +202,8 @@ const round2 = value => Math.round(value * 100) / 100;
 const clampTo = (value, min, max) => Math.max(min, Math.min(max, value));
 const deepCopy = value => value == null ? value : jsonClone(value);
 const hashText = value => [...String(value)].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, 2166136261) || 1;
-const seedOf = s => { const player = playerOf(s); return `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`; };
+// (a Multiplayer match gives every player the same seed, `matchStart`, written by the server only: the name and the age of a person never change the world he starts in)
+const seedOf = s => { const player = playerOf(s); return s.career.matchStart?.seed ?? `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`; };
 const indicatorLabel = id => INDICATORS.find(item => item.id === id)?.label ?? id;
 
 // Verified deputies of the player's own circoscrizione, from different groups, as campaign opponents.
@@ -232,7 +235,7 @@ function buildGame(s, { partyLabel = null, founder = null, funds = null } = {}) 
   const partyId = player ? player.partyId : s.career.partyId;
   const partyRecord = s.dataset.parties.find(item => item.id === partyId);
   return createGameState({
-    seedText: `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`,
+    seedText: seedOf(s),
     currentDate: s.clock.currentDate, level: s.career.initialLevel,
     party: partyId ? { id: partyId, label: partyLabel ?? partyRecord?.officialName ?? partyRecord?.name ?? null, founder: founder ?? partyRecord?.source === DATA_SOURCES.USER } : null,
     place: placeOf(s),
@@ -430,16 +433,33 @@ export function openingScenario(raw) {
   if (scenario.mode === 'realistico' || !rows.length) return null;
   return { scenario, label: POLL_SCENARIOS[scenario.mode].label, poll: scenarioPoll(scenario, { rows, seedText: 'politicando' }), base: realPollStart };
 }
+// THE SAME STRENGTH FOR EVERY PLAYER OF A MATCH (core/mp-engine.js). The parties the players chose share what they are worth together in the latest real poll, half each (a new party or one no poll measures counts zero, and nobody
+// starts under MATCH_FLOOR): every other force keeps its real figure in every career of the match. What a chosen party loses in the career where the other one does not exist goes to «Altri».
+const MATCH_FLOOR = 3;
+export function matchPicture(partyIds) {
+  const real = new Map(scenarioRows().map(row => [row.partyId, row.share])), forces = [...new Set(partyIds.map(id => (real.has(pollForceOf(id)) ? pollForceOf(id) : id)))];
+  const share = Math.max(MATCH_FLOOR, Math.round(partyIds.reduce((sum, id) => sum + (real.get(pollForceOf(id)) ?? 0), 0) / Math.max(1, partyIds.length) * 10) / 10);
+  return { share, shares: Object.fromEntries(forces.filter(id => real.has(id)).map(id => [id, share])) };
+}
+function matchOpening(match, ownId) {
+  const rows = scenarioRows().map(row => ({ ...row, share: match.shares[row.partyId] ?? row.share, delta: 0 })), own = pollForceOf(ownId);
+  if (!rows.some(row => row.partyId === own)) rows.push({ partyId: own, share: match.share, delta: 0 });
+  // never more than a hundred: what is too much leaves the forces nobody chose, in proportion
+  const sum = rows.reduce((n, row) => n + row.share, 0), chosen = row => row.partyId === own || match.shares[row.partyId] !== undefined, free = rows.filter(row => !chosen(row)).reduce((n, row) => n + row.share, 0), over = sum - 99;
+  if (over > 0 && free > 0) for (const row of rows) if (!chosen(row)) row.share = Math.round((row.share - over * row.share / free) * 10) / 10;
+  return { scenario: { mode: 'personalizzato', seed: null }, label: 'Partenza alla pari', poll: { rows }, base: realPollStart, own };
+}
 function buildWorld(s, record = null) {
   const player = playerOf(s);
-  const opening = openingScenario(s.career?.pollScenario);
+  const equal = s.career?.matchStart && realPollStart ? matchOpening(s.career.matchStart, player?.partyId ?? s.career.partyId) : null;
+  const opening = equal ?? openingScenario(s.career?.pollScenario);
   const shares = opening ? new Map(opening.poll.rows.map(row => [row.partyId, row.share])) : null;
   const forces = shares ? realForces.map(force => shares.has(force.id) ? { ...force, share: shares.get(force.id) } : force) : realForces;
   const realPoll = opening ? { ...opening.base, results: opening.poll.rows, scenario: { mode: opening.scenario.mode, seed: opening.scenario.seed, label: opening.label, basedOn: { id: opening.base.id, label: opening.base.label, publishedAt: opening.base.publishedAt, referenceDate: opening.base.referenceDate ?? null } } } : realPollStart;
   return createWorld({
-    seedText: `${player?.displayName}|${player?.birthDate}|${s.career.startedAt}|${s.career.initialLevel}`,
+    seedText: seedOf(s),
     date: s.clock.currentDate, week: s.game?.week.index ?? 1, place: { region: player?.region ?? null, municipality: player?.municipality ?? null },
-    playerParty: worldPartyOf(s, record), forces, stats: statsOf(s), realPoll, pollNoise: difficultyOf(s.career?.difficulty).pollNoise, latent: realLatent
+    playerParty: worldPartyOf(s, record), forces, stats: statsOf(s), realPoll, pollNoise: difficultyOf(s.career?.difficulty).pollNoise, latent: realLatent, equalShare: equal ? s.career.matchStart.share : null
   });
 }
 // The demo protagonist used to carry a realistic invented name: it becomes an explicit demo label.
@@ -4208,7 +4228,7 @@ function nationalDecision(s, special) {
     const text = { coalizione: 'Alle consultazioni il tuo partito entra nella coalizione di governo.', esterno: 'Alle consultazioni il tuo partito dà solo un sostegno esterno al nuovo governo, senza ministri.', rifiuto: 'Alle consultazioni il tuo partito annuncia che resterà all’opposizione.', rinviato: 'Alle consultazioni il tuo partito rinvia: nessun consenso, resta fuori dalla maggioranza.' }[kind];
     return { ...s, national: nationalHistory({ ...national, formation: next }, date, 'consultazioni', text) };
   }
-  if (special.type === 'national-mandate-decline') return { ...s, national: nationalHistory({ ...national, formation: { ...formation, playerDeclined: true } }, date, 'incarico', 'Rinunci all’incarico: il Presidente della Repubblica lo affida a un’altra figura della coalizione.') };
+  if (special.type === 'national-mandate-decline') return { ...s, national: nationalHistory({ ...national, formation: { ...formation, playerDeclined: true } }, date, 'incarico', crownText('Rinunci all’incarico: il Presidente della Repubblica lo affida a un’altra figura della coalizione.', formOf(s))) };
   if (special.type === 'national-mandate-accept' && s.parliament) {
     const out = acceptMandate({ formation, parliament: s.parliament, date, labelOf: nationalLabel(s, national.lastPolitiche) });
     if (out.parliament === s.parliament) return s;
@@ -4288,14 +4308,17 @@ function tickNational(s, date) {
     // The Chambers are not dissolved when the calendar cannot give the country a vote soon (a round just held or under way keeps the distance): the President goes on with the consultations,
     // with a Government of the President if need be, instead of leaving a Government for the current affairs in office for months.
     if (out.dissolve && dissolutionWait(next.game, date) > CALENDAR_RULES.dissolveWithinDays) {
-      const text = 'Le Camere non possono essere sciolte ora, perché il calendario elettorale non consente di votare a breve: il Presidente della Repubblica prosegue le consultazioni e tenta un governo di scopo.';
+      const text = crownText('Le Camere non possono essere sciolte ora, perché il calendario elettorale non consente di votare a breve: il Presidente della Repubblica prosegue le consultazioni e tenta un governo di scopo.', formOf(next));
       out = { ...out, dissolve: false, formed: false, events: [], lines: formation.presidentChoice === 'tech' ? [] : [text], parliament: next.parliament, formation: { ...formation, phase: 'consultazioni', attempts: 0, presidentChoice: 'tech', offeredToPlayer: true, playerAccepted: false, consultationsEnd: advanceDays(date, LEGISLATURE_RULES.consultationDays), deadline: advanceDays(date, 8 * 7), steps: [...(formation.steps ?? []), { date, phase: 'consultazioni', text }] } };
     }
+    const crowned = formOf(next) === 'monarchia-costituzionale' ? text => crownText(text, formOf(next)) : null;
+    if (crowned) out = { ...out, lines: out.lines.map(crowned), formation: { ...out.formation, steps: (out.formation.steps ?? []).map(item => ({ ...item, text: crowned(item.text) })) } };
     national = { ...national, formation: out.formation };
     for (const line of out.lines) national = nationalHistory(national, date, 'formazione', line);
     if (out.parliament !== next.parliament) next = computeParliamentUpdate(next, withCapital(out.parliament, next.game), next.ui.toast);
     let game = next.game;
     for (const event of out.events) game = addSituationEvent(game, event.id, { ...event.params, dedupe: `${formation.resultId}|${event.id}` }, true, { holdUntil: event.params.holdUntil ?? null });
+    if (crowned && out.events.length) game = { ...game, inbox: game.inbox.map(item => out.events.some(event => event.id === item.templateId) ? { ...item, title: crowned(item.title), body: crowned(item.body) } : item) };
     if (out.lines.length && game.lastReport) game = { ...game, lastReport: { ...game.lastReport, lines: [...game.lastReport.lines, ...out.lines] } };
     next = { ...next, game };
     if (out.formed) {
@@ -4303,7 +4326,7 @@ function tickNational(s, date) {
       next = { ...next, world: setGoverningForces(next.world, out.formation.majority?.partyIds ?? [], date, { label: next.parliament.government?.name ?? 'un nuovo governo', log: false }) };
     }
     if (out.dissolve) {
-      next = { ...next, game: scheduleEarlyElection(next.game, date), world: addWorldEffects(next.world, [], date, { title: 'Sciolte le Camere: si torna al voto', body: 'Nessuna maggioranza ottiene la fiducia: il Presidente della Repubblica scioglie le Camere e indice elezioni anticipate (simulazione).', icon: 'alert', tone: 'bad' }) };
+      next = { ...next, game: scheduleEarlyElection(next.game, date), world: addWorldEffects(next.world, [], date, { title: 'Sciolte le Camere: si torna al voto', body: crownText('Nessuna maggioranza ottiene la fiducia: il Presidente della Repubblica scioglie le Camere e indice elezioni anticipate (simulazione).', formOf(next)), icon: 'alert', tone: 'bad' }) };
       next = addTimeline(next, [{ kind: 'governo', title: 'Camere sciolte: elezioni anticipate', detail: 'Nessuna maggioranza dopo il voto', tone: 'bad' }]);
     }
   }
@@ -4962,6 +4985,7 @@ function applyMovement(kind, arg) {
   remember(game, { date, kind: 'cambio-radicale', text: result.line, weight: 1.5 });
   let next = { ...state, radical: result.radical, game, society: applyDiplomacyEffects(state.society, result.effects ?? {}) };
   if (result.effects?.stability && next.parliament?.government) next = { ...next, parliament: { ...next.parliament, government: { ...next.parliament.government, stability: Math.max(0, Math.min(100, Math.round((next.parliament.government.stability ?? 50) + result.effects.stability))) } } };
+  if (result.groups) next = applyCountryScene(next, { fx: Object.fromEntries(Object.entries(result.groups).map(([id, value]) => [`group:${id}`, value])) });
   const stats = statsOf(next); const moved = { ...stats }; let any = false;
   for (const [key, delta] of Object.entries(result.career ?? {})) if (delta) { moved[key] = roundStat((stats[key] ?? 50) + delta); any = true; }
   if (any) next = { ...next, dataset: { ...next.dataset, statistics: writeStats(next, moved) } };
@@ -4973,7 +4997,7 @@ function applyMovement(kind, arg) {
 
 // The credit of the rewarded video of the party treasury / of the electoral preparation (see claimTreasuryAdReward).
 async function claimExtraAd(kind, id, at) {
-  const { creditTreasuryAd, creditPrepAd } = await import('./funds-credit.js?v=20261225-6');
+  const { creditTreasuryAd, creditPrepAd } = await import('./funds-credit.js?v=20261225-7');
   if (!state.game || state.game.status === 'ended' || !state.career?.id || !id) return { ok: false, reason: 'senza-carriera' };
   const game = { ...state.game, resources: { ...state.game.resources }, party: state.game.party ? { ...state.game.party, org: state.game.party.org ? deepCopy(state.game.party.org) : state.game.party.org } : state.game.party, rewards: normalizeRewards(state.game.rewards) };
   if (kind === 'tesoreria' && !game.party?.org) return { ok: false, reason: 'senza-partito' };
@@ -5463,7 +5487,7 @@ export const store = {
   async startActivityScene(activityId, { quick = false, target = null } = {}) {
     requireCareer();
     if (state.scene) throw new Error('Una scena alla volta.');
-    const module = await import('./activity-scenes.js?v=20261225-6');
+    const module = await import('./activity-scenes.js?v=20261225-7');
     const key = module.sceneKeyOf(activityId);
     if (!key) throw new Error('Questa attività non ha una scena.');
     if (state.scene) throw new Error('Una scena alla volta.');
@@ -5512,23 +5536,35 @@ export const store = {
   diplomacyView() { return diplomacyView(state.diplomacy); },
   // the playable scenes of the country (civic-scenes.js): hearings, meetings with a social group, assemblies; under a regime the coup, the square, the negotiation, the crisis at the palace
   countryScenes() { return state.game ? countrySceneList(state, { hasParliament: formAllows(formOf(state), 'parliament'), regime: Boolean(state.regime && !state.regime.ended), week: state.game.week.index, ap: state.game.week.ap }) : []; },
-  countrySceneView() { return state.countryScene ? { ...countrySceneNode(state.countryScene), summary: state.countryScene.done ? countrySceneSummary(state.countryScene) : null, cast: { player: scenePlayer(state), other: sceneCounterpart(state.countryScene, { regime: state.regime }) } } : null; },
-  countrySceneStart(kind) {
+  // paused: the scene stays where it was, off the screen, until the player goes back to it
+  countrySceneView() { const scene = state.countryScene; return scene && !scene.paused ? { ...countrySceneNode(scene, sceneContext(state)), summary: scene.done ? countrySceneSummary(scene) : null, cast: { player: scenePlayer(state), other: sceneCounterpart(scene, { regime: state.regime }) } } : null; },
+  countrySceneCast(kind, { week = state.game?.week?.index ?? 0, group = null, groupLabel = null } = {}) { const open = state.countryScene?.kind === kind ? state.countryScene : null; return { player: scenePlayer(state), other: sceneCounterpart(open ?? { kind, week, group, groupLabel }, { regime: state.regime }) }; },
+  countrySceneStart(kind, group = null) {
     requireCareer();
     const item = store.countryScenes().find(entry => entry.id === kind);
     if (!item) throw new Error('Scena non disponibile.');
     if (!item.available) throw new Error(item.reason);
+    if (item.resume) { state = { ...state, countryScene: { ...state.countryScene, paused: false } }; persist(); emit(); return store.countrySceneView(); }
     const week = state.game.week.index, date = state.clock.currentDate;
     const game = deepCopy(state.game);
     game.week = { ...game.week, ap: game.week.ap - COUNTRY_SCENE_RULES.ap };
-    state = { ...state, game, countryScene: startCountryScene(kind, { week, date, civic: state.civic, groups: CIVIC_GROUPS }), countrySceneUses: { ...(state.countrySceneUses ?? {}), [kind]: week } };
+    state = { ...state, game, countryScene: startCountryScene(kind, { week, date, civic: state.civic, groups: CIVIC_GROUPS, group: typeof group === 'string' ? group : null, salt: String(state.career.id ?? '') }), countrySceneUses: { ...(state.countrySceneUses ?? {}), [kind]: week } };
     persist(); emit();
     return store.countrySceneView();
   },
+  countryScenePause() {
+    requireCareer();
+    if (!state.countryScene || state.countryScene.done) return null;
+    state = { ...state, countryScene: { ...state.countryScene, paused: true }, ui: { ...state.ui, toast: 'Scena in pausa: la ritrovi dov’era.' } };
+    persist(); emit();
+    return true;
+  },
+  // the political capital a choice asks is paid at that moment; its effects arrive with the end of the scene
   countrySceneChoose(choiceId) {
     requireCareer();
     if (!state.countryScene) throw new Error('Nessuna scena in corso.');
-    const scene = chooseCountryScene(state.countryScene, choiceId);
+    const { cost, ...scene } = chooseCountryScene({ ...state.countryScene, paused: false }, choiceId, sceneContext(state));
+    if (cost) { const game = deepCopy(state.game); game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - cost) }; state = { ...state, game }; }
     state = { ...state, countryScene: scene };
     if (scene.done) store.countrySceneClose(false); else { persist(); emit(); }
     return scene;
@@ -5541,7 +5577,7 @@ export const store = {
     if (scene.applied) { state = { ...state, countryScene: null }; persist(); emit(); return null; }
     const summary = countrySceneSummary(scene);
     let next = applyCountryScene(state, scene);
-    const text = `${scene.title}${left && !scene.done ? ' (lasciata a metà)' : ''} — ${scene.lines.at(-1) ?? 'nessuna scelta'}${summary ? ` — ${summary}` : ''}`;
+    const text = `${scene.title}${left && !scene.done ? ' (lasciata a metà)' : ''} — ${scene.result ? `${scene.result.title}. ${scene.result.text}` : scene.lines.at(-1) ?? 'nessuna scelta'}${summary ? ` — ${summary}` : ''}`;
     const game = deepCopy(next.game);
     remember(game, { date: state.clock.currentDate, kind: scene.family === 'regime' ? 'regime' : 'societa', text, weight: 1 });
     next = { ...next, game, links: [{ week: state.game.week.index, date: state.clock.currentDate, source: 'scena', target: scene.family === 'regime' ? 'regime' : 'societa', text, tone: 'neutral' }, ...(next.links ?? [])].slice(0, 40) };
@@ -5550,8 +5586,20 @@ export const store = {
     return text;
   },
   // the protagonist who is the player wears the player's own avatar (the shot keeps only names and titles)
-  cinematicView() { const shot = state.cinematics?.[0] ?? null; if (!shot?.cast) return shot; const me = scenePlayer(state); return { ...shot, cast: shot.cast.map(member => member.player ? { ...member, id: me.id, avatar: me.avatar, name: member.name || me.name } : member) }; },
-  cinematicDone() { if (state.cinematics?.length) { state = { ...state, cinematics: state.cinematics.slice(1) }; persist(); emit(); } },
+  cinematicView() { const first = state.cinematics?.[0] ?? null, shot = first ? { ...first, decision: cinematicChoices(first.kind) } : null; if (!shot?.cast) return shot; const me = scenePlayer(state); return { ...shot, cast: shot.cast.map(member => member.player ? { ...member, id: me.id, avatar: me.avatar, name: member.name || me.name } : member) }; },
+  // the ceremony leaves the queue in the same step in which its words are written: they can be said once
+  cinematicDone(choice = null) {
+    const shot = state.cinematics?.[0]; if (!shot) return null;
+    const option = typeof choice === 'string' ? cinematicChoices(shot.kind)?.options.find(item => item.id === choice) : null;
+    state = { ...state, cinematics: state.cinematics.slice(1) };
+    if (option && state.game) {
+      const effects = option.effects.map(item => `${item.label} ${item.text}`).join(' · '), text = `${shot.title} — ${option.label}${effects ? ` — ${effects}` : ''}`;
+      const next = applyCountryScene(state, { fx: option.fx }), game = deepCopy(next.game);
+      remember(game, { date: state.clock.currentDate, kind: 'decisione', text, weight: 1 });
+      state = { ...next, game, ui: { ...next.ui, toast: text } };
+    }
+    persist(); emit(); return option?.id ?? null;
+  },
   // the Test Lab plays a cinematic on demand (it changes nothing)
   queueCinematic(kind, name) { const shot = cinematicOf(kind, name || 'Il protagonista', state.clock?.currentDate ?? ''); if (!shot) throw new Error('Cinematica sconosciuta.'); state = { ...state, cinematics: [...(state.cinematics ?? []), shot].slice(-3) }; emit(); return shot; },
   // the European Union as a managed area: who the player is decides what they can do (the Prime Minister everything, a member of Parliament or of the Government the transposition)
@@ -5955,12 +6003,12 @@ export const store = {
   labAdvance(weeks = 1) { return store.labRun('advance', { unit: 'settimane', amount: Math.max(1, Math.min(MAX_ADVANCE_WEEKS, Number(weeks) || 1)) }); },
   // ---------- the edge of the system (radical-change.js) ----------
   radicalView() { return radicalView(state.radical, radicalContext(state)); },
-  radicalPromote() {
+  radicalPromote(path = null) {
     requireCareer();
     const week = state.game.week.index, date = state.clock.currentDate;
     const base = state.radical ?? createRadical({ date, week });
     const context = radicalContext(state);
-    const result = promoteRadical(base, context, { date, week, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|rottura-promossa`) });
+    const result = promoteRadical(base, context, { date, week, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|rottura-promossa`), path: typeof path === 'string' ? path : null });
     const game = deepCopy(state.game);
     game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
     remember(game, { date, kind: 'cambio-radicale', text: result.line, weight: 2 });
@@ -7438,7 +7486,7 @@ export const store = {
   },
   // ui/funds-ad.js, core/funds-credit.js
   async claimFundsAdReward(id, { at = new Date().toISOString() } = {}) {
-    const { creditFundsAd } = await import('./funds-credit.js?v=20261225-6');
+    const { creditFundsAd } = await import('./funds-credit.js?v=20261225-7');
     if (!state.game || state.game.status === 'ended' || !state.career?.id || !id) return { ok: false, reason: 'senza-carriera' };
     const game = { ...state.game, resources: { ...state.game.resources }, finance: state.game.finance ? deepCopy(state.game.finance) : state.game.finance, rewards: normalizeRewards(state.game.rewards) };
     const entry = creditFundsAd(game, { id, at, date: state.clock.currentDate });
@@ -7451,14 +7499,14 @@ export const store = {
   async claimPrepAdReward(id, { at = new Date().toISOString() } = {}) { return claimExtraAd('preparazione', id, at); },
   // Whether a video of this reward could be credited now (checked BEFORE the video is shown and BEFORE the Worker books it, so that a completion is never booked and then lost) and how many of the day are used.
   async adExtraStatus(kind) {
-    const { adExtraState } = await import('../data/simulation/funds-ad-rules.js?v=20261225-6');
+    const { adExtraState } = await import('../data/simulation/funds-ad-rules.js?v=20261225-7');
     if (!state.career?.id) return { ok: false, reason: 'senza-carriera' };
     return adExtraState(state.game, kind);
   },
   // Funds bought in the shop (core/funds-credit.js creditFundsPurchase): one credit for each ledger id of the Worker, applied to the career that is open, saved at once. `force` re-applies a delivery the server
   // recorded for THIS career when a restored save does not hold it (the career id is checked by the caller).
   async claimPurchasedFunds(ledgerId, amount, { at = new Date().toISOString(), force = false } = {}) {
-    const { creditFundsPurchase } = await import('./funds-credit.js?v=20261225-6');
+    const { creditFundsPurchase } = await import('./funds-credit.js?v=20261225-7');
     if (!state.game || state.game.status === 'ended' || !state.career?.id || !ledgerId) return { ok: false, reason: 'senza-carriera' };
     const game = { ...state.game, resources: { ...state.game.resources }, finance: state.game.finance ? deepCopy(state.game.finance) : state.game.finance, rewards: normalizeRewards(state.game.rewards) };
     const entry = creditFundsPurchase(game, { id: ledgerId, amount, at, date: state.clock.currentDate }, undefined, { force });
@@ -7468,7 +7516,7 @@ export const store = {
   },
   // A voucher of the Reward Center the Worker fixed to the career that is open (core/funds-credit.js creditVoucher): applied once, saved at once.
   async applyVoucher({ ledgerId, type, amount, source = null }, { at = new Date().toISOString() } = {}) {
-    const { creditVoucher } = await import('./funds-credit.js?v=20261225-6');
+    const { creditVoucher } = await import('./funds-credit.js?v=20261225-7');
     if (!state.game || state.game.status === 'ended' || !state.career?.id) return { ok: false, reason: 'senza-carriera' };
     const party = state.game.party, game = { ...state.game, resources: { ...state.game.resources }, finance: state.game.finance ? deepCopy(state.game.finance) : state.game.finance, party: party ? { ...party, org: party.org ? deepCopy(party.org) : party.org } : party, rewards: normalizeRewards(state.game.rewards) };
     if (game.rewards.vouchers.includes(ledgerId) || game.rewards.purchases.includes(ledgerId)) return { ok: true, already: true };
@@ -7632,7 +7680,7 @@ export const store = {
   },
   // core/merger-dissolution.js (`preview`: what it would do)
   async dissolveMerger(id, preview = false) {
-    const m = await import('./merger-dissolution.js?v=20261225-6');
+    const m = await import('./merger-dissolution.js?v=20261225-7');
     if (preview) return m.dissolutionPreview(state, id);
     state = m.dissolveMergerState(state, id, { addTimeline, computeParliamentUpdate }); persist(); emit();
     return state.ui.toast;
@@ -8927,7 +8975,8 @@ export const store = {
       // The starting conditions in force (null for an ordinary start) and the way the career began, for the Hall of Fame.
       start: hasStart(plan) ? plan : null, startProfile: hasStart(plan) ? plan.profile : 'ordinaria',
       // The legacy of a concluded career this one started from (the Hall of Fame keeps the original).
-      legacyFrom: legacyEntry ? { id: legacyEntry.id, name: legacyEntry.name } : null
+      legacyFrom: legacyEntry ? { id: legacyEntry.id, name: legacyEntry.name } : null,
+      ...(draft.matchStart ? { matchStart: draft.matchStart } : {})
     };
     let parliament = chamber || externalPremier || directPresident ? createParliamentState({ career, player, groups: realGroups, currentDate: today, politicalCapital: statistics.influence, referenceGovernment }) : null;
     if (parliament) {
@@ -8940,8 +8989,8 @@ export const store = {
       clock: { ...state.clock, currentDate: today }, dataset,
       ui: { activePage: 'panoramica', saveName: 'Salvataggio locale', toast: 'Carriera iniziata: la tua prima settimana è in agenda' }
     };
-    const startingRole = draft.partyMode === 'existing' ? STARTING_ROLES[draft.startingRole] ?? STARTING_ROLES.militante : null;
-    const game = buildGame(base, { partyLabel: partyRecord ? partyRecord.officialName ?? partyRecord.name : null, founder: draft.partyMode === 'new' });
+    const startingRole = draft.matchStart && draft.partyMode === 'new' ? STARTING_ROLES.segretarioNazionale : draft.partyMode === 'existing' ? STARTING_ROLES[draft.startingRole] ?? STARTING_ROLES.militante : null;
+    const game = buildGame(base, { partyLabel: partyRecord ? partyRecord.officialName ?? partyRecord.name : null, founder: draft.partyMode === 'new' && !draft.matchStart });   // (in a match everybody leads a party of the same strength: a new one is not smaller nor richer)
     let startingOfficeId = null;
     if (game.party && startingRole) {
       const rank = PARTY_RANKS[startingRole.partyRank] ?? PARTY_RANKS[0];

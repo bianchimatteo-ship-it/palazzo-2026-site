@@ -28,7 +28,8 @@ export const ASSETS = Object.freeze({
   'social-politigram': A('social-politigram', 192, 192, 'drawn', 'Marchio di Politigram'), 'social-facepolis': A('social-facepolis', 192, 192, 'drawn', 'Marchio di Facepolis')
 });
 // the versions of the files change with the stamp of the build
-export const assetUrl = id => new URL(`../art/${ASSETS[id]?.file ?? id}.webp?v=20261225-6`, import.meta.url).href;
+const STAMP = new URL(import.meta.url).search;   // «?v=…»: this module is asked with the stamp of the build, and the pictures follow it
+export const assetUrl = id => new URL(`../art/${ASSETS[id]?.file ?? id}.webp${STAMP}`, import.meta.url).href;
 
 // A resource of the game → its small picture. `res:funds` can be asked to glyph() (ui/visuals.js) like any other icon.
 export const RESOURCE_ASSET = Object.freeze({ funds: 'risorsa-fondi', capital: 'risorsa-capitale', prep: 'risorsa-preparazione', treasury: 'risorsa-tesoreria' });

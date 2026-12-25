@@ -1,14 +1,14 @@
-import { jsonClone } from './json-clone.js?v=20261225-6';
-import { uniqueId } from './ids.js?v=20261225-6';
-import { identityOf } from './identity.js?v=20261225-6';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261225-6';
-import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261225-6';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261225-6';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-6';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261225-6';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261225-6';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261225-6';
+import { jsonClone } from './json-clone.js?v=20261225-7';
+import { uniqueId } from './ids.js?v=20261225-7';
+import { identityOf } from './identity.js?v=20261225-7';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261225-7';
+import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261225-7';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261225-7';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-7';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261225-7';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261225-7';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261225-7';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -319,7 +319,7 @@ function stirOutside(world, partyIds, delta) {
 // realPoll: the real poll the career opens with ({ id, label, publishedAt, sourceUrl, sourceName, results: [{ partyId, share, delta }] }).
 // latent: the other forces of the database, not measured by the opening poll ({ id, label, abbreviation, position, weight, regional }):
 // they start outside the polls and can enter them later (see PRESENCE).
-export function createWorld({ seedText, date, week = 1, place = {}, playerParty = null, forces = [], stats = {}, realPoll = null, pollNoise = 1, latent = [] }) {
+export function createWorld({ seedText, date, week = 1, place = {}, playerParty = null, forces = [], stats = {}, realPoll = null, pollNoise = 1, latent = [], equalShare = null }) {
   const seed = hash(`${seedText}|mondo`);
   const world = {
     version: 3, source: SIM, seed, rngState: seed, createdAt: date, week, place, playerPartyId: playerParty?.id ?? null, pollNoise,
@@ -330,6 +330,9 @@ export function createWorld({ seedText, date, week = 1, place = {}, playerParty 
   world.others = round2(Math.max(realPoll ? 1 : 4, 100 - included));
   for (const force of forces) addParty(world, { id: force.id, label: force.label, officialName: force.officialName, abbreviation: force.abbreviation, baseline: force.share, reference: force.reference, pollReference: force.pollReference, position: force.position, governing: force.governing, brandColor: force.brandColor ?? null, refSource: force.refSource ?? 'real' }, week);
   if (playerParty) attachPlayerParty(world, playerParty, week);
+  // `equalShare` (a Multiplayer match): the party of the player starts from this figure whatever it is in reality, measured by the polls and without a region of its own; the same for every player of the match
+  const own = equalShare == null ? null : world.parties.find(item => item.isPlayer);
+  if (own) { own.baseline = own.anchor = round2(equalShare); delete own.floor; own.presence = presenceFor(PRESENCE.CONSOLIDATED, week); own.regional = Object.fromEntries(ITALIAN_REGIONS.map(region => [region, 0])); world.others = round2(Math.max(1, 100 - world.parties.reduce((sum, party) => sum + party.baseline, 0))); }
   for (let i = 0; i < world.parties.length; i++) for (let j = i + 1; j < world.parties.length; j++) world.ties[tieKey(world.parties[i].id, world.parties[j].id)] = initialTie(world, world.parties[i], world.parties[j]);
   world.residual = world.others;
   seedLatent(world, latent);

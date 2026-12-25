@@ -26,9 +26,10 @@ is(normalizeConfig({ game: 'corsa', format: 'async', weeks: 12, objective: 'prim
 
 // ---------- scenario and town are nobody's choice: the server gives both players the same ones, whatever a client (an old page, a hand-written request) sends ----------
 { const h = createHarness(); h.addUsers('anna', 'bruno', 'carla'); const seen = [];
-  for (const extra of [{}, { scenario: 'comunale', place: { name: 'Bergamo', code: '016024' } }, { scenario: 'inventato', objective: 'riforma' }]) {
+  for (const extra of [{}, { scenario: 'comunale', place: { name: 'Bergamo', code: '016024' } }, { scenario: 'regionale', objective: 'riforma' }]) {
     const { scenario, ...bare } = cfg(); const c = await h.call('anna', 'POST', '/api/mp/matches', { config: { ...bare, ...extra }, player: samplePlayer('Partito Anna'), mode: 'human' });
     is(c.status === 201, 'la partita nasce anche senza scenario'); seen.push(row(h, 'SELECT config FROM mp_matches WHERE id = ?', c.data.id).config); }
+  for (const scenario of ['inventato', 'dittatura', 'monarchia']) { const { scenario: _, ...bare } = cfg(), c = await h.call('anna', 'POST', '/api/mp/matches', { config: { ...bare, scenario }, player: samplePlayer('Partito Anna'), mode: 'human' }); is(c.status === 422 && /Classica realistica/.test(c.text), `«${scenario}»: rifiutata, non trasformata in un’altra partita`); }
   is(new Set(seen).size === 1 && JSON.parse(seen[0]).scenario === 'nazionale' && JSON.parse(seen[0]).place === null, 'tre richieste diverse, la stessa identica partita: nazionale, senza Comune');
   const q1 = await h.call('bruno', 'POST', '/api/mp/queue', { config: cfg({ scenario: 'comunale' }), player: samplePlayer('Partito Bruno') }); const q2 = await h.call('carla', 'POST', '/api/mp/queue', { config: cfg({ scenario: 'regionale' }), player: samplePlayer('Partito Carla') });
   is(q1.status < 300 && q2.data.state === 'matched', 'ricerca: due pagine con scenari diversi si incontrano, perché lo scenario è uno solo'); }

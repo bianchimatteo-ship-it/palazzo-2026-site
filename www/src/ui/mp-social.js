@@ -1,21 +1,21 @@
 // MULTIPLAYER — the pages around the matches: the two modes and the matches in progress, the friends, the invites and their codes, the rankings, the tournaments, the privacy, the search of an opponent, the rematch.
 // The same section heroes, cards, tabs, tables and badges of the career (sections-kit.js). A player is the portrait of the public profile when its owner shows it, else a monogram, never an invented face. Codes are shown once and never kept.
-import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { localeOf } from '../core/i18n.js?v=20261225-6';
-import { romeMoment } from './season-text.js?v=20261225-6';
-import * as v2 from './multiplayer-v2.js?v=20261225-6';
-import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-6';
-import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261225-6';
-import { historyPage } from './mp-history.js?v=20261225-6';
-import { aiPick } from './mp-match.js?v=20261225-6';
-import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261225-6';
+import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261225-7';
+import { glyph } from './visuals.js?v=20261225-7';
+import { localeOf } from '../core/i18n.js?v=20261225-7';
+import { romeMoment } from './season-text.js?v=20261225-7';
+import * as v2 from './multiplayer-v2.js?v=20261225-7';
+import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-7';
+import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261225-7';
+import { historyPage } from './mp-history.js?v=20261225-7';
+import { aiPick } from './mp-match.js?v=20261225-7';
+import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261225-7';
 
 const LIVE = ['lobby', 'ready', 'running'];
 const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };
 const stamp = iso => new Date(iso).toLocaleString(localeOf(), { dateStyle: 'short', timeStyle: 'short' });
 const presencePill = (info, name) => { const p = info ?? { state: 'offline' }, [label, tone] = PRESENCE[p.state] ?? PRESENCE.offline; return `<small class="mp-presence tone-${tone}" data-mp-presence="${esc(name)}"><i aria-hidden="true"></i>${label}${p.state === 'offline' && p.lastSeen ? ` · visto ${esc(stamp(p.lastSeen))}` : ''}</small>`; };
-const termsLine = c => c.game ? `${v2.modeLine(c, S.rules)} · ${v2.lengthOf(c)}${v2.turnClock(c) && c.asyncHours ? ` · ${v2.hoursLabel(c.asyncHours)} a turno` : ''}` : `${scenarioLabel(c.scenario)} · ${c.weeks} settimane`;
+export const termsLine = c => c.game ? `${v2.modeLine(c, S.rules)} · ${v2.lengthOf(c)}${v2.turnClock(c) && c.asyncHours ? ` · ${v2.hoursLabel(c.asyncHours)} a turno` : ''}` : `${scenarioLabel(c.scenario)} · ${c.weeks} settimane`;
 const dayTime = iso => esc(new Date(iso).toLocaleString(localeOf(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }));
 const sinceWords = s => s < 60 ? 'da meno di un minuto' : s < 3600 ? `da ${Math.floor(s / 60)} ${s < 120 ? 'minuto' : 'minuti'}` : s < 86400 ? `da ${Math.floor(s / 3600)} ${s < 7200 ? 'ora' : 'ore'}` : `da ${Math.floor(s / 86400)} ${s < 172800 ? 'giorno' : 'giorni'}`;
 const button = (kind, attrs, label) => `<button type="button" class="${kind}" ${attrs}>${label}</button>`;
@@ -43,22 +43,21 @@ const SEARCH_NEWS = {
   expired: ['La ricerca è scaduta', 'Non è arrivato nessuno con le tue stesse regole entro il tempo che avevi scelto.'],
   invalid: ['La ricerca si è chiusa', 'Le regole che avevi scelto non sono più disponibili dopo un aggiornamento: riprova con quelle di oggi.']
 };
-const newsRow = n => { const [title, text] = n.reason === 'pagina-chiusa' ? ['La ricerca in diretta si è chiusa', 'Una partita in diretta si cerca solo a pagina aperta.'] : SEARCH_NEWS[n.kind] ?? SEARCH_NEWS.expired; return `<article class="mp-match" data-mp-search-news="${esc(n.id)}"><span class="mp-match-marks">${glyph(n.kind === 'found' ? 'users' : 'clock', 24)}</span><div><strong>${title}</strong><small>${text}</small>${n.config ? `<small>${esc(termsLine(n.config))}</small>` : ''}</div><div class="mp-actions">${n.kind === 'found' ? button('primary-button', `data-mp-open="${esc(n.match)}"`, 'Apri la partita') : `${n.kind === 'invalid' ? button('primary-button', 'data-mp-new="queue"', 'Scegli le regole') : button('primary-button', `data-mp-queue-retry="${esc(n.id)}"`, 'Riprova')}${button('ghost-button', `data-mp-queue-seen="${esc(n.id)}"`, 'Metti da parte')}`}</div></article>`; };
-const searchRow = q => `<article class="mp-match"><span class="mp-match-marks"><span class="mp-spinner" aria-hidden="true"></span></span><div><strong>Cerchiamo un avversario</strong><small>${esc(termsLine(q.config))}</small><small>${q.persistent ? `Fino al ${dayTime(q.until)}, anche a gioco chiuso` : 'Finché questa pagina è aperta'}</small></div>${button('secondary-button', 'data-mp-queue-open', 'Vedi la ricerca')}</article>`;
+export const newsRow = n => { const [title, text] = n.reason === 'pagina-chiusa' ? ['La ricerca in diretta si è chiusa', 'Una partita in diretta si cerca solo a pagina aperta.'] : SEARCH_NEWS[n.kind] ?? SEARCH_NEWS.expired; return `<article class="mp-match" data-mp-search-news="${esc(n.id)}"><span class="mp-match-marks">${glyph(n.kind === 'found' ? 'users' : 'clock', 24)}</span><div><strong>${title}</strong><small>${text}</small>${n.config ? `<small>${esc(termsLine(n.config))}</small>` : ''}</div><div class="mp-actions">${n.kind === 'found' ? button('primary-button', `data-mp-open="${esc(n.match)}"`, 'Apri la partita') : `${n.kind === 'invalid' ? button('primary-button', 'data-mp-new="queue"', 'Scegli le regole') : button('primary-button', `data-mp-queue-retry="${esc(n.id)}"`, 'Riprova')}${button('ghost-button', `data-mp-queue-seen="${esc(n.id)}"`, 'Metti da parte')}`}</div></article>`; };
+export const searchRow = (q, cancel = false) => `<article class="mp-match"><span class="mp-match-marks"><span class="mp-spinner" aria-hidden="true"></span></span><div><strong>Cerchiamo un avversario</strong><small>${esc(termsLine(q.config))}</small><small>${q.persistent ? `Fino al ${dayTime(q.until)}, anche a gioco chiuso` : 'Finché questa pagina è aperta'}</small></div>${cancel ? `<div class="mp-actions">${button('secondary-button', 'data-mp-queue-open', 'Dettagli')}${button('ghost-button', 'data-mp-queue-cancel', 'Annulla')}</div>` : button('secondary-button', 'data-mp-queue-open', 'Vedi la ricerca')}</article>`;
 const liveMatches = () => S.matches.filter(m => LIVE.includes(m.status));
 const goto = (view, title, note, icon, n = 0) => `<button type="button" class="mp-way${n ? ' has-news' : ''}" data-mp-view="${view}">${glyph(icon, 20)}<span><strong>${title}</strong><small>${esc(note)}</small></span>${n ? `<i class="mp-count">${n}</i>` : ''}</button>`;
-// PLAY: the two modes and nothing that is not playing. The matches, the friends and the codes have pages of their own; here only the way there, with what waits in each.
-export function hubPage(careers = false) {
+// PLAY: the TWO modes and nothing that is not playing: each one opens its lobby (ui/mp-lobby.js), with the whole matches and the quick duels of that mode. The matches, the friends and the codes have pages of their own; here only the way
+// there, with what waits in each. `rows`: the invitations and the whole matches in progress (ui/mp-career.js entry).
+export function hubPage(careers = false, rows = '') {
   const live = liveMatches(), f = friendsNow(), c = S.hub ?? {}, friendsOnline = f.friends.filter(x => ['online', 'in-game'].includes(f.presence?.[x.username]?.state)).length;
-  const modes = ['partito', 'corsa'].map(id => { const g = S.rules.v2.games.find(x => x.id === id), t = GAME[id]; return `<button type="button" class="mp-game is-${id}" data-mp-new="" data-mp-game="${id}"><span class="mp-game-ico">${glyph(t.icon, 30)}</span><span class="mp-game-body"><strong>${esc(g?.label ?? '')}</strong><small>${t.text}</small><span class="mp-game-tags">${t.tags.map(([icon, label]) => `<i>${glyph(icon, 13)} ${label}</i>`).join('')}</span></span><span class="mp-game-go">Gioca ${glyph('route', 16)}</span></button>`; }).join('');
+  const modes = ['partito', 'corsa'].map(id => { const g = S.rules.v2.games.find(x => x.id === id), t = GAME[id]; return `<button type="button" class="mp-game is-${id}" data-mp-lobby="${id}"><span class="mp-game-ico">${glyph(t.icon, 30)}</span><span class="mp-game-body"><strong>${esc(g?.label ?? '')}</strong><small>${t.text}</small><span class="mp-game-tags">${t.tags.map(([icon, label]) => `<i>${glyph(icon, 13)} ${label}</i>`).join('')}</span></span><span class="mp-game-go">Gioca ${glyph('route', 16)}</span></button>`; }).join('');
   const name = S.me && !S.me.named ? `<section class="sx-card mp-name"><div><strong>Scegli il tuo nome pubblico</strong><p>Per ora gli altri ti vedono come «<span data-no-translate>${esc(S.me.name)}</span>». Il nome con cui accedi non viene mai mostrato.</p></div><button type="button" class="secondary-button" data-hub-open="profilo">Scegli il nome</button></section>` : '';
   const found = S.searchNews.filter(n => n.kind === 'found'), next = [...live].filter(m => m.status !== 'lobby').sort((a, b) => (a.status === 'ready' ? 0 : 1) - (b.status === 'ready' ? 0 : 1) || String(a.deadline ?? '9').localeCompare(String(b.deadline ?? '9')))[0];
-  const search = S.queue ? searchRow(S.queue) : `<article class="mp-match mp-seek"><span class="mp-match-marks">${glyph('target', 26)}</span><div><strong>Cerca un avversario</strong><small>Scegli modalità e durata: ti abbiniamo a chi vuole le tue stesse regole, anche a gioco chiuso.</small></div>${button('primary-button', 'data-mp-new="queue"', 'Cerca')}</article>`;
+  const now = `${found.map(newsRow).join('')}${next && !found.length ? matchRow(next) : ''}${S.queue ? searchRow(S.queue, true) : ''}`;
   const waiting = (c.turnsToPlay ?? 0) + live.filter(m => m.status === 'ready').length, requests = (f.incoming?.length ?? 0) + (c.chatUnread ?? 0), invites = (f.challenges?.incoming?.length ?? 0);
-  // with the careers above (ui/mp-career.js) the two duels are the quick way to play: smaller, one row
-  const head = careers ? '<header class="mp-hub-head"><h2>Duelli rapidi</h2><p>Una settimana alla volta, con una sola plancia: per giocare in pochi minuti.</p></header>' : '<header class="mp-hub-head"><span class="section-kicker">MULTIPLAYER</span><h1>Scegli come sfidarti</h1><p>Le decisioni restano private e le partite sono separate dalle tue carriere.</p></header>';
-  return `<section class="mp-hub${careers ? ' is-quick' : ''}">${head}<div class="mp-games">${modes}</div></section>${name}
-  ${card({ className: 'mp-now', body: `${found.map(newsRow).join('')}${next && !found.length ? matchRow(next) : ''}${search}` })}
+  return `<section class="mp-hub mc-entry"><header class="mp-hub-head"><span class="section-kicker">MULTIPLAYER</span><h1>Scegli come sfidarti</h1><p>Tutti partono dallo stesso punto. Le decisioni restano private e le partite sono separate dalle tue carriere.</p></header>${rows}<div class="mp-games">${modes}</div></section>${name}
+  ${now ? card({ className: 'mp-now', body: now }) : ''}
   <nav class="mp-ways" aria-label="Il resto del Multiplayer">${goto('games', 'Le mie partite', live.length ? `${live.length} ${live.length === 1 ? 'aperta' : 'aperte'}` : S.listAt ? 'Nessuna aperta' : 'In corso e concluse', 'flag', waiting)}${goto('friends', 'Amici', f.friends.length ? `${friendsOnline} online su ${f.friends.length}` : 'Aggiungi chi conosci', 'users', requests)}${goto('clubs', 'Club', 'Squadre e coppe', 'bridge')}${goto('invites', 'Inviti e codici', invites ? `${invites} da leggere` : 'Partite private e aperte', 'link', invites)}${goto('stats', 'Classifiche', 'Stagione e mondiale', 'chart')}${goto('tournaments', 'Tornei', 'Coppe a eliminazione', 'trophy', c.tournamentInvites ?? 0)}</nav>`;
 }
 

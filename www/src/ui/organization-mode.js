@@ -1,20 +1,20 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { rewardOffer } from './funds-ad.js?v=20261225-6';
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261225-6';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261225-6';
-import { contactStance } from '../core/contacts-engine.js?v=20261225-6';
-import { primariesPanel } from './primaries-panel.js?v=20261225-6';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261225-6';
-import { artTile, glyph } from './visuals.js?v=20261225-6';
-import { phoneFold } from './sections-kit.js?v=20261225-6';
-import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261225-6';
-import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261225-6';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261225-6';
-import { donut, stackedBar } from './chart-kit.js?v=20261225-6';
-import { illustration } from './illustrations.js?v=20261225-6';
+import { rewardOffer } from './funds-ad.js?v=20261225-7';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261225-7';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261225-7';
+import { contactStance } from '../core/contacts-engine.js?v=20261225-7';
+import { primariesPanel } from './primaries-panel.js?v=20261225-7';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261225-7';
+import { artTile, glyph, resText } from './visuals.js?v=20261225-7';
+import { foldTools, phoneFold } from './sections-kit.js?v=20261225-7';
+import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261225-7';
+import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261225-7';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261225-7';
+import { donut, stackedBar } from './chart-kit.js?v=20261225-7';
+import { illustration } from './illustrations.js?v=20261225-7';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261225-6';
-import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261225-6';
+import { ringRow, ringTone } from './rings.js?v=20261225-7';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261225-7';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -42,7 +42,7 @@ function membershipCard(state, org, party) {
   }).join('');
   const drivers = weekly?.drivers;
   const chip = (label, value, positive, negative) => `<li class="driver ${value > 0.15 ? 'up' : value < -0.15 ? 'down' : ''}"><span>${esc(label)}</span><b>${value > 0.15 ? esc(positive) : value < -0.15 ? esc(negative) : 'neutro'}</b></li>`;
-  const driverList = drivers ? `<ul class="fee-drivers" aria-label="Che cosa muove gli iscritti">${chip('Consenso e clima', drivers.climate, 'favorevole', 'sfavorevole')}${chip('Vitalità delle sezioni', drivers.sections, 'alta', 'bassa')}${chip('Coesione del partito', drivers.unity, 'alta', 'bassa')}<li class="driver ${drivers.treasuryRed ? 'down' : ''}"><span>Tesoreria</span><b>${drivers.treasuryRed ? 'in rosso' : 'in ordine'}</b></li><li class="driver ${drivers.conflict ? 'down' : ''}"><span>Scontri interni</span><b>${drivers.conflict ? 'accesi' : 'sotto controllo'}</b></li></ul>` : '<p class="parliament-note">Le cause si leggono dopo la prima settimana di gioco.</p>';
+  const driverList = drivers ? `<ul class="fee-drivers" aria-label="Che cosa muove gli iscritti">${chip('Consenso e clima', drivers.climate, 'favorevole', 'sfavorevole')}${chip('Vitalità delle sezioni', drivers.sections, 'alta', 'bassa')}${chip('Coesione del partito', drivers.unity, 'alta', 'bassa')}<li class="driver ${drivers.treasuryRed ? 'down' : ''}"><span>${resText('Tesoreria')}</span><b>${drivers.treasuryRed ? 'in rosso' : 'in ordine'}</b></li><li class="driver ${drivers.conflict ? 'down' : ''}"><span>Scontri interni</span><b>${drivers.conflict ? 'accesi' : 'sotto controllo'}</b></li></ul>` : '<p class="parliament-note">Le cause si leggono dopo la prima settimana di gioco.</p>';
   const weekText = weekly ? `<strong class="${weekly.net > 0 ? 'good' : weekly.net < 0 ? 'bad' : ''}">${weekly.net > 0 ? '+' : weekly.net < 0 ? '−' : ''}${num(Math.abs(weekly.net), 0)}</strong><span>${num(weekly.joins, 0)} adesioni · ${num(weekly.leaves, 0)} abbandoni</span>` : '<strong>—</strong><span>prima settimana in corso</span>';
   const custom = leader ? `<div class="fee-custom"><label>Un’altra cifra<input type="number" inputmode="numeric" min="${MEMBERSHIP.min}" max="${MEMBERSHIP.max}" step="1" value="${membership.fee}" data-membership-custom ${wait ? 'disabled' : ''} /></label><button type="button" class="secondary-button" data-membership-apply ${wait ? 'disabled' : ''}>Applica quota</button></div>` : '';
   const last = membership.history.at(-1);
@@ -104,7 +104,7 @@ function officialsPanel(state) {
   }).join('');
   const holders = view.sections.map(section => { const posts = section.posts.filter(post => post.holder).map(post => `<li><span>${esc(post.holder.name)}</span><small>${esc(view.tiers.find(t => t.tier === post.tier)?.label ?? post.tier)} · dal ${post.holder.since ? `sett. ${post.holder.since}` : '—'} · compat. ${post.holder.fit}</small><button type="button" class="ghost-button" data-official-revoke="${esc(post.slot)}" aria-label="Togli ${esc(post.holder.name)}">Togli</button></li>`).join(''); return posts ? `<div class="of-section"><h5>${esc(section.label)}</h5><ul>${posts}</ul></div>` : ''; }).join('');
   return `<section class="officials-panel" data-officials aria-label="Ruolo nel partito e dirigenti territoriali">
-    <div class="home-section-heading"><div><span class="section-kicker">I TUOI RUOLI E I DIRIGENTI DEL TERRITORIO · SIMULAZIONE</span><h3>Dal tesseramento alla segreteria</h3><p class="section-subtitle">Oggi sei: <strong>${esc(roleView.role.label)}</strong>. Cosa puoi fare dipende dal ruolo; capitale politico e tesoreria: ${num(view.capital, 1)} cap. · ${euro(view.treasury)}.</p></div></div>
+    <div class="home-section-heading"><div><span class="section-kicker">I TUOI RUOLI E I DIRIGENTI DEL TERRITORIO · SIMULAZIONE</span><h3>Dal tesseramento alla segreteria</h3><p class="section-subtitle">Oggi sei: <strong>${esc(roleView.role.label)}</strong>. Cosa puoi fare dipende dal ruolo; capitale politico e tesoreria: ${glyph('res:capital', 13)}${num(view.capital, 1)} cap. · ${glyph('res:treasury', 13)}${euro(view.treasury)}.</p></div></div>
     <ol class="of-ladder">${ladder}</ol>
     <div class="of-grid">${tiers}</div>
     ${holders ? `<h4 class="fee-heading">Chi è in carica</h4><div class="of-holders">${holders}</div>` : ''}
@@ -113,7 +113,7 @@ function officialsPanel(state) {
 
 const band = (id, number, title, hint) => `<div class="org-band" data-org-band="${id}"><span class="org-band-no">${number}</span><div><strong>${title}</strong><small>${hint}</small></div></div>`;
 // a numbered part of the page: heading and content on a computer, a panel to open on a phone
-const part = (id, number, title, hint, body, { icon = '', start = 'closed' } = {}) => phoneFold(`org-${id}`, { title, hint, icon, start, lead: band(id, number, title, hint) }, body);
+const part = (id, number, title, hint, body, { icon = '', start = 'closed', wide = start } = {}) => phoneFold(`org-${id}`, { title, hint, icon, start, wide, lead: band(id, number, title, hint) }, body);
 export function renderOrganizationPanel(state, { dashboard = '', cardStudio = '' } = {}) {
   const game = state.game;
   const party = game?.party;
@@ -135,9 +135,9 @@ export function renderOrganizationPanel(state, { dashboard = '', cardStudio = ''
         ${selections.length ? selections.map(item => `<div>${glyph('ballot', 18)}<span><strong>${esc(item.election)}</strong><small>${esc(SELECTION_METHODS[item.method] ?? item.method)} · peso sulla candidatura ${signed(item.bonus, 0)}</small></span></div>`).join('') : `<div>${glyph('ballot', 18)}<span><strong>Selezione dei candidati</strong><small>Si apre tre settimane prima di ogni finestra di candidatura.</small></span></div>`}</div>
       </div>
       <div><div class="home-section-heading"><div><span class="section-kicker">ISCRITTI NEL TEMPO</span></div></div>${lineChart({ series: [{ label: 'Iscritti', color: SERIES[0], values: history.map(item => item.members), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), digits: 0, height: 180, ariaLabel: 'Iscritti al partito per settimana' })}</div>
-    </div>`, { icon: 'crown' })}
+    </div>`, { icon: 'crown', wide: 'open' })}
     ${part('tesseramento', '3', 'Tesseramento', 'quota annuale, iscritti e tessere in regola', membershipCard(state, org, party), { icon: 'shield' })}
-    ${phoneFold('org-campagne', { title: 'Campagne di tesseramento', hint: activeCampaigns(org, game.week.index).length ? `${activeCampaigns(org, game.week.index).length} in corso` : 'nessuna in corso', icon: 'megaphone' }, membershipOpsPanel(state, org, party))}
+    ${phoneFold('org-campagne', { title: 'Campagne di tesseramento', hint: activeCampaigns(org, game.week.index).length ? `${activeCampaigns(org, game.week.index).length} in corso` : 'nessuna in corso', icon: 'megaphone', wide: activeCampaigns(org, game.week.index).length ? 'open' : 'closed' }, membershipOpsPanel(state, org, party))}
     ${part('decisioni', '5', 'Decisioni e conflitti', org.conflicts.length ? `${org.conflicts.length} da gestire` : 'nessun conflitto aperto', org.conflicts.length ? `<div class="home-section-heading"><div><span class="section-kicker">CONFLITTI APERTI</span></div></div><div class="conflict-list">${org.conflicts.map(conflict => `<div class="conflict-row">${stateBadge(conflict.intensity >= 70 ? 'crisi' : 'rischio', conflict.intensity >= 70 ? 'Scontro aperto' : 'Tensione')}<span>${esc(conflict.title)}</span>${meter(conflict.intensity, conflict.intensity >= 70 ? 'danger' : 'gold')}</div>`).join('')}</div>` : '<p class="parliament-note">Le aree del partito lavorano insieme: nessuno scontro aperto.</p>', { icon: 'scales', start: org.conflicts.length ? 'open' : 'closed' })}
     ${part('attivita', '6', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo', `<div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'SEZIONI TERRITORIALI' : 'FEDERAZIONI REGIONALI'}</span></div></div>
     <div class="section-grid">${sections.slice(0, 12).map(section => `<div class="section-tile ${section.region === game.place.region ? 'is-home' : ''}" data-tip="${esc(`${section.label}: ${num(section.members, 0)} iscritti · vitalità ${section.vitality}`)}" tabindex="0"><strong>${esc(section.region)}</strong><small>${num(section.members, 0)} iscritti</small>${meter(section.vitality, section.vitality < 25 ? 'danger' : section.vitality >= 60 ? 'good' : '')}</div>`).join('')}</div>
@@ -145,7 +145,7 @@ export function renderOrganizationPanel(state, { dashboard = '', cardStudio = ''
     ${sections.length >= 3 ? `<div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'ISCRITTI PER SEZIONE · SIMULAZIONE' : 'ISCRITTI PER FEDERAZIONE · SIMULAZIONE'}</span></div></div><div class="org-split">${donut([...sections.slice(0, 6).map(section => ({ label: section.region ?? section.label, value: section.members })), ...(sections.length > 6 ? [{ label: 'Altre', value: sections.slice(6).reduce((sum, section) => sum + section.members, 0) }] : [])], { size: 170, thickness: 22, label: 'Iscritti per federazione', center: { value: num(org.members, 0), label: 'iscritti' }, unit: '' })}${breakdown([...sections].sort((x, y) => y.vitality - x.vitality).slice(0, 8).map(section => ({ label: section.region ?? section.label, value: section.vitality, color: rampColor(section.vitality, 20, 90) })), { max: 100, format: value => `${num(value, 0)}/100` })}</div>` : ''}`, { icon: 'pin' })}
 `;
   const leadersBlock = `    ${staffingBand(state, org, sections)}
-    ${phoneFold('org-dirigenti', { title: 'Dirigenti del territorio', hint: 'il tuo ruolo, le nomine e chi è in carica', icon: 'star' }, officialsPanel(state))}
+    ${phoneFold('org-dirigenti', { title: 'Dirigenti del territorio', hint: 'il tuo ruolo, le nomine e chi è in carica', icon: 'star', wide: 'open' }, officialsPanel(state))}
 `;
   const congressBlock = congressPanel(state, org, weeksToCongress, selections);
   const tabs = `<nav class="org-tabs" role="tablist" aria-label="Sezioni del partito">${[['struttura', 'Organizzazione e struttura'], ...(cardStudio ? [['tessera', 'Tessera']] : []), ['dirigenti', 'Dirigenti e incarichi'], ['congresso', 'Congresso']].map(([id, label]) => `<button type="button" role="tab" class="org-tab${tab === id ? ' is-on' : ''}" aria-selected="${tab === id}" data-org-tab="${id}">${label}</button>`).join('')}</nav>`;
@@ -156,7 +156,7 @@ export function renderOrganizationPanel(state, { dashboard = '', cardStudio = ''
     ${dashboard}
     ${rewardOffer('tesoreria', 'organizzazione', game)}
     ${tabs}
-    ${tab === 'struttura' ? structureBlock : tab === 'tessera' ? cardStudio : tab === 'dirigenti' ? leadersBlock : congressBlock}
+    <div class="fold-group" data-fold-group>${tab === 'tessera' ? '' : foldTools('Sezioni dell’organizzazione')}${tab === 'struttura' ? structureBlock : tab === 'tessera' ? cardStudio : tab === 'dirigenti' ? leadersBlock : congressBlock}</div>
     <p class="parliament-note">Iscritti, sezioni, organi, conflitti e tesoreria sono una simulazione di gioco anche quando il partito è reale: non descrivono l’organizzazione effettiva del partito.</p>
   </section>`;
 }
@@ -205,7 +205,7 @@ export function renderPartyCard(state) {
   const organ = organOf(party);
   const growthState = trendState(org.growth, { threshold: 0.05 });
   const tension = org.conflicts.some(item => item.intensity >= 70) ? ['crisi', 'Scontro interno'] : org.conflicts.length ? ['rischio', 'Tensioni'] : levelState(org.cohesion, { crisis: 30, risk: 45, good: 65 });
-  return `<div class="dash-body"><div class="dash-number"><strong>${num(party.support, 0)}</strong><small>/100 sostegno interno</small>${stateBadge(tension[0], tension[1])}</div><p class="dash-role">${glyph('flag', 14)} ${esc(party.rankTitle)} · ${esc(organ.label)}</p><dl class="dash-facts"><div><dt>Iscritti</dt><dd>${num(org.members, 0)} ${org.growth ? `<em class="${growthState}">${signed(org.growth)}%</em>` : ''}</dd></div><div><dt>Sezioni</dt><dd>${org.sections.length}</dd></div><div><dt>Coesione</dt><dd>${num(org.cohesion, 0)}</dd></div><div><dt>Tesoreria</dt><dd>${euro(org.treasury.balance)}</dd></div></dl>${sparkline((org.membersHistory ?? []).slice(-12).map(item => item.members))}</div>`;
+  return `<div class="dash-body"><div class="dash-number"><strong>${num(party.support, 0)}</strong><small>/100 sostegno interno</small>${stateBadge(tension[0], tension[1])}</div><p class="dash-role">${glyph('flag', 14)} ${esc(party.rankTitle)} · ${esc(organ.label)}</p><dl class="dash-facts"><div><dt>Iscritti</dt><dd>${num(org.members, 0)} ${org.growth ? `<em class="${growthState}">${signed(org.growth)}%</em>` : ''}</dd></div><div><dt>Sezioni</dt><dd>${org.sections.length}</dd></div><div><dt>Coesione</dt><dd>${num(org.cohesion, 0)}</dd></div><div><dt>${resText('Tesoreria')}</dt><dd>${euro(org.treasury.balance)}</dd></div></dl>${sparkline((org.membersHistory ?? []).slice(-12).map(item => item.members))}</div>`;
 }
 
 const REASONS = { territorio: 'Eletto nel tuo territorio', gruppo: 'Collega di gruppo', capogruppo: 'Presidente di gruppo' };

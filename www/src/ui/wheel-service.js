@@ -1,6 +1,6 @@
 // The wheel on the device: what the Worker says of it (worker-wheel.js), one spin at a time, the Premium day. The device never draws a prize: it asks, shows what was answered and, only then, turns the wheel.
 // Every spin has a number of its own, kept on the device until its answer arrives: after a lost answer, a refresh or a second tap the same number is asked again, and the Worker answers with the same prize.
-import { WHEEL_PRODUCT } from '../data/wheel.js?v=20261225-6';
+import { WHEEL_PRODUCT } from '../data/wheel.js?v=20261225-7';
 const KEY = 'politicando.wheel.requests.v1';
 
 export function createWheelService({ api, username = () => null, storage = globalThis.localStorage, onChange = () => {}, onPrize = () => {}, billing = () => null, wall = () => Date.now() }) {
@@ -9,8 +9,9 @@ export function createWheelService({ api, username = () => null, storage = globa
   const mine = () => { const user = username(); if (state.user !== user) state = { user, data: null, known: null, loading: false, busy: null, error: null, message: null, skew: 0 }; return user; };
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; } };
   const write = map => { try { storage?.setItem(KEY, JSON.stringify(map)); } catch { /* memory only: the Worker still writes each spin once */ } };
-  const keyOf = what => `${state.user}|${state.data?.day ?? ''}|${what}`;
-  const numberOf = what => { const all = read(), key = keyOf(what), day = state.data?.day; for (const old of Object.keys(all)) if (!old.includes(`|${day}|`)) delete all[old]; all[key] ??= `w-${globalThis.crypto.randomUUID()}`; write(all); return all[key]; };
+  // a spin belongs to its day; the use of a token and a trial purchase keep their number until they are answered, midnight included: asked again tomorrow with another number they would use a second token
+  const LASTING = ['activate', 'test-buy'], keyOf = what => `${state.user}|${LASTING.includes(what) ? 'sempre' : state.data?.day ?? ''}|${what}`;
+  const numberOf = what => { const all = read(), key = keyOf(what), day = state.data?.day; for (const old of Object.keys(all)) if (!old.includes(`|${day}|`) && !old.includes('|sempre|')) delete all[old]; all[key] ??= `w-${globalThis.crypto.randomUUID()}`; write(all); return all[key]; };
   const forget = what => { const all = read(); delete all[keyOf(what)]; write(all); };
   const take = data => ({ data, known: true, error: null, skew: Number(data.now) - wall() });
   const now = () => wall() + state.skew;   // the clock of the Worker: a wrong clock on the device moves nothing
@@ -33,12 +34,14 @@ export function createWheelService({ api, username = () => null, storage = globa
     catch (error) { return failed(error, what); }
   }
   const settle = () => { if (state.busy === 'turning') patch({ busy: null }); onPrize(); };
-  async function day(path, what, text) { if (state.busy || !mine()) return false; patch({ busy: what, message: null }); try { const out = await post(path, numberOf(what)); forget(what); patch({ ...take(out.wheel), busy: null, message: { tone: 'ok', text } }); return true; } catch (error) { failed(error, what); return false; } }
+  async function day(path, what, text) { if (state.busy || !mine()) return false; patch({ busy: what, message: null }); try { const out = await post(path, numberOf(what)); forget(what); const past = out.day && out.day !== out.wheel.day; patch({ ...take(out.wheel), busy: null, message: past ? { tone: 'warn', text: 'Quella giornata Premium era già partita ed è finita a mezzanotte. Non è stato usato un altro gettone.' } : { tone: 'ok', text } }); return !past; } catch (error) { failed(error, what); return false; } }
   const activate = () => day('activate', 'activate', 'Giornata Premium attiva: hai quattro giri fino a mezzanotte.');
   const tryDay = () => day('test-buy', 'test-buy', 'Prova riuscita: hai quattro giri Premium fino a mezzanotte. Nessun pagamento.');
   // the same product and the same purchase as in the shop
   async function buy() {
     const service = billing(); if (!service || state.busy) return; patch({ busy: 'buy', message: null });
+    // one purchase a day: the Worker says it before the store opens, so that nobody pays for a day that could not start
+    try { patch(take((await post('can-buy', `w-${globalThis.crypto.randomUUID()}`)).wheel)); } catch (error) { patch({ busy: null, ...(error?.data?.wheel ? take(error.data.wheel) : {}), message: { tone: 'warn', text: error?.status && error.status < 500 ? error.data?.error ?? error.message : 'Il servizio non ha risposto: lo store non è stato aperto e non hai pagato nulla. Riprova tra poco.' } }); return null; }
     const out = await service.buy(WHEEL_PRODUCT).catch(() => ({ ok: false })), said = service.snapshot().message; patch({ busy: null, message: said ? { tone: said.kind === 'ok' ? 'ok' : 'warn', text: said.text } : null });
     if (out?.ok) await refresh(); return out;
   }

@@ -1,16 +1,16 @@
 // The page «Social»: two networks that never share a timeline, Politigram (what people write; `piazza` in the saves) and Facepolis (short clips; `visione`), and three tools that serve both: the groups, the profile with its statistics and its settings, the cards to take outside the game (share-card.js).
-import { CATEGORIES, CLIPS, GROUP_WORK, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES } from '../data/simulation/social-rules.js?v=20261225-6';
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { avatarSvg } from './avatar-svg.js?v=20261225-6';
-import { sparkline } from './charts.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { esc, num, phoneFold, sectionHero, signed } from './sections-kit.js?v=20261225-6';
-import { keepNames } from '../core/i18n.js?v=20261225-6';
-import { MATCH } from '../core/match-guest.js?v=20261225-6';
-import { characterAvatar } from '../core/avatar.js?v=20261225-6';
-import { logoOfParty } from './person-marks.js?v=20261225-6';
-import { BRANDS, brandMark } from './social-brands.js?v=20261225-6';
-import { shareItems } from './share-card.js?v=20261225-6';
+import { CATEGORIES, CLIPS, GROUP_WORK, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES } from '../data/simulation/social-rules.js?v=20261225-7';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { avatarSvg } from './avatar-svg.js?v=20261225-7';
+import { sparkline } from './charts.js?v=20261225-7';
+import { glyph } from './visuals.js?v=20261225-7';
+import { esc, num, phoneFold, sectionHero, signed } from './sections-kit.js?v=20261225-7';
+import { keepNames } from '../core/i18n.js?v=20261225-7';
+import { MATCH } from '../core/match-guest.js?v=20261225-7';
+import { characterAvatar } from '../core/avatar.js?v=20261225-7';
+import { logoOfParty } from './person-marks.js?v=20261225-7';
+import { BRANDS, brandMark } from './social-brands.js?v=20261225-7';
+import { shareItems } from './share-card.js?v=20261225-7';
 
 const NET_TABS = ['piazza', 'visione'], TOOLS = [['comunita', 'Comunità', 'users'], ['profilo', 'Il tuo profilo', 'user'], ['condividi', 'Condividi fuori', 'link']], TABS = [...NET_TABS, ...TOOLS.map(([id]) => id)];
 const STATS = { notoriety: 'Attenzione dei media', reputation: 'Credibilità', popularity: 'Consenso', influence: 'Influenza' };
@@ -27,7 +27,7 @@ let draft = '', client = null, touched = null;
 // a clip that is being watched goes on from where it was when the page is drawn again: its start is kept here, the animation gets it as a negative delay
 const started = new Map();
 globalThis.document?.addEventListener?.('toggle', event => { const clip = event.target?.closest?.('.so2-clip')?.dataset.clip; if (!clip || event.target.tagName !== 'DETAILS' || !event.target.querySelector(':scope > summary .so2-screen')) return; if (event.target.open) { if (!started.has(clip)) { started.set(clip, Date.now()); event.target.style.setProperty('--from', '0ms'); } } else started.delete(clip); }, true);
-if (MATCH) import('../core/mp-career-client.js?v=20261225-6').then(module => { client = module; }).catch(() => {});
+if (MATCH) import('../core/mp-career-client.js?v=20261225-7').then(module => { client = module; }).catch(() => {});
 globalThis.document?.addEventListener?.('input', event => { if (event.target.matches?.('[data-social-text]')) draft = event.target.value; });
 
 function face(state, profile, logo, size = 46) {

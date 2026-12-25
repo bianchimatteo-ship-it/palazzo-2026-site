@@ -32,7 +32,7 @@ try {
     ok((await call('marco', 'GET', '/friends')).status === 200, 'marco ha un account');
     ok((await call('marco', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'marco chiede l’amicizia a giulia');
     await page('home'); await pause(200); await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(1500);
-    ok(await evaluate(`document.querySelectorAll('.mp-hub.is-quick .mp-game').length === 2 && document.querySelectorAll('.mc-entry [data-mc-new]').length === 3 && !!document.querySelector('.mpn [data-mp-view="friends"]')`), 'hub: le tre partite di carriera e i due duelli rapidi in primo piano, le sezioni sono nella navigazione');
+    ok(await evaluate(`document.querySelectorAll('.mp-game.is-partito, .mp-game.is-corsa').length === 2 && document.querySelectorAll('.mp-game').length === 2 && !!document.querySelector('.mpn [data-mp-view="friends"]')`), 'hub: due sole modalità in primo piano, le sezioni sono nella navigazione');
     ok(await evaluate(`/1/.test(document.querySelector('.mp-way[data-mp-view="friends"] .mp-count')?.innerText ?? '')`), 'hub: la richiesta ricevuta è segnalata dove si legge');
     await measure('amici-hub-posta');
     await page('friends'); await waitFor(() => evaluate(`!!document.querySelector('[data-mp-fr-accept="marco"]')`)); await click('[data-mp-fr-accept="marco"]'); await pause(1200);

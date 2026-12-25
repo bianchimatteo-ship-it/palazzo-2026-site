@@ -7,7 +7,7 @@
 //   wellbeing      — a territorial wellbeing index inspired by the ISTAT «Benessere equo e sostenibile» (BES) domains; it follows the economy, the services and the environment
 //   participation  — how much citizens take part (assemblies, petitions, civic activity): it feeds trust and the turnout
 // Everything is deterministic from the seed it is given (seededRandom of the career and the date), additive for the saves that exist (state.civic is created at the first advance), and bounded: meters 0–100.
-import { priceOf, priceProblem, priceText } from './price.js?v=20261225-6';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261225-7';
 export const CIVIC_VERSION = 1;
 export const DECISION_DEADLINE_WEEKS = 4;
 const clamp = (value, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Number.isFinite(value) ? value : lo));
@@ -181,13 +181,24 @@ export const CIVIC_ACTIONS = Object.freeze([
 // one meeting per group: «Incontra {group}» (a hearing with the unions, the farmers...): the stance improves and the group is no longer ignored
 export const groupMeeting = id => ({ id: `gruppo:${id}`, area: 'gruppi', group: id, label: `Incontra ${GROUPS[id].label.toLowerCase()}`, detail: 'Un’audizione sulle loro richieste: il rapporto migliora e il gruppo smette di sentirsi ignorato.', cost: 0, ap: 1, cooldown: 2, apply: c => ({ civic: group(c, id, 8, 1), fx: { trust: 0.1 }, line: `Incontri ${GROUPS[id].label.toLowerCase()}: il rapporto migliora.` }) });
 const actionById = id => id.startsWith('gruppo:') && GROUPS[id.slice(7)] ? groupMeeting(id.slice(7)) : CIVIC_ACTIONS.find(item => item.id === id);
+// What an option or an action does, told BEFORE it is chosen: the same rule is applied to a copy and the difference is read (so the words can never drift from the engine).
+const WATCHED = Object.freeze([['administration.efficiency', 'efficienza della PA'], ['administration.backlog', 'pratiche arretrate', true], ['administration.digital', 'digitalizzazione'], ['media.freedom', 'libertà di stampa'], ['media.scrutiny', 'attenzione dei media', true], ['justice.independence', 'indipendenza della giustizia'], ['justice.courtBacklog', 'arretrato dei tribunali', true], ['justice.oversight', 'vigilanza'], ['justice.openProbes', 'fascicoli aperti', true], ['participation.civic', 'partecipazione civica'], ['wellbeing.servizi', 'qualità dei servizi'], ['wellbeing.relazioni', 'relazioni sociali']]);
+export function civicEffects(civic, item, ctx = {}) {
+  let res; try { res = item.apply(structuredClone(civic), ctx); } catch { return []; }
+  const read = (source, path) => path.split('.').reduce((value, key) => value?.[key], source), out = [];
+  const add = (label, delta, bad = false) => { const v = Math.round(delta * 10) / 10; if (v) out.push({ label, value: v, text: `${v > 0 ? '+' : '−'}${String(Math.abs(v)).replace('.', ',')}`, good: bad ? v < 0 : v > 0 }); };
+  for (const id of Object.keys(GROUPS)) add(GROUPS[id].label, (res.civic.groups[id]?.stance ?? 0) - (civic.groups[id]?.stance ?? 0));
+  for (const [path, label, bad] of WATCHED) add(label, (read(res.civic, path) ?? 0) - (read(civic, path) ?? 0), bad);
+  for (const [key, label] of [['trust', 'fiducia'], ['satisfaction', 'soddisfazione'], ['stability', 'stabilità del Governo']]) add(label, res.fx?.[key] ?? 0);
+  return out;
+}
 export function civicActionsView(civic, { capital = 0, ap = Infinity, funds = Infinity, week = civic?.week ?? 0 } = {}) {
   if (!civic) return [];
   return [...Object.keys(GROUPS).map(groupMeeting), ...CIVIC_ACTIONS].map(item => {
     const last = civic.acts?.[item.id], wait = last == null ? 0 : Math.max(0, item.cooldown - (week - last));
     const price = priceOf(item);
     const reason = wait > 0 ? `Di nuovo disponibile tra ${wait} ${wait === 1 ? 'settimana' : 'settimane'}.` : priceProblem(price, { ap, funds, capital });
-    return { id: item.id, area: item.area, group: item.group ?? null, label: item.label, detail: item.detail, cost: item.cost, price, priceText: priceText(price), reason, available: !reason };
+    return { id: item.id, area: item.area, group: item.group ?? null, label: item.label, detail: item.detail, cost: item.cost, price, priceText: priceText(price), effects: civicEffects(civic, item), reason, available: !reason };
   });
 }
 export function actCivic(civic, actionId, { date, week, capital = 0, ap = Infinity, funds = Infinity } = {}) {
@@ -203,7 +214,7 @@ export function actCivic(civic, actionId, { date, week, capital = 0, ap = Infini
 export function civicView(civic, { capital = 0, ap = Infinity, funds = Infinity, society = {} } = {}) {
   if (!civic) return null;
   const def = civic.pending ? CIVIC_DECISIONS[civic.pending.kind] : null;
-  const decision = def ? { kind: civic.pending.kind, title: def.title(civic.pending), text: def.text({ ...civic.pending, administration: civic.administration }), weeksLeft: Math.max(0, DECISION_DEADLINE_WEEKS - ((civic.week ?? civic.pending.week) - civic.pending.week)), options: def.options.map(option => ({ id: option.id, label: option.label, detail: option.detail, cost: option.cost, affordable: capital >= option.cost, default: Boolean(option.default) })) } : null;
+  const decision = def ? { kind: civic.pending.kind, group: civic.pending.group ?? null, groupLabel: GROUPS[civic.pending.group]?.label ?? null, week: civic.pending.week, title: def.title(civic.pending), text: def.text({ ...civic.pending, administration: civic.administration }), weeksLeft: Math.max(0, DECISION_DEADLINE_WEEKS - ((civic.week ?? civic.pending.week) - civic.pending.week)), options: def.options.map(option => ({ id: option.id, label: option.label, detail: option.detail, cost: option.cost, affordable: capital >= option.cost, effects: civicEffects(civic, option, civic.pending), default: Boolean(option.default) })) } : null;
   const groups = Object.entries(civic.groups).map(([id, g]) => ({ id, label: GROUPS[id].label, area: GROUPS[id].area, demand: g.demand, stance: Math.round(g.stance), strength: Math.round(g.strength), ignoredWeeks: g.ignoredWeeks, mood: g.stance <= -25 ? 'ostile' : g.stance < 10 ? 'freddo' : g.stance < 35 ? 'aperto' : 'alleato' }));
   const wellbeing = Object.entries(civic.wellbeing).map(([id, value]) => ({ id, label: BES_DOMAINS[id], value: Math.round(value) }));
   return { decision, groups, wellbeing, index: Math.round(indexOf(civic)), administration: { efficiency: Math.round(civic.administration.efficiency), backlog: Math.round(civic.administration.backlog), digital: Math.round(civic.administration.digital) }, media: { freedom: Math.round(civic.media.freedom), scrutiny: Math.round(civic.media.scrutiny), outlets: civic.media.outlets }, justice: { independence: Math.round(civic.justice.independence), courtBacklog: Math.round(civic.justice.courtBacklog), oversight: Math.round(civic.justice.oversight), openProbes: civic.justice.openProbes }, participation: { civic: Math.round(civic.participation.civic), assemblies: civic.participation.assemblies }, history: civic.history, log: civic.log.slice(-12).reverse(), actions: civicActionsView(civic, { capital, ap, funds, week: civic.week }) };

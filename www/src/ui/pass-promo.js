@@ -3,9 +3,9 @@
 // (worker-promo.js): another device, another browser or a reload find the day already taken. Without the answer of the server nothing appears.
 // The bar: only on a page of the career that is at rest — no scene, vote, dialog, wizard, tutorial, notice or match (`blockers` answers with the same reasons that keep the ads away) — never to whoever has Premium. Everything stops
 // when «Promozioni» is off in Settings. It says what is true of this account now (level, prizes to take): no countdown that is not the one of the season, no scarcity, no price that the store did not give.
-import { chestSvg } from './prize-art.js?v=20261225-6';
-import { glyph } from './visuals.js?v=20261225-6';
-import { esc } from './sections-kit.js?v=20261225-6';
+import { chestSvg } from './prize-art.js?v=20261225-7';
+import { glyph } from './visuals.js?v=20261225-7';
+import { esc } from './sections-kit.js?v=20261225-7';
 
 export const PROMO = Object.freeze({ COOLDOWN_HOURS: 24, WAIT_MS: 9000, HOME_WAIT_MS: 1800, PAGES: Object.freeze(['panoramica', 'carriera', 'finanze', 'persone']) });
 const KEY = 'politicando.pass-promo.v1', SEEN = 'politicando.pass-promo.session', CARD = 'politicando.pass-promo.card', EVERY = 10 * 60_000;
@@ -53,7 +53,7 @@ export function createPassPromo({ call, signedIn, seasonOn, enabled, page, block
   const again = () => { clearTimeout(timer); timer = setTimeout(tick, home() === null ? PROMO.WAIT_MS : PROMO.HOME_WAIT_MS); };
   const promoKind = () => ((pass?.claimable ?? []).some(item => item.track !== 'premium') ? 'pass-premi' : 'pass');
   async function showWindow() {
-    const m = await import('./daily-promo.js?v=20261225-6'), choice = m.choosePromo({ pass, passAt, recent: day?.recent ?? [], service, now: Date.now() });
+    const m = await import('./daily-promo.js?v=20261225-7'), choice = m.choosePromo({ pass, passAt, recent: day?.recent ?? [], service, now: Date.now() });
     if (!choice || home() !== true || windowOpen) return;
     windowOpen = true;
     try {

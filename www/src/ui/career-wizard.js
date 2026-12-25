@@ -1,26 +1,27 @@
-import { canStartMode } from '../data/mode-access.js?v=20261225-6';
-import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261225-6';
+import { canStartMode } from '../data/mode-access.js?v=20261225-7';
+import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261225-7';
 export { moveOnMap };
-import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261225-6';
-import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261225-6';
-import { residentsText } from '../core/municipal-rules.js?v=20261225-6';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261225-6';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261225-6';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261225-6';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261225-6';
-import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261225-6';
-import { avatarSvg } from './avatar-svg.js?v=20261225-6';
-import { avatarFullSvg } from './stage-art.js?v=20261225-6';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261225-6';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261225-6';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261225-6';
-import { startStep, startSummary } from './start-wizard.js?v=20261225-6';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261225-6';
-import { normalizeStart } from '../core/start-engine.js?v=20261225-6';
-import { legacyBanner } from './hall-view.js?v=20261225-6';
-import { formatDate } from '../core/time.js?v=20261225-6';
-import { situationsOf, startSituation } from '../core/start-situations.js?v=20261225-6';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261225-7';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261225-7';
+import { residentsText } from '../core/municipal-rules.js?v=20261225-7';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261225-7';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261225-7';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261225-7';
+import { assetUrl, photo } from '../data/assets.js?v=20261225-7';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-7';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261225-7';
+import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261225-7';
+import { avatarSvg } from './avatar-svg.js?v=20261225-7';
+import { avatarFullSvg } from './stage-art.js?v=20261225-7';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261225-7';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261225-7';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261225-7';
+import { startStep, startSummary } from './start-wizard.js?v=20261225-7';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261225-7';
+import { normalizeStart } from '../core/start-engine.js?v=20261225-7';
+import { legacyBanner } from './hall-view.js?v=20261225-7';
+import { formatDate } from '../core/time.js?v=20261225-7';
+import { situationsOf, startSituation } from '../core/start-situations.js?v=20261225-7';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 
@@ -35,7 +36,7 @@ const iconPaths = {
 };
 // The six screens of a new career, from the essential to the detail: who you are (with the avatar), the territory you start from, the career path, the party (or none), the advanced
 // settings (difficulty and starting conditions) and the summary. Each screen runs the checks it gathers (career-rules: WIZARD_CHECKS, which keeps its own numbering).
-import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261225-6';
+import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261225-7';
 export { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults };
 const LAST_STEP = WIZARD_STEPS.length;
 const ico = (name, size) => icon(iconPaths[name], size);
@@ -123,11 +124,11 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   const activeStep = steps[draft.step - 1] ?? steps[0];
   const view = activeStep[3];
   const place = chosenPlace(draft, territory);
-  const body = view === 1 ? profileStep(state, draft) : view === 'scenario' ? scenarioStep(draft, parties, parliamentaryGroups) : view === 2 ? startingPoint(draft, territory) : view === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : view === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : view === 5 ? advancedStep(draft, pollView) : alt ? altSummaryStep(draft, parties) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
+  const body = view === 1 ? profileStep(state, draft) : view === 'scenario' ? scenarioStep(draft, parties, parliamentaryGroups) : view === 2 ? startingPoint(draft, territory) : view === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : view === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : view === 5 ? advancedStep(draft, pollView) : view === 'match' ? matchSummary(draft, place, level, parties, steps) : alt ? altSummaryStep(draft, parties) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
   // «Annulla» is there at every step (and the × in the header): it always goes back to the initial menu, without creating or loading anything.
   const backButton = `${draft.step > 1 ? `<button type="button" class="secondary-button wizard-back" data-wizard-action="back">${ico('back', 16)} Indietro</button>` : ''}<button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>`;
   const actionButton = draft.step === LAST_STEP
-    ? `<button type="button" class="primary-button" data-wizard-action="finish">Inizia carriera ${ico('arrow', 16)}</button>`
+    ? `<button type="button" class="primary-button" data-wizard-action="finish">${draft.match ? draft.match.place ? 'Entra nella partita' : 'Crea la partita' : 'Inizia carriera'} ${ico('arrow', 16)}</button>`
     : `<button type="button" class="primary-button" data-wizard-action="next">Continua ${ico('arrow', 16)}</button>`;
   // When the career in progress cannot be kept, the new one does not start: the box says why and offers the file of the career in progress.
   const exportBox = draft.blocked ? `<div class="wizard-errors wizard-blocked" role="alert"><button type="button" class="secondary-button" data-wizard-action="export-current">Esporta la carriera in corso su file</button>${draft.exported ? '<span>File scaricato: controlla che sia nella cartella dei download prima di liberare spazio.</span>' : ''}</div>` : '';
@@ -135,10 +136,10 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   // Real data that did not arrive (parties, groups, people): the wizard goes on with the rest and offers a new attempt.
   const dataBox = data?.failed?.length ? `<div class="wizard-data-alert" role="alert"><span>Non è stato possibile caricare: ${esc(data.failed.join(', '))}. Le scelte che ne dipendono restano vuote finché i dati non arrivano.</span><button type="button" class="secondary-button" data-wizard-retry-data>Riprova</button></div>` : '';
   return wizardShell({
-    step: draft.step, steps, label: 'NUOVA CARRIERA', headline: 'Una storia<br/>da scrivere.', chipsLabel: 'Passaggi della nuova carriera', closeLabel: 'Annulla nuova carriera', cancel: 'data-wizard-action="cancel"', backdrop: 'data-wizard-backdrop',
-    about: alt ? 'Chi sei, quale carica ricopri nello scenario, quando e in quale situazione entri in scena: quattro passaggi.' : 'Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.',
-    foot: 'Il salvataggio avviene solo quando inizi la carriera.', title: activeStep[1], intro: stepIntro(view, alt), body: `${legacyBanner(draft)}${errorBox}${dataBox}${body}`,
-    footer: `${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : `Avvio della carriera il ${esc(fmtDay(draft.currentDate ?? state.clock.currentDate))}.`}</span>${actionButton}`
+    step: draft.step, steps, label: draft.match ? 'MULTIPLAYER' : 'NUOVA CARRIERA', headline: draft.match ? 'Stesso punto<br/>di partenza.' : 'Una storia<br/>da scrivere.', chipsLabel: draft.match ? 'Passaggi della partita' : 'Passaggi della nuova carriera', closeLabel: draft.match ? 'Annulla la partita' : 'Annulla nuova carriera', cancel: 'data-wizard-action="cancel"', backdrop: 'data-wizard-backdrop',
+    about: draft.match ? 'Scegli chi sei e quale partito guidi. Comune, risorse, peso del partito, calendario e sondaggi sono uguali per tutti.' : alt ? 'Chi sei, quale carica ricopri nello scenario, quando e in quale situazione entri in scena: quattro passaggi.' : 'Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.',
+    foot: draft.match ? 'La partita vive sul server: le tue carriere non cambiano.' : 'Il salvataggio avviene solo quando inizi la carriera.', title: activeStep[1], intro: draft.match ? matchIntro(view) : stepIntro(view, alt), body: `${legacyBanner(draft)}${errorBox}${dataBox}${body}`,
+    footer: `${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : draft.match ? 'La partita comincia quando tutti i posti sono pieni.' : `Avvio della carriera il ${esc(fmtDay(draft.currentDate ?? state.clock.currentDate))}.`}</span>${actionButton}`
   });
 }
 // The frame of a guided path: side panel with the steps, progress, chips, title, body, footer. ONE frame for the two places that ask the player to build something: the new career (above) and a Multiplayer
@@ -154,6 +155,14 @@ export function wizardShell({ step, steps, label, headline, about, foot, title, 
   </section></div>`;
 }
 
+const matchIntro = view => view === 1 ? 'Nome, età, lavoro e volto raccontano chi sei: non danno vantaggi.' : view === 2 ? 'Vale per tutti i giocatori: chi entra comincia da qui, con le stesse istituzioni.' : view === 4 ? 'Guidi un partito esistente o ne fondi uno. In partita tutti partono con lo stesso peso nei sondaggi.' : 'Quello che hai scelto tu e quello che è uguale per tutti.';
+// The summary of a match: what is mine, and what is the same for everybody.
+function matchSummary(d, place, level, parties, steps) {
+  const party = d.partyMode === 'new' ? { officialName: d.partyName } : parties.find(item => item.id === d.partyId), fixed = d.match.place, step = view => steps.findIndex(item => item[3] === view) + 1;
+  const row = (kicker, title, text, view) => `<section class="summary-section"><div class="summary-section-heading"><div><span>${kicker}</span><strong>${title}</strong></div>${view ? `<button type="button" data-wizard-goto="${step(view)}">Modifica</button>` : ''}</div><small>${text}</small></section>`;
+  const town = fixed ? `Comune di ${esc(fixed.municipality)}` : place ? `Comune di ${esc(place.municipality.name)}` : 'Comune da scegliere';
+  return `<div class="summary-sheet">${row('CHI SEI', esc(`${d.firstName} ${d.lastName}`.trim() || 'Senza nome'), esc(d.previousProfession || 'Professione da scegliere'), 1)}${row('IL TUO PARTITO', esc(party?.officialName || 'Da scegliere'), d.partyMode === 'new' ? 'Lo fondi tu e lo guidi.' : 'Lo guidi da segretario nazionale.', 4)}${row('DOVE SI GIOCA', town, fixed ? 'Lo ha scelto chi ha aperto la partita.' : 'Vale per tutti i giocatori.', fixed ? null : 2)}<section class="summary-section"><div class="summary-section-heading"><div><span>UGUALE PER TUTTI</span><strong>${esc(level?.label ?? 'Consiglio comunale')}</strong></div></div><div class="summary-facts"><span>Stesse risorse e stessi punti azione</span><span>Stesso peso dei partiti nel primo sondaggio</span><span>Stesse statistiche, stessa difficoltà, stesso calendario</span><span>Scenario Classica realistica</span></div></section></div>`;
+}
 function stepIntro(step, alt = false) {
   if (step === 'scenario') return 'La carica che ricopri decide poteri, mosse e prima pagina della carriera. Scegli anche in quale situazione trovi il Paese: la data di inizio è una sola per tutti.';
   if (alt && step === 2) return 'Il comune da cui vieni. Il potere si gioca in tutto lo Stato, ma nella tua regione ti conoscono: lì ogni mossa vale di più. Roma è proposta, puoi cambiarla.';
@@ -502,8 +511,8 @@ function partyStep(d, parties, logoFor, parliamentaryGroups, partyLeaderships, p
   if (d.partyMode === 'new') detail = renderNewPartyFields(d);
   const group = parliamentaryGroups.find(item => item.id === d.parliamentaryGroupId);
   const parliamentaryNote = CAREER_LEVELS[d.initialLevel]?.chamber ? '<div class="wizard-data-note wizard-context-note"><strong>Contesto parlamentare scelto:</strong> ' + esc(group?.officialName || 'gruppo non selezionato') + '. Partito e gruppo rimangono dati separati.</div>' : '';
-  const availableModes = d.startingOffice === 'presidenteRepubblica' ? modes.filter(([key]) => key === 'independent') : modes;
-  const position = d.partyMode === 'independent'
+  const availableModes = d.match ? modes.filter(([key]) => key !== 'independent') : d.startingOffice === 'presidenteRepubblica' ? modes.filter(([key]) => key === 'independent') : modes;
+  const position = d.match ? (d.partyMode === 'independent' ? '<div class="wizard-data-note">Scegli come entrare in partita: con un partito che esiste o con uno tuo.</div>' : '') : d.partyMode === 'independent'
     ? '<div class="wizard-data-note">Carriera indipendente: nessuna posizione di partito.</div>'
     : d.partyMode === 'new'
       ? '<div class="wizard-data-note wizard-party-position"><strong>Posizione: Fondatore e leader</strong><small>La guida usa lo stato di fondatore del partito; non viene creato un incarico di segreteria duplicato.</small></div>'
@@ -515,6 +524,23 @@ export function wizardLogoPreview(d) {
   if (d.partyLogoMode === 'upload') return d.partyLogoPreview ?? null;
   return partyLogoDataUrl({ shape: d.partyLogoShape, symbol: d.partyLogoSymbol, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, text: d.partyAbbreviation });
 }
+// How the logo looks once made: an enamel pin (the light of its shape, art/blender/partito.py, over the colours chosen) and the stage of the first assembly, with the banners in the colour of the party. The pictures are white: every colour comes from here,
+// so the same two files serve every party. Changed in place at every touch (`paintPartyLogo`), never drawn again: the fields keep the focus.
+const PIN = shape => `<i class="lp-light" data-lp-light style="background-image:url(${assetUrl(`rilievo-${LOGO_SHAPES[shape] ? shape : 'cerchio'}`)})" aria-hidden="true"></i>`;
+const STAGE = Object.freeze({ banners: [[47.5, 0, 106.4, 257.4], [486.1, 0, 106.4, 257.4]], panel: [220.7, 20.2, 198.6, 163.6], desk: [282.7, 251.4, 74.6, 62.5] }); // where the white cloths are in the picture (the script prints them: «DOVE»)
+function partyStage(src, look) {
+  const on = ([x, y, w, h], k, top = .5) => { const side = Math.min(w, h) * k; return `<image data-lp-on href="${esc(src ?? '')}" x="${(x + (w - side) / 2).toFixed(1)}" y="${(y + (h - side) * top).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`; };
+  const paint = ([x, y, w, h], c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(${c})" style="mix-blend-mode:multiply"/>`;
+  return `<figure class="lp-stage" data-photo="nascondi" data-party-stage style="--pc:${esc(look.primary)};--ps:${esc(look.secondary)}"><svg viewBox="0 0 640 320" role="img" aria-label="Il partito sul palco della prima assemblea">${photo('partito-palco', 0, 0, 640, 320)}${STAGE.banners.map(b => paint(b, '--pc') + on(b, .78, .2)).join('')}${paint(STAGE.panel, '--pc')}${on(STAGE.panel, .84)}${paint(STAGE.desk, '--pc')}${on(STAGE.desk, .8)}</svg></figure>`;
+}
+export function paintPartyLogo(root, { src, shape, primary, secondary, builder = true } = {}) {
+  const box = root?.querySelector?.('[data-wizard-logo-preview]'); if (!box) return;
+  if (!src) box.innerHTML = '<span>Logo</span>'; else { let img = box.querySelector('img'); if (!img) { box.innerHTML = '<img alt="Anteprima del logo" />'; img = box.firstElementChild; } if (img.getAttribute('src') !== src) img.setAttribute('src', src); }
+  box.querySelector('[data-lp-light]')?.remove(); if (src && builder) box.insertAdjacentHTML('beforeend', PIN(shape));
+  const stage = root.querySelector('[data-party-stage]'); if (!stage) return;
+  if (isLogoColor(primary)) stage.style.setProperty('--pc', primary); if (isLogoColor(secondary)) stage.style.setProperty('--ps', secondary); stage.querySelectorAll('[data-lp-on]').forEach(item => item.setAttribute('href', src ?? ''));
+}
+export const paintWizardLogo = (root, d) => paintPartyLogo(root, { src: wizardLogoPreview(d), shape: d.partyLogoShape, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, builder: d.partyLogoMode !== 'upload' });
 // The second colour of the logo: the picker, its hexadecimal value (always in view) and a palette of ready colours. The main colour of the party stays its own field (partyColor).
 function secondaryColor(d) {
   const value = isLogoColor(d.partyLogoSecondaryColor) ? d.partyLogoSecondaryColor : DEFAULT_LOGO_SECONDARY;
@@ -537,7 +563,7 @@ function logoBuilder(d, allowUpload = true) {
   const url = '';
   // After choosing the file the editor opens in its slot: crop, ratio, zoom, transparency, dominant colour.
   const upload = mode === 'upload' ? '<label class="wizard-full-field logo-admin-upload">File PNG, JPEG o WebP (' + (typeof allowUpload === 'string' ? allowUpload : 'resta su questo dispositivo, nel tuo catalogo dei loghi') + ')<input type="file" accept="image/png,image/jpeg,image/webp" data-wizard-logo-upload /></label>' + (d.partyLogoError ? '<small class="menu-error">' + esc(d.partyLogoError) + '</small>' : '') + '<div class="wizard-full-field" data-logo-editor-slot></div>' : '';
-  return '<section class="wizard-section wizard-logo-section" aria-label="Logo del partito"><div class="policy-heading"><strong>Logo del partito</strong><small>Anteprima e strumenti per crearlo o caricarlo.</small></div><div class="wizard-logo-builder"><div class="wizard-logo-preview" data-wizard-logo-preview>' + (preview ? '<img src="' + esc(preview) + '" alt="Anteprima del logo" />' : '<span>Logo</span>') + '</div><div class="wizard-logo-controls"><div class="segmented" role="group" aria-label="Tipo di logo">' + modes + '</div><div class="wizard-form-grid">' + builder + url + upload + '</div><small>I simboli disponibili sono segni grafici generici, diversi dagli emblemi dei partiti esistenti. Il logo è un dato dell’utente.</small></div></div></section>';
+  return '<section class="wizard-section wizard-logo-section" aria-label="Logo del partito"><div class="policy-heading"><strong>Logo del partito</strong><small>Anteprima e strumenti per crearlo o caricarlo.</small></div>' + partyStage(preview, { primary: isLogoColor(d.partyColor) ? d.partyColor : '#264d82', secondary: isLogoColor(d.partyLogoSecondaryColor) ? d.partyLogoSecondaryColor : DEFAULT_LOGO_SECONDARY }) + '<div class="wizard-logo-builder"><div class="wizard-logo-preview" data-wizard-logo-preview>' + (preview ? '<img src="' + esc(preview) + '" alt="Anteprima del logo" />' + (mode === 'builder' ? PIN(d.partyLogoShape) : '') : '<span>Logo</span>') + '</div><div class="wizard-logo-controls"><div class="segmented" role="group" aria-label="Tipo di logo">' + modes + '</div><div class="wizard-form-grid">' + builder + url + upload + '</div><small>I simboli disponibili sono segni grafici generici, diversi dagli emblemi dei partiti esistenti. Il logo è un dato dell’utente.</small></div></div></section>';
 }
 // The situation the country is in on day one and the date the career enters the scene (core/start-situations.js): cards with a radio each, and a date within a year of the real data.
 function situationBlock(d, family) {

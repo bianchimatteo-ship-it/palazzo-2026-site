@@ -1,5 +1,5 @@
 // How many deputies in office each region has (the weights of the regions in the simulated society): read by the pages of the career and by the server of the Multiplayer career.
-import { DATA_SOURCES } from '../schema.js?v=20261225-6';
+import { DATA_SOURCES } from '../schema.js?v=20261225-7';
 const regionKeys = new Map();
 const regionKey = value => { const text = String(value ?? ''); let key = regionKeys.get(text); if (key === undefined) { key = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it-IT').replace(/[^a-z]/g, ''); if (regionKeys.size > 2000) regionKeys.clear(); regionKeys.set(text, key); } return key; };
 export function deputiesByRegion(politicians) {

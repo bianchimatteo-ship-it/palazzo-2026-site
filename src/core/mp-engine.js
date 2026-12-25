@@ -3,18 +3,18 @@
 //   · every command runs SEALED (sealed-run.js): the browser can repeat it and see the same result at once, but what counts is the state that comes out here;
 //   · what makes time pass runs with dice mixed with the SECRET of the match: the browser cannot foresee a week.
 // The data come from the files of the game through `read(file)` (the assets of the Worker, the disk in the tests).
-import { matchPicture, store } from './store.js?v=20261225-6';
-import { ensureEngines } from './late-engines.js?v=20261225-6';
-import { argsProblem, classOf, weekOptions } from './mp-commands.js?v=20261225-6';
-import { publicCard } from './match-metrics.js?v=20261225-6';
-import { commandSeed, commandTime, fingerprint, hash32, sealed } from './sealed-run.js?v=20261225-6';
-import { loadOptionalRealDocument, loadRealCollections, loadRealDocument, realDatabase, setDataReader } from '../data/repositories/real-data.js?v=20261225-6';
-import { PARTY_LINK_COLLECTIONS, governingEntityIds, politicalForces } from '../data/repositories/party-links.js?v=20261225-6';
-import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261225-6';
-import { deputiesByRegion } from '../data/repositories/deputies.js?v=20261225-6';
-import { setModeRights } from '../data/mode-access.js?v=20261225-6';
-import './activity-scenes.js?v=20261225-6';
-import './merger-dissolution.js?v=20261225-6';
+import { matchPicture, store } from './store.js?v=20261225-7';
+import { ensureEngines } from './late-engines.js?v=20261225-7';
+import { argsProblem, classOf, weekOptions } from './mp-commands.js?v=20261225-7';
+import { publicCard } from './match-metrics.js?v=20261225-7';
+import { commandSeed, commandTime, fingerprint, hash32, sealed } from './sealed-run.js?v=20261225-7';
+import { loadOptionalRealDocument, loadRealCollections, loadRealDocument, realDatabase, setDataReader } from '../data/repositories/real-data.js?v=20261225-7';
+import { PARTY_LINK_COLLECTIONS, governingEntityIds, politicalForces } from '../data/repositories/party-links.js?v=20261225-7';
+import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261225-7';
+import { deputiesByRegion } from '../data/repositories/deputies.js?v=20261225-7';
+import { setModeRights } from '../data/mode-access.js?v=20261225-7';
+import './activity-scenes.js?v=20261225-7';
+import './merger-dissolution.js?v=20261225-7';
 
 export const ENGINE_COLLECTIONS = [...new Set(['parties', 'politicalMovements', 'coalitions', 'twoPerThousand', 'realPolls', 'government', 'politicians', 'politicalFigures', 'parliamentaryGroups', ...PARTY_LINK_COLLECTIONS, 'offices', 'territorialUnits', 'municipalities'])];
 export const reference = governingIds => ({ twoPerThousand: realDatabase.twoPerThousand ?? [], parties: realDatabase.parties ?? [], movements: realDatabase.politicalMovements ?? [], coalitions: realDatabase.coalitions ?? [], polls: realDatabase.realPolls ?? [], electoralLists: realDatabase.electoralLists ?? [], governingIds, startDate: realDatabase.manifest?.scenarioDate ?? realDatabase.manifest?.snapshotDate });
@@ -115,7 +115,7 @@ export async function runMatchCommands({ state, commands, salt, secret, startedA
 const plain = value => { try { return value === undefined ? null : JSON.parse(JSON.stringify(value)); } catch { return null; } };
 // an asynchronous command stays sealed until its last step
 async function runLoaded(seed, now, work) { let open; const gate = new Promise(resolve => { open = resolve; }); let out; sealedAsync(seed, now, work).then(value => { out = { value }; open(); }, error => { out = { error }; open(); }); await gate; if (out.error) throw out.error; return out.value; }
-async function sealedAsync(seed, now, work) { const { sealOpen } = await import('./sealed-run.js?v=20261225-6'); const close = sealOpen(seed, now); try { return await work(); } finally { close(); } }
+async function sealedAsync(seed, now, work) { const { sealOpen } = await import('./sealed-run.js?v=20261225-7'); const close = sealOpen(seed, now); try { return await work(); } finally { close(); } }
 
 // Live matches begin after many weeks entrusted to the staff, and in those weeks two careers of the same strength go two different ways (one party answers a crisis, the other does not). Before the first week played by the players they
 // are brought back to the same numbers: the statistics, the money, the party, the relations, the mood of the country, the dice and the weight of every force are the ones of ONE run (the first by name of the party, whatever the seat),
@@ -132,23 +132,36 @@ export function equalStart(list) {
     for (const item of s.dataset.statistics) if (item.subjectId === s.career.playerId && stats.has(item.metric)) item.value = stats.get(item.metric);
     for (const party of s.world.parties) { const like = chosen.has(party.id) ? null : force(from, party.id); if (chosen.has(party.id)) party.baseline = party.anchor = share; else if (like) Object.assign(party, { baseline: like.baseline, anchor: like.anchor, regional: copy(like.regional), active: like.active, presence: copy(like.presence) }); if (party.isPlayer) party.regional = Object.fromEntries(Object.keys(party.regional).map(region => [region, 0])); }
     Object.assign(s.world, { rngState: from.world.rngState, effects: [], residual: r2(Math.max(0.5, 100 - s.world.parties.filter(item => item.active).reduce((sum, item) => sum + item.baseline, 0) - (s.world.latent ?? []).reduce((sum, item) => sum + (item.support ?? 0), 0))) });
+    // The picture always adds up to 100. In a country where the other forces have grown too much, the room comes from them in proportion: without this the same share of a player's party would be shown as 15,4 in one career and 15,3 in the other.
+    const others = s.world.parties.filter(item => item.active && !chosen.has(item.id)), latent = s.world.latent ?? [], sum = list => list.reduce((total, item) => total + (item.baseline ?? item.support ?? 0), 0);
+    const mine = sum(s.world.parties.filter(item => item.active && chosen.has(item.id))), rest = sum(others) + sum(latent), room = 100 - mine - s.world.residual;
+    if (rest > room && room > 0) { const k = room / rest; for (const item of others) { item.baseline *= k; if (Number.isFinite(item.anchor)) item.anchor *= k; item.floor = Math.min(item.floor ?? 0.1, item.baseline); } for (const item of latent) item.support *= k; }
     // the last poll shows the same picture
     const poll = s.world.polls.at(-1), shown = from.world.polls.at(-1); if (poll && shown) { for (const row of poll.results) row.share = chosen.has(row.partyId) ? Math.round(share * 10) / 10 : shown.results.find(item => item.partyId === row.partyId)?.share ?? row.share; poll.others = Math.round(Math.max(0, 100 - poll.results.reduce((sum, row) => sum + row.share, 0)) * 10) / 10; }
     cleanMemory(); store.openMatch(s); const after = takeOut(); return { state: after, print: fingerprint(after), card: publicCard(after) };
   });
 }
 // The eve of a vote (live matches): the weeks run entrusted to the staff until the candidacies for that vote open, or for a year at most. A blocked calendar leaves the career where it is.
+const EVES = 6;
 export function reachElection({ state, type, salt, secret, startedAt }) {
   if (!ready) throw new Error('Motore non pronto.');
-  cleanMemory(); store.openMatch(state);
-  return sealed(commandSeed(`${salt}|${secret}`, 0, 'vigilia'), Date.parse(startedAt), () => {
-    for (let week = 0; week < 60; week++) {
-      const now = store.getState(), vote = (now.game.elections ?? []).filter(item => item.type === type && item.status !== 'held' && item.electionDate >= now.clock.currentDate).sort((a, b) => a.electionDate.localeCompare(b.electionDate))[0];
-      if (!vote || now.game.status === 'ended' || vote.windowOpensAt <= now.clock.currentDate) break;
-      const out = store.advanceTurn(1, { mode: 'delega', delegate: true }); if (!out.weeks) break;
-    }
-    const after = takeOut(); return { state: after, print: fingerprint(after), card: publicCard(after) };
-  });
+  // (one date for the whole country: the vote written in the calendar on the first day. If in this country the legislature ends early, its eve is played again with another draw of the server: everybody starts from the same day)
+  const next = at => (at.game.elections ?? []).filter(item => item.type === type && item.status !== 'held' && item.electionDate >= at.clock.currentDate).sort((a, b) => a.electionDate.localeCompare(b.electionDate))[0];
+  let made = null;
+  for (let attempt = 0; attempt < EVES; attempt++) {
+    cleanMemory(); store.openMatch(attempt ? stir(state, `${secret}|vigilia`, attempt) : state);
+    const planned = next(store.getState())?.electionDate ?? null;
+    made = sealed(commandSeed(`${salt}|${secret}${attempt ? `|${attempt}` : ''}`, 0, 'vigilia'), Date.parse(startedAt), () => {
+      for (let week = 0; week < 60; week++) {
+        const now = store.getState(), vote = next(now);
+        if (!vote || now.game.status === 'ended' || vote.windowOpensAt <= now.clock.currentDate) break;
+        const out = store.advanceTurn(1, { mode: 'delega', delegate: true }); if (!out.weeks) break;
+      }
+      const after = takeOut(); return { state: after, print: fingerprint(after), card: publicCard(after), planned: (next(after)?.electionDate ?? null) === planned };
+    });
+    if (made.planned) break;
+  }
+  const { planned: _, ...rest } = made; return rest;
 }
 
 // ---------- what other players do ----------
