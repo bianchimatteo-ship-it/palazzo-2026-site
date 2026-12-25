@@ -83,7 +83,7 @@ const test = await jsonc('wrangler.test.jsonc');
 assert.notEqual(test.name, prod.name);
 assert.equal(test.vars.GAME_WEB, '1'); assert.equal(test.assets.directory, '.');
 assert.ok(!test.vars.EMAIL_GATEWAY_URL, 'Il sito di prova non invia e-mail dal gateway di produzione.');
-assert.deepEqual(test.triggers?.crons, ['*/15 * * * *'], 'Il sito di prova dichiara il giro frequente (Multiplayer e notifiche) e nessuna pulizia giornaliera.');
+assert.deepEqual(test.triggers?.crons, ['*/15 * * * *', '* * * * *'], 'Il sito di prova dichiara il giro frequente (Multiplayer e notifiche), quello ogni minuto delle partite Live e nessuna pulizia giornaliera.');
 assert.ok(!('PASS_STARTS_AT' in test.vars) && !('PASS_STARTS_AT' in (prod.vars ?? {})), 'L’inizio della Stagione è nel calendario del gioco (src/data/season-clock.js), non in una variabile.');
 assert.ok(!('CHEST_SALES_ENABLED' in test.vars) && !('ADMIN_PAGE' in prod.vars) && !('QA_FIXTURE_ENABLED' in prod.vars), 'Nessuna vendita di casse su Test; pagina riservata e account di prova non accesi in produzione.');
 const kv = test.kv_namespaces[0].id, d1 = test.d1_databases[0], r2 = test.r2_buckets[0].bucket_name;
