@@ -3,7 +3,7 @@
 // rarest outcome (a true break) leaves the country weaker for years. Pure engine (no store, no DOM): the same inputs give the same outputs, and a save without it starts quiet.
 import { DATA_SOURCES } from '../data/schema.js?v=20261225-6';
 import { seededRandom } from './vote-engine.js?v=20261225-6';
-import { EVENTS, FINAL_STAGE, MANIFESTOS, METERS, MOVEMENT_RULES, OUTCOME_LEGACY, STAGES, STAGE_BY_ID, STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261225-6';
+import { ACTION_GROUPS, EVENTS, FINAL_EVENT, FINAL_STAGE, MANIFESTOS, METERS, MOVEMENT_RULES, OUTCOME_LEGACY, PROMOTE_PATHS, STAGES, STAGE_BY_ID, STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261225-6';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, low = 0, high = 100) => Math.max(low, Math.min(high, value));
@@ -74,20 +74,23 @@ export function promoteChecks(input, context = {}) {
   return checks;
 }
 // The attempt: the chance grows with the mobilisation (pressure), the consensus and the party behind the player, and falls with the stability of the institutions; it is never certain.
-export function promoteRadical(input, context = {}, { date, week = 0, rand = Math.random } = {}) {
+export const promotePathOf = id => PROMOTE_PATHS.find(item => item.id === id) ?? PROMOTE_PATHS[0];
+export function promoteRadical(input, context = {}, { date, week = 0, rand = Math.random, path: pathId = null } = {}) {
+  const path = promotePathOf(pathId);
   const radical = normalize(input);
   const failed = promoteChecks(radical, { ...context, week }).filter(item => !item.ok);
   if (!radical || failed.length) throw new Error(`Non ci sono le condizioni: ${failed.map(item => item.label.toLowerCase()).join('; ') || 'nessuna crisi di sistema attiva'}.`);
-  const chance = promoteChance(radical, context);
+  if ((context.capital ?? 0) < PROMOTE_RULES.capital + path.cost) throw new Error(`Questa strada chiede ${PROMOTE_RULES.capital + path.cost} punti di capitale politico.`);
+  const chance = clamp(promoteChance(radical, context) + path.chance, 0.06, 0.7);
   const roll = rand();
   let outcome;
   if (roll < chance * 0.12 && radical.legitimacy < 40 && radical.pressure >= 75) outcome = 'cambio-di-regime';
-  else if (roll < chance * 0.55) outcome = 'transizione-costituzionale';
+  else if (roll < chance * (path.id === 'fronte' ? 0.35 : 0.55)) outcome = 'transizione-costituzionale';
   else if (roll < chance) outcome = 'elezioni-anticipate';
   else outcome = roll > 0.96 && radical.legitimacy < 30 ? 'rottura' : 'mobilitazione-fallita';
   const done = resolve(radical, outcome, { date, week });
   const cooldown = outcome === 'mobilitazione-fallita' ? week + PROMOTE_RULES.failCooldownWeeks : done.radical.cooldownUntil;
-  return { ...done, radical: { ...done.radical, cooldownUntil: cooldown }, cost: PROMOTE_RULES.capital, chance: round1(chance * 100), career: CAREER_EFFECTS[outcome] ?? {}, line: `Hai promosso un cambio radicale: ${done.line}` };
+  return { ...done, radical: { ...done.radical, cooldownUntil: cooldown }, cost: PROMOTE_RULES.capital + path.cost, path: path.id, chance: round1(chance * 100), career: path.softer && ['mobilitazione-fallita', 'rottura'].includes(outcome) ? Object.fromEntries(Object.entries(CAREER_EFFECTS[outcome] ?? {}).map(([key, value]) => [key, Math.trunc(value / 2)])) : CAREER_EFFECTS[outcome] ?? {}, line: `Hai promosso un cambio radicale (${path.label.toLowerCase()}): ${done.line}` };
 }
 
 export function createRadical({ date = null, week = 0 } = {}) {
@@ -216,7 +219,7 @@ export function radicalView(input, context = null) {
   const radical = normalize(input);
   if (!radical) return null;
   const level = radical.pressure >= 80 ? 'estrema' : radical.pressure >= RADICAL_RULES.hot ? 'alta' : radical.pressure >= 45 ? 'in aumento' : 'bassa';
-  return { ...radical, level, hot: radical.pressure >= RADICAL_RULES.hot, canStart: radical.hotWeeks >= RADICAL_RULES.hotWeeks, answers: radical.episode?.phase === 'crisi' ? Object.entries(RADICAL_ANSWERS).map(([id, item]) => ({ id, ...item })) : [], rules: RADICAL_RULES, promote: context ? { rules: PROMOTE_RULES, chance: round1(promoteChance(radical, context) * 100), effects: CAREER_EFFECTS, checks: promoteChecks(radical, context), available: promoteChecks(radical, context).every(item => item.ok) } : null, source: SIM };
+  return { ...radical, level, hot: radical.pressure >= RADICAL_RULES.hot, canStart: radical.hotWeeks >= RADICAL_RULES.hotWeeks, answers: radical.episode?.phase === 'crisi' ? Object.entries(RADICAL_ANSWERS).map(([id, item]) => ({ id, ...item })) : [], rules: RADICAL_RULES, promote: context ? { rules: PROMOTE_RULES, chance: round1(promoteChance(radical, context) * 100), effects: CAREER_EFFECTS, checks: promoteChecks(radical, context), available: promoteChecks(radical, context).every(item => item.ok), paths: PROMOTE_PATHS.map(path => ({ ...path, capital: PROMOTE_RULES.capital + path.cost, percent: Math.round(clamp(promoteChance(radical, context) + path.chance, 0.06, 0.7) * 100), affordable: (context.capital ?? 0) >= PROMOTE_RULES.capital + path.cost })) } : null, source: SIM };
 }
 
 export const radicalDeterministic = (seed, week) => seededRandom(`${seed}|${week}|rottura`);
@@ -228,6 +231,7 @@ export const radicalDeterministic = (seed, week) => seededRandom(`${seed}|${week
 // with a choice, and the end is computed from the meters (with a measured luck): it can be a transition, a negotiated reform, an early vote, a split, a failure or the dissolution of the movement. Pure engine.
 // =====================================================================================================================================
 const METER_KEYS = Object.keys(METERS);
+const eventOf = id => id === FINAL_EVENT.id ? FINAL_EVENT : EVENTS.find(item => item.id === id);
 const meterValue = value => round1(clamp(value));
 const nextStageOf = id => STAGE_ORDER[STAGE_ORDER.indexOf(id) + 1] ?? null;
 const labelOfStage = id => STAGE_BY_ID[id]?.label ?? 'Esito';
@@ -295,7 +299,7 @@ export function movementAct(input, actionId, context = {}, { date, week = 0, ran
   }
   let next = { ...movement, meters, progress: round1(progress), recent: [{ id: actionId, week }, ...(movement.recent ?? []).filter(item => week - item.week < 8)].slice(0, 12), acted: { week, count: acted + 1 } };
   next = logOf(next, week, date, text, setback ? 'intoppo' : 'azione');
-  return { radical: { ...radical, week, movement: next }, cost: spec.cost, line: text, setback: Boolean(setback), effects: effects({ satisfaction: (meterEffects.support ?? 0) > 0 ? 0.05 : 0, stability: (meterEffects.heat ?? 0) > 3 ? -0.5 : 0 }), career: { notoriety: (meterEffects.support ?? 0) >= 5 ? 1 : 0 } };
+  return { radical: { ...radical, week, movement: next }, cost: spec.cost, line: text, setback: Boolean(setback), groups: ACTION_GROUPS[actionId] ?? null, effects: effects({ satisfaction: (meterEffects.support ?? 0) > 0 ? 0.05 : 0, stability: (meterEffects.heat ?? 0) > 3 ? -0.5 : 0 }), career: { notoriety: (meterEffects.support ?? 0) >= 5 ? 1 : 0 } };
 }
 
 // The answer to a setback or an opening (an event with a choice).
@@ -304,13 +308,14 @@ export function movementDecide(input, optionId, context = {}, { date, week = 0 }
   const movement = radical?.movement;
   const pending = movement?.pending;
   if (!pending) throw new Error('Non c’è nessuna decisione in sospeso.');
-  const event = EVENTS.find(item => item.id === pending.eventId);
+  const event = eventOf(pending.eventId);
   const option = event?.options.find(item => item.id === optionId);
   if (!option) throw new Error('Scegli una delle risposte.');
   const funds = Math.max(0, -(option.funds ?? 0));
   if ((context.funds ?? 0) < funds) throw new Error(`Servono ${funds} € dei tuoi fondi.`);
   let next = { ...movement, meters: applyMeters(movement.meters, option.effects), pending: null, decisions: [{ week, event: event.id, option: option.id }, ...(movement.decisions ?? [])].slice(0, 20) };
-  if (event.id === 'apertura-governo' && option.id === 'accettare') next = { ...next, compromise: true };
+  if (option.compromise || (event.id === 'apertura-governo' && option.id === 'accettare')) next = { ...next, compromise: true };
+  if (option.vote) next = { ...next, vote: true };
   next = logOf(next, week, date, `${event.label}: ${option.label}. ${option.detail}`, 'decisione');
   return { radical: { ...radical, week, movement: next }, cost: { capital: 0, funds }, line: `${event.label}: ${option.label}.`, effects: effects() };
 }
@@ -322,6 +327,7 @@ export function movementOutcome(movement, radical, rand) {
   if (m.cohesion < MOVEMENT_RULES.splitBelow) return { outcome: 'movimento-diviso', score: round1(score) };
   if (m.heat >= 70 && radical.legitimacy < 40 && score >= 52) return { outcome: 'cambio-di-regime', score: round1(score) };
   const lean = MANIFESTOS[movement.manifesto]?.lean;
+  if (movement.vote && score >= 44) return { outcome: 'elezioni-anticipate', score: round1(score) };   // the player asked the voters to decide
   if (score >= 60) return { outcome: lean === 'riforma-concordata' && movement.compromise ? 'riforma-concordata' : 'transizione-costituzionale', score: round1(score) };
   if (score >= 52 && movement.compromise) return { outcome: 'riforma-concordata', score: round1(score) };
   if (score >= 44) return { outcome: 'elezioni-anticipate', score: round1(score) };
@@ -354,7 +360,7 @@ export function advanceMovement(input, context = {}, { date, week = 0, rand = Ma
   let out = effects();
   // a pending decision left alone resolves by itself, badly (the last option)
   if (movement.pending && week - movement.pending.since >= MOVEMENT_RULES.decisionWeeks) {
-    const event = EVENTS.find(item => item.id === movement.pending.eventId);
+    const event = eventOf(movement.pending.eventId);
     const option = event.options.at(-1);
     movement = { ...movement, meters: applyMeters(movement.meters, option.effects), pending: null };
     movement = logOf(movement, week, date, `${event.label}: nessuna risposta in tempo, si è deciso da solo (${option.label}).`, 'decisione');
@@ -382,11 +388,11 @@ export function advanceMovement(input, context = {}, { date, week = 0, rand = Ma
   let outcome = null;
   if (dissolved) outcome = { outcome: 'movimento-dissolto' };
   // stage completion: needs the progress AND the requirements of the next stage (otherwise the movement waits and says why)
-  else if (movement.stage !== FINAL_STAGE && movement.progress >= 100) {
+  else if (movement.stage !== FINAL_STAGE && movement.progress >= 100 && !(movement.pending && nextStageOf(movement.stage) === FINAL_STAGE)) {
     const to = nextStageOf(movement.stage);
     const missing = to === FINAL_STAGE ? [] : missingOf(movement, to);
     if (!missing.length) {
-      movement = { ...movement, stage: to, stageSince: week, progress: 0, blocked: null };
+      movement = { ...movement, stage: to, stageSince: week, progress: 0, blocked: null, ...(to === FINAL_STAGE ? { pending: { eventId: FINAL_EVENT.id, since: week } } : {}) };
       movement = logOf(movement, week, date, to === FINAL_STAGE ? 'Tutto è pronto: il Paese dice la sua.' : `Tappa conclusa: ora «${labelOfStage(to)}».`, 'tappa');
       lines.push(to === FINAL_STAGE ? `«${movement.name}» è alla resa dei conti.` : `«${movement.name}»: si passa a «${labelOfStage(to)}».`);
       out = effects({ satisfaction: 0.1 });
@@ -418,6 +424,18 @@ export const legacyEffects = input => {
   for (const item of radical?.legacy ?? []) for (const [key, value] of Object.entries(item.weekly ?? {})) total[key] = (total[key] ?? 0) + value;
   return total;
 };
+// How the institutions and the country look at the movement today, read from its meters (words only: the numbers stay the ones of the engine).
+export const movementReactions = (movement, radical) => {
+  const m = movement.meters, word = (value, high, mid, low) => value >= 55 ? high : value >= 30 ? mid : low;
+  return [
+    { who: 'Governo', value: Math.round(m.institutions), text: word(m.institutions, 'Ti riceve e tratta', 'Ascolta senza impegnarsi', 'Ti ignora') },
+    { who: 'Parlamento', value: Math.round((m.institutions + m.alliances) / 2), text: word((m.institutions + m.alliances) / 2, 'Una parte dei gruppi ti appoggia', 'Aspetta di vedere', 'Nessun gruppo si espone') },
+    { who: 'Forze dell’ordine', value: Math.round(100 - m.heat), text: word(m.heat, 'In allarme: la tensione è alta', 'Presenza rafforzata nelle piazze', 'Nessuna tensione') },
+    { who: 'Sindacati e associazioni', value: Math.round(m.alliances), text: word(m.alliances, 'In piazza con te', 'Al tavolo, con richieste', 'Ancora lontani') },
+    { who: 'Stampa', value: Math.round(clamp(m.support - m.heat / 3 + 10)), text: word(m.support - m.heat / 3 + 10, 'Racconta le tue ragioni', 'Divisa', 'Scettica') },
+    { who: 'Cittadini', value: Math.round(m.support), text: radical.legitimacy < 40 ? 'Chiedono un cambio' : word(m.support, 'Ti seguono', 'Curiosi, non convinti', 'Non ti conoscono') }
+  ];
+};
 // The view of the movement for the screen: stage ladder, meters, actions with why they can or cannot be used, the decision pending, the prospect, the legacy.
 export function movementView(input, context = {}) {
   const radical = normalize(input);
@@ -430,9 +448,9 @@ export function movementView(input, context = {}) {
   const actions = stage ? stage.actions.map(item => {
     const recent = (movement.recent ?? []).find(entry => entry.id === item.id);
     const reason = movement.result ? 'Il movimento è concluso.' : movement.pending ? 'Prima rispondi alla decisione in sospeso.' : acted >= MOVEMENT_RULES.maxActionsPerWeek ? 'Hai già fatto due azioni questa settimana.' : recent && week - recent.week < MOVEMENT_RULES.actionCooldown ? `Si ripete fra ${MOVEMENT_RULES.actionCooldown - (week - recent.week)} settimane.` : (context.capital ?? 0) < item.cost.capital ? `Servono ${item.cost.capital} punti di capitale politico.` : (context.funds ?? 0) < item.cost.funds ? `Servono ${item.cost.funds} € dei tuoi fondi.` : null;
-    return { ...item, available: !reason, reason };
+    return { ...item, groups: ACTION_GROUPS[item.id] ?? null, available: !reason, reason };
   }) : [];
   const to = nextStageOf(movement.stage);
-  const pending = movement.pending ? (() => { const event = EVENTS.find(item => item.id === movement.pending.eventId); return event ? { id: event.id, label: event.label, detail: event.detail, options: event.options, since: movement.pending.since, left: Math.max(0, MOVEMENT_RULES.decisionWeeks - (week - movement.pending.since)) } : null; })() : null;
-  return { ...base, active: !movement.result, movement, canFound: base.checks.every(item => item.ok), stage: stage ? { id: stage.id, label: stage.label, detail: stage.detail, focus: stage.focus, index: STAGE_ORDER.indexOf(stage.id) + 1 } : { id: FINAL_STAGE, label: 'Resa dei conti', detail: 'Il Paese dice la sua: l’esito dipende da come hai costruito il movimento.', index: STAGE_ORDER.length }, stages: STAGE_ORDER.map((id, index) => ({ id, label: labelOfStage(id), done: index < STAGE_ORDER.indexOf(movement.stage), current: id === movement.stage })), actions, pending, nextNeeds: to && to !== FINAL_STAGE ? missingOf(movement, to) : [], blocked: movement.blocked ?? null, prospect: movementProspect(movement, radical), actedThisWeek: acted, meters: METER_KEYS.map(key => ({ key, label: METERS[key], value: Math.round(movement.meters[key]), tone: key === 'heat' ? 'risk' : 'good' })) };
+  const pending = movement.pending ? (() => { const event = eventOf(movement.pending.eventId); return event ? { id: event.id, label: event.label, detail: event.detail, options: event.options, since: movement.pending.since, left: Math.max(0, MOVEMENT_RULES.decisionWeeks - (week - movement.pending.since)) } : null; })() : null;
+  return { ...base, active: !movement.result, movement, canFound: base.checks.every(item => item.ok), stage: stage ? { id: stage.id, label: stage.label, detail: stage.detail, focus: stage.focus, index: STAGE_ORDER.indexOf(stage.id) + 1 } : { id: FINAL_STAGE, label: 'Resa dei conti', detail: 'Il Paese dice la sua: l’esito dipende da come hai costruito il movimento.', index: STAGE_ORDER.length }, stages: STAGE_ORDER.map((id, index) => ({ id, label: labelOfStage(id), done: index < STAGE_ORDER.indexOf(movement.stage), current: id === movement.stage })), actions, pending, reactions: movementReactions(movement, radical), nextNeeds: to && to !== FINAL_STAGE ? missingOf(movement, to) : [], blocked: movement.blocked ?? null, prospect: movementProspect(movement, radical), actedThisWeek: acted, meters: METER_KEYS.map(key => ({ key, label: METERS[key], value: Math.round(movement.meters[key]), tone: key === 'heat' ? 'risk' : 'good' })) };
 }

@@ -58,7 +58,7 @@ import { MAX_ADVANCE_WEEKS, cleanLabParams, describeLabCommand, enableLab, isLab
 const labUndoStack = [];
 import { advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './late-engines.js?v=20261225-6';
 import { advanceEu, euAction, euView as euViewOf } from './eu-engine.js?v=20261225-6';
-import { COUNTRY_SCENE_RULES, applyCountryScene, chooseCountryScene, cinematicOf, cinematicsBetween, countrySceneList, countrySceneNode, countrySceneSummary, sceneCounterpart, startCountryScene } from './civic-scenes.js?v=20261225-6';
+import { COUNTRY_SCENE_RULES, applyCountryScene, chooseCountryScene, cinematicChoices, cinematicOf, cinematicsBetween, countrySceneList, countrySceneNode, countrySceneSummary, sceneCounterpart, startCountryScene } from './civic-scenes.js?v=20261225-6';
 import { GROUPS as CIVIC_GROUPS } from './civic-engine.js?v=20261225-6';
 import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261225-6';
 import { advanceCabinetLife, cabinetView, convokeMeeting as convokeCabinetMeeting, decideMeeting as decideCabinetMeeting, ministerFactor, resolveConflict as resolveCabinetConflict, resolveRequest as resolveCabinetRequest } from './cabinet-life-engine.js?v=20261225-6';
@@ -186,6 +186,8 @@ function adRewardBlock(s) {
 }
 // The player on the stage of a country scene or a ceremony: the saved avatar, the name, the title the player really holds (the office in the regime, else the most important office held)
 const PARTY_ROLE_KINDS = new Set(['fondatore', 'segretario', 'direzione', 'dirigente', 'iscritto']);
+// what the choices of a scene look at: the capital in hand and the qualities of the player
+const sceneContext = s => { const stats = statsOf(s); return { capital: s.game?.resources?.politicalCapital ?? 0, stats: Object.fromEntries(['experience', 'influence', 'reputation', 'notoriety'].map(key => [key, stats[key] ?? 50])) }; };
 function scenePlayer(s) {
   const player = playerOf(s);
   const role = s.regime && !s.regime.ended ? REGIME_ROLE_SPECS[s.regime.playerRole] : null;
@@ -4980,6 +4982,7 @@ function applyMovement(kind, arg) {
   remember(game, { date, kind: 'cambio-radicale', text: result.line, weight: 1.5 });
   let next = { ...state, radical: result.radical, game, society: applyDiplomacyEffects(state.society, result.effects ?? {}) };
   if (result.effects?.stability && next.parliament?.government) next = { ...next, parliament: { ...next.parliament, government: { ...next.parliament.government, stability: Math.max(0, Math.min(100, Math.round((next.parliament.government.stability ?? 50) + result.effects.stability))) } } };
+  if (result.groups) next = applyCountryScene(next, { fx: Object.fromEntries(Object.entries(result.groups).map(([id, value]) => [`group:${id}`, value])) });
   const stats = statsOf(next); const moved = { ...stats }; let any = false;
   for (const [key, delta] of Object.entries(result.career ?? {})) if (delta) { moved[key] = roundStat((stats[key] ?? 50) + delta); any = true; }
   if (any) next = { ...next, dataset: { ...next.dataset, statistics: writeStats(next, moved) } };
@@ -5530,23 +5533,35 @@ export const store = {
   diplomacyView() { return diplomacyView(state.diplomacy); },
   // the playable scenes of the country (civic-scenes.js): hearings, meetings with a social group, assemblies; under a regime the coup, the square, the negotiation, the crisis at the palace
   countryScenes() { return state.game ? countrySceneList(state, { hasParliament: formAllows(formOf(state), 'parliament'), regime: Boolean(state.regime && !state.regime.ended), week: state.game.week.index, ap: state.game.week.ap }) : []; },
-  countrySceneView() { return state.countryScene ? { ...countrySceneNode(state.countryScene), summary: state.countryScene.done ? countrySceneSummary(state.countryScene) : null, cast: { player: scenePlayer(state), other: sceneCounterpart(state.countryScene, { regime: state.regime }) } } : null; },
-  countrySceneStart(kind) {
+  // paused: the scene stays where it was, off the screen, until the player goes back to it
+  countrySceneView() { const scene = state.countryScene; return scene && !scene.paused ? { ...countrySceneNode(scene, sceneContext(state)), summary: scene.done ? countrySceneSummary(scene) : null, cast: { player: scenePlayer(state), other: sceneCounterpart(scene, { regime: state.regime }) } } : null; },
+  countrySceneCast(kind, { week = state.game?.week?.index ?? 0, group = null, groupLabel = null } = {}) { const open = state.countryScene?.kind === kind ? state.countryScene : null; return { player: scenePlayer(state), other: sceneCounterpart(open ?? { kind, week, group, groupLabel }, { regime: state.regime }) }; },
+  countrySceneStart(kind, group = null) {
     requireCareer();
     const item = store.countryScenes().find(entry => entry.id === kind);
     if (!item) throw new Error('Scena non disponibile.');
     if (!item.available) throw new Error(item.reason);
+    if (item.resume) { state = { ...state, countryScene: { ...state.countryScene, paused: false } }; persist(); emit(); return store.countrySceneView(); }
     const week = state.game.week.index, date = state.clock.currentDate;
     const game = deepCopy(state.game);
     game.week = { ...game.week, ap: game.week.ap - COUNTRY_SCENE_RULES.ap };
-    state = { ...state, game, countryScene: startCountryScene(kind, { week, date, civic: state.civic, groups: CIVIC_GROUPS }), countrySceneUses: { ...(state.countrySceneUses ?? {}), [kind]: week } };
+    state = { ...state, game, countryScene: startCountryScene(kind, { week, date, civic: state.civic, groups: CIVIC_GROUPS, group: typeof group === 'string' ? group : null, salt: String(state.career.id ?? '') }), countrySceneUses: { ...(state.countrySceneUses ?? {}), [kind]: week } };
     persist(); emit();
     return store.countrySceneView();
   },
+  countryScenePause() {
+    requireCareer();
+    if (!state.countryScene || state.countryScene.done) return null;
+    state = { ...state, countryScene: { ...state.countryScene, paused: true }, ui: { ...state.ui, toast: 'Scena in pausa: la ritrovi dov’era.' } };
+    persist(); emit();
+    return true;
+  },
+  // the political capital a choice asks is paid at that moment; its effects arrive with the end of the scene
   countrySceneChoose(choiceId) {
     requireCareer();
     if (!state.countryScene) throw new Error('Nessuna scena in corso.');
-    const scene = chooseCountryScene(state.countryScene, choiceId);
+    const { cost, ...scene } = chooseCountryScene({ ...state.countryScene, paused: false }, choiceId, sceneContext(state));
+    if (cost) { const game = deepCopy(state.game); game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - cost) }; state = { ...state, game }; }
     state = { ...state, countryScene: scene };
     if (scene.done) store.countrySceneClose(false); else { persist(); emit(); }
     return scene;
@@ -5559,7 +5574,7 @@ export const store = {
     if (scene.applied) { state = { ...state, countryScene: null }; persist(); emit(); return null; }
     const summary = countrySceneSummary(scene);
     let next = applyCountryScene(state, scene);
-    const text = `${scene.title}${left && !scene.done ? ' (lasciata a metà)' : ''} — ${scene.lines.at(-1) ?? 'nessuna scelta'}${summary ? ` — ${summary}` : ''}`;
+    const text = `${scene.title}${left && !scene.done ? ' (lasciata a metà)' : ''} — ${scene.result ? `${scene.result.title}. ${scene.result.text}` : scene.lines.at(-1) ?? 'nessuna scelta'}${summary ? ` — ${summary}` : ''}`;
     const game = deepCopy(next.game);
     remember(game, { date: state.clock.currentDate, kind: scene.family === 'regime' ? 'regime' : 'societa', text, weight: 1 });
     next = { ...next, game, links: [{ week: state.game.week.index, date: state.clock.currentDate, source: 'scena', target: scene.family === 'regime' ? 'regime' : 'societa', text, tone: 'neutral' }, ...(next.links ?? [])].slice(0, 40) };
@@ -5568,8 +5583,20 @@ export const store = {
     return text;
   },
   // the protagonist who is the player wears the player's own avatar (the shot keeps only names and titles)
-  cinematicView() { const shot = state.cinematics?.[0] ?? null; if (!shot?.cast) return shot; const me = scenePlayer(state); return { ...shot, cast: shot.cast.map(member => member.player ? { ...member, id: me.id, avatar: me.avatar, name: member.name || me.name } : member) }; },
-  cinematicDone() { if (state.cinematics?.length) { state = { ...state, cinematics: state.cinematics.slice(1) }; persist(); emit(); } },
+  cinematicView() { const first = state.cinematics?.[0] ?? null, shot = first ? { ...first, decision: cinematicChoices(first.kind) } : null; if (!shot?.cast) return shot; const me = scenePlayer(state); return { ...shot, cast: shot.cast.map(member => member.player ? { ...member, id: me.id, avatar: me.avatar, name: member.name || me.name } : member) }; },
+  // the ceremony leaves the queue in the same step in which its words are written: they can be said once
+  cinematicDone(choice = null) {
+    const shot = state.cinematics?.[0]; if (!shot) return null;
+    const option = typeof choice === 'string' ? cinematicChoices(shot.kind)?.options.find(item => item.id === choice) : null;
+    state = { ...state, cinematics: state.cinematics.slice(1) };
+    if (option && state.game) {
+      const effects = option.effects.map(item => `${item.label} ${item.text}`).join(' · '), text = `${shot.title} — ${option.label}${effects ? ` — ${effects}` : ''}`;
+      const next = applyCountryScene(state, { fx: option.fx }), game = deepCopy(next.game);
+      remember(game, { date: state.clock.currentDate, kind: 'decisione', text, weight: 1 });
+      state = { ...next, game, ui: { ...next.ui, toast: text } };
+    }
+    persist(); emit(); return option?.id ?? null;
+  },
   // the Test Lab plays a cinematic on demand (it changes nothing)
   queueCinematic(kind, name) { const shot = cinematicOf(kind, name || 'Il protagonista', state.clock?.currentDate ?? ''); if (!shot) throw new Error('Cinematica sconosciuta.'); state = { ...state, cinematics: [...(state.cinematics ?? []), shot].slice(-3) }; emit(); return shot; },
   // the European Union as a managed area: who the player is decides what they can do (the Prime Minister everything, a member of Parliament or of the Government the transposition)
@@ -5973,12 +6000,12 @@ export const store = {
   labAdvance(weeks = 1) { return store.labRun('advance', { unit: 'settimane', amount: Math.max(1, Math.min(MAX_ADVANCE_WEEKS, Number(weeks) || 1)) }); },
   // ---------- the edge of the system (radical-change.js) ----------
   radicalView() { return radicalView(state.radical, radicalContext(state)); },
-  radicalPromote() {
+  radicalPromote(path = null) {
     requireCareer();
     const week = state.game.week.index, date = state.clock.currentDate;
     const base = state.radical ?? createRadical({ date, week });
     const context = radicalContext(state);
-    const result = promoteRadical(base, context, { date, week, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|rottura-promossa`) });
+    const result = promoteRadical(base, context, { date, week, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|rottura-promossa`), path: typeof path === 'string' ? path : null });
     const game = deepCopy(state.game);
     game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
     remember(game, { date, kind: 'cambio-radicale', text: result.line, weight: 2 });

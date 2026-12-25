@@ -48,13 +48,13 @@ assert.throws(() => foundMovement(founded[0].radical, { manifesto: 'riforma' }, 
 }
 
 // 4. una partita intera: tappe, decisioni, esiti non garantiti e variati, deterministica
-const play = (seed, manifesto = 'riforma', { diligent = true, popularity = 55 } = {}) => {
+const play = (seed, manifesto = 'riforma', { diligent = true, popularity = 55, last = seed.charCodeAt(0) % 4 } = {}) => {
   const rand = seededRandom(seed);
   let radical = foundMovement(hot(0), { manifesto }, { ...rich, popularity }, { date: day(0), week: 0 }).radical;
   const stagesSeen = new Set([radical.movement.stage]); const decisions = []; let outcome = null, weeks = 0, lines = 0;
   for (let week = 1; week <= MOVEMENT_RULES.maxWeeks + 4 && !outcome; week++) {
     const ctx = { ...rich, popularity, week };
-    if (radical.movement.pending) { const view = movementView(radical, ctx); const option = view.pending.options[0]; radical = movementDecide(radical, option.id, ctx, { date: day(week), week }).radical; decisions.push(option.id); }
+    if (radical.movement.pending) { const view = movementView(radical, ctx); const option = view.pending.options[view.pending.id === 'resa-dei-conti' ? last : 0]; radical = movementDecide(radical, option.id, ctx, { date: day(week), week }).radical; decisions.push(option.id); }
     if (diligent && radical.movement.stage !== 'esito') {
       for (const item of movementView(radical, ctx).actions.filter(entry => entry.available).slice(0, 2)) {
         try { radical = movementAct(radical, item.id, ctx, { date: day(week), week, rand }).radical; } catch { /* costo o cooldown */ }
@@ -75,6 +75,18 @@ assert.ok(games.some(game => game.outcome !== games[0].outcome), 'Semi diversi, 
 assert.ok(games.every(game => game.radical.movement.log.length >= 5), 'Il diario racconta la strada.');
 assert.ok(games.every(game => game.radical.legacy?.length >= 1), 'Ogni esito lascia una conseguenza permanente.');
 assert.ok(games.some(game => movementAct && game.decisions.length >= 1), 'Capitano decisioni con scelte.');
+// ZIP61: l'ultima tappa non si guarda, si decide. La scelta pesa sull'esito ma non lo compra; se nessuno risponde il movimento non cambia
+{
+  const finals = [0, 1, 2, 3].map(last => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(seed => play(seed, 'costituente', { last }))), ends = finals.map(list => list.map(game => game.outcome).join());
+  assert.ok(finals.flat().filter(game => game.stagesSeen.has('esito')).every(game => game.decisions.some(id => ['accordo', 'voto', 'oltranza', 'attendere'].includes(id))), 'Chi arriva alla resa dei conti riceve sempre l’ultima decisione.');
+  assert.ok(new Set(ends).size >= 2, 'La stessa partita, chiusa in modi diversi, può finire diversamente.');
+  const base = { ...hot(0), movement: { id: 'x', name: 'X', manifesto: 'costituente', startedWeek: 0, stage: 'esito', stageSince: 10, progress: 0, meters: { support: 70, organisation: 60, territory: 55, alliances: 55, institutions: 55, cohesion: 60, heat: 10 }, pending: { eventId: 'resa-dei-conti', since: 10 }, log: [] } };
+  const left = advanceMovement(base, { ...rich, popularity: 55 }, { date: day(12), week: 12, rand: () => .5 }); assert.ok(left.outcome && left.radical.movement.pending === null, 'Senza risposta si chiude da sola, senza restare aperta.');
+  const vote = movementDecide(base, 'voto', rich, { date: day(11), week: 11 }).radical; assert.equal(advanceMovement(vote, { ...rich, popularity: 55 }, { date: day(12), week: 12, rand: () => .5 }).outcome, 'elezioni-anticipate', 'Chi chiede il voto, se il movimento regge, porta il Paese alle urne.');
+  assert.throws(() => movementDecide(vote, 'voto', rich, { date: day(11), week: 11 }), /nessuna decisione/, 'Si decide una volta sola.');
+  const act = movementAct({ ...base, movement: { ...base.movement, stage: 'mobilitazione', pending: null } }, 'sciopero-civico', rich, { date: day(11), week: 11, rand: () => .9 }); assert.deepEqual(act.groups, { sindacati: 3, imprese: -4 }, 'Le azioni muovono anche i gruppi sociali.');
+  assert.equal(movementView(base, rich).reactions.length, 6, 'Istituzioni e gruppi reagiscono.');
+}
 // il giocatore che non fa nulla ha meno successo di chi lavora (le scelte contano)
 {
   const score = diligent => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(seed => play(seed, 'riforma', { diligent })).filter(game => ['transizione-costituzionale', 'riforma-concordata', 'elezioni-anticipate', 'cambio-di-regime'].includes(game.outcome)).length;
