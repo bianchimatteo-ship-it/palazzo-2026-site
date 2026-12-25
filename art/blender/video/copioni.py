@@ -2,7 +2,7 @@
 # A shot: (picture, frames, words). Words: (kind, from, to, text) with frames counted from the start of the shot; to = 0: until its end. *word* = gold.
 #   titolo: the big words of the opening · sotto: the subtitle, at most two lines · cartello: the small label at the top · gioco: the label under the big words of the opening · fine: the closing words
 # After the opening the cuts fall on the beat: 15 frames.
-def tele(name, clip, frames, words, look=((1, .5, 1.0),), start=0, speed=1, side=1, festa=0): RIPRESE[name] = dict(festa=festa, clip=clip, frames=frames, look=[list(x) for x in look], speed=speed, side=side, **{'from': start}); return (name, frames, words)
+def tele(name, clip, frames, words, look=((1, .5, 1.0),), start=0, speed=1, side=1, festa=0, entra=-1, amici=None): RIPRESE[name] = dict(amici=amici, festa=festa, entra=entra, clip=clip, frames=frames, look=[list(x) for x in look], speed=speed, side=side, **{'from': start}); return (name, frames, words)
 RIPRESE = {}
 v1 = [('v1-poltrona', 102, [('titolo', 1, 46, 'Sfida i tuoi amici|in *Politicando 2026:*'), ('titolo', 47, 0, 'il tuo partito|contro *il loro!*'), ('gioco', 1, 0, 'Il videogioco di politica')]),
     tele('tele-v1-modi', 'modi-it', 195, [('cartello', 8, 0, 'Due modi di vincere'), ('sotto', 6, 94, 'Partito contro partito:|vince il più *forte.*'), ('sotto', 98, 0, 'Corsa a Palazzo Chigi:|vince chi arriva *per primo.*')], ((1, .4, 1.05), (90, .4, 1.12), (125, .5, 1.12), (195, .5, 1.18))),
@@ -36,8 +36,8 @@ v3 = [('v3-sedia', 96, [('titolo', 1, 45, 'Challenge your friends|in *Politicand
     tele('tele-v3-regole', 'regole-en', 135, [('cartello', 8, 0, 'A fair start'), ('sotto', 6, 76, 'Same Italian town.|Same *money.*'), ('sotto', 78, 0, 'Same seat|on the *council.*')], ((1, .45, 1.0), (75, .45, 1.12), (150, .5, 1.22))),
     tele('tele-v3-mossa', 'mossa-en', 135, [('sotto', 6, 72, 'Pick your moves,|*close* your week,'), ('sotto', 75, 0, 'get on with *your day.*')], ((1, .4, 1.08), (150, .4, 1.2)), side=-1),
     ('comizio', 60, [('sotto', 4, 0, 'They hold a *rally.*')]), ('stretta', 45, [('sotto', 2, 0, 'You sign a *deal.*')]),
-    tele('tele-v3-partito', 'confronto-partito-en', 75, [('sotto', 2, 0, 'The polls *notice.*')], ((1, .83, 1.2), (75, .83, 1.3)), 18),
-    tele('tele-v3-corsa', 'confronto-corsa-en', 150, [('cartello', 8, 0, 'Race to Palazzo Chigi'), ('sotto', 6, 72, 'Or race to the *top:*'), ('sotto', 75, 0, 'first one to become|*Prime Minister* wins.')], ((1, .74, 1.2), (150, .76, 1.36)), side=-1),
+    tele('tele-v3-partito', 'confronto-partito-en', 75, [('sotto', 2, 0, 'The polls *notice.*')], ((1, .82, 1.2), (75, .82, 1.3)), 60, .4, entra=1, amici=['gioia', 'ansia']),
+    tele('tele-v3-corsa', 'confronto-corsa-en', 150, [('cartello', 8, 0, 'To Palazzo Chigi'), ('sotto', 6, 72, 'Or race to the *top:*'), ('sotto', 75, 0, 'first one to become|*Prime Minister* wins.')], ((1, .82, 1.2), (150, .82, 1.34)), 60, .3, -1, entra=1, amici=['duello', 'duello']),
     ('v3-telefono', 105, [('sotto', 26, 66, 'Oh. They’ve *moved.*'), ('sotto', 68, 0, 'It’s *your turn.*')]),
     ('chiusura', 135, [('fine', 8, 0, 'Who are you *running against?*|Challenge a friend')])]
 v4 = [('v4-vassoio', 102, [('titolo', 1, 42, '*Politicando 2026*|just got'), ('titolo', 43, 0, 'its *biggest*|*update* yet!'), ('gioco', 1, 0, 'The political video game')]),

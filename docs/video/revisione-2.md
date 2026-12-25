@@ -24,7 +24,7 @@ Non toccati: codice del gioco, `main`, TEST, Production.
 | Scena della porta | Cinque colpi, si apre a 1,7 s, entrano i microfoni | Stessa porta e stessi personaggi: due colpi, si apre a 0,4 s, entrano festeggiando con un telefono gigante su cui gira la Ruota vera |
 | Ruota, Pass, profilo | Verso la fine, 5 s in tutto | Subito dopo l'apertura, 7 s in tutto, con frasi più chiare, stella e coriandoli dietro al telefono |
 | Novità già presenti | Senza indicazione | Etichette «Novità: Politigram» e «Novità: la rivoluzione» |
-| Durate | — | Consiglio −0,5 s, rassegna −0,5 s, commissione −1 s, per restare sotto i 45 s |
+| Durate | — | Consiglio −0,5 s, chiusura della settimana −0,5 s, commissione −1 s, per restare sotto i 45 s |
 | Il resto | — | Uguale |
 
 ### 3. `politicando-multiplayer-en` — 37,7 s (era 36,7)
@@ -34,8 +34,9 @@ Non toccati: codice del gioco, `main`, TEST, Production.
 | Apertura | “Your friend wants your job.” / “Too late. Your seat's taken.” | “Challenge your friends in Politicando 2026.” / “Party vs. party!”, con “The political video game” |
 | Gag della sedia | — | **Conservata**, stessi movimenti. In più: due schermi con il gioco vero alle spalle, sorpresa e broncio di Marta, sorriso di chi le ruba il posto |
 | Nuova schermata | — | 2,5 s sulla vera scheda “Party versus party”, con la frase “Your friend wants your seat.” |
+| Etichetta | “Race to Palazzo Chigi” | “To Palazzo Chigi”, per non coprire i volti |
 | Ritmo | — | Tre schermate accorciate di mezzo secondo |
-| Confronto fra i giocatori | Si leggeva “377 a 377”, con la «a» italiana | Inquadratura spostata sui volti e sui punti: quella riga resta fuori. Nel gioco il testo è ancora da correggere |
+| Confronto fra i giocatori | Si leggeva “377 a 377”, con la «a» italiana | La registrazione parte dopo lo scorrimento e inquadra volti e punti: quella riga resta fuori. Sotto lo schermo ci sono i due sfidanti, Elia e Marta, che reagiscono. Nel gioco il testo è ancora da correggere |
 
 ### 4. `politicando-presentation-en` — 44,4 s (era 43,4)
 
@@ -55,3 +56,16 @@ Non toccati: codice del gioco, `main`, TEST, Production.
 - **Voce:** nessuna, come richiesto.
 - **«Novità»** è scritto solo su funzioni che non esistono nel ramo `main`: Politigram, Facepolis, rivoluzione, Ruota e Pass.
 
+## Controlli fatti
+
+| Video | Durata | Formato | Audio |
+|---|---|---|---|
+| Multiplayer, italiano | 41,4 s | 1080 × 1920, 30 fps, H.264 | stereo 48 kHz, −14,5 LUFS |
+| Aggiornamento, italiano | 44,7 s | uguale | uguale |
+| Multiplayer, inglese | 37,7 s | uguale | uguale |
+| Aggiornamento, inglese | 44,4 s | uguale | uguale |
+
+- Due fotogrammi guardati per ogni inquadratura; ricerca automatica dei fotogrammi difettosi su tutte: nessuno. I salti trovati sono scorrimenti della pagina o l'apertura di una schermata.
+- Quattro fotogrammi per video estratti dal file finito e confrontati con quelli di partenza: uguali.
+- Audio controllato solo con misure (livello di ogni inquadratura, picchi, nessuna distorsione): **nessuno l'ha ancora ascoltato**.
+- Le copie leggere per il telefono sono in `docs/video/finali/revisione-2/da-telefono/`.

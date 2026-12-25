@@ -1,5 +1,7 @@
 # Quattro video TikTok — copioni e produzione (25/12/2026)
 
+> **Revisione 2 (26/12/2026):** aperture, scene e ordine di alcune inquadrature sono cambiati. Che cosa è diverso, video per video: [revisione-2.md](revisione-2.md). Questo documento descrive gli originali.
+
 **Stato: copioni approvati dal titolare il 25/12/2026, con la richiesta di aperture più forti.** I quattro video sono prodotti con musica, effetti e sottotitoli. **La voce non c'è ancora** (§8). Il testo definitivo, fotogramma per fotogramma, è in `art/blender/video/copioni.py`.
 
 | | Titolo di lavoro | Lingua | Tema | Durata | Idea in una riga |

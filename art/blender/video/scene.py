@@ -244,8 +244,12 @@ def telefono(name):
     for i in range(n): k = min(len(all_) - 1, int(plan.get('from', 0) + i * plan.get('speed', 1))); os.link(os.path.join(src, all_[k]), os.path.join(seq, f'{i + 1:04d}.jpg'))
     begin('#22332b', .5); s = bpy.context.scene; s.view_settings.view_transform = 'Standard'; s.view_settings.look = 'None'; s.eevee.taa_render_samples = 16; box((14, .2, 14), (0, 1.5, 0), plaster('#1b4a38', '#123527', scale=.6), 0); g = gold(.3); [ring(r, .008, (.35, 1.38, .1), g, (rad(90), 0, 0)) for r in (1.55, 1.62)]
     e, em = phone(seq, n, 1.0); h = e['h']; side = plan.get('side', 1); light((-2.6, -2.2, 2.8), 130, 1.6, (1, .93, .82), (0, .8, 0), 'chiave'); light((2.8, -1.2, -1.2), 40, 2.5, (.75, 1, .88), (0, .5, 0), 'riempimento')
-    key(e, 'rot', {1: (3, 0, side * -14), 16: (0, 0, side * -3), n: (0, 0, side * 2.5)}); key(e, 'loc', {1: (side * .12, 0, -.24), 12: (0, 0, 0)}); looks = plan.get('look', [[1, .5, 1.0]]); D = 4.45; at, aim = {}, {}
+    key(e, 'rot', {1: (3, 0, side * -14), 16: (0, 0, side * -3), n: (0, 0, side * 2.5)}); key(e, 'loc', {1: (side * .12, 0, .24 * plan.get('entra', -1)), 12: (0, 0, 0)}); looks = plan.get('look', [[1, .5, 1.0]]); D = 4.45; at, aim = {}, {}
     for f, y, close in looks: z = (0.5 - y) * h - .3 / close; at[max(1, f)] = (0, -D / close, z); aim[max(1, f)] = (0, 0, z)
+    for k, kind in enumerate(plan.get('amici') or ()):   # the two rivals under the screen: tom's jacket is garnet and he is on the left, as on the card
+        s_ = 1 if k == 0 else -1; p = Person((s_ * .3, .1, -2.83), s_ * -16, **(MARTA if k == 0 else ELIA), s=.76); p.mood(1, 'calmo'); p.mood(14, 'calmo'); p.mood(22, kind); p.blink(34, 88)
+        for f in range(1, n + 14, 14): u = (f // 14 + k) % 2; p.pose(f, head=(-14 if u else -6, 0, s_ * (22 if f > 60 else -8)), chest=(2, 0, 3 if u else -3), armL=(-20, 10, 0), armR=(-20, -10, 0)); key(p.hips, 'loc', {f: (0, 0, .86 + (.03 * u if kind == 'gioia' else 0))})
+    if plan.get('amici'): light((0, -2.4, -.9), 45, 1.2, (1, .93, .84), (0, .1, -1.4), 'visi')
     if plan.get('festa'): confetti(46, ((-1.3, 1.3), (.25, 1.2), (.4, 2.6)), n, 1, .9, 11, .05); spot((1.8, -1.6, 2.4), (0, .8, .4), 420, 40, .4, (1, .86, .58)); o = poly(star(.95, .42), .05, (.35, 1.34, .1), g, .01, (rad(90), 0, 0)); key(o, 'rot', {1: (90, 0, 0), n: (90, 14, 0)}, 'LINEAR')   # what is new comes in with a little celebration behind the phone
     Camera(66).move(at, aim); film(name, n)
 
