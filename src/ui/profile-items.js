@@ -118,6 +118,9 @@ export function playEffect(id, { host, caption = '', doc = globalThis.document }
   host.querySelector(':scope > .pi-stage')?.remove();
   return new Promise(resolve => {
     const box = doc.createElement('div'); box.className = 'pi-stage'; box.innerHTML = `${effectSvg(id)}${caption ? '<strong></strong>' : ''}`; if (caption) box.querySelector('strong').textContent = caption;
+    // over the part of the host that is on the screen (a result on a phone is taller than the screen), and never cut at the sides: a tall host shows the scene as a band
+    const r = host.getBoundingClientRect(), view = doc.defaultView?.innerHeight || r.height, from = Math.max(0, -r.top), tall = Math.max(120, Math.min(r.bottom, view) - Math.max(0, r.top)); if (tall < r.height - 1) Object.assign(box.style, { top: `${from}px`, bottom: 'auto', height: `${tall}px` });
+    box.querySelector('svg').style.height = `${Math.round(Math.min(tall, r.width * .68))}px`;
     let done = false; const end = () => { if (done) return; done = true; clearTimeout(timer); doc.removeEventListener('keydown', end, true); box.remove(); resolve(true); };
     const timer = setTimeout(end, 3000);
     box.addEventListener('click', event => { event.stopPropagation(); end(); }); doc.addEventListener('keydown', end, true); host.append(box);

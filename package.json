@@ -412,6 +412,8 @@
     "check:billing-storekit": "node scripts/check-billing-storekit.mjs",
     "check:ads-mrec": "node scripts/check-ads-mrec.mjs",
     "check:chests": "node scripts/check-chests.mjs",
+    "check:reactions-ui": "node scripts/check-reactions-ui.mjs",
+    "check:medals": "node scripts/check-medals.mjs",
     "check:country-motion-ui": "node scripts/check-country-motion-ui.mjs",
     "check:mp-timing": "node scripts/check-mp-timing.mjs",
     "check:mp-locks-ui": "node scripts/check-mp-locks-ui.mjs",

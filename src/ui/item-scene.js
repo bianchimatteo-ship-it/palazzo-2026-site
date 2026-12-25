@@ -8,7 +8,7 @@ import { esc } from './charts.js?v=20261225-3';
 
 const LOOPS = new Set(['cornice', 'sfondo', 'ambiente', 'distintivo']);
 export const movesItem = id => { const slot = slotOf(id); return ['reazione', 'ingresso', 'vittoria'].includes(slot) || (LOOPS.has(slot) && Boolean(itemInfo(id)?.animated)); };
-export const sceneTime = id => ({ ingresso: 3000, vittoria: 3000, reazione: 2200 }[slotOf(id)] ?? 6000);
+export const sceneTime = id => ({ ingresso: 3000, vittoria: 3000, reazione: 3000 }[slotOf(id)] ?? 6000);
 export const isWide = id => ['ingresso', 'vittoria'].includes(slotOf(id));
 // `me`: { name, avatar, bio, level, equipped }; the object is put on over what is worn
 export function itemScene(id, me, { still = false, compact = false } = {}) {

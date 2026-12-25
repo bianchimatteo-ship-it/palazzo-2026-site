@@ -37,6 +37,13 @@ await withBrowser(async ({ evaluate, viewport, goto, screenshot, errors }) => {
   // ---- new account: everything can be bought, prices of the store, one type for each product ----
   ok(await count('.shop-stage .avatar-full') >= 1, 'Il personaggio è in vetrina.'); ok(/2,49 €/.test(await text()), 'Prezzo dello store.'); ok(await count('[data-shop-buy="politicando_presidential_bundle"]') === 1, 'Pacchetto acquistabile.');
   await shot('dopo-negozio-evidenza', 1280);
+  // ---- the reactions: each of the twenty-three plays on the stage, again with «Riproduci», and a redraw of the shop does not cut it ----
+  { await evaluate(`(document.documentElement.dataset.uiMotion = 'full', true)`); await tab('reazioni'); const stage = () => evaluate(`(() => { const s = document.querySelector('[data-shop-reaction-stage] svg'), list = s.getAnimations({ subtree: true }); return { id: s.dataset.reaction, running: list.filter(a => a.playState === 'running').length, at: Math.max(0, ...list.map(a => Number(a.currentTime) || 0)), box: document.querySelector('[data-shop-reaction-stage]').offsetHeight }; })()`);
+    const ids = await evaluate(`[...document.querySelectorAll('.sr-card')].map(e => e.dataset.shopReaction)`), tall = new Set(), still = []; ok(ids.length === 23, 'Ventitré reazioni da provare.');
+    for (const id of ids) { await evaluate(`document.querySelector('.sr-card[data-shop-reaction="${id}"]').click()`); await waitFor(`document.querySelector('[data-shop-reaction-stage] svg')?.dataset.reaction === '${id}'`); await pause(50); const now = await stage(); tall.add(Math.round(now.box)); if (!now.running) still.push(id); }
+    ok(!still.length, `Tutte si muovono quando si provano (${still.join()}).`); ok(Math.max(...tall) - Math.min(...tall) <= 1, `Il riquadro resta alto uguale (${[...tall].join()}).`);
+    await evaluate(`document.querySelector('.sr-card[data-shop-reaction="react-silenzio"]').click()`); await pause(700); await evaluate(`window.T.set({}), true`); await pause(60); const kept = await stage(); ok(kept.id === 'react-silenzio' && kept.at >= 600, `Un ridisegno del negozio non la interrompe (${Math.round(kept.at)} ms).`);
+    await pause(2600); await evaluate(`document.querySelector('[data-shop-reaction-stage] [data-shop-reaction]').click()`); await pause(150); ok((await stage()).running > 0, '«Riproduci» la fa rivedere.'); await evaluate(`(document.documentElement.dataset.uiMotion = 'off', true)`); await pause(120); }
   for (const id of TABS.slice(1)) { await tab(id); await shot(`dopo-negozio-${id}`, 1280); ok(await count('.shop-tab.is-on') === 1, id); }
   // ---- a pack: what one buys, what the picture shows, the whole figure without and with it ----
   for (const pack of ['wardrobe_presidential', 'accessories']) {

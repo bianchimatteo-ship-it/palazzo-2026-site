@@ -77,7 +77,7 @@ export function settleRedraw(root, view) {
   seen.view = key; seen.layers = new Set(keys.values());
   if (!same && !known.size) return 0;
   for (const animation of root.ownerDocument.getAnimations()) {
-    const el = animation.effect?.target; if (!animation.animationName || !el || !root.contains(el) || el.closest('.pv-live, .is-just-done, .so2-clip, .scene, .night, .aula-overlay, .protest-stage, .is-entering')) continue;
+    const el = animation.effect?.target; if (!animation.animationName || !el || !root.contains(el) || el.closest('.pv-live, .rx, .rxp, .is-just-done, .so2-clip, .scene, .night, .aula-overlay, .protest-stage, .is-entering')) continue;
     const layer = el.closest(LAYERS); if (layer ? !known.has(layer) : !same) continue;
     if (animation.effect.getComputedTiming().iterations === Infinity) continue;
     try { animation.finish(); count += 1; } catch { /* already over */ }

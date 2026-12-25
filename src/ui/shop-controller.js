@@ -4,6 +4,7 @@ import { catOf, catalogueHtml, chipsHtml, fittingHtml, isWear, lookOf, personOf,
 import { itemScene, sceneTime } from './item-scene.js?v=20261225-3';
 import { mountPreview } from './preview-player.js?v=20261225-3';
 import { loadHubStyle } from './hub-kit.js?v=20261225-3';
+import { resumeReactions, startReaction } from './reaction-play.js?v=20261225-3';
 
 const RETURN_KEY = 'politicando.shop.return';
 const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
@@ -44,7 +45,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   const draw = ({ top = false } = {}) => {
     if (!host || !opened) return;
     const body = host.querySelector('.shop-body'), scroll = body?.scrollTop ?? 0, focused = doc.activeElement?.dataset?.shopTab, focusedLook = doc.activeElement?.dataset?.shopLook;
-    host.innerHTML = renderShop(service.snapshot(), service, view());
+    host.innerHTML = renderShop(service.snapshot(), service, view()); resumeReactions(host);
     const next = host.querySelector('.shop-body'); if (next) next.scrollTop = top ? 0 : scroll;
     mountObject(); if (tab === 'personalizzazione') showChip(host.querySelector('.sf-chip.is-on'));
     if (focused) host.querySelector(`[data-shop-tab="${focused}"]`)?.focus({ preventScroll: true });
@@ -101,7 +102,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       const said = t.closest('[data-shop-reaction]');
       if (said) {   // a reaction is tried: only the stage changes, the page stays where it is
         reaction = said.dataset.shopReaction; const stage = host.querySelector('[data-shop-reaction-stage]');
-        return void import('./shop-reactions.js?v=20261225-3').then(module => { if (!stage?.isConnected) return; stage.innerHTML = module.reactionStage(reaction); translate(stage); for (const el of host.querySelectorAll('.sr-card')) { const on = el.dataset.shopReaction === reaction; el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', String(on)); } const box = stage.getBoundingClientRect(), body = host.querySelector('.shop-body').getBoundingClientRect(); if (box.bottom < body.top + 90 || box.top > body.bottom - 90) stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+        return void import('./shop-reactions.js?v=20261225-3').then(module => { if (!stage?.isConnected) return; startReaction(`shop|${reaction}`); stage.innerHTML = module.reactionStage(reaction); translate(stage); for (const el of host.querySelectorAll('.sr-card')) { const on = el.dataset.shopReaction === reaction; el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', String(on)); } const box = stage.getBoundingClientRect(), body = host.querySelector('.shop-body').getBoundingClientRect(); if (box.bottom < body.top + 90 || box.top > body.bottom - 90) stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
       }
       const look = t.closest('[data-shop-look]'); if (look) return tryOn(look.dataset.shopLook);
       const chip = t.closest('[data-shop-cat]'); if (chip) return openCat(chip.dataset.shopCat);

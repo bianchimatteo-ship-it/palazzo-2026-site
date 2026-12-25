@@ -1,6 +1,7 @@
 // MULTIPLAYER — the frame of the mode: its own, not the one of the career. A header across the whole width (the mark of the mode, its six places, who is playing, the way back to the game); in a match a scoreboard with the two
 // parties, the week and its clock, and the pages of the match right under it. On a phone the places are the bar at the bottom and its «Altro». The pages inside keep the cards, tables and KPIs of the career.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the header, the scroll or what the player is writing.
+import { sameDrawing } from './reaction-play.js?v=20261225-3';
 import { esc } from './sections-kit.js?v=20261225-3';
 import { glyph, emblem } from './visuals.js?v=20261225-3';
 import { identityVars, partyIdentity } from './party-identity.js?v=20261225-3';
@@ -137,9 +138,9 @@ const showActive = region => { for (const strip of region.querySelectorAll('.sec
 // the same when the phone is turned or the window changes width
 if (typeof window !== 'undefined') window.addEventListener('resize', () => { const host = document.querySelector('politicando-multiplayer'); if (host) requestAnimationFrame(() => showActive(host)); });
 const put = (region, html, attrs = '') => {
-  if (region.__html === html) return false;
+  const drawing = sameDrawing(html); if (region.__html === drawing) return false;
   const where = mark(region), scrolls = [...region.querySelectorAll(SCROLLERS)].map(el => [el.scrollTop, el.scrollLeft]), kept = region.__page === attrs ? typed(region) : [];
-  region.innerHTML = html; region.__html = html; region.__page = attrs;
+  region.innerHTML = html; region.__html = drawing; region.__page = attrs;
   region.querySelectorAll(SCROLLERS).forEach((el, i) => { const [y, x] = scrolls[i] ?? []; if (y) el.scrollTop = y; if (x) el.scrollLeft = x; });
   // on a phone the tabs scroll sideways: the one that is open is always in sight
   showActive(region); watchStrips();

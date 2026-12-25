@@ -9,6 +9,7 @@ import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=2026
 import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261225-3';
 import { watchBack } from './mp-back.js?v=20261225-3';
 import { resumeScene } from './mp-scene.js?v=20261225-3';
+import { resumeReactions, startReaction } from './reaction-play.js?v=20261225-3';
 import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards, wantedLogos } from './mp-shell.js?v=20261225-3';
 import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261225-3';
 import * as social from './mp-social.js?v=20261225-3';
@@ -58,7 +59,7 @@ const loadQuick = async id => {
   try {
     const r = await mpCall('GET', `/matches/${id}/quick`), same = S.quickOf === id, seen = same ? S.quick.at(-1)?.id ?? 0 : null; S.quick = r.messages; S.quickOf = id; S.reactions = r.reactions ?? S.reactions;
     if (!same) { S.talk = ''; S.talkNews = 0; S.quickFresh = null; return; }
-    const fresh = r.messages.filter(x => x.id > seen); if (!fresh.length) return; S.quickFresh = fresh.at(-1).id;
+    const fresh = r.messages.filter(x => x.id > seen); if (!fresh.length) return; S.quickFresh = fresh.at(-1).id; for (const x of fresh) startReaction(`quick|${x.id}`);
     const theirs = fresh.filter(x => !x.mine).length; if (theirs && S.talk !== 'reazioni') { S.talkNews = (S.talkNews ?? 0) + theirs; S.talkAt = Date.now(); setTimeout(draw, 9100); }   // the small cloud beside the button goes away by itself
   } catch { if (S.quickOf !== id) { S.quick = []; S.quickOf = null; } }
 };
@@ -248,7 +249,7 @@ function draw() {
     const result = host.querySelector('.mp-final');
     if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261225-3').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy(); askCards(); askLogos(); for (const host of hosts) { chat.settleChat(host); resumeScene(host); if (S.view === 'setup') wizard?.paintLogo(host, S.draft); }
+  wizardTop = false; drawBusy(); askCards(); askLogos(); for (const host of hosts) { chat.settleChat(host); resumeScene(host); resumeReactions(host); if (S.view === 'setup') wizard?.paintLogo(host, S.draft); }
 }
 // The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
 // the uploaded logos of the parties on screen, asked once each (ui/mp-shell.js logoOf)

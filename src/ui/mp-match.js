@@ -11,6 +11,7 @@ import * as v2 from './multiplayer-v2.js?v=20261225-3';
 import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-3';
 import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261225-3';
 import { reactionSvg } from './prize-art.js?v=20261225-3';
+import { playedSvg } from './reaction-play.js?v=20261225-3';
 import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261225-3';
 import { decide, electionsPage, governmentPage, parliamentPage, pollsPage, programPage } from './mp-pages.js?v=20261225-3';
 
@@ -296,19 +297,19 @@ export function govtPlan(m) {
 export function quickBlock(m) {
   if (m.mode !== 'human' || !['ready', 'running', 'finished'].includes(m.status) || (m.status === 'finished' && !S.quick.length && !m.chat)) return '';
   const cat = S.rules.social ?? {}, name = rivalOf(m)?.name ?? '';
-  const log = S.quick.slice(-4).map(x => { const picture = cat.reactions?.[x.code] ? reactionSvg(x.code, 46, { still: x.id !== S.quickFresh }) : ''; return `<li class="${x.mine ? 'mine' : ''}${picture ? ' is-reaction' : ''}"><b>${x.mine ? 'Tu' : esc(x.from)}</b> ${picture}<span>${esc(x.text)}</span></li>`; }).join('');
+  const log = S.quick.slice(-4).map(x => { const picture = cat.reactions?.[x.code] ? `<button type="button" class="mpc-picture" data-replay aria-label="${esc(x.text)}" title="Tocca per rivederla">${playedSvg(`quick|${x.id}`, x.code, 46)}</button>` : ''; return `<li class="${x.mine ? 'mine' : ''}${picture ? ' is-reaction' : ''}"><b>${x.mine ? 'Tu' : esc(x.from)}</b> ${picture}<span>${esc(x.text)}</span></li>`; }).join('');
   const phrases = Object.entries(cat.quick ?? {}).map(([id, text]) => `<button type="button" class="mp-chip-btn" data-mp-say="${esc(id)}">${esc(text)}</button>`).join('');
   const friendly = m.chat ? `<details class="mp-fold mpc-fold" data-mp-fold="match-chat"${S.expanded['match-chat'] ? ' open' : ''}><summary><strong>Chat con ${esc(name)}</strong>${unreadBadge(conversationOf(name)?.unread)}</summary><div class="mp-fold-body">${S.expanded['match-chat'] && S.chat?.with === name ? thread({ inline: true }) : ''}</div></details>` : '';
   return band('MESSAGGI', 'Parla con l’avversario', m.chat ? 'Siete amici: oltre alle frasi pronte potete scrivervi.' : 'Frasi e reazioni già pronte. Il testo libero è solo tra amici.', `${log ? `<ul class="mp-talk">${log}</ul>` : ''}${m.status === 'finished' ? '' : `<div class="mp-chips" role="group" aria-label="Messaggi rapidi">${phrases}</div>${reactionTray('data-mp-say')}`}${friendly}`, { className: 'mp-quick', extra: `<button type="button" class="text-link" data-mp-report="${esc(name)}">Segnala o blocca</button>` });
 }
 // The same block while the match is being played: a panel beside the page (on a phone above the bar), opened from the scoreboard on every page of the match. It never covers the scoreboard nor the button of the week.
 export const canTalk = m => Boolean(m) && m.mode === 'human' && ['ready', 'running'].includes(m.status) && m.players.length > 1;
-const lineOf = (x, size) => { const picture = (S.rules.social?.reactions ?? {})[x.code] ? reactionSvg(x.code, size, { still: x.id !== S.quickFresh }) : ''; return `${picture}<span>${esc(x.text)}</span>`; };
+const lineOf = (x, size, replay = true) => { const picture = (S.rules.social?.reactions ?? {})[x.code] ? (replay ? `<button type="button" class="mpc-picture" data-replay aria-label="${esc(x.text)}" title="Tocca per rivederla">${playedSvg(`quick|${x.id}`, x.code, size)}</button>` : playedSvg(`quick|${x.id}`, x.code, size)) : ''; return `${picture}<span>${esc(x.text)}</span>`; };
 export function talkButton(m) {
   if (!canTalk(m)) return '';
   const unread = m.chat ? conversationOf(rivalOf(m)?.name)?.unread ?? 0 : 0, news = (S.talkNews ?? 0) + unread;
   const last = S.talkNews && !S.talk && Date.now() - (S.talkAt ?? 0) < 9000 ? S.quick.at(-1) : null;
-  return `<span class="mpt-door"><button type="button" class="mpt-open${S.talk ? ' is-on' : ''}" data-mp-talk="${S.talk ? '' : unread && !S.talkNews ? 'chat' : 'reazioni'}" aria-expanded="${Boolean(S.talk)}" aria-controls="mp-talk" aria-label="Reazioni e messaggi${news ? `, ${news} da leggere` : ''}">${reactionSvg('applauso', 30, { still: true })}<span>Reazioni</span>${news && !S.talk ? `<i class="mp-count">${news}</i>` : ''}</button>${last && !last.mine ? `<button type="button" class="mpt-pop" data-mp-talk="reazioni" aria-label="${esc(last.from)}: ${esc(last.text)}">${lineOf(last, 40)}</button>` : ''}</span>`;
+  return `<span class="mpt-door"><button type="button" class="mpt-open${S.talk ? ' is-on' : ''}" data-mp-talk="${S.talk ? '' : unread && !S.talkNews ? 'chat' : 'reazioni'}" aria-expanded="${Boolean(S.talk)}" aria-controls="mp-talk" aria-label="Reazioni e messaggi${news ? `, ${news} da leggere` : ''}">${reactionSvg('applauso', 30, { still: true })}<span>Reazioni</span>${news && !S.talk ? `<i class="mp-count">${news}</i>` : ''}</button>${last && !last.mine ? `<button type="button" class="mpt-pop" data-mp-talk="reazioni" aria-label="${esc(last.from)}: ${esc(last.text)}">${lineOf(last, 40, false)}</button>` : ''}</span>`;
 }
 export function talkPanel(m) {
   if (!S.talk || !canTalk(m)) return '';
