@@ -140,16 +140,21 @@ Le 15 suite, una per una:
 | check-lost-game-ui | bloccata: due browser di prova sulla stessa porta; chiusa a mano dopo 65 minuti | passa, 53 controlli |
 | check-logo-catalog | porta già occupata da un'altra prova | passa |
 | check-weekly-report-safe-area | tempo scaduto due volte con il computer carico | passa |
-| check-simulation | un evento casuale mancante | passa sei volte su sei |
+| check-simulation | in un giro è mancato un evento atteso; causa non accertata | passa in tutte le sette ripetizioni |
 | check-government-layout | difetto vero: quattro scritte da 11 px a 320 px | corretto, passa |
-| check-dashboards-english, check-language-live, check-i18n-audit | difetto vero: tre testi rimasti in italiano | @@LINGUE@@ |
+| check-dashboards-english, check-language-live, check-i18n-audit | difetto vero: tre testi rimasti in italiano | corretti, passano |
 | check-start-screen, check-first-run, check-membership-ops, check-season-history | la prova descriveva regole precedenti (voce Ricompense, ruota, schede del Partito, date della Stagione 1) | aspettativa aggiornata, passano |
 | check-app-identity, check-appodeal | valgono solo nella cartella principale | passano lì |
 | check-published-site | richiede la password del sito | SKIPPED |
 
 Per evitare altri blocchi, ogni browser di prova sceglie ora una porta propria e una prova che perde il suo browser si ferma con un errore.
 
-Riverifica sul codice finale, versione 20261225-6: @@RIVERIFICA@@
+Riverifica sul codice finale, versione 20261225-6: le 34 suite toccate dalle correzioni sono state ripetute. Due non sono passate al primo colpo:
+
+- `check-widths` ha trovato un difetto introdotto da una correzione (numeri della legenda del Partito a capo a 320 px): corretto nella versione 20261225-6, poi 4 × 198 pagine e schede da 320 a 1440 px senza difetti;
+- `check-lost-game-ui` perde un controllo quando il computer è carico; da sola passa, tre volte su tre.
+
+Dopo l'ultima correzione sono state ripetute le suite di impaginazione, larghezze, risposta agli schermi, Partito, cruscotti in inglese, schermata iniziale e partita persa, più i controlli di pubblicazione: tutte passate. Le altre non sono state ripetute sulla versione 20261225-6, che cambia solo una regola di stile e il numero di versione.
 
 ## 11. File modificati
 
