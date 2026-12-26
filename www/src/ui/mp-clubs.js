@@ -1,12 +1,12 @@
 // CLUBS AND TEAM CUPS in the pages of the Multiplayer: the club of the player (members, roles, messages, results), the clubs one may enter, the ladder of the clubs, the cups with their bracket. Real data only (worker-mp-clubs.js).
-import { mpCall } from '../core/mp-client.js?v=20261226-2';
-import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261226-2';
-import { localeOf } from '../core/i18n.js?v=20261226-2';
-import { romeMoment } from './season-text.js?v=20261226-2';
-import { chestSvg } from './prize-art.js?v=20261226-2';
-import { clockText, modeText } from './mp-career-view.js?v=20261226-2';
-import { group, S } from './mp-state.js?v=20261226-2';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261226-2';
+import { mpCall } from '../core/mp-client.js?v=20261226-3';
+import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261226-3';
+import { localeOf } from '../core/i18n.js?v=20261226-3';
+import { romeMoment } from './season-text.js?v=20261226-3';
+import { chestSvg } from './prize-art.js?v=20261226-3';
+import { clockText, modeText } from './mp-career-view.js?v=20261226-3';
+import { group, S } from './mp-state.js?v=20261226-3';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261226-3';
 const K = { data: null, cups: null, error: '', form: null, open: null, lineup: [], sent: '', panel: '', q: '', seen: null };
 let redraw = () => {}, room = () => {}, open = async () => {};
 export const connectClubs = ({ draw, openRoom, openPage }) => { redraw = draw; room = openRoom; open = openPage; };

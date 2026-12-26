@@ -1,16 +1,16 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { activeSeason } from '../core/season.js?v=20261226-2';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261226-2';
-import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261226-2';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261226-2';
-import { formatDate } from '../core/time.js?v=20261226-2';
-import { glyph } from './visuals.js?v=20261226-2';
-import { avatarSvg } from './avatar-svg.js?v=20261226-2';
-import { identityMark, identityVars } from './party-identity.js?v=20261226-2';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261226-2';
-import { esc, signed } from './chart-base.js?v=20261226-2';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261226-2';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261226-2';
+import { activeSeason } from '../core/season.js?v=20261226-3';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261226-3';
+import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261226-3';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261226-3';
+import { formatDate } from '../core/time.js?v=20261226-3';
+import { glyph } from './visuals.js?v=20261226-3';
+import { avatarSvg } from './avatar-svg.js?v=20261226-3';
+import { identityMark, identityVars } from './party-identity.js?v=20261226-3';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261226-3';
+import { esc, signed } from './chart-base.js?v=20261226-3';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261226-3';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261226-3';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -105,7 +105,7 @@ function rewardsCard(state = null, signedIn = false) {
   const present = card ? `<button type="button" class="menu-rw-gift${card[2] ? ' is-new' : ''}" data-menu="giri-extra">${glyph(card[2] ? 'star' : 'steady', 20)}<span><b>${card[0]}</b><small>${card[1]}</small></span>${card[2] ? '<em>Riscatta</em>' : ''}</button>` : '';
   const rows = [wheel ? line(free > 0, 'Giro gratuito', free ? 'pronto' : 'torna domani') : '', wheel ? line(premium > 0 || tokens > 0, 'Ruota Premium', premium ? (premium === 1 ? '1 giro rimasto' : `${premium} giri rimasti`) : wheel.premium.active ? 'giri di oggi finiti' : tokens ? 'hai un gettone' : 'non attiva') : '',
     line(!taken, 'Premio del giorno', taken ? 'già tuo' : daily?.ms ? `${Math.floor(daily.ms / 60000)} di ${minutes} minuti giocati` : `dopo ${minutes} minuti di gioco`)].join('');
-  const art = `<span class="menu-rw-wheel" aria-hidden="true"><img src="${new URL('../art/gettone-ruota.webp?v=20261226-2', import.meta.url).href}" width="72" height="72" alt="" decoding="async"></span>`;
+  const art = `<span class="menu-rw-wheel" aria-hidden="true"><img src="${new URL('../art/gettone-ruota.webp?v=20261226-3', import.meta.url).href}" width="72" height="72" alt="" decoding="async"></span>`;
   return `<section class="menu-rewards" aria-label="Ruota e ricompense"><button type="button" class="menu-rw-main" data-menu="ricompense">${art}<span class="menu-rw-body"><strong>Ruota e ricompense</strong>${signedIn ? rows : '<span class="menu-rw-line"><span>Un premio e un giro di ruota al giorno, con un account gratuito.</span></span><span class="menu-rw-line"><span>Per questo aggiornamento anche 2 giri extra: accedi o registrati.</span></span>'}</span>${ready ? `<em class="menu-rw-n" aria-label="Giri della ruota pronti">${ready}</em>` : ''}<span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>${present}${signedIn && wheel ? `<button type="button" class="menu-rw-bag" data-menu="deposito">${glyph('bag', 18)}<span>${waiting ? (waiting === 1 ? 'Un premio nel deposito' : `${waiting} premi nel deposito`) : 'Deposito premi'}</span></button>` : ''}</section>`;
 }
 

@@ -4,7 +4,7 @@
 //   · EFFECT: the person's COMPATIBILITY (0–100) decides it: a good fit improves the part of the organization the position looks after (cohesion, discipline, the life of the sections, the communication, the cadres, the flow of
 //     new members), a bad fit worsens it. The effect is booked once, at the nomination, and the weekly bonus to the staff skills (people-engine.js appointmentBonus) goes on as before.
 //   · TERM: two years (104 weeks), renewable once for the same person in the same position; a third consecutive term is not possible (the history is kept in game.appointmentLog).
-import { POST_LIMIT_TEXT, TERM_WEEKS, termOf } from './people-engine.js?v=20261226-2';
+import { POST_LIMIT_TEXT, TERM_WEEKS, termOf } from './people-engine.js?v=20261226-3';
 export { TERM_WEEKS };
 export const MAX_CONSECUTIVE_TERMS = 2;
 const TIERS = Object.freeze({ nazionale: { treasury: 600, funds: 250, capital: 2 }, regionale: { treasury: 350, funds: 150, capital: 1 }, parlamentare: { treasury: 0, funds: 100, capital: 2 } });

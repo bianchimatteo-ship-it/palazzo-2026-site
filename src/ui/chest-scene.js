@@ -1,11 +1,11 @@
 // THE OPENING of a chest: the closed case with what it holds, the lid, the light, the prizes one at a time and then together. Everything shown comes from the Worker's answer, which arrives and is saved BEFORE the lid moves: closing the
 // app half way, opening again or asking twice shows the same prizes, already in the account. Loaded when a chest is touched; no sound, no library. It is a scene, so it follows
 // «Animazioni delle scene di gioco» and the choice of the device: with less motion the pictures follow one another without movement.
-import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261226-2';
-import { chestSvg } from './prize-art.js?v=20261226-2';
-import { prizeArt, prizeCard, prizeKind, prizeName, prizeRarity, prizeText, promiseHtml } from './prize-view.js?v=20261226-2';
-import { esc, loadHubStyle } from './hub-kit.js?v=20261226-2';
-import { trapFocus } from './focus-trap.js?v=20261226-2';
+import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261226-3';
+import { chestSvg } from './prize-art.js?v=20261226-3';
+import { prizeArt, prizeCard, prizeKind, prizeName, prizeRarity, prizeText, promiseHtml } from './prize-view.js?v=20261226-3';
+import { esc, loadHubStyle } from './hub-kit.js?v=20261226-3';
+import { trapFocus } from './focus-trap.js?v=20261226-3';
 
 const LID_MS = Object.freeze({ argento: 1500, tricolore: 1700, presidenziale: 1900 });
 // what flies out with the light, by kind of chest: silver sparks, tricolour ribbons, gold stars. Positions are fixed by the number, so that every opening is composed the same way; transform and opacity only
@@ -17,7 +17,7 @@ export function burst(kind) {
 }
 const TOTAL = Object.freeze({ 2: 'I tuoi due premi', 3: 'I tuoi tre premi', 4: 'I tuoi quattro premi', 5: 'I tuoi cinque premi', 8: 'I tuoi otto premi', 9: 'I tuoi nove premi' });
 const RARE = new Set(['prestigioso', 'esclusivo']);
-const loadStyle = doc => (doc.querySelector('link[data-chest-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../chest.css?v=20261226-2', import.meta.url).href; link.dataset.chestCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }));
+const loadStyle = doc => (doc.querySelector('link[data-chest-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../chest.css?v=20261226-3', import.meta.url).href; link.dataset.chestCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }));
 const calm = doc => ['reduced', 'off'].includes(doc.documentElement.dataset.sceneMotion) || Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 // The pictures a moment needs, decoded before it is drawn, so that nothing appears late or for an instant only: `html` is the markup that will show them. A file that does not come does not hold the scene: after `most` milliseconds it goes on.

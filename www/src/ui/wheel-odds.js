@@ -2,15 +2,15 @@
 // opens the store) and is the only place of the game where they are written. The numbers of the wheel are in data/wheel.js. THE ODDS OF THE CHESTS are not published (CHEST_ODDS_PUBLIC of
 // data/billing-catalog.js): until they are, whatever holds a chest cannot be paid for, and a trial on TEST, where nothing is paid, goes on without them. `discloseOdds()` answers true when the player goes on, false when they leave, null when
 // the odds of this account could not be read: then nothing is bought.
-import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261226-2';
-import { CHEST_ODDS_PUBLIC } from '../data/billing-catalog.js?v=20261226-2';
-import { amountOf, esc, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261226-2';
+import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261226-3';
+import { CHEST_ODDS_PUBLIC } from '../data/billing-catalog.js?v=20261226-3';
+import { amountOf, esc, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261226-3';
 const percent = weight => `${(weight / WHEEL_TOTAL * 100).toFixed(1).replace('.', ',')} %`;
 export const oddsList = kind => `<ul class="wo-list">${['funds', 'treasury', 'capital', 'prep'].map(type => `<li>${resourceArt(type, 48)}<b>${esc(resourceName(type))}</b><dl>${WHEEL[kind].filter(item => item.type === type).sort((a, b) => a.amount - b.amount).map(item => `<div><dt data-no-translate>${esc(amountOf(item))}</dt><dd data-no-translate>${percent(item.weight)}</dd></div>`).join('')}</dl></li>`).join('')}</ul>`;
 // The odds of one chest for this account, as the Worker says them (GET /api/account/deposit/chest/odds): the certain part said in a line, every draw with all its outcomes.
 const share = value => `${String(value).replace('.', ',')}%`;
 export const chestOdds = async (kind, told) => {
-  const [{ prizeName, prizeKind }, { CHEST_KINDS }, { chestSvg }] = await Promise.all([import('./prize-view.js?v=20261226-2'), import('../data/chests.js?v=20261226-2'), import('./prize-art.js?v=20261226-2')]);
+  const [{ prizeName, prizeKind }, { CHEST_KINDS }, { chestSvg }] = await Promise.all([import('./prize-view.js?v=20261226-3'), import('../data/chests.js?v=20261226-3'), import('./prize-art.js?v=20261226-3')]);
   const outcome = row => (row.left ? '<span>Un oggetto Argento che non hai</span>' : row.prize.kind === 'oggetto' ? `<span>${esc(prizeKind(row.prize))}</span> «<span>${esc(prizeName(row.prize))}</span>»` : `<span>${esc(amountOf(row.prize))}</span> <span>${esc(resourceName(row.prize.type))}</span>`);
   return `<section class="wo-chest"><header>${chestSvg(kind, { size: 58 })}<h3>${esc(CHEST_KINDS[kind].name)}</h3></header><p class="wo-sure"><b>Sempre</b> ${told.certain.map(item => `<span>${esc(prizeName(item))}</span>`).join(', ')}</p>${told.draws.map(draw => `<h4>${esc(draw.title)}</h4><ul class="wo-draw">${draw.odds.map(row => `<li><b data-no-translate>${share(row.percent)}</b><span>${outcome(row)}</span></li>`).join('')}</ul>`).join('')}</section>`;
 };

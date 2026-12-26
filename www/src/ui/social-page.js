@@ -1,16 +1,16 @@
 // The page «Social»: two networks that never share a timeline, Politigram (what people write; `piazza` in the saves) and Facepolis (short clips; `visione`), and three tools that serve both: the groups, the profile with its statistics and its settings, the cards to take outside the game (share-card.js).
-import { CATEGORIES, CLIPS, GROUP_WORK, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES, CASE, WHY } from '../data/simulation/social-rules.js?v=20261226-2';
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261226-2';
-import { avatarSvg } from './avatar-svg.js?v=20261226-2';
-import { sparkline } from './charts.js?v=20261226-2';
-import { glyph } from './visuals.js?v=20261226-2';
-import { esc, num, phoneFold, sectionHero, signed } from './sections-kit.js?v=20261226-2';
-import { keepNames, translateText } from '../core/i18n.js?v=20261226-2';
-import { MATCH } from '../core/match-guest.js?v=20261226-2';
-import { characterAvatar } from '../core/avatar.js?v=20261226-2';
-import { logoOfParty } from './person-marks.js?v=20261226-2';
-import { BRANDS, brandMark } from './social-brands.js?v=20261226-2';
-import { shareItems } from './share-card.js?v=20261226-2';
+import { CATEGORIES, CLIPS, GROUP_WORK, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES, CASE, WHY } from '../data/simulation/social-rules.js?v=20261226-3';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261226-3';
+import { avatarSvg } from './avatar-svg.js?v=20261226-3';
+import { sparkline } from './charts.js?v=20261226-3';
+import { glyph } from './visuals.js?v=20261226-3';
+import { esc, num, phoneFold, sectionHero, signed } from './sections-kit.js?v=20261226-3';
+import { keepNames, translateText } from '../core/i18n.js?v=20261226-3';
+import { MATCH } from '../core/match-guest.js?v=20261226-3';
+import { characterAvatar } from '../core/avatar.js?v=20261226-3';
+import { logoOfParty } from './person-marks.js?v=20261226-3';
+import { BRANDS, brandMark } from './social-brands.js?v=20261226-3';
+import { shareItems } from './share-card.js?v=20261226-3';
 
 const NET_TABS = ['piazza', 'visione'], TOOLS = [['comunita', 'Comunità', 'users'], ['profilo', 'Il tuo profilo', 'user'], ['condividi', 'Condividi fuori', 'link']], TABS = [...NET_TABS, ...TOOLS.map(([id]) => id)];
 const STATS = { notoriety: 'Attenzione dei media', reputation: 'Credibilità', popularity: 'Consenso', influence: 'Influenza' };
@@ -29,7 +29,7 @@ let draft = '', staff = null, turn = -1, checking = false, drafts = null, draftO
 // a clip that is being watched goes on from where it was when the page is drawn again: its start is kept here, the animation gets it as a negative delay
 const started = new Map();
 globalThis.document?.addEventListener?.('toggle', event => { const clip = event.target?.closest?.('.so2-clip')?.dataset.clip; if (!clip || event.target.tagName !== 'DETAILS' || !event.target.querySelector(':scope > summary .so2-screen')) return; if (event.target.open) { if (!started.has(clip)) { started.set(clip, Date.now()); event.target.style.setProperty('--from', '0ms'); } } else started.delete(clip); }, true);
-if (MATCH) import('../core/mp-career-client.js?v=20261226-2').then(module => { client = module; }).catch(() => {});
+if (MATCH) import('../core/mp-career-client.js?v=20261226-3').then(module => { client = module; }).catch(() => {});
 // The box of the post: written by the player, or prepared by the staff on request (engine draftOf) and then corrected freely. `staff` remembers which prepared text is in the box: published as it is, it is
 // said in the language of whoever reads it; touched by the player, it is the player's own. Nothing is published from here: «Pubblica» exists only under the preview.
 const boxOf = node => node?.closest?.('[data-social-form]');

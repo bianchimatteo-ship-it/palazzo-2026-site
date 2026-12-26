@@ -1,20 +1,20 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261226-2';
-import { GROUPS as SOCIAL_GROUPS } from '../core/civic-engine.js?v=20261226-2';
-import { fxChips, sceneStage } from './country-scene-view.js?v=20261226-2';
-import { createRadical, movementView, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261226-2';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261226-2';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261226-2';
-import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261226-2';
-import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261226-2';
-import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261226-2';
-import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261226-2';
-import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261226-2';
-import { glyph, resText } from './visuals.js?v=20261226-2';
-import { ring, ringRow, ringTone } from './rings.js?v=20261226-2';
-import { renderCabinetLife } from './cabinet-life-view.js?v=20261226-2';
-import { esc, stateBadge } from './charts.js?v=20261226-2';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261226-3';
+import { GROUPS as SOCIAL_GROUPS } from '../core/civic-engine.js?v=20261226-3';
+import { fxChips, sceneStage } from './country-scene-view.js?v=20261226-3';
+import { createRadical, movementView, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261226-3';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261226-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261226-3';
+import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261226-3';
+import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261226-3';
+import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261226-3';
+import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261226-3';
+import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261226-3';
+import { glyph, resText } from './visuals.js?v=20261226-3';
+import { ring, ringRow, ringTone } from './rings.js?v=20261226-3';
+import { renderCabinetLife } from './cabinet-life-view.js?v=20261226-3';
+import { esc, stateBadge } from './charts.js?v=20261226-3';
 
 const numFormats = new Map();
 const num = (value, digits = 1) => { let nf = numFormats.get(digits); if (!nf) { nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: digits }); numFormats.set(digits, nf); } return nf.format(Number(value ?? 0)); };

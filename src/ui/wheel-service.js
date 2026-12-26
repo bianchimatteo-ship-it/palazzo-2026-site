@@ -1,6 +1,6 @@
 // The wheel on the device: what the Worker says of it (worker-wheel.js), one spin at a time, the Premium day. The device never draws a prize: it asks, shows what was answered and, only then, turns the wheel.
 // Every spin has a number of its own, kept on the device until its answer arrives: after a lost answer, a refresh or a second tap the same number is asked again, and the Worker answers with the same prize.
-import { WHEEL_PRODUCT } from '../data/wheel.js?v=20261226-2';
+import { WHEEL_PRODUCT } from '../data/wheel.js?v=20261226-3';
 const KEY = 'politicando.wheel.requests.v1';
 
 export function createWheelService({ api, username = () => null, storage = globalThis.localStorage, onChange = () => {}, onPrize = () => {}, billing = () => null, wall = () => Date.now() }) {

@@ -1,12 +1,12 @@
 // «Persone e liste»: four rooms of the same page. The politicians around the player (cards with bond, ambition and strengths; the table to compare them), the posts of the party (who holds each one, what it needs,
 // what a nomination costs and does before confirming, what the last ones did), the lists of an election (a numbered ballot, moved by the secretary) and the figures of the other parties.
 // Nothing here computes: it draws peopleView, appointmentsView, partyLists and figuresView, and every button is one of the store's actions.
-import { avatarOf } from '../core/avatar.js?v=20261226-2';
-import { avatarSvg } from './avatar-svg.js?v=20261226-2';
-import { donut, radar, stackedBar } from './chart-kit.js?v=20261226-2';
-import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261226-2';
-import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261226-2';
-import { emblem, glyph, resText } from './visuals.js?v=20261226-2';
+import { avatarOf } from '../core/avatar.js?v=20261226-3';
+import { avatarSvg } from './avatar-svg.js?v=20261226-3';
+import { donut, radar, stackedBar } from './chart-kit.js?v=20261226-3';
+import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261226-3';
+import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261226-3';
+import { emblem, glyph, resText } from './visuals.js?v=20261226-3';
 
 // The face of a person: the avatar system of the game (stable by id, the base follows the stated gender; no gender → the neutral default), never a second engine.
 let GENDERS = new Map();

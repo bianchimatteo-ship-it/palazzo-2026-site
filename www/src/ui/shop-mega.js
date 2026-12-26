@@ -1,12 +1,12 @@
 // «Compra tutto»: a card on the first page of the shop and a page of its own (view.tab «tutto»). What it holds, thing by thing, how long it lasts, how the chests work, and the ONE reason why it can or cannot be bought now, as the
 // Worker says it (GET /api/account/bundle). What the stores ask to tell about its random prizes comes right before the payment (wheel-odds.js discloseOdds). No price unless the store gave one, no comparison with the sum of the parts, no crossed-out price.
-import { MEGA_PRODUCT } from '../data/billing-catalog.js?v=20261226-2';
-import { chestSvg, reactionSvg } from './prize-art.js?v=20261226-2';
-import { glyph } from './visuals.js?v=20261226-2';
-import { esc } from './charts.js?v=20261226-2';
-import { seasonNow } from '../data/pass-season.js?v=20261226-2';
-import { CHECK, LOCK, buyButton, dateText, euro, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261226-2';
-const FX = MEGA_PRODUCT.effect, token = `<img src="${new URL('../art/gettone-ruota.webp?v=20261226-2', import.meta.url).href}" width="34" height="34" alt="">`;
+import { MEGA_PRODUCT } from '../data/billing-catalog.js?v=20261226-3';
+import { chestSvg, reactionSvg } from './prize-art.js?v=20261226-3';
+import { glyph } from './visuals.js?v=20261226-3';
+import { esc } from './charts.js?v=20261226-3';
+import { seasonNow } from '../data/pass-season.js?v=20261226-3';
+import { CHECK, LOCK, buyButton, dateText, euro, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261226-3';
+const FX = MEGA_PRODUCT.effect, token = `<img src="${new URL('../art/gettone-ruota.webp?v=20261226-3', import.meta.url).href}" width="34" height="34" alt="">`;
 const REASON = Object.freeze({ partial: 'Possiedi già una parte di questi contenuti: non te lo vendiamo una seconda volta. Quello che ti manca lo trovi nelle altre sezioni.', season: 'Contiene il Pass della Stagione 1: si potrà avere solo mentre la stagione è in corso.', closed: 'Non è ancora in vendita.' });
 // one row for each content; `key` is the one of the delivery the Worker reads back
 const ROWS = [

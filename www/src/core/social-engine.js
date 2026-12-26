@@ -1,6 +1,6 @@
 // The social networks of a career (data/simulation/social-rules.js): what the player publishes, who answers, what the others say in the same days, the groups, the followers. It lives in game.social and moves only with a week or a command.
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261226-2';
-import { AREA_ASKS, BACKS, CASE, CATEGORIES, CATEGORY_AREAS, CLIPS, CONTEXT_COMMENTS, CREDIT, NET_WEIGHT, REPEAT_WEIGHT, WHY, CLIP_COMMENTS, CLIP_LINES, COMMENTS, DRAFT_ENDS, DRAFT_FACTS, GROUP_WORK, MY_DRAFTS, NETS, NPC_CLIPS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261226-2';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261226-3';
+import { AREA_ASKS, BACKS, CASE, CATEGORIES, CATEGORY_AREAS, CLIPS, CONTEXT_COMMENTS, CREDIT, NET_WEIGHT, REPEAT_WEIGHT, WHY, CLIP_COMMENTS, CLIP_LINES, COMMENTS, DRAFT_ENDS, DRAFT_FACTS, GROUP_WORK, MY_DRAFTS, NETS, NPC_CLIPS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261226-3';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value)), round1 = value => Math.round(value * 10) / 10, round2 = value => Math.round(value * 100) / 100;
 const clone = value => typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));

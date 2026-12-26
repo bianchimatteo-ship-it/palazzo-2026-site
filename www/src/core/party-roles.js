@@ -2,7 +2,7 @@
 // the only guard). Also the TERRITORIAL OFFICIALS of the party (regional coordinator, provincial coordinators, local leaders) that the leadership names or has the section elect: procedure, cost, candidates and effect.
 //   rank (game.party.rank, career-rules PARTY_RANKS): 0 member · 1 local coordinator · 2 regional manager · 3 national leadership · 4 deputy secretary · 5 secretary (the founder starts at 5).
 //   The «militant» step is a member of rank 0 with real support inside the party; the «provincial coordinator» step is a local coordinator with enough support (a designation of the regional level).
-import { MAX_POSITIONS_PER_PERSON, TERM_PENALTY, compatibility, heldBy, professionOf, termOf } from './people-engine.js?v=20261226-2';
+import { MAX_POSITIONS_PER_PERSON, TERM_PENALTY, compatibility, heldBy, professionOf, termOf } from './people-engine.js?v=20261226-3';
 
 export const PARTY_ROLE_LADDER = Object.freeze([
   { id: 'iscritto', label: 'Iscritto', order: 0, functions: ['Versi la quota e voti nei congressi e nelle selezioni', 'Partecipi alle riunioni di sezione'] },

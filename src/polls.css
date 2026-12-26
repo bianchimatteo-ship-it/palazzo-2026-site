@@ -379,7 +379,7 @@
 .obs-avg small { flex-basis:100%; color:var(--muted); font-size:12px; }
 /* The average of the institutes as coloured bars, with the reading of each institute beside it (the quadro) */
 .obs-bars-wrap { container-type:inline-size; }
-.obs-bars { display:grid; gap:2px; }
+.obs-bars { display:grid; gap:2px; margin-inline:-5px; padding-inline:5px; }   /* the room of the row of the player, which is 5px wider on each side: a folded list cuts what is outside */
 .obs-bars-head,.obs-bar-row { display:grid; grid-template-columns:minmax(150px,230px) minmax(0,1fr) 108px auto; align-items:center; gap:6px 12px; }
 .obs-bars.no-readings .obs-bars-head,.obs-bars.no-readings .obs-bar-row { grid-template-columns:minmax(150px,230px) minmax(0,1fr) 108px; }
 .obs-bars-head { padding:0 6px 4px; color:var(--muted); font-size:12px; font-weight:750; letter-spacing:.05em; text-transform:uppercase; }

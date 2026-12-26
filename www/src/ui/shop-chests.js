@@ -1,13 +1,13 @@
 // «Casse» in the shop: three products, each with what it gives BEFORE the price is accepted: the certain part (with its range, when the amount is drawn), the kinds of prize that the service chooses, how the collections of this account stand (GET
 // /api/account/deposit/chest/shop; without an account the ones of a new account; no number says what is more likely) and all the objects that can come out, each with its sheet and its animation. No price is written here: the store's, or on the private TEST site the trial one.
-import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261226-2';
-import { ALTERNATIVE, CHEST_KINDS, COLLECTIONS, PALAZZO_INSTEAD, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261226-2';
-import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261226-2';
-import { chestSvg } from './prize-art.js?v=20261226-2';
-import { collectionsHtml, itemPicture, kindsHtml, natureOf, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261226-2';
-import { pieceKind, pieceName } from './item-where.js?v=20261226-2';
-import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261226-2';
-import { LOCK } from './shop-kit.js?v=20261226-2';
+import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261226-3';
+import { ALTERNATIVE, CHEST_KINDS, COLLECTIONS, PALAZZO_INSTEAD, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261226-3';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261226-3';
+import { chestSvg } from './prize-art.js?v=20261226-3';
+import { collectionsHtml, itemPicture, kindsHtml, natureOf, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261226-3';
+import { pieceKind, pieceName } from './item-where.js?v=20261226-3';
+import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261226-3';
+import { LOCK } from './shop-kit.js?v=20261226-3';
 
 const PLAY = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/></svg>';
 const CERTAIN = Object.freeze({ argento: 'Il primo premio, sempre', tricolore: 'Tre risorse, sempre', presidenziale: 'Quattro oggetti, sempre questi' });

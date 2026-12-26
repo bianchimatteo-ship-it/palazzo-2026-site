@@ -1,9 +1,9 @@
 // «Ricompense»: the page of what comes every day, drawn first for a phone. The wheel in the middle (silver: the free spin; gold: the four of a Premium day), one action at a time under it, what can be won with its picture, the prize of the day with its
 // week, where the other prizes are, the last spins. A drawing from the snapshots of wheel-service.js and deposit-service.js: nothing is decided here, and no odds are written here: they are told where a purchase is confirmed (wheel-odds.js).
-import { WHEEL, PREMIUM_SPINS } from '../data/wheel.js?v=20261226-2';
-import { todayCard } from './hub-deposit.js?v=20261226-2';
-import { amountOf, artUrl, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, resourceName } from './hub-kit.js?v=20261226-2';
-import { assetUrl, RESOURCE_ASSET } from '../data/assets.js?v=20261226-2';
+import { WHEEL, PREMIUM_SPINS } from '../data/wheel.js?v=20261226-3';
+import { todayCard } from './hub-deposit.js?v=20261226-3';
+import { amountOf, artUrl, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, resourceName } from './hub-kit.js?v=20261226-3';
+import { assetUrl, RESOURCE_ASSET } from '../data/assets.js?v=20261226-3';
 
 const SLICES = WHEEL.free.length, TURN = 360 / SLICES, R = 206, rad = degrees => (degrees - 90) * Math.PI / 180, at = (degrees, radius) => `${(Math.cos(rad(degrees)) * radius).toFixed(2)} ${(Math.sin(rad(degrees)) * radius).toFixed(2)}`;
 export const leftText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), two = n => String(n).padStart(2, '0'); return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };

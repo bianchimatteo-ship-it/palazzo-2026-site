@@ -1,6 +1,6 @@
 // The two social networks of the game: Politigram (short posts, declarations, questions) and Facepolis (clips to watch). Each has its own mark and its own colour, so one always knows on which of the two one is.
 // The marks are drawn here (they stay sharp at any size); the large one of the page is the same shape made in Blender (art/blender/social.py), and the drawing stays behind it if the picture does not arrive.
-import { photoOr } from '../data/assets.js?v=20261226-2';
+import { photoOr } from '../data/assets.js?v=20261226-3';
 const MARKS = Object.freeze({
   // a speech balloon that holds a column: the word that becomes a public matter
   politigram: '<path d="M10 7h28a6 6 0 0 1 6 6v17a6 6 0 0 1-6 6H24l-9 7v-7h-5a6 6 0 0 1-6-6V13a6 6 0 0 1 6-6Z" fill="#f1ead8"/><path d="M15.5 14h17M15.5 29.5h17" stroke="#1c5a3e" stroke-width="3" stroke-linecap="round"/><path d="M19 17v9.5M24 17v9.5M29 17v9.5" stroke="#1c5a3e" stroke-width="3" stroke-linecap="round"/><path d="M4 30.5V30a6 6 0 0 0 6 6h28a6 6 0 0 0 6-6v.5a6 6 0 0 1-6 6H24l-9 7v-7h-5a6 6 0 0 1-6-6Z" fill="#c4a66a"/>',

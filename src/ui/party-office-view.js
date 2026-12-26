@@ -1,18 +1,18 @@
 // The working pages of the party: the numbers of the organisation with their direction, the studio of the membership card, the operations of the secretariat (meetings, tasks, deadlines, history). It draws what
 // core/party-office.js decides: every figure is read from the career, every button calls a command of the store and says before what it costs and what it does.
-import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261226-2';
-import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261226-2';
-import { POSITIONS } from '../core/people-engine.js?v=20261226-2';
-import { officialsOf } from '../core/party-roles.js?v=20261226-2';
-import { activeCampaigns } from '../core/membership-ops.js?v=20261226-2';
-import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261226-2';
-import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261226-2';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261226-2';
-import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261226-2';
-import { partyIdentity } from './party-identity.js?v=20261226-2';
-import { lineChart, sparkline } from './charts.js?v=20261226-2';
-import { glyph } from './visuals.js?v=20261226-2';
-import { arrow, esc, euro, num, foldTools, phoneFold, signed } from './sections-kit.js?v=20261226-2';
+import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261226-3';
+import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261226-3';
+import { POSITIONS } from '../core/people-engine.js?v=20261226-3';
+import { officialsOf } from '../core/party-roles.js?v=20261226-3';
+import { activeCampaigns } from '../core/membership-ops.js?v=20261226-3';
+import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261226-3';
+import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261226-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261226-3';
+import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261226-3';
+import { partyIdentity } from './party-identity.js?v=20261226-3';
+import { lineChart, sparkline } from './charts.js?v=20261226-3';
+import { glyph } from './visuals.js?v=20261226-3';
+import { arrow, esc, euro, num, foldTools, phoneFold, signed } from './sections-kit.js?v=20261226-3';
 
 const weeksText = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const costText = (cost = {}) => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.capital ? `${cost.capital} capitale` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'nessun costo';

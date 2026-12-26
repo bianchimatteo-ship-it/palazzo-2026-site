@@ -1,7 +1,7 @@
 // THE BOARD OF A RANKING: every player who is in it can be reached. On opening the first EIGHT are on screen and, right below them, the row of who is looking, wherever they are («Tu, 42° posto»). It stays there while the list scrolls and goes
 // away when their real row comes into view, so the same person is never on screen twice. The places are the ones the server works out, a page at a time (worker-mp-social.js boardPage, worker-mp-career.js ladder); nothing is computed here.
 // People come and go while the pages arrive: each page is asked with the last row already here on top (one row in common). If that row is no longer the same, the places have moved, and what is on screen is read again as a whole.
-import { esc, num } from './sections-kit.js?v=20261226-2';
+import { esc, num } from './sections-kit.js?v=20261226-3';
 const VISIBLE = 8, PAGE = 50, MOST = 100, FAR = 150;
 const boards = new Map(), DRAWN = new Set();
 export const onBoardDrawn = fn => DRAWN.add(fn);

@@ -7,10 +7,10 @@
 // A LOCAL vote (region, province, comune) is a race between candidacies, not a small copy of the national poll: its reading comes from the campaign of that vote (store.localRaceView: the one being
 // fought, or the one that would open today), so the candidates, the lists, the coalitions registered for that vote, the runoff and the council are the same ones the campaign and the count know.
 // Nothing here changes the game: it reads the report of the observatory and writes nothing. Pure functions, deterministic for the same week and the same world.
-import { hash, marginOf, unit } from './poll-observatory.js?v=20261226-2';
-import { partyPulls } from './campaign-engine.js?v=20261226-2';
-import { localCouncil } from './election-engine.js?v=20261226-2';
-import { forceRegionalVote2022 } from './regional-vote.js?v=20261226-2';
+import { hash, marginOf, unit } from './poll-observatory.js?v=20261226-3';
+import { partyPulls } from './campaign-engine.js?v=20261226-3';
+import { localCouncil } from './election-engine.js?v=20261226-3';
+import { forceRegionalVote2022 } from './regional-vote.js?v=20261226-3';
 
 const round1 = value => Math.round(value * 10) / 10;
 const round2 = value => Math.round(value * 100) / 100;
