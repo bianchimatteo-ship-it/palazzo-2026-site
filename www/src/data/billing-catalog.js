@@ -96,10 +96,12 @@ export function missingInstead(item, has) {
 
 // THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
 //   argento        5.000 € of funds and two more prizes, one of them a Silver object still missing     tricolore  three resources in a declared range and at most one bonus     presidenziale  four objects and four resources, always the same, and at most one bonus
-// All three have a part left to chance (`draw`), so all three show their real odds where they are sold (data/chests.js, promiseOf).
+// All three have a part left to chance (`draw`). The owner does not want the odds shown (26/12/2026); Google Play and the App Store ask that they are told before such a purchase. So CHEST_ODDS_PUBLIC stays false together with the sale:
+// nothing that holds a chest can be paid for until it is true AND the panel before the payment shows them (ui/wheel-odds.js). The game never decides this by itself: docs/qa/casse-negozio.md says what is needed.
 // CHEST_SALE_AUTHORIZED stays false until the owner authorises the sale and the list in docs/qa/casse-negozio.md is settled (products created in the stores, age rating, countries, target, review of the texts). Until then the stores are
 // never asked for these ids and the Worker refuses them (CHEST_SALES_ENABLED, fail closed). On the private TEST site they are tried without paying (CHEST_TEST_PURCHASES).
 export const CHEST_SALE_AUTHORIZED = false;
+export const CHEST_ODDS_PUBLIC = false;
 const chest = (kind, edition, draw) => product({ id: `politicando_chest_${kind}`, kind: KIND.CONSUMABLE, chest: kind, edition, draw, effect: freeze({ type: 'chest', chest: kind, edition }) });
 export const CHEST_PRODUCTS = freeze([chest('argento', null, true), chest('tricolore', 'bandiera', true), chest('presidenziale', 'palazzo', true)]);
 export const chestProduct = id => CHEST_PRODUCTS.find(item => item.id === id) ?? null;

@@ -37,9 +37,19 @@ Le nove voci obbligatorie restano aperte: nessuna può essere chiusa senza il ti
 
 | Tema | Verificato nel codice | Resta al titolare o a un legale |
 |---|---|---|
-| Casse casuali | Garanzie e probabilità scritte prima dell'apertura, estrazione sul server, vendita spenta. I termini sono stati corretti: ora tutte e tre le casse hanno una parte a sorte, non più solo l'Argento | Classificazione per età, Belgio e Brasile, prezzi. Vale per tutte e tre se si vendono |
+| Casse casuali | Garanzie e premi possibili scritti prima dell'apertura, estrazione sul server, vendita spenta. Dal 26/12/2026 le probabilità non sono pubblicate: la vendita resta impossibile finché il titolare non decide (vedi `docs/qa/casse-negozio.md`). I termini sono stati corretti: ora tutte e tre le casse hanno una parte a sorte, non più solo l'Argento | Classificazione per età, Belgio e Brasile, prezzi. Vale per tutte e tre se si vendono |
 | Chat e segnalazioni | Solo fra i due giocatori di una partita, si può bloccare e segnalare, le segnalazioni arrivano all'area amministrativa | Chi le legge, entro quanto tempo e il recapito per il DSA |
 | Conservazione | Sessioni e limiti scaduti si cancellano da soli; l'account cancella insieme messaggi, amicizie, premi e loghi | Cancellazione degli account inattivi (`RETENTION_ENABLED`, spenta) |
 | Acquisti | Verificati dal server, rimborso e revoca gestiti; prove solo simulate | Condizioni di vendita, recesso, venditore indicato negli store |
 | Classifiche passate | Restano anche dopo l'eliminazione dell'account, senza nome | Confermare che un posto anonimo può restare |
 | Traduzioni | Si inviano frasi del gioco senza nomi né numeri, mai i messaggi dei giocatori | Contratto con DeepL |
+
+## Verifica del 26/12/2026 (REV6)
+
+Riletti `privacy`, `termini`, eliminazione dell'account e le versioni inglesi accanto al codice. Corretto ciò che non corrispondeva:
+
+- mancavano profilo pubblico, presenza online, club e messaggi del club, tempi di conservazione delle partite, Pass e Ruota;
+- l'informativa diceva che dopo l'eliminazione non resta nulla: restano, senza nome, i risultati delle partite con altri e i posti nelle classifiche chiuse;
+- i termini dicevano «l'account è facoltativo» (serve per iniziare una carriera) e «il testo libero è solo tra amici» (anche nel club).
+
+**Da decidere dal titolare**: i messaggi del club non hanno una scadenza, quelli della chat tra amici sì (180 giorni). I testi lo dicono. Le nove voci obbligatorie restano aperte: `npm run check:legal -- --release` fallisce, come deve.

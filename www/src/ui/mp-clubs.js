@@ -1,12 +1,12 @@
 // CLUBS AND TEAM CUPS in the pages of the Multiplayer: the club of the player (members, roles, messages, results), the clubs one may enter, the ladder of the clubs, the cups with their bracket. Real data only (worker-mp-clubs.js).
-import { mpCall } from '../core/mp-client.js?v=20261226-1';
-import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261226-1';
-import { localeOf } from '../core/i18n.js?v=20261226-1';
-import { romeMoment } from './season-text.js?v=20261226-1';
-import { chestSvg } from './prize-art.js?v=20261226-1';
-import { clockText, modeText } from './mp-career-view.js?v=20261226-1';
-import { group, S } from './mp-state.js?v=20261226-1';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261226-1';
+import { mpCall } from '../core/mp-client.js?v=20261226-2';
+import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261226-2';
+import { localeOf } from '../core/i18n.js?v=20261226-2';
+import { romeMoment } from './season-text.js?v=20261226-2';
+import { chestSvg } from './prize-art.js?v=20261226-2';
+import { clockText, modeText } from './mp-career-view.js?v=20261226-2';
+import { group, S } from './mp-state.js?v=20261226-2';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261226-2';
 const K = { data: null, cups: null, error: '', form: null, open: null, lineup: [], sent: '', panel: '', q: '', seen: null };
 let redraw = () => {}, room = () => {}, open = async () => {};
 export const connectClubs = ({ draw, openRoom, openPage }) => { redraw = draw; room = openRoom; open = openPage; };
@@ -41,7 +41,7 @@ function goalBox(g, member = false) {
   const top = g.steps.at(-1).at, next = g.steps[g.reached], few = g.total >= g.steps[0].at && g.people < g.needPeople;
   const steps = g.steps.map((step, i) => `<li class="${i < g.reached ? 'is-done' : i === g.reached ? 'is-next' : ''}"><i aria-hidden="true">${i < g.reached ? '✓' : i + 1}</i><span><b>${step.at} partite</b><small>${euro(step.funds)} a testa</small></span></li>`).join('');
   const line = few ? 'Serve almeno un’altra persona del club: da soli non basta.' : next ? `${next.at - g.total === 1 ? 'Manca una partita' : `Mancano ${next.at - g.total} partite`} alla prossima tappa.` : 'Obiettivo raggiunto: tutte e tre le tappe sono del club.';
-  return `<div class="mc-goal"><div class="mc-goal-top"><strong>${g.total} su ${top}</strong><span>partite classificate giocate dal club</span><small>Finisce il ${romeMoment(g.endsAt)}, ora italiana</small></div><div class="mc-goal-bar" role="progressbar" aria-label="Obiettivo della settimana" aria-valuemin="0" aria-valuemax="${top}" aria-valuenow="${Math.min(top, g.total)}" style="--part:${Math.min(100, g.total / top * 100).toFixed(1)}%"><i></i>${g.steps.map((step, i) => `<b class="${i < g.reached ? 'is-done' : ''}" style="left:${(step.at / top * 100).toFixed(1)}%"></b>`).join('')}</div><ol class="mc-goal-steps">${steps}</ol><p class="mc-note">${line}${member ? ` ${g.mine ? `Tu ne hai portate ${g.mine} su ${g.each}.` : 'Tu non ne hai ancora portate: serve almeno una per ricevere il premio.'}` : ''}</p>${member && g.mine < g.each ? `<div class="mc-actions">${button('primary-button is-hero', 'data-mp-view="home"', 'Gioca per il club')}</div>` : ''}${g.last ? `<p class="mc-note">Settimana scorsa: ${g.last.total} partite, ${g.last.reached} ${g.last.reached === 1 ? 'tappa' : 'tappe'} su ${g.steps.length}.</p>` : ''}</div>`;
+  return `<div class="mc-goal"><div class="mc-goal-top"><strong>${g.total} su ${top}</strong><span>partite classificate giocate dal club</span><small>Finisce il ${romeMoment(g.endsAt)}, ora italiana</small></div><div class="mc-goal-bar" role="progressbar" aria-label="Obiettivo della settimana" aria-valuemin="0" aria-valuemax="${top}" aria-valuenow="${Math.min(top, g.total)}" style="--part:${Math.min(100, g.total / top * 100).toFixed(1)}%"><i></i>${g.steps.map((step, i) => `<b class="${i < g.reached ? 'is-done' : ''}" style="left:${(step.at / top * 100).toFixed(1)}%"></b>`).join('')}</div><ol class="mc-goal-steps">${steps}</ol><p class="mc-note">${line}${member ? ' I traguardi dipendono da quanti soci giocavano quando è cominciata la settimana: chi entra o esce dopo non li cambia.' : ''}${member ? ` ${g.mine ? `Tu ne hai portate ${g.mine} su ${g.each}.` : 'Tu non ne hai ancora portate: serve almeno una per ricevere il premio.'}` : ''}</p>${member && g.mine < g.each ? `<div class="mc-actions">${button('primary-button is-hero', 'data-mp-view="home"', 'Gioca per il club')}</div>` : ''}${g.last ? `<p class="mc-note">Settimana scorsa: ${g.last.total} partite, ${g.last.reached} ${g.last.reached === 1 ? 'tappa' : 'tappe'} su ${g.steps.length}.</p>` : ''}</div>`;
 }
 const accessBadge = c => badge(ACCESS[c.access]?.[0] ?? '', c.access === 'aperto' ? 'good' : 'neutral');
 function own(c) {

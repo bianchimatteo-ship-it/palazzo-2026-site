@@ -205,3 +205,24 @@ Le righe sopra che dicono «2 contro 2, club e spettatori non realizzati» e «n
 Le casse arrivano chiuse nel Deposito e si aggiungono ai premi personali, che non cambiano. Nessuna cassa si apre da sola e nulla entra nelle partite.
 
 **Prove**: `check-mp-clubs`, `check-club-season`, `check-clubs-ui`, `check-mp-equal-start`. Resta da fare con persone vere: una stagione con due club su TEST.
+
+## Partite Live, statistiche e classifiche (26/12/2026)
+
+**Durata.** L'obiettivo del titolare è una partita Live di circa 15–20 minuti. I tempi per settimana sono in `src/data/match-rules.js` e in `duel/`; le medie vengono da `scripts/sim-mp-live.mjs`, che gioca le decisioni con il motore vero. I tempi di riflessione dei giocatori sono **ipotesi**, non misure su persone.
+
+| Partita Live | Tempo per settimana, prima → adesso | Durata massima | Coppia veloce / normale / lenta |
+|---|---|---:|---:|
+| Carriere, 8 settimane | 240 → 150 s | 21 min | 7,4 / 12,6 / 18,8 min |
+| Carriere, 12 settimane | 180 → 105 s | 22 min | 10,4 / 17,9 / 22,3 min |
+| Carriere, 20 settimane | 150 → 75 s | 26 min | 16,4 / 25,7 / 27,1 min |
+| Tra due partiti, 12 settimane | 75, 90 o 120 s | 15–24 min | 9 / 14,6–17,1 / 15,2–23,5 min |
+
+- La partita da 20 settimane supera ancora i 20 minuti: con meno tempo quasi tutte le settimane si chiuderebbero prima delle scelte.
+- Un confronto TV accettato allunga l'orologio della settimana per tutti, una volta sola.
+- Le partite e le coppe già aperte tengono i tempi scritti nelle loro regole.
+
+**Statistiche.** I due motori restano due registri. «Le mie statistiche» mostra partite tra due partiti e carriere multiplayer con i totali veri, senza limite di partite; un pareggio è un pareggio.
+
+**Classifiche.** Nessun limite di giocatori: la posizione la calcola il database su tutta la classifica e la pagina ne carica 50 per volta. La propria riga si vede sempre. Le classifiche delle carriere hanno la vista di stagione e quella generale. Nessun acquisto entra nel punteggio.
+
+**Prove**: `check-mp-board` (640 giocatori sul server, 141 controlli nel browser), `check-mp-timing`, `check-mp-social-ui`, `check-club-membership`.

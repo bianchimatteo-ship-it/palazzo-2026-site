@@ -1,16 +1,16 @@
 // «Politicando Pass»: the season, the track of the 30 levels with its real rewards (worn by the player's own figure), the missions, where the experience comes from, the bonus that repeats after level 30. A drawing from
 // GET /api/account/pass: nothing is counted here, and no price is written (none is approved).
-import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261226-1';
-import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261226-1';
-import { itemOf } from '../core/avatar.js?v=20261226-1';
-import { avatarFullSvg } from './stage-art.js?v=20261226-1';
-import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261226-1';
-import { chestSvg } from './prize-art.js?v=20261226-1';
-import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261226-1';
-import { WHERE } from './item-where.js?v=20261226-1';
-import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261226-1';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261226-1';
-import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261226-1';
+import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261226-2';
+import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261226-2';
+import { itemOf } from '../core/avatar.js?v=20261226-2';
+import { avatarFullSvg } from './stage-art.js?v=20261226-2';
+import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261226-2';
+import { chestSvg } from './prize-art.js?v=20261226-2';
+import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261226-2';
+import { WHERE } from './item-where.js?v=20261226-2';
+import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261226-2';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261226-2';
+import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261226-2';
 
 const HOUR = 3_600_000;
 // the look of a set of rewards on a figure
@@ -72,7 +72,7 @@ function missions(pass, now, view) {
   if (!open) return '';
   const all = [['daily', 'Oggi', m.daily], ['weekly', 'Settimana', m.weekly], ['recover', 'Da recuperare', m.recover], ['goals', 'Stagione', m.goals]].filter(item => item[2]), quest = all.some(item => item[0] === view.quest) ? view.quest : 'daily';
   const tabs = `<div class="hb-quest-tabs" role="tablist" aria-label="Missioni">${all.map(([id, label, box]) => `<button type="button" role="tab" class="hb-quest${id === quest ? ' is-on' : ''}" aria-selected="${id === quest}" data-hub-quest="${id}"><b>${label}</b><small>${box.paid} di ${box.max}</small></button>`).join('')}</div>`;
-  const shown = quest === 'daily' ? group('Missioni di oggi', 'Le prime due che completi danno XP.', m.daily, `Cambiano fra ${left(m.daily.endsAt, now)}.`) : quest === 'weekly' ? group(`Missioni della settimana ${m.weekly.week}`, 'Ognuna dà XP. Quelle non finite si recuperano fino a fine stagione.', m.weekly, '') : quest === 'recover' ? group(`Da recuperare: settimana ${m.recover.week}`, 'La settimana più vecchia che ha ancora premi.', m.recover, '') : group('Obiettivi di stagione', 'Avanzano da soli in tutte le tue carriere salvate online.', m.goals, '');
+  const shown = quest === 'daily' ? group('Missioni di oggi', 'Ognuna dà XP quando la completi.', m.daily, `Cambiano fra ${left(m.daily.endsAt, now)}.`) : quest === 'weekly' ? group(`Missioni della settimana ${m.weekly.week}`, 'Ognuna dà XP. Quelle non finite si recuperano fino a fine stagione.', m.weekly, '') : quest === 'recover' ? group(`Da recuperare: settimana ${m.recover.week}`, 'La settimana più vecchia che ha ancora premi.', m.recover, '') : group('Obiettivi di stagione', 'Avanzano da soli in tutte le tue carriere salvate online.', m.goals, '');
   return `<div class="hb-stack">${shown}
     <p class="hb-fine">${glyph('shield', 14)}<span>${pass.role ? `Le missioni seguono il ruolo della tua carriera: ${esc(ROLES[pass.role])}.` : 'Quando ricopri un incarico, alcune missioni si adattano al tuo ruolo.'} Nessuna chiede un partito, un voto o un acquisto. I progressi si contano quando la carriera è salvata online.</span></p></div>`;
 }

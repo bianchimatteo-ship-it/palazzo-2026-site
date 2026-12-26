@@ -1,11 +1,11 @@
 // The chain of a promise, step by step: said, written, decided, law, carried out, result. Each step is read from the acts of the game (the programme, the bills, the laws in force, the indicator of the area) and the
 // first one that is missing carries the button that does it, so nobody has to look for it in another page. A promise that is only announced stays at the first step.
-import { AREA_BY_ID, BILL_STAGE_TEXT, INSTRUMENT_KINDS } from '../data/simulation/policy-rules.js?v=20261226-1';
-import { canManageParliament } from '../core/parliament-engine.js?v=20261226-1';
-import { isPrimeMinister } from '../core/roles.js?v=20261226-1';
-import { pertinent } from '../core/program-engine.js?v=20261226-1';
-import { glyph } from './visuals.js?v=20261226-1';
-import { arrow, esc, num } from './sections-kit.js?v=20261226-1';
+import { AREA_BY_ID, BILL_STAGE_TEXT, INSTRUMENT_KINDS } from '../data/simulation/policy-rules.js?v=20261226-2';
+import { canManageParliament } from '../core/parliament-engine.js?v=20261226-2';
+import { isPrimeMinister } from '../core/roles.js?v=20261226-2';
+import { pertinent } from '../core/program-engine.js?v=20261226-2';
+import { glyph } from './visuals.js?v=20261226-2';
+import { arrow, esc, num } from './sections-kit.js?v=20261226-2';
 
 const CHAMBER = { camera: 'Camera dei deputati', senato: 'Senato della Repubblica' };
 const REFUSED = ['rejected', 'lapsed'], PASSED = ['approved', 'law', 'signed', 'promulgated', 'in-force'];

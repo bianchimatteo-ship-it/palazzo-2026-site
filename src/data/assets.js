@@ -26,7 +26,9 @@ export const ASSETS = Object.freeze({
   ...Object.fromEntries(['cerchio', 'scudo', 'quadrato', 'esagono', 'goccia', 'rombo', 'ottagono', 'arco', 'pentagono'].map(id => [`rilievo-${id}`, A(`rilievo-${id}`, 180, 180, 'drawn', `Rilievo del logo: ${id}`)])),
   'partito-palco': A('partito-palco', 1120, 560, 'drawn', 'Il palco della prima assemblea'),
   // the marks of the two social networks, at the size of the page head
-  'social-politigram': A('social-politigram', 192, 192, 'drawn', 'Marchio di Politigram'), 'social-facepolis': A('social-facepolis', 192, 192, 'drawn', 'Marchio di Facepolis')
+  'social-politigram': A('social-politigram', 192, 192, 'drawn', 'Marchio di Politigram'), 'social-facepolis': A('social-facepolis', 192, 192, 'drawn', 'Marchio di Facepolis'),
+  // the first seconds of the game (index.html): the hall behind the logo and what each of its four lamps adds to it (src/boot-guard.js). The start never waits for them
+  'apertura': A('apertura', 1080, 1080, null, 'Schermata iniziale: la sala dietro al logo, a luci spente'), ...Object.fromEntries(['verde', 'bianca', 'rossa', 'oro'].map(id => [`apertura-${id}`, A(`apertura-${id}`, 540, 540, null, `Schermata iniziale: la luce ${id}`)]))
 });
 // the versions of the files change with the stamp of the build
 const STAMP = new URL(import.meta.url).search;   // «?v=…»: this module is asked with the stamp of the build, and the pictures follow it

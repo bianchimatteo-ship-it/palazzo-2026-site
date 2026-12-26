@@ -150,3 +150,8 @@
 @media (max-width: 340px) { .shop-overlay .shop-tab { font-size: 11px; letter-spacing: -.02em; } }
 @media (min-width: 481px) and (max-width: 860px) and (min-height: 501px) { .shop-overlay .shop-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); } .shop-overlay [data-shop-tab="tutto"].shop-tab { grid-column: span 2; } }
 @media (max-width: 350px) { .sp-figure { translate: 26px 0; } .sp-show p { max-width: 104px; } .sp-show p b { font-size: 14px; } .sp-show p span { font-size: 12px; } .sp-chest { right: 1%; } .sp-chest svg { width: 88px; } }
+/* resources next to each other (a collection complete gives one more): two of them share the row; on a phone the coin stands over its amount, and a range has the row for itself */
+.sc-items.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .sc-items:is(.is-2, .is-5, .is-6, .is-7, .is-8, .is-9) .sc-item > div { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 8px 4px; } .sc-items:is(.is-2, .is-5, .is-6, .is-7, .is-8, .is-9) .sc-item > div .sc-pic { grid-row: auto; } }
+@media (min-width: 421px) { .sc-items.is-4:not(:has(button)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .sc-items:is(.is-5, .is-6, .is-7, .is-8, .is-9) .sc-item > div b.is-amount { font-size: 15px; } .sc-items.is-4:not(:has(button)) { grid-template-columns: minmax(0, 1fr); } .sc-items.is-4:not(:has(button)) .sc-item > div { grid-template-columns: 52px minmax(0, 1fr); justify-items: start; text-align: left; padding: 8px 12px; } .sc-items.is-4:not(:has(button)) .sc-item > div .sc-pic { grid-row: 1 / 3; } }

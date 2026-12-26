@@ -1,4 +1,6 @@
-# iOS: nessuna pubblicità (aggiornamento generale)
+# iOS: nessuna pubblicità (versioni 1.0.1–1.0.3) — DOCUMENTO STORICO
+
+> **Superato dalla versione 1.0.4.** Da allora l’app iOS contiene Appodeal 4.4.1 (`IOS_APPODEAL_ENABLED = true`, `providerFor('ios') === 'appodeal'`): banner, annuncio a schermo intero, MREC e video premiati, con consenso e App Tracking Transparency. Lo stato in vigore è in `docs/appodeal.md`; quanto segue descrive le versioni precedenti.
 
 Questa versione di Politicando 2026 per iOS **non mostra pubblicità di nessun tipo**.
 

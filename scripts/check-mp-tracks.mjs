@@ -22,7 +22,7 @@ const eq = (a, b, text) => is(JSON.stringify(a) === JSON.stringify(b), `${text} 
   const live = normalizeConfig({ game: 'corsa', format: 'live', weeks: 20 });
   is(live.ok && live.config.pace === 'lockstep' && live.config.weeks === LIVE_WEEKS.corsa && live.config.liveSeconds === 90, 'Corsa live: ritmo in sincrono, durata tecnica fissa, 90 secondi per turno');
   const shared = normalizeConfig({ game: 'partito', format: 'live', scenario: 'comunale', objective: 'primo-partito', weeks: 20 });
-  is(shared.ok && shared.config.pace === 'turns' && shared.config.resolution === 'shared' && shared.config.weeks === LIVE_WEEKS.partito, 'Partito live: mondo condiviso a turni brevi, 6 settimane');
+  is(shared.ok && shared.config.pace === 'turns' && shared.config.resolution === 'shared' && shared.config.weeks === LIVE_WEEKS.partito, 'Partito live: mondo condiviso a turni brevi, 12 settimane');
   const bad = normalizeConfig({ game: 'corsa', format: 'async', weeks: 6 });
   is(!bad.ok, 'la Corsa non si gioca in 6 settimane (il Governo non si raggiunge)');
   eq(CORSA_DURATIONS, [12, 20], 'durate ammesse per la Corsa');

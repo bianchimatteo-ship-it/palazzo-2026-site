@@ -5,7 +5,7 @@
 //   POST /api/account/pass/test       { kind } simulates a purchase; only with PASS_TEST_PURCHASES "1" (never in production): no store product, no price exists
 // Every XP is a row with its own id (PRIMARY KEY account + season + event): a reload, an import, a retry, a second device write the same row again and nothing is added.
 //   play:<day>            one row a day, from the valid time the Worker itself has booked (reward_time), never lowered
-//   m:<scope>:<mission>   a mission, once; v:<completion>  a completed video, two a day; t:<achievement>:<tier>; e:<lineage>:<kind>:<n>  the n-th victory, majority, law, term of ONE career, whatever the copies of it
+//   m:<scope>:<mission>   a mission, once; v:<completion>  a completed video, three a day; t:<achievement>:<tier>; e:<lineage>:<kind>:<n>  the n-th victory, majority, law, term of ONE career, whatever the copies of it
 // ONE SAVE COUNTS ONCE. The missions add up, so an id for each XP row is not enough for them: whatever moves them on (a save, the minutes played) goes through advancePass(), one batch (a transaction of D1) that either applies EVERYTHING
 // of that step (its line in pass_save_events, XP of the results, missions, their prizes) or nothing. Two locks: the line of the ladder (account + season + life of the career + step, and account + season + revision of the save, both UNIQUE) says
 // up to where that life was already counted; the row «_rev» of the missions changes at every step, and a request that read an older one starts again from what is there now. The same revision twice, a retry after a lost answer, an old copy
@@ -136,7 +136,7 @@ export async function passAfterSave(env, db, userId, out, now = Date.now()) {
       db.prepare(`DELETE FROM pass_save_events WHERE user_id = ? AND season_id = ? AND lineage = ? AND step < ? AND ${guard.sql}`).bind(userId, season.id, lineage, step - 200, ...guard.params)] };
   });
 }
-// A completed video for XP: the completion was booked by the caller (once, whatever it was for); two a day.
+// A completed video for XP: the completion was booked by the caller (once, whatever it was for); three a day (XP.videoMaxDay), by the day of Rome.
 export async function videoXp(env, db, userId, adId, now = Date.now()) {
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG);
   if (!passEnabled(env) || season.state !== 'in-corso') return { ok: false, code: 'season' };

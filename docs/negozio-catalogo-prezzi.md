@@ -51,7 +51,7 @@ Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si deci
 
 - **Prezzo del listino: 29,99 €.** Non è un numero nel codice: il gioco mostra solo il prezzo restituito dallo store; se lo store non restituisce il prodotto si legge «Non ancora disponibile» e non si può comprare.
 - **Confronto**: con il listino, i componenti che hanno un prezzo fanno 41,39 € (Pass 3,99 · giornata Ruota 0,99 · 100.000 fondi 9,99 · un anno Ad-Free 11,49 · Guardaroba 1,99 · Accessori 1,49 · Reazioni 2,99 · casse 0,99 + 1,99 + 3,49 · Archivio Plus 1,99); le due modalità non hanno un prezzo. Nel gioco non compaiono né prezzo barrato né risparmio: si potrà mostrare un confronto solo quando ogni componente sarà davvero in vendita a quel prezzo.
-- **Pagina** (`src/ui/shop-mega.js`, ZIP61): «Compra tutto» ha una pagina sua nel Negozio, con gli undici contenuti divisi fra «Subito attivo» e «Nel Deposito premi», chi non può comprarlo, le probabilità delle casse e della Ruota prima del pulsante, lo stato di ogni contenuto dopo la consegna.
+- **Pagina** (`src/ui/shop-mega.js`, ZIP61): «Compra tutto» ha una pagina sua nel Negozio, con gli undici contenuti divisi fra «Subito attivo» e «Nel Deposito premi», chi non può comprarlo, le probabilità della Ruota prima del pulsante (quelle delle casse non sono pubblicate: la vendita resta bloccata), lo stato di ogni contenuto dopo la consegna.
 - **Consegna** (`worker-bundle.js`): tutto in un solo gruppo di istruzioni D1, o tutto o niente; ripetuta, non assegna due volte. `GET /api/account/bundle` rilegge ogni contenuto dalle sue tabelle.
 - **Chi possiede già un componente** (o ha il Pass della stagione, o un Ad-Free in corso) non può comprarlo: non paga due volte.
 - **Vendita**: dipende da `MEGA_SALE_AUTHORIZED` nel catalogo e da `MEGA_SALES_ENABLED` sul Worker, entrambe spente. Sono separate da `CHEST_SALE_AUTHORIZED` e `MODES_SALE_AUTHORIZED`, che restano come prima: accendere il pacchetto non mette in vendita le casse o le modalità da sole.
@@ -87,8 +87,8 @@ Il ripristino è già risolto dal gioco: il diritto sta sul server, legato all'a
 
 Le modalità Monarchia e Crisi della Repubblica restano acquisti separati, senza ID e senza prezzo.
 
-## Dove compaiono le probabilità (REV4)
+## Dove compaiono le probabilità (REV6)
 
-Pagine generali, schede delle casse e anteprime del Pass dicono **che cosa** può uscire, senza percentuali. Le percentuali di ogni premio compaiono nel riepilogo che si apre subito prima del pagamento (`src/ui/wheel-odds.js`): senza quel riepilogo lo store non si apre, e se le probabilità non arrivano dal server l'acquisto si ferma. Vale per casse, giornata Premium della Ruota, Pass Premium (cassa del livello 18) e «Compra tutto».
+Pagine, schede delle casse, animazioni e anteprime del Pass dicono **che cosa** può uscire, mai quanto è probabile. Le probabilità delle **casse** non sono pubblicate da nessuna parte (decisione del titolare, 26/12/2026). Quelle della **Ruota** restano nel riepilogo prima del pagamento (`src/ui/wheel-odds.js`).
 
-Le regole degli store lo chiedono: [Google Play, pagamenti](https://support.google.com/googleplay/android-developer/answer/9858738), [App Store, 3.1.1](https://developer.apple.com/app-store/review/guidelines/).
+**Blocco prima della vendita**: finché `CHEST_ODDS_PUBLIC` è `false` lo store non si apre per casse, «Compra tutto» e Pass Premium a pagamento con la Cassa Argento del livello 18. Le regole degli store lo chiedono: [Google Play, pagamenti](https://support.google.com/googleplay/android-developer/answer/9858738), [App Store, 3.1.1](https://developer.apple.com/app-store/review/guidelines/).

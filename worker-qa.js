@@ -28,9 +28,10 @@ export function qaProfile(env, account) {
 }
 export const QA_ENTITLEMENTS = Object.freeze([...MODE_PRODUCTS.map(item => item.entitlement), 'wardrobe_presidential', 'accessories', 'archive_plus', 'reactions_pack']);
 // Everything the account can own — the objects of the season, of the ranking, of the silver chests, the bonuses, the reactions — except what a chest always holds (the Presidenziale given here, the two Tricolori claimed with the Pass): those objects come out of the
-// opening, so that it can be seen with its real prizes; the draws of the others show their compensations.
+// opening, so that it can be seen with its real prizes. Of the collections «Argento», «Bandiera» and «Colle» the last pieces are left to the chests given here: one after the other they show an object that was missing, then the collection complete.
+const LAST = Object.freeze(['win-argento', 'win-frecce', 'title-alfiere', 'title-alta-rappresentanza']);
 const QA_CHESTS = Object.freeze([['tricolore', 3], ['argento', 2], ['presidenziale', 1]]);
-const inside = new Set([...['onori', 'picchetto', 'palazzo'].flatMap(key => COLLECTIONS[key].items), ...Object.values(SETS).flat(), ...RETIRED_ITEMS]);
+const inside = new Set([...['onori', 'picchetto', 'palazzo'].flatMap(key => COLLECTIONS[key].items), ...Object.values(SETS).flat(), ...LAST, ...RETIRED_ITEMS]);
 export const qaItems = () => [...new Set([...PROFILE_ITEMS.filter(item => !isFree(item.id) && !inside.has(item.id)).map(item => item.id), ...[...FREE, ...PREMIUM].flatMap(item => item.items ?? []), ...ACHIEVEMENTS.flatMap(def => [0, 1, 2, 3].flatMap(tier => tierItems(def, tier)))])];
 const noteKey = userId => `qa:${userId}`;
 

@@ -201,7 +201,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 
   .hqc-band { padding: 14px 13px; }
   /* The overview and the details lose their outer frame: the cards use the whole width. */
-  .hqc-details { padding: 4px 0 0; border: 0; background: none; }
+  .hqc-band.hqc-details { padding: 4px 0 0; border: 0; background: none; box-shadow: none; }   /* inside its fold it has no box: two classes, or evolution.css gives the box back */
   /* Phones: the board is one column, the longest lists show their first items and “Mostra tutte”. */
   .hqc-board { columns: auto; }
   .hqc-board > * { margin-bottom: 12px; }
@@ -215,7 +215,8 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
   .hqc-indicators .hq-meters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hqc-indicators .hq-meters .hq-meter { padding: 8px 10px; border-left: 0; }
   .hqc-indicators .hq-meters .hq-meter em { display: none; }
-  .hqc-indicators .hq-meters .hq-meter > span { font-size: 12px; overflow-wrap: anywhere; }
+  .hqc-indicators .hq-meters .hq-meter { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .hqc-indicators .hq-meters .hq-meter > span { font-size: 12px; overflow-wrap: break-word; }
   .hqc-indicators .hq-meters .hq-meter > strong { font-size: 15px; }
   .hqc-resources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hqc-resource small { font-size: 12px; letter-spacing: .05em; }

@@ -51,7 +51,7 @@ for (const times of [2, 5, 10]) { const w = fresh(); await send(w.db, step({}, G
   const m = w.sqlite.prepare("SELECT COUNT(*) AS n FROM pass_xp_events WHERE event_id LIKE '%' || ?").get(`:${target.id}`).n; ok(m <= 1 + 1, 'Un premio per la sua settimana (e al più uno per quella da recuperare).');
 }
 // ---- the caps of the day and of the week hold with many requests together
-{ const w = fresh(); await Promise.all(Array.from({ length: 6 }, (_, k) => send(w.db, step({}, { weeks: 3 * (k + 1), decisions: 3 * (k + 1), assemblyVotes: 3 * (k + 1) }, k + 1)))); const paid = w.sqlite.prepare("SELECT source, COUNT(*) AS n, COUNT(DISTINCT substr(event_id, 1, length(event_id) - instr(event_id, ':'))) AS c FROM pass_xp_events WHERE source = 'giornaliera'").get(); ok(paid.n <= D.XP.dailyMax, 'Al massimo due missioni del giorno con premio, anche insieme.');
+{ const w = fresh(); await Promise.all(Array.from({ length: 6 }, (_, k) => send(w.db, step({}, { weeks: 3 * (k + 1), decisions: 3 * (k + 1), assemblyVotes: 3 * (k + 1) }, k + 1)))); const paid = w.sqlite.prepare("SELECT source, COUNT(*) AS n, COUNT(DISTINCT substr(event_id, 1, length(event_id) - instr(event_id, ':'))) AS c FROM pass_xp_events WHERE source = 'giornaliera'").get(); ok(paid.n <= D.XP.dailyMax, 'Le tre missioni del giorno danno il premio una volta sola, anche insieme.');
   const life = w.sqlite.prepare('SELECT metrics FROM pass_save_events ORDER BY step DESC LIMIT 1').get(); eq(JSON.parse(life.metrics).weeks, 18, 'La scala arriva fino al salvataggio più avanti.'); }
 // ---- a failure in the middle: nothing half written, the next save catches up
 {

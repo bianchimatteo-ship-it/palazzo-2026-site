@@ -1,4 +1,4 @@
-// The thirty-one days of the Politicando Pass, played by three kinds of player against the REAL rules (worker-pass.js on a local database, with its own clock): how much XP comes from where, on which day each level is reached, whether a steady
+// The thirty-one days of the Politicando Pass, played by six kinds of player against the REAL rules (worker-pass.js on a local database, with its own clock): how much XP comes from where, on which day each level is reached, whether a steady
 // player gets to level 30 without videos and without a daily login. Then what all the prizes together (week, achievements, Pass) are worth next to the salary of a municipal, a regional and a national career, measured on the real engine.
 //   node scripts/sim-pass.mjs [--seeds=12] [--write]      --write: docs/qa/pass-simulazione.json
 // The assumptions about people (sessions, minutes, weeks of the game in a session) are assumptions: they are printed with the result.
@@ -13,14 +13,18 @@ import { createStandIns } from './lib/local-worker.mjs';
 import { REWARDS_SCHEMA, LEDGER_COLUMNS } from '../worker-rewards.js';
 import { BILLING_SCHEMA } from '../worker-billing.js';
 import { CHESTS_SCHEMA } from '../worker-chests.js';
-import { CHEST_FUNDS, POOL, SEASON_PRIZES, TRICOLORE, seasonFunds } from '../src/data/chests.js';
+import { CHEST_FUNDS, SEASON_PRIZES, TRICOLORE, seasonFunds } from '../src/data/chests.js';
+import { CHEST_AVERAGE, POOL } from '../worker-chest-odds.js';
 const arg = (name, fallback) => Number(process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback), SEEDS = arg('seeds', 12), DAY = 86_400_000;
 const MINUTES_PER_WEEK = 4;   // one week of a career in the foreground, decisions included
 export const PLAYERS = {
   // `days`: how many of the 31 days are played (the three profiles asked for by the owner); `minutes`: the length of a day of play, an assumption
   occasionale: { label: 'Occasionale', days: [8, 10], minutes: [20, 30], roles: 0.5, target: [10, 15] },
   regolare: { label: 'Regolare', days: [16, 20], minutes: [20, 35], roles: 0.8, target: [24, 30] },
-  attivo: { label: 'Molto attivo', days: [20, 24], minutes: [45, 75], roles: 0.95, target: [30, 30] },
+  attivo: { label: 'Attivo', days: [20, 24], minutes: [35, 50], roles: 0.9, target: [30, 30] },
+  moltoattivo: { label: 'Molto attivo', days: [26, 31], minutes: [50, 90], roles: 0.95, target: [30, 30] },
+  // every day of the season for a normal session: with the videos, who watches all three of them every day
+  ognigiorno: { label: 'Ogni giorno', days: [31, 31], minutes: [20, 35], roles: 0.8, target: [30, 30] },
   // who opens the game for the first time in the middle of the season and plays as a regular from then on: what can still be recovered
   tardivo: { label: 'Regolare che comincia il giorno 16', days: [10, 12], minutes: [20, 35], roles: 0.8, from: 15 }
 };
@@ -43,7 +47,7 @@ async function season({ player, seed, videos }) {
     const d = { weeks: turns, decisions: count(0.8), assemblyVotes: office && role !== 'ministro' ? count(0.45) : 0, executiveWeeks: ['sindaco', 'ministro', 'amministratore'].includes(role) ? turns : 0, proposals: count(0.12), approved: count(0.05), works: role === 'sindaco' ? count(0.05) : 0, sections: count(0.08), campaigns, winsLocal: 0, winsMid: 0, winsNational: 0, majorities: count(0.01), terms: count(0.01) };
     d[level] = wins;
     await P.passAfterSave(env, db, user, { facts: { careerId: 'c1', office, role: role === 'segretario' ? 'partito' : 'altro' }, lineageKey: 'l1', known: { ...metric }, deltas: d }, now); for (const key of Object.keys(metric)) metric[key] += d[key] ?? 0;
-    if (videos) for (let v = 0; v < 2; v++) await P.videoXp(env, db, user, `video-${day}-${v}-000000`, now);
+    if (videos) for (let v = 0; v < D.XP.videoMaxDay; v++) await P.videoXp(env, db, user, `video-${day}-${v}-000000`, now);
     if (day % 9 === 4) sqlite.prepare("INSERT OR IGNORE INTO achievements (user_id, achievement_id, tier, version, scope, retro, unlocked_at) VALUES (?, ?, 0, 1, 'account', 0, ?)").run(user, `t${day}`, new Date(now).toISOString());
     const state = await P.passState(env, db, user, { facts: { office }, now }); for (let l = 1; l <= state.level; l++) reached[l] ??= day + 1; season.last = state;
   }
@@ -63,9 +67,9 @@ const week = Array.from({ length: 7 }, (_, k) => payloadOfDay(`2027-01-${String(
 const upTo = (track, level) => sumOf(D.TRACKS[track].filter(r => r.level <= level && r.voucher).map(r => r.voucher));
 report.economy.prizes = { settimanaDiAccessi: sumOf(week), passGratuito: upTo('free', 30), passPremium: upTo('premium', 30) };
 // The chests in funds (data/chests.js, seasonFunds): the lowest that can come out, the average with objects still to win and with all of them owned, the ceiling.
-const inFunds = f => ({ minimo: f.least, atteso: f.likely, conTuttiGliOggetti: f.full, massimo: f.most }), [silver, tricolore] = ['argento', 'tricolore'].map(kind => inFunds(CHEST_FUNDS[kind]));
+const inFunds = f => ({ minimo: f.least, atteso: f.likely, conTuttiGliOggetti: f.full, massimo: f.most }), [silver, tricolore] = ['argento', 'tricolore'].map(kind => inFunds({ ...CHEST_FUNDS[kind], ...CHEST_AVERAGE[kind] })), averages = row => Object.fromEntries(['likely', 'full'].map(key => [key, row.funds + row.count * CHEST_AVERAGE[row.chest][key]]));
 report.economy.casse = { argento: silver, tricolore, estrazione: POOL, intervalliTricolore: TRICOLORE };
-const topTen = SEASON_PRIZES.map(row => ({ posti: row.from === row.to ? `${row.from}` : `${row.from}-${row.to}`, buono: row.funds, casse: `${row.count} ${row.chest}`, ...inFunds(seasonFunds(row)) }));
+const topTen = SEASON_PRIZES.map(row => ({ posti: row.from === row.to ? `${row.from}` : `${row.from}-${row.to}`, buono: row.funds, casse: `${row.count} ${row.chest}`, ...inFunds({ ...seasonFunds(row), ...averages(row) }) }));
 for (const level of ['comunale', 'regionale', 'deputato']) {
   const run = await startCareer({ seed: 'economia', level, fast: true, territorial: level !== 'deputato' }), read = () => { const s = run.store.getState(); return { funds: s.game.resources.funds, capital: s.game.resources.politicalCapital, prep: s.game.prep ?? 0, treasury: Math.round(s.game.party?.org?.treasury?.balance ?? 0) }; };
   const first = read(); let income = 0, weeks = 26, last = first.funds; for (let k = 0; k < weeks; k++) { playWeek(run); const now = read(); if (now.funds > last) income += now.funds - last; last = now.funds; } const end = read();

@@ -7,7 +7,7 @@ import { DUEL_PARTY_CATALOG, DUEL_PARTY_SOURCE } from './party-catalog.generated
 import { ENDLESS, ENDLESS_CRITERIA, endlessCloseWeek, endlessEvent, endlessFinances, endlessOpenWeek, endlessView, isEndless, endlessHabits, endlessFade, memberGrowth, openEndless, tiredEffects, tiredness, usualOf } from './duel-endless.js';
 import { LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS } from '../src/ui/party-logo.js';
 import {
-  AI_LEVELS, MATCH_MAX_DAYS, AREAS, ASYNC_HOURS, EXPERTISE_MAX, LISTS_WEEKS, TARGET_LABELS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES, BILLS
+  AI_LEVELS, MATCH_MAX_DAYS, AREAS, ASYNC_HOURS, EXPERTISE_MAX, LISTS_WEEKS, TARGET_LABELS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_SECONDS_PAST, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES, BILLS
 } from './duel-rules.js';
 import { BILL_RULES, LAW_OPS, billBlock, billOptions, billSupport, lawBlock, lawsView, settleLaws } from './duel-laws.js';
 import { serviceBlock, serviceCost, serviceOptions, settleServices } from './duel-services.js';
@@ -55,6 +55,7 @@ export function normalizeConfig(raw = {}) {
   if (second && !format) errors.push('Formato di partita non valido.');
   // the second version always plays «first to the objective»: the comparison at the deadline is the fallback of that same race, never a different game
   const canonical = second && game === 'partito' && raw.scenario === undefined;
+  if (second && format === 'live' && LIVE_SECONDS_PAST[raw.liveSeconds]) raw = { ...raw, liveSeconds: LIVE_SECONDS_PAST[raw.liveSeconds] };
   const input = second ? { ...raw, mode: 'race', ...(game === 'corsa' ? CORSA : canonical ? PARTITO : {}), ...(format === 'live' ? { weeks: LIVE_WEEKS[game] ?? 6 } : {}) } : raw;
   const scenario = SCENARIOS[input.scenario] ? input.scenario : null;
   if (!scenario) errors.push('Scenario non valido.');
@@ -98,7 +99,7 @@ export function newMatchConfig(raw = {}) {
   const checked = normalizeConfig(rest);
   // a clock nobody offers is a mistake of the request, not something to correct in silence
   const wrong = rest.format === 'async' && rest.asyncHours != null && !ASYNC_HOURS.includes(Number(rest.asyncHours)) ? `Il tempo massimo per turno deve essere uno tra ${ASYNC_HOURS.map(hours => hours / 24).join(', ')} giorni.`
-    : rest.format === 'live' && rest.liveSeconds != null && !LIVE_SECONDS.includes(Number(rest.liveSeconds)) ? `L’orologio del turno deve essere uno tra ${LIVE_SECONDS.join(', ')} secondi.` : null;
+    : rest.format === 'live' && rest.liveSeconds != null && !LIVE_SECONDS.includes(Number(rest.liveSeconds)) && !LIVE_SECONDS_PAST[rest.liveSeconds] ? `L’orologio del turno deve essere uno tra ${LIVE_SECONDS.join(', ')} secondi.` : null;
   return wrong ? { ...checked, ok: false, errors: [...checked.errors, wrong] } : checked;
 }
 // The town the match starts from: a LABEL of the scenario (the numbers of a scenario are the same for everybody, so that the size of a town can never be an advantage).

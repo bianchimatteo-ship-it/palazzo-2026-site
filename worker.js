@@ -866,7 +866,8 @@ async function handleLogos(request, env, db, account, path) {
   return json(request, { ok: true, partyId, version, sha256: sha, bytes: bytes.length, mime, updatedAt: now }, row ? 200 : 201);
 }
 
-// ---------- Advertising (InMobi): remote configuration and the validation of every rewarded credit ----------
+// ---------- Advertising: remote configuration and the validation of every rewarded credit ----------
+// The provider of both apps is APPODEAL (APPODEAL_CONFIG, below: a kill switch that can only switch off). ADS_CONFIG is the older configuration of InMobi, paused: it is still read and answered for the old versions of the app.
 // The configuration is the JSON variable `ADS_CONFIG` of the Worker (Cloudflare dashboard > Settings > Variables: no deploy of the code and no new version of the app; docs/inmobi.md lists the keys). It is validated
 // and clamped by the same function the app uses (src/data/ads-config.js): a missing or invalid variable means every format OFF. Nothing secret is in it (placement ids and the Account ID are public identifiers).
 const adsRemote = env => { try { const raw = typeof env.ADS_CONFIG === 'string' ? JSON.parse(env.ADS_CONFIG) : env.ADS_CONFIG; return raw && typeof raw === 'object' ? raw : null; } catch { return null; } };
@@ -877,15 +878,15 @@ const appodealSetting = env => { try { const raw = typeof env.APPODEAL_CONFIG ==
 const appodealRemote = env => ({ appodeal: appodealKillSwitch(appodealSetting(env)) });
 const adsPublic = env => Object.fromEntries(PLATFORMS.map(platform => { const r = adsFor(env, platform); return [platform, { mode: r.mode, enabled: r.enabled, accountId: r.accountId, rewarded: r.rewarded, banner: r.banner, interstitial: r.interstitial, interstitialPolicy: r.interstitialPolicy, rewardPoints: r.rewardPoints }]; }));
 // The credit of a rewarded video is decided HERE for accounts and guests alike: the rewarded format must be on for the platform, the completion id is booked once (a repeated or concurrent claim is recognised,
-// never credited twice). The answer carries the points in force. NOTE: InMobi offers no server-to-server confirmation of a completion that this code can check (docs/inmobi.md): the
+// never credited twice). The answer carries the points in force. NOTE: no server-to-server confirmation of a completion is configured with the provider (docs/appodeal.md): the
 // Worker validates the claim (configuration, uniqueness, rate), the SDK's own callback on the device validates the completion.
 async function bookAdReward(request, env, db, userId, body) {
   const id = body?.id;
   if (typeof id !== 'string' || !AD_COMPLETION_ID.test(id)) return json(request, { error: 'Completamento non valido.' }, 400);
   if (body?.platform !== undefined && !PLATFORMS.includes(body.platform)) return json(request, { error: 'Piattaforma non valida.' }, 400);
   const platform = PLATFORMS.includes(body?.platform) ? body.platform : null;
-  // Android's rewarded video provider is Appodeal (src/data/ads-config.js), not InMobi: resolveAds('android', ...) is always closed by
-  // design (InMobi is paused on Android), so the gate must follow Appodeal's own state there instead, or every Android claim is refused.
+  // The provider of the rewarded videos is Appodeal on Android and on iOS (src/data/ads-config.js): resolveAds() is the paused InMobi configuration,
+  // closed by design, so the gate follows Appodeal's own state, or every claim would be refused.
   const adsForReward = p => (p === 'android' || (p === 'ios' && IOS_APPODEAL_ENABLED) ? resolveAppodeal(appodealRemote(env), APPODEAL_MODE, p) : adsFor(env, p));   // iOS follows Appodeal too since 1.0.4
   const live = platform ? [adsForReward(platform)] : PLATFORMS.map(adsForReward);
   const config = live.find(item => item.rewarded.enabled);
@@ -920,7 +921,7 @@ async function bookAdReward(request, env, db, userId, body) {
     if (voucher?.error) return json(request, voucher.error[1], voucher.error[0]);
   }
   const written = (await db.batch([book, ...(voucher?.statements ?? [])]))[0];
-  // XP of the Pass: the completion is booked, then its event is written with the same id (a lost answer asks again and finds it); two a day
+  // XP of the Pass: the completion is booked, then its event is written with the same id (a lost answer asks again and finds it); three a day
   if (reward === 'xp' && written?.meta?.changes > 0) { const xp = await videoXp(env, db, userId, id); return json(request, { ok: true, credited: xp.ok, reward, xp: xp.xp ?? 0, ...(xp.ok ? {} : { code: xp.code }) }); }
   if (written?.meta?.changes > 0) return json(request, { ok: true, credited: true, reward, ...points, ...(voucher ? { deposit: true, ledgerId: voucher.ledgerId } : {}) });
   const row = await claimed();

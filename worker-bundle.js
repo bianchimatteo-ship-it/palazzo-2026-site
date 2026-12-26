@@ -7,7 +7,7 @@
 // WHO MAY HAVE IT: who owns none of its parts. A part is: one of the permanent rights, the Pass of the season (or a running subscription to it), and Ad-Free not used up yet: a subscription, days that are running, or days still in the queue (they
 // were already earned or paid). It is asked twice: to answer the page (ownedOf) and again by the very statement that writes the receipt (eligible), so that a single part bought in the same moment on another device is seen.
 // CLOSED unless MEGA_SALES_ENABLED="1": a switch of its own, that opens neither the chests nor the modes. A purchase that arrives while it is closed, or outside the season, is refused and never acknowledged: the store gives the money back.
-import { AD_FREE, MEGA_PRODUCT, PRODUCTS, entitlementsOfProduct } from './src/data/billing-catalog.js';
+import { CHEST_ODDS_PUBLIC, AD_FREE, MEGA_PRODUCT, PRODUCTS, entitlementsOfProduct } from './src/data/billing-catalog.js';
 import { adFreeStatement, passRightStatement, seasonPassOwned } from './worker-pass.js';
 import { chestId, chestStatement } from './worker-chests.js';
 import { issueStatements } from './worker-rewards.js';
@@ -18,7 +18,7 @@ export const BUNDLE_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS bundle_deliveries_user ON bundle_deliveries (user_id, state)'
 ];
 export const BUNDLE_TABLES = ['bundle_deliveries'];
-export const megaSalesOpen = env => env?.MEGA_SALES_ENABLED === '1';
+export const megaSalesOpen = env => CHEST_ODDS_PUBLIC && env?.MEGA_SALES_ENABLED === '1';   // it holds three chests: closed as long as their odds are not told before the payment
 const RIGHTS = entitlementsOfProduct(MEGA_PRODUCT), FX = MEGA_PRODUCT.effect;
 const parse = text => { try { return JSON.parse(text ?? 'null'); } catch { return null; } };
 const all = async statement => (await statement.all()).results ?? [];

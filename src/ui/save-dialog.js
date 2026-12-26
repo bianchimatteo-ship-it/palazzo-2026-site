@@ -1,10 +1,10 @@
 // «Salva»: the dialog that gives a save its name, an optional note and its place (the running game, a copy apart, or one of the copies of the same career). It says what happened as the store and the queue of the online
 // saves report it: no success before the browser confirmed the write, no «online» before the server answered. The automatic saves of the game never open it. Loaded the first time it is opened.
-import { avatarSvg } from './avatar-svg.js?v=20261226-1';
-import { glyph } from './visuals.js?v=20261226-1';
-import { esc } from './chart-base.js?v=20261226-1';
-import { formatDate } from '../core/time.js?v=20261226-1';
-import { cleanLabel, SAVE_NAME_MAX, SAVE_NOTE_MAX } from '../core/store.js?v=20261226-1';
+import { avatarSvg } from './avatar-svg.js?v=20261226-2';
+import { glyph } from './visuals.js?v=20261226-2';
+import { esc } from './chart-base.js?v=20261226-2';
+import { formatDate } from '../core/time.js?v=20261226-2';
+import { cleanLabel, SAVE_NAME_MAX, SAVE_NOTE_MAX } from '../core/store.js?v=20261226-2';
 
 const english = () => /^en/i.test(globalThis.document?.documentElement?.lang ?? '');
 const realNow = at => new Intl.DateTimeFormat(english() ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(at));

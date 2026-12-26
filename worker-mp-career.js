@@ -4,14 +4,14 @@
 //   · a seat is written only on the revision it was read at: two devices, or a request sent twice, can never both count;
 //   · what one player does to another waits in mp_room_effects and enters his career when his week closes, so nobody's plan is ever interrupted;
 //   · the other players read the PUBLIC card (match-metrics.js) and the public events, never a state.
-import { fail, isBlocked, QUICK_MESSAGES, seasonOf, settingsOfMany } from './worker-mp-social.js';
+import { fail, isBlocked, pageAsked, QUICK_MESSAGES, seasonOf, settingsOfMany } from './worker-mp-social.js';
 import { entitlementLive } from './worker-billing.js';
 import { MODE_PRODUCTS, modeOfScenario } from './src/data/mode-access.js';
 import { assertReaction, messageProblem, reactionsOf } from './worker-mp-chat.js';
 import { secureRandom } from './worker-chests.js';
 import { qaUsers } from './worker-qa-mark.js';
 import { namesOfMany, userByName } from './worker-profile.js';
-import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, LIVE, liveAnswerMs, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, matchPlace, MATCH_SCENARIO, MATCH_START, WALKOUT_TURNS, matchEnd, matchLimit, TURN_DAYS, turnDue, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
+import { configKey, DEBATE, debateEnd, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, LIVE, liveAnswerMs, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, matchPlace, MATCH_SCENARIO, MATCH_START, WALKOUT_TURNS, matchEnd, matchLimit, TURN_DAYS, turnDue, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
 
 export const CAREER_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mp_rooms (id TEXT PRIMARY KEY, owner_id TEXT, status TEXT NOT NULL, visibility TEXT NOT NULL, config TEXT NOT NULL, key TEXT NOT NULL, ladder TEXT NOT NULL, code TEXT, secret TEXT NOT NULL, clock TEXT, revision INTEGER NOT NULL DEFAULT 1, cup_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, deadline_at TEXT, finished_at TEXT, result TEXT)",
@@ -353,14 +353,32 @@ async function rate(db, { room, config, seats }, result, at) {
   }
   await db.batch(writes);
 }
-async function ladder(db, ladderId, userId, at) {
-  const season = seasonOf(at), tests = await qaUsers(db), rows = ((await db.prepare("SELECT holder, rating, played, won, lost, best FROM mp_room_ratings WHERE season = ? AND ladder = ? AND holder LIKE 'u:%' ORDER BY rating DESC, won DESC, played DESC, holder LIMIT 100").bind(season, ladderId).all()).results ?? []).filter(row => !tests.has(row.holder.slice(2)));
-  const names = await namesOfMany(db, rows.map(row => row.holder.slice(2))), nameOf = id => (names.get?.(id) ?? names[id]) || 'Giocatore';
-  const hidden = new Set(((await db.prepare(`SELECT user_id FROM mp_settings WHERE ranking = 0`).all()).results ?? []).map(row => row.user_id));
-  const list = rows.map((row, i) => { const id = row.holder.slice(2), me = id === userId; return { position: i + 1, name: hidden.has(id) && !me ? 'Giocatore riservato' : nameOf(id), me, rating: row.rating, played: row.played, won: row.won, lost: row.lost, best: row.best }; });
-  const own = await db.prepare('SELECT * FROM mp_room_ratings WHERE holder = ? AND season = ? AND ladder = ?').bind(`u:${userId}`, season, ladderId).first();
+// A ladder of the complete careers, a page at a time, without a limit. `scope`: the season in progress, or «world», which never starts again: what every season gave and took, added to the starting rating (nothing more is written for it).
+const LADDER = `WITH t AS (SELECT holder, rating, played, won, lost, best FROM mp_room_ratings WHERE ?1 <> 'world' AND season = ?1 AND ladder = ?2 AND holder LIKE 'u:%'
+    UNION ALL SELECT holder, ${ELO.start} + SUM(rating - ${ELO.start}), SUM(played), SUM(won), SUM(lost), MAX(best) FROM mp_room_ratings WHERE ?1 = 'world' AND ladder = ?2 AND holder LIKE 'u:%' GROUP BY holder),
+  placed AS (SELECT *, ROW_NUMBER() OVER (ORDER BY rating DESC, won DESC, played DESC, holder) AS position, COUNT(*) OVER () AS total FROM t WHERE substr(holder, 3) NOT IN (SELECT value FROM json_each(?3)))`;
+async function ladder(db, ladderId, userId, at, { scope = 'season', from = 1, to = 50 } = {}) {
+  const season = scope === 'world' ? 'world' : seasonOf(at), tests = JSON.stringify([...await qaUsers(db)]), rows = (await db.prepare(`${LADDER} SELECT * FROM placed WHERE position BETWEEN ?4 AND ?5 OR holder = ?6 ORDER BY position`).bind(season, ladderId, tests, from, to, `u:${userId}`).all()).results ?? [];
+  const total = rows[0] ? Number(rows[0].total) : from > 1 ? Number((await db.prepare(`${LADDER} SELECT COUNT(*) AS n FROM placed`).bind(season, ladderId, tests).first())?.n ?? 0) : 0;
+  const ids = rows.map(row => row.holder.slice(2)), names = await namesOfMany(db, ids), nameOf = id => (names.get?.(id) ?? names[id]) || 'Giocatore';
+  const hidden = new Set(((await db.prepare('SELECT user_id FROM mp_settings WHERE ranking = 0 AND user_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all()).results ?? []).map(row => row.user_id));
+  const line = row => { const id = row.holder.slice(2), me = id === userId; return { position: Number(row.position), name: hidden.has(id) && !me ? 'Giocatore riservato' : nameOf(id), me, rating: row.rating, played: row.played, won: row.won, lost: row.lost, best: row.best }; }, own = rows.find(row => row.holder === `u:${userId}`);
   const trend = ((await db.prepare('SELECT delta, at, counted, reason FROM mp_room_rating_log WHERE holder = ? AND ladder = ? ORDER BY at DESC LIMIT 20').bind(`u:${userId}`, ladderId).all()).results ?? []).reverse();
-  return { ladder: ladderId, label: ladderLabel(ladderId), season, rows: list, mine: own ? { rating: own.rating, played: own.played, won: own.won, lost: own.lost, best: own.best, position: list.find(item => item.me)?.position ?? null } : null, trend };
+  return { ladder: ladderId, label: ladderLabel(ladderId), season, scope, total, rows: rows.filter(row => row.position >= from && row.position <= to).map(line), mine: own ? { rating: own.rating, played: own.played, won: own.won, lost: own.lost, best: own.best, position: Number(own.position) } : null, own: own ? line(own) : null, trend };
+}
+// The complete careers of a player in his own numbers: every match that ended with him in it, by kind of match, and the latest ones. A match of this engine is never in the statistics of the matches of two (worker-mp-social.js myStats), nor the
+// other way round: they are two books.
+export async function careerStats(db, userId) {
+  const list = (await db.prepare("SELECT r.id, r.ladder, r.config, r.result, r.finished_at AS at, s.team, s.status, l.counted, l.delta FROM mp_room_seats s JOIN mp_rooms r ON r.id = s.room_id AND r.status = 'finished' LEFT JOIN mp_room_rating_log l ON l.room_id = r.id AND l.holder = 'u:' || s.user_id WHERE s.user_id = ? ORDER BY r.finished_at DESC").bind(userId).all()).results ?? [];
+  const out = { played: 0, won: 0, lost: 0, drawn: 0, left: 0, ranked: 0, bestStreak: 0, byMode: [], recent: [] }, modes = new Map(); let streak = 0;
+  for (const row of list) {
+    const result = parse(row.result); if (!result || result.why === 'nessuno') continue;
+    const won = result.winner === row.team, drawn = result.winner === null || result.winner === undefined, mode = modes.get(row.ladder) ?? { id: row.ladder, label: ladderLabel(row.ladder), played: 0, won: 0, lost: 0, drawn: 0 };
+    for (const into of [out, mode]) { into.played++; into[drawn ? 'drawn' : won ? 'won' : 'lost']++; } modes.set(row.ladder, mode);
+    if (row.status === 'uscito') out.left++; if (Number(row.counted) === 1) out.ranked++; streak = won ? streak + 1 : drawn ? streak : 0; out.bestStreak = Math.max(out.bestStreak, streak);
+    if (out.recent.length < 10) out.recent.push({ id: row.id, label: mode.label, won, drawn, counted: Number(row.counted) === 1, delta: Number(row.delta ?? 0), why: result.why ?? null, at: row.at });
+  }
+  return { ...out, byMode: [...modes.values()].sort((x, y) => y.played - x.played) };
 }
 
 // ---------- the debate ----------
@@ -382,6 +400,16 @@ async function stepDebate(db, { room, config, seats }, row, at, { force = false 
     await db.batch([...pair.map(seat => effect(db, room.id, seat, { ...outcome.effects[seat], detail: `Dibattito pubblico con ${names[pair.find(item => item !== seat)]}` }, at)), event(db, room.id, null, 'tutti', 'dibattito', outcome.winner ? `Dibattito: prevale ${names[outcome.winner]}.` : 'Dibattito: nessuno prevale.', at, { debate: row.id })]);
   }
   return db.prepare('SELECT * FROM mp_room_debates WHERE id = ?').bind(row.id).first();
+}
+// an accepted debate moves the clock of its week forward, once and for everybody (match-rules.js debateEnd); who loses the write reads the clock again: it is of the same week and has moved for another reason, or the week is over
+async function moreTime(db, room, config, at) {
+  for (let tries = 0; tries < 3; tries++) {
+    const clock = parse(room.clock), until = clock && !clock.closing ? debateEnd(at, clock.endsAt) : null; if (!until) return;
+    const text = JSON.stringify({ ...clock, endsAt: until }), end = [liveEnd(config, clock.week, until), matchLimit(room.started_at)].sort()[0];
+    const won = await db.prepare("UPDATE mp_rooms SET clock = ?, deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND status = 'running'").bind(text, end, at, room.id, room.revision).run();
+    if (changed(won)) { Object.assign(room, { clock: text, deadline_at: end, revision: room.revision + 1 }); return; }
+    const fresh = await db.prepare('SELECT clock, deadline_at, revision, status FROM mp_rooms WHERE id = ?').bind(room.id).first(); if (!fresh || fresh.status !== 'running' || parse(fresh.clock)?.week !== clock.week) return; Object.assign(room, fresh);
+  }
 }
 async function settleDebates(db, ctx, at) {
   const rows = (await db.prepare("SELECT * FROM mp_room_debates WHERE room_id = ? AND status IN ('proposto', 'aperto') AND due_at <= ?").bind(ctx.room.id, at).all()).results ?? [];
@@ -474,10 +502,11 @@ export async function careerRoutes(ctx) {
   }
   if (rest[0] === 'rules' && get) return ok({ rules: careerRules() });
   if (rest[0] === 'ladders' && get) {
-    const wanted = url.searchParams.get('ladder'), season = seasonOf(at), all = (await db.prepare('SELECT ladder, COUNT(*) AS n FROM mp_room_ratings WHERE season = ? GROUP BY ladder ORDER BY n DESC').bind(season).all()).results ?? [];
+    const wanted = url.searchParams.get('ladder'), scope = url.searchParams.get('scope') === 'world' ? 'world' : 'season', all = (await db.prepare("SELECT ladder, COUNT(DISTINCT holder) AS n FROM mp_room_ratings WHERE (? = 'world' OR season = ?) AND holder LIKE 'u:%' GROUP BY ladder ORDER BY n DESC").bind(scope, seasonOf(at)).all()).results ?? [];
     const known = [...new Set([...all.map(row => row.ladder), 'singolo:partito:async', 'singolo:corsa:async', 'singolo:partito:live', 'singolo:corsa:live', 'squadre2:partito:async'])], id = known.includes(wanted) ? wanted : known[0];
-    return ok({ ...await ladder(db, id, me, at), ladders: known.map(item => ({ id: item, label: ladderLabel(item), players: Number(all.find(row => row.ladder === item)?.n ?? 0) })) });
+    return ok({ ...await ladder(db, id, me, at, { scope, ...pageAsked(url.searchParams) }), ladders: known.map(item => ({ id: item, label: ladderLabel(item), players: Number(all.find(row => row.ladder === item)?.n ?? 0) })) });
   }
+  if (rest[0] === 'stats' && get) return ok({ careers: await careerStats(db, me) });
   // a new room, or the first room that is waiting for somebody with the same rules
   if (!rest.length && method === 'POST' || rest[0] === 'quick' && method === 'POST') {
     await limit('career-create', 20, 3600);
@@ -717,7 +746,8 @@ export async function careerRoutes(ctx) {
       let row = await db.prepare('SELECT * FROM mp_room_debates WHERE id = ? AND room_id = ?').bind(String(body.id), id).first(); if (!row || ![row.a_seat, row.b_seat].includes(mine.seat)) fail(404, 'Dibattito non trovato.');
       if (row.status === 'proposto') {
         if (row.b_seat !== mine.seat) fail(409, 'Aspetta la risposta dell’avversario.');
-        const yes = body.accept === true; if (yes && config.format === 'live' && !liveAnswerMs(at, parse(room.clock)?.endsAt ?? at)) { await db.prepare("UPDATE mp_room_debates SET status = 'scaduto', updated_at = ? WHERE id = ? AND status = 'proposto'").bind(at, row.id).run(); fail(409, 'In questa settimana non resta abbastanza tempo per il confronto: proponilo all’inizio della prossima.', { code: 'late' }); }
+        const yes = body.accept === true; if (yes && config.debateTime) await moreTime(db, room, config, at);
+        if (yes && config.format === 'live' && !liveAnswerMs(at, parse(room.clock)?.endsAt ?? at)) { await db.prepare("UPDATE mp_room_debates SET status = 'scaduto', updated_at = ? WHERE id = ? AND status = 'proposto'").bind(at, row.id).run(); fail(409, 'In questa settimana non resta abbastanza tempo per il confronto: proponilo all’inizio della prossima.', { code: 'late' }); }
         await db.prepare("UPDATE mp_room_debates SET status = ?, due_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND status = 'proposto'").bind(yes ? 'aperto' : 'rifiutato', yes ? debateDue(room, config, at) : null, at, row.id).run();
         await event(db, id, mine.seat, 'tutti', 'dibattito', yes ? `${mine.name} accetta il confronto pubblico.` : `${mine.name} rifiuta il confronto pubblico.`, at).run(); if (!yes) await effect(db, id, mine.seat, { stats: { reputation: -0.4 }, title: 'Hai rifiutato un confronto pubblico', tone: 'bad' }, at).run();
         return done();
@@ -738,7 +768,7 @@ export async function careerRoutes(ctx) {
     if (past.some(row => ['proposto', 'aperto'].includes(row.status))) fail(409, 'C’è già un confronto aperto.');
     const held = past.filter(row => row.status === 'concluso'); if (held.length >= DEBATE.perMatch) fail(409, `Al massimo ${DEBATE.perMatch} confronti per partita.`);
     if (held.some(row => (parse(row.state)?.week ?? -99) > mine.week - (config.format === 'live' ? 3 : DEBATE.gapWeeks) && row.a_seat === mine.seat)) fail(409, 'È presto per un altro confronto.');
-    if (config.format === 'live' && !liveAnswerMs(plusMs(at, DEBATE.askSeconds * 1000), parse(room.clock)?.endsAt ?? at)) fail(409, 'In questa settimana non resta abbastanza tempo per il confronto: proponilo all’inizio della prossima.', { code: 'late' });
+    if (config.format === 'live' && (config.debateTime ? parse(room.clock)?.closing || plusMs(at, (DEBATE.askSeconds + 2) * 1000) > (parse(room.clock)?.endsAt ?? at) : !liveAnswerMs(plusMs(at, DEBATE.askSeconds * 1000), parse(room.clock)?.endsAt ?? at))) fail(409, 'In questa settimana non resta abbastanza tempo per il confronto: proponilo all’inizio della prossima.', { code: 'late' });
     await db.batch([db.prepare("INSERT INTO mp_room_debates (id, room_id, topic, a_seat, b_seat, status, phase, state, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', 0, ?, ?, ?, ?)").bind(hex(8), id, body.topic, mine.seat, to.seat, JSON.stringify({ week: mine.week, answers: {}, rounds: [] }), plusMs(at, config.format === 'live' ? DEBATE.askSeconds * 1000 : hours(DEBATE.answerHours)), at, at), event(db, id, mine.seat, 'tutti', 'dibattito', `${mine.name} sfida ${to.name} a un confronto pubblico.`, at)]);
     await tell([to], me, 'career_talk', `career-debate:${id}:${at}`, id); return done();
   }

@@ -38,6 +38,32 @@
     if (note && text) note.textContent = text;
   };
   window.__bootPhase('files');
+  // ---- the hall behind the logo and its four lamps (src/art/apertura*.webp, made by art/blender/apertura.py): asked for with the lowest priority, shown only when every pixel is ready, never waited for. Not asked at all when
+  // the visitor is saving data or the connection is slow: the logo of index.html is the whole screen then, as it is when a picture does not arrive. With the motion reduced or off the lamps are simply on.
+  try {
+    var stage = document.querySelector('.boot-splash .boot-stage'), line = navigator.connection || {};
+    if (stage && !line.saveData && !/^(slow-)?[23]g$/.test(line.effectiveType || '')) {
+      var picture = function (name, kind) {
+        return new Promise(function (resolve, reject) {
+          var img = new Image(); img.alt = ''; img.className = kind; img.decoding = 'async'; img.fetchPriority = 'low';
+          img.onload = function () { (img.decode ? img.decode() : Promise.resolve()).then(function () { resolve(img); }, function () { resolve(img); }); }; img.onerror = reject; img.src = './src/art/' + name + '.webp' + (build ? '?v=' + build : '');
+        });
+      };
+      picture('apertura', 'boot-hall').then(function (hall) {
+        if (!stage.isConnected) return null;
+        stage.appendChild(hall); hall.getBoundingClientRect(); hall.classList.add('is-on');   // (the box is read so that the fade starts from nothing)
+        return Promise.all(['verde', 'bianca', 'rossa', 'oro'].map(function (lamp) { return picture('apertura-' + lamp, 'boot-lamp is-' + lamp); })).then(function (lamps) { if (!stage.isConnected) return; lamps.forEach(function (img) { stage.appendChild(img); }); stage.classList.add('is-lit'); });
+      }).catch(function () { /* the logo stays by itself */ });
+    }
+  } catch (e) { /* an ornament never stops the start */ }
+  // the way out: main.js gives back the screen it has just replaced, which goes away in a quarter of a second above a game that is already there and already answers
+  window.__bootLeave = function (splash) {
+    try {
+      if (!splash || document.documentElement.getAttribute('data-ui-motion') !== 'full' || document.hidden) return;
+      var out = document.createElement('div'), part = splash.querySelector('.boot-stage'); if (!part) return;
+      out.className = 'boot-out'; out.setAttribute('aria-hidden', 'true'); out.appendChild(part); var end = function () { out.remove(); }; out.addEventListener('animationend', function (event) { if (event.target === out) end(); }); setTimeout(end, 600); document.body.appendChild(out);
+    } catch (e) { /* nothing to do: the game is on the screen */ }
+  };
   function language() {
     try { var saved = JSON.parse(localStorage.getItem('politicando.settings.v1') || '{}'); if (saved.language === 'en' || saved.language === 'it') return saved.language; } catch (e) { /* no settings */ }
     return /^it/i.test(navigator.language || '') ? 'it' : 'en';

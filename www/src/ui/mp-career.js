@@ -1,15 +1,17 @@
 // THE MULTIPLAYER CAREERS in the pages of the mode: the choice of a match, its rules, the creator of the character (the one of the career), the room that waits for its players, the matches in progress, the
 // invitations, the ladders, the matches one may watch. Once a match runs it is played inside the career (core/match-guest.js).
-import { mpCall } from '../core/mp-client.js?v=20261226-1';
-import { enterMatch } from '../core/match-guest.js?v=20261226-1';
-import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261226-1';
-import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_START, SCENARIOS, TURN_DAYS } from '../data/match-rules.js?v=20261226-1';
-import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261226-1';
-import { group, S } from './mp-state.js?v=20261226-1';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261226-1';
-import { glyph } from './visuals.js?v=20261226-1';
+import { mpCall } from '../core/mp-client.js?v=20261226-2';
+import { enterMatch } from '../core/match-guest.js?v=20261226-2';
+import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261226-2';
+import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_START, SCENARIOS, TURN_DAYS } from '../data/match-rules.js?v=20261226-2';
+import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261226-2';
+import { group, S } from './mp-state.js?v=20261226-2';
+import { boardHtml, setBoard } from './mp-board.js?v=20261226-2';
+import { playerFace } from './mp-shell.js?v=20261226-2';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261226-2';
+import { glyph } from './visuals.js?v=20261226-2';
 const KEEP = 'politicando.mp.person.v1';
-export const C = { data: null, at: 0, form: null, room: null, code: '', preview: null, ladder: null, ladderId: '', error: '', busy: '', ui: { tab: 'confronto', metric: 's', error: '' }, watch: false };
+export const C = { data: null, at: 0, form: null, room: null, code: '', preview: null, ladder: null, ladderId: '', ladderScope: 'season', stats: null, error: '', busy: '', ui: { tab: 'confronto', metric: 's', error: '' }, watch: false };
 // where the page goes back to: the lobby of the mode when the player came from there
 const before = () => (S.lobby?.data ? 'lobby' : 'home');
 let redraw = () => {}; let go = () => {}; let timer = null;
@@ -22,7 +24,12 @@ const lockBadge = () => `<span class="mc-lock">${glyph('lock', 14)}Da sbloccare<
 const lockNote = scenario => { const lock = lockOf(scenario); return lock ? `<p class="mc-note is-locked">${glyph('lock', 16)}<span>Serve la modalità «${esc(lock.title)}», e serve a ogni giocatore: un invito non la sblocca.</span></p>` : ''; };
 const note = () => (C.error ? `<p class="mp-error" role="alert"><span>${esc(C.error)}</span></p>` : '');
 export async function load(force = false) { if (!force && C.data && Date.now() - C.at < 8000) return; C.data = await mpCall('GET', '/careers'); C.at = Date.now(); }
-export async function loadLadder(id = C.ladderId) { C.ladder = await mpCall('GET', `/careers/ladders${id ? `?ladder=${encodeURIComponent(id)}` : ''}`); C.ladderId = C.ladder.ladder; }
+const ladderRow = r => ({ position: r.position, name: r.name, reserved: r.name === 'Giocatore riservato', me: r.me, score: r.rating, played: r.played, note: `${r.won} vinte, ${r.lost} perse${r.best ? `, migliore ${r.best}` : ''}` });
+export async function loadLadder(id = C.ladderId, scope = C.ladderScope) {
+  const ask = (ladder, more = '') => mpCall('GET', `/careers/ladders?scope=${scope}${ladder ? `&ladder=${encodeURIComponent(ladder)}` : ''}${more}`), page = l => ({ rows: l.rows.map(ladderRow), total: l.total ?? l.rows.length, own: l.own ? ladderRow(l.own) : null });
+  const [ladder, mine] = await Promise.all([ask(id), mpCall('GET', '/careers/stats').catch(() => null)]); C.ladder = ladder; C.ladderId = ladder.ladder; C.ladderScope = scope; C.stats = mine?.careers ?? C.stats ?? null;
+  setBoard('complete', { key: `${scope}:${ladder.ladder}`, first: page(ladder), unit: 'rating', face: (row, how) => (row.reserved ? '<span class="mp-mono is-nobody" style="--s:32px" aria-hidden="true">–</span>' : playerFace(row.name, 32, how)), fetchPage: async (from, limit) => page(await ask(ladder.ladder, `&from=${from}&limit=${limit}`)) });
+}
 
 // ---------- on the page «Gioca» ----------
 // the invitations and the matches in progress; the two modes are drawn by the page (ui/mp-social.js hubPage)
@@ -55,16 +62,21 @@ export function invitesBlock() {
   const d = C.data ?? {};
   return `${note()}${card({ title: 'Entra con un codice in una partita completa', body: `<form class="mc-write" data-mc-hub="code"><input type="text" name="code" maxlength="12" autocomplete="off" autocapitalize="characters" value="${esc(C.code)}" placeholder="ABCD-EFGH" aria-label="Codice della partita" /><button type="submit" class="primary-button">Leggi le regole</button></form>` })}${card({ title: 'Inviti a una partita completa', body: d.invites?.length ? `<div class="mc-list">${d.invites.map(inviteRow).join('')}</div>` : empty('Nessun invito in attesa.') })}${group({ id: 'mc-open', title: 'Partite aperte a tutti', note: d.open?.length ? `${d.open.length} da completare` : 'Nessuna in questo momento', open: Boolean(d.open?.length), body: d.open?.length ? `<div class="mc-list">${d.open.map(openRow).join('')}</div>` : empty('Nessuna partita aperta in questo momento.', button('secondary-button', 'data-mc-new="partito"', 'Aprine una')) })}${group({ id: 'mc-watch', title: 'Partite da guardare', note: d.watch?.length ? `${d.watch.length} in corso` : 'Nessuna in questo momento', body: d.watch?.length ? `<div class="mc-list">${d.watch.map(watchRow).join('')}</div>` : empty('Nessuna partita pubblica in corso.') })}`;
 }
+// The complete careers in the player's own numbers: they are a book of their own, next to the matches of two.
+function mineBlock() {
+  const c = C.stats; if (!c?.played) return '';
+  return group({ id: 'rk-careers', title: 'Le tue partite complete', note: `${c.won} vinte, ${c.lost} perse`, body: `${kpiStrip([{ label: 'Giocate', value: num(c.played, 0) }, { label: 'Vinte', value: num(c.won, 0) }, { label: 'Perse', value: num(c.lost, 0), note: c.drawn ? `${c.drawn} in parità` : '' }, { label: 'Valide per la classifica', value: num(c.ranked, 0) }, { label: 'Serie di vittorie', value: num(c.bestStreak, 0) }], { label: 'I tuoi numeri nelle partite complete' })}<h4>Per modalità</h4><ul class="mp-list">${c.byMode.map(row => `<li><span><strong>${esc(row.label)}</strong><small>${row.lost} perse${row.drawn ? `, ${row.drawn} in parità` : ''}</small></span><b>${row.won} su ${row.played}</b></li>`).join('')}</ul><h4>Le ultime</h4><ul class="mp-list">${c.recent.map(row => `<li><span><strong>${esc(row.label)}</strong><small>${row.counted ? `${row.delta >= 0 ? '+' : '−'}${Math.abs(row.delta)} rating` : 'non vale per la classifica'}</small></span>${badge(row.drawn ? 'Pareggio' : row.won ? 'Vittoria' : 'Sconfitta', row.drawn ? 'neutral' : row.won ? 'good' : 'bad')}</li>`).join('')}</ul>` });
+}
 export function laddersBlock() {
   const l = C.ladder; if (!l) return '';
   const m = l.mine, trend = { seats: [{ team: 1, history: l.trend.reduce((list, item) => [...list, { w: list.length + 1, s: list.at(-1).s + item.delta }], [{ w: 1, s: (m?.rating ?? 1000) - l.trend.reduce((sum, item) => sum + item.delta, 0) }]) }] };
-  return group({ id: 'rk-ladders', title: 'Classifiche delle partite complete', note: m?.position ? `Sei ${m.position}° in «${esc(l.ladders.find(item => item.id === l.ladder)?.label ?? '')}»` : 'Una per modalità, formato e squadra', body: `<label class="mc-field"><span>Classifica</span><select data-mc-ladder>${l.ladders.map(item => `<option value="${esc(item.id)}"${item.id === l.ladder ? ' selected' : ''}>${esc(item.label)}${item.players ? ` (${item.players})` : ''}</option>`).join('')}</select></label>${kpiStrip([{ label: 'La tua posizione', value: m?.position ? `${m.position}ª` : '—' }, { label: 'Rating', value: m ? String(m.rating) : '—' }, { label: 'Partite', value: String(m?.played ?? 0) }, { label: 'Vittorie', value: m?.played ? `${num(m.won / m.played * 100, 0)}%` : '—' }, { label: 'Punteggio migliore', value: m?.best ? String(m.best) : '—' }], { label: 'I tuoi numeri' })}${l.trend.length > 1 ? `<h4>Le tue ultime partite</h4>${historyChart(trend, 's', { height: 120 })}` : ''}${l.rows.length ? table(['', 'Giocatore', 'Rating', 'Partite', 'Vinte', 'Perse', 'Migliore'], l.rows.map(item => [String(item.position), `<span data-no-translate>${esc(item.name)}</span>${item.me ? ' (tu)' : ''}`, String(item.rating), String(item.played), String(item.won), String(item.lost), String(item.best)])) : empty('Nessuna partita classificata in questa stagione: la prima apre la classifica.')}<p class="mc-note">Ogni modalità, formato e squadra ha la sua classifica: i punti di regole diverse non si mescolano. Le partite contro il computer e quelle amichevoli non contano.</p>` });
+  return mineBlock() + group({ id: 'rk-ladders', title: 'Classifiche delle partite complete', note: m?.position ? `Sei ${m.position}° in «${esc(l.ladders.find(item => item.id === l.ladder)?.label ?? '')}»` : 'Una per modalità, formato e squadra', body: `<div class="mc-ladder-pick"><label class="mc-field"><span>Periodo</span><select data-mc-ladder-scope><option value="season"${C.ladderScope === 'season' ? ' selected' : ''}>Stagione</option><option value="world"${C.ladderScope === 'world' ? ' selected' : ''}>Mondiale, non si azzera</option></select></label><label class="mc-field"><span>Classifica</span><select data-mc-ladder>${l.ladders.map(item => `<option value="${esc(item.id)}"${item.id === l.ladder ? ' selected' : ''}>${esc(item.label)}${item.players ? ` (${item.players})` : ''}</option>`).join('')}</select></label></div>${kpiStrip([{ label: 'La tua posizione', value: m?.position ? `${m.position}ª` : '—' }, { label: 'Rating', value: m ? String(m.rating) : '—' }, { label: 'Partite', value: String(m?.played ?? 0) }, { label: 'Vittorie', value: m?.played ? `${num(m.won / m.played * 100, 0)}%` : '—' }, { label: 'Punteggio migliore', value: m?.best ? String(m.best) : '—' }], { label: 'I tuoi numeri' })}${l.trend.length > 1 ? `<h4>Le tue ultime partite</h4>${historyChart(trend, 's', { height: 120 })}` : ''}${l.rows.length ? boardHtml('complete', { label: `Classifica ${l.label}`, outside: m ? '' : 'Non sei ancora in questa classifica: basta una partita classificata.' }) : empty(C.ladderScope === 'world' ? 'Nessuna partita classificata: la prima apre la classifica.' : 'Nessuna partita classificata in questa stagione: la prima apre la classifica.')}<p class="mc-note">Ogni modalità, formato e squadra ha la sua classifica: i punti di regole diverse non si mescolano. Le partite contro il computer e quelle amichevoli non contano.</p>` });
 }
 
 // ---------- the rules of a new match ----------
 export function newForm(game = 'partito') { C.error = ''; C.form = { game: MATCH_GAMES.includes(game) ? game : 'partito', scenario: 'repubblica', format: 'async', weeks: 26, teamSize: 1, ranked: true, watch: true, opponent: 'quick', friend: '' }; if (!C.data?.modes) load(true).then(() => redraw()).catch(() => null); go('career-new'); }
 const pick = (name, items, value, off = () => false, lock = () => null) => `<div class="mc-options" role="group">${items.map(([id, label, text]) => `<button type="button" class="mc-option${String(value) === String(id) ? ' is-on' : ''}${lock(id) ? ' is-locked' : ''}" data-mc-set="${name}" data-value="${esc(id)}" aria-pressed="${String(value) === String(id)}"${lock(id) ? ' aria-disabled="true"' : off(id) ? ' disabled' : ''}><strong>${esc(label)}</strong>${lock(id) ? lockBadge() : ''}${text ? `<small>${esc(text)}</small>` : ''}</button>`).join('')}</div>`;
-const lengthLabel = (f, item) => [item.weeks, `${item.weeks} settimane`, f === 'live' ? `${item.seconds} secondi l’una` : `fino a ${TURN_DAYS} giorni per ognuna`];
+const lengthLabel = (f, item) => [item.weeks, `${item.weeks} settimane`, f === 'live' ? `${item.seconds} secondi l’una, ${Math.round((item.weeks * item.seconds + 60) / 60)} minuti al massimo` : `fino a ${TURN_DAYS} giorni per ognuna`];
 export function newPage() {
   const f = C.form, p = person(), usable = p && p.scenario === 'repubblica' && ['existing', 'new'].includes(p.draft?.partyMode);
   const section = (title, body, text = '') => `<section class="mc-step"><h3>${title}</h3>${text ? `<p class="mc-note">${text}</p>` : ''}${body}</section>`;
@@ -149,6 +161,7 @@ export async function change(event) {
   const el = event.target;
   if (el.matches('[data-mc-flag]')) { C.form[el.dataset.mcFlag] = el.checked; redraw(); return true; }
   if (el.matches('[data-mc-friend]')) { C.form.friend = el.value; return true; }
+  if (el.matches('[data-mc-ladder-scope]')) { await loadLadder(C.ladderId, el.value); redraw(); return true; }
   if (el.matches('[data-mc-ladder]')) { await loadLadder(el.value); redraw(); return true; }
   return false;
 }

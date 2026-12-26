@@ -16,6 +16,7 @@ import { ARCHIVE_SCHEMA, archiveSeasons, forgetInArchive, isArchived, seasonHist
 import { LOGO_SCHEMA, sweepLogos } from './worker-mp-logos.js';
 import { phaseOf, SEASON_HOUR, SEASON_ONE, seasonNumberAt, seasonWindow } from './src/data/season-clock.js';
 import { qaUsers } from './worker-qa-mark.js';
+import { clubsWhen, payClubGoal } from './worker-mp-club-goal.js';
 import { QUICK_MESSAGES, REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
 export { namesOfMany };
@@ -240,7 +241,7 @@ export async function afterMatchFinished(db, matchId, at) {
       const weight = tracks && reason === 'punti' ? SOCIAL.rating.pointsWeight : 1;
       for (const scope of scopes) {
         const ra = Number(rows[`${scope}:${a.seat}`].rating), rb = Number(rows[`${scope}:${b.seat}`].rating);
-        const scoreA = match.winner_seat === a.seat ? 1 : 0;
+        const scoreA = !match.winner_seat ? 0.5 : match.winner_seat === a.seat ? 1 : 0;   // (a match without a length can end level: nobody won, and seat A did not lose)
         let da = Math.round(SOCIAL.rating.k * weight * (scoreA - expectedScore(ra, rb)));
         let dbb = -da;
         if (quitters) { if (a.seat === loserSeat) da -= SOCIAL.rating.abandonPenalty; else dbb -= SOCIAL.rating.abandonPenalty; }
@@ -251,6 +252,8 @@ export async function afterMatchFinished(db, matchId, at) {
     writes.push(db.prepare('INSERT OR IGNORE INTO mp_rating_log (match_id, season, a_user, b_user, delta_a, delta_b, counted, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(matchId, season, a.user_id, b.user_id, deltaA, deltaB, why ? 0 : 1, why ?? 'valida', at));
     await db.batch(writes);
     outcome = { counted: !why, reason: why ?? 'valida', deltaA, deltaB };
+    // the goal of the week of their clubs, the ones they were in when the match ended. What is not written now is written by the page of the club (the vouchers have one id each: never twice)
+    if (!why) try { const ended = match.finished_at ?? at; for (const club of await clubsWhen(db, [a.user_id, b.user_id], ended)) await payClubGoal(db, club, ended); } catch (error) { console.error('club-goal', String(error?.message ?? error).slice(0, 160)); }
   }
   await tournamentAfterMatch(db, matchId, match, players, at);
   return outcome;
@@ -266,11 +269,16 @@ export const scoreOf = row => {
   return { rating, activity, adjustment, score: rating + activity + adjustment };
 };
 const RANKING_TEXT = `Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione dura ${SEASON_ONE.days} giorni e si chiude alle ${SEASON_HOUR.hour}:${SEASON_HOUR.minute}, ora italiana; quella mondiale non si azzera.`;
-async function boardRows(db, season) {
-  const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 ORDER BY r.rating DESC, r.won DESC, r.user_id LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
-  const tests = await qaUsers(db);
-  return rows.filter(row => { if (tests.has(row.user_id)) return false; const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
-    .map(row => ({ row, ...scoreOf(row) })).sort((x, y) => y.score - x.score || y.row.won - x.row.won || (x.row.user_id < y.row.user_id ? -1 : 1));
+// THE BOARD, a page at a time: whoever is entitled is in it and can be reached, without a limit. The place of each one is worked out by the database over the whole ranking with the numbers of scoreOf and the order of finalStandings (the
+// one of the prizes), so that a page never says a place of its own. `from`–`to`: the places wanted; the row of `userId` comes in any case, with `total`.
+const REL = '(CASE WHEN r.completed + r.abandoned = 0 THEN NULL ELSE CAST(CAST(r.completed AS REAL) / (r.completed + r.abandoned) * 100 + 0.5 AS INTEGER) END)';
+const BOARD = `WITH able AS (SELECT r.*, ${REL} AS rel FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ?1 AND r.ranked >= ?2 AND COALESCE(s.ranking, 1) = 1 AND r.user_id NOT IN (SELECT value FROM json_each(?3))),
+  scored AS (SELECT *, rating + MIN(${Number(SOCIAL.rating.activityCap)}, ${Number(SOCIAL.rating.activityPerMatch)} * ranked) - (CASE WHEN rel IS NULL THEN 0 ELSE CAST((100 - rel) * ${Number(SOCIAL.rating.reliabilityWeight)} + 0.5 AS INTEGER) END) AS score FROM able WHERE rel IS NULL OR rel >= ${Number(SOCIAL.rating.minReliability)} OR played < 5),
+  placed AS (SELECT *, ROW_NUMBER() OVER (ORDER BY score DESC, won DESC, user_id) AS position, COUNT(*) OVER () AS total FROM scored)`;
+export async function boardPage(db, season, { userId = '', from = 1, to = 50 } = {}) {
+  const list = (await db.prepare(`${BOARD} SELECT * FROM placed WHERE position BETWEEN ?4 AND ?5 OR user_id = ?6 ORDER BY position`).bind(season, SOCIAL.rating.rankedMinGames, JSON.stringify([...await qaUsers(db)]), from, to, userId).all()).results ?? [];
+  const total = list[0] ? Number(list[0].total) : from > 1 ? Number((await db.prepare(`${BOARD} SELECT COUNT(*) AS n FROM placed`).bind(season, SOCIAL.rating.rankedMinGames, JSON.stringify([...await qaUsers(db)])).first())?.n ?? 0) : 0;
+  return { rows: list.filter(row => row.position >= from && row.position <= to), mine: list.find(row => row.user_id === userId) ?? null, total };
 }
 // The final order of a season for its archive: first who is in the ranking, in the order of the board and of the prizes; then who played valid competitive matches without the numbers to enter it, with the reason. Without a limit.
 // Who chose not to appear in the rankings is not written: only how many they are.
@@ -281,13 +289,15 @@ export async function finalStandings(db, season) {
   list.sort((x, y) => Number(Boolean(x.outside)) - Number(Boolean(y.outside)) || y.score - x.score || y.won - x.won || (x.userId < y.userId ? -1 : 1));
   return { list, hidden: all.filter(row => Number(row.shown) !== 1 && !tests.has(row.user_id)).length };
 }
-export async function rankingBoard(db, userId, season, at) {
-  const sorted = await boardRows(db, season);
-  const top = sorted.slice(0, 50), names = await namesOfMany(db, top.map(item => item.row.user_id));
-  const board = top.map((item, index) => ({ position: index + 1, username: names.get(item.row.user_id), rating: item.rating, score: item.score, played: item.row.played, won: item.row.won, lost: item.row.lost, reliability: reliabilityOf(item.row), you: item.row.user_id === userId }));
-  const mine = await db.prepare('SELECT * FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, season).first();
-  const myIndex = sorted.findIndex(item => item.row.user_id === userId);
-  const position = mine && mine.ranked >= SOCIAL.rating.rankedMinGames && myIndex >= 0 ? myIndex + 1 : null;
+const PAGE = 50, PAGE_MAX = 100;
+// Which places a request wants: ?from=51&limit=50 (fifty from the first when it does not say).
+export const pageAsked = query => { const n = (key, fallback, max) => { const value = Number(query?.get?.(key)); return Number.isInteger(value) && value >= 1 ? Math.min(max, value) : fallback; }, from = n('from', 1, 1_000_000); return { from, to: from + n('limit', PAGE, PAGE_MAX) - 1 }; };
+export async function rankingBoard(db, userId, season, at, { from = 1, to = PAGE } = {}) {
+  const page = await boardPage(db, season, { userId, from, to }), names = await namesOfMany(db, [...page.rows, page.mine].filter(Boolean).map(row => row.user_id));
+  const line = row => ({ position: Number(row.position), username: names.get(row.user_id), rating: row.rating, score: scoreOf(row).score, played: row.played, won: row.won, lost: row.lost, reliability: reliabilityOf(row), you: row.user_id === userId }), board = page.rows.map(line);
+  const mine = await db.prepare('SELECT * FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, season).first(), position = page.mine ? Number(page.mine.position) : null;
+  // why somebody is not in it, in one word: the page says it
+  const shown = Number((await db.prepare('SELECT ranking FROM mp_settings WHERE user_id = ?').bind(userId).first())?.ranking ?? 1) === 1, able = Number(mine?.ranked ?? 0) >= SOCIAL.rating.rankedMinGames, why = position ? null : !shown ? 'nascosto' : !able ? 'poche-partite' : (await qaUsers(db)).has(userId) ? 'prova' : 'affidabilita';
   const parts = scoreOf(mine ?? { rating: SOCIAL.rating.start, ranked: 0 });
   const range = seasonRange(season);
   const given = (await db.prepare('SELECT position, badge, user_id FROM mp_season_awards WHERE season = ? ORDER BY position').bind(season).all().catch(() => ({ results: [] }))).results ?? [], winners = await namesOfMany(db, given.map(row => row.user_id));
@@ -295,8 +305,8 @@ export async function rankingBoard(db, userId, season, at) {
   return {
     season, scope: season === SEASON_WORLD ? 'world' : 'season', range, state: range ? phaseOf(Date.parse(at), { startsAt: Date.parse(range.start), endsAt: Date.parse(range.end) }) : null, daysLeft: range && seasonOf(at) === season ? Math.max(0, Math.ceil((Date.parse(range.end) - Date.parse(at)) / 86400000)) : null,
     rules: { minGames: SOCIAL.rating.rankedMinGames, start: SOCIAL.rating.start, k: SOCIAL.rating.k, activityPerMatch: SOCIAL.rating.activityPerMatch, activityCap: SOCIAL.rating.activityCap, reliabilityWeight: SOCIAL.rating.reliabilityWeight, pointsWeight: SOCIAL.rating.pointsWeight, seasonDays: SOCIAL.season.days, text: RANKING_TEXT },
-    board, awards, prizes: season === SEASON_WORLD ? [] : SEASON_PRIZES,
-    you: mine ? { rating: mine.rating, ...parts, played: mine.played, won: mine.won, lost: mine.lost, ranked: mine.ranked, reliability: reliabilityOf(mine), position, needed: Math.max(0, SOCIAL.rating.rankedMinGames - mine.ranked) } : { rating: SOCIAL.rating.start, ...parts, played: 0, won: 0, lost: 0, ranked: 0, reliability: null, position: null, needed: SOCIAL.rating.rankedMinGames },
+    board, total: page.total, own: page.mine ? line(page.mine) : null, awards, prizes: season === SEASON_WORLD ? [] : SEASON_PRIZES,
+    you: mine ? { rating: mine.rating, ...parts, played: mine.played, won: mine.won, lost: mine.lost, ranked: mine.ranked, reliability: reliabilityOf(mine), position, why, needed: Math.max(0, SOCIAL.rating.rankedMinGames - mine.ranked) } : { rating: SOCIAL.rating.start, ...parts, played: 0, won: 0, lost: 0, ranked: 0, reliability: null, position: null, why, needed: SOCIAL.rating.rankedMinGames },
     at
   };
 }
@@ -328,22 +338,24 @@ export async function awardSeasons(db, at) {
 export async function myStats(db, userId) {
   const rows = (await db.prepare("SELECT m.id, m.mode, m.status, m.winner_seat, m.finished_at, m.config, m.state, p.seat FROM mp_matches m JOIN mp_players p ON p.match_id = m.id WHERE p.user_id = ? AND m.status IN ('finished','abandoned') ORDER BY m.finished_at DESC LIMIT 200").bind(userId).all()).results ?? [];
   const started = Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ? AND m.status <> 'lobby'").bind(userId).first())?.n ?? 0);
-  let won = 0, lost = 0, drawn = 0, abandons = 0, humanGames = 0, streak = 0, bestStreak = 0, fastest = null, widest = null;
+  // the totals are of every match, however many; the list above is the latest two hundred (records, opponents, games)
+  const all = await db.prepare(`SELECT COUNT(*) AS completed, SUM(CASE WHEN m.winner_seat = p.seat THEN 1 ELSE 0 END) AS won, SUM(CASE WHEN m.winner_seat IS NOT NULL AND m.winner_seat <> p.seat THEN 1 ELSE 0 END) AS lost, SUM(CASE WHEN m.winner_seat IS NULL THEN 1 ELSE 0 END) AS drawn, SUM(CASE WHEN m.mode = 'human' THEN 1 ELSE 0 END) AS human FROM mp_players p JOIN mp_matches m ON m.id = p.match_id AND m.status = 'finished' WHERE p.user_id = ?`).bind(userId).first();
+  const rivals = new Map(((await db.prepare("SELECT o.match_id, o.user_id FROM mp_players p JOIN mp_players o ON o.match_id = p.match_id AND o.seat <> p.seat AND o.user_id IS NOT NULL JOIN mp_matches m ON m.id = p.match_id AND m.status = 'finished' AND m.mode = 'human' WHERE p.user_id = ? ORDER BY m.finished_at DESC LIMIT 200").bind(userId).all()).results ?? []).map(row => [row.match_id, row.user_id])), rivalNames = await namesOfMany(db, [...new Set(rivals.values())]);
+  let won = 0, lost = 0, drawn = 0, abandons = 0, streak = 0, bestStreak = 0, fastest = null, widest = null;
   const opponents = new Map();
   for (const row of rows) {
     if (row.status !== 'finished') continue;
     const state = parse(row.state);
     const win = row.winner_seat === row.seat;
-    if (!row.winner_seat && ['accordo', 'durata'].includes(state?.winner?.reason)) { drawn++; continue; }   // a match without a length closed by agreement with equal balances: nobody lost
+    if (!row.winner_seat) { drawn++; continue; }   // a match without a length closed by agreement with equal balances: nobody lost
     if (win) { won++; streak++; bestStreak = Math.max(bestStreak, streak); const weeks = state?.winner?.week ?? null; if (weeks && (!fastest || weeks < fastest.weeks)) fastest = { weeks, matchId: row.id }; const values = state?.winner?.values; if (values) { const gap = Math.abs((values[row.seat] ?? 0) - (values[row.seat === 'A' ? 'B' : 'A'] ?? 0)); if (!widest || gap > widest.gap) widest = { gap: Math.round(gap * 10) / 10, matchId: row.id }; } } else { lost++; streak = 0; }
     if (state?.winner?.reason === 'abbandono' && !win) abandons++;
     if (row.mode === 'human') {
-      humanGames++;
-      const rival = (await db.prepare('SELECT user_id, name FROM mp_players WHERE match_id = ? AND seat <> ?').bind(row.id, row.seat).first());
-      if (rival?.user_id) { const entry = opponents.get(rival.user_id) ?? { username: await nameOf(db, rival.user_id), won: 0, lost: 0 }; if (win) entry.won++; else entry.lost++; opponents.set(rival.user_id, entry); }
+      const rival = rivals.get(row.id);
+      if (rival) { const entry = opponents.get(rival) ?? { username: rivalNames.get(rival), won: 0, lost: 0 }; if (win) entry.won++; else entry.lost++; opponents.set(rival, entry); }
     }
   }
-  const completed = rows.filter(row => row.status === 'finished').length;
+  const completed = Number(all?.completed ?? 0), humanGames = Number(all?.human ?? 0); won = Number(all?.won ?? 0); lost = Number(all?.lost ?? 0); drawn = Number(all?.drawn ?? 0);
   const season = seasonOf(new Date().toISOString());
   const rating = await db.prepare('SELECT rating, ranked, played, won, lost, completed, abandoned FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, season).first();
   const world = await db.prepare('SELECT rating, ranked, played, won, lost, completed, abandoned FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, SEASON_WORLD).first();
@@ -355,11 +367,11 @@ export async function myStats(db, userId) {
     const config = parse(row.config) ?? {}; const state = parse(row.state);
     const key = `${config.game ?? 'classica'}-${config.format ?? 'turni'}`;
     const entry = byGame[key] ?? { game: config.game ?? null, format: config.format ?? null, played: 0, won: 0 };
-    entry.played++; if (row.winner_seat === row.seat) entry.won++; byGame[key] = entry;
-    if (recent.length < 10) recent.push({ id: row.id, game: config.game ?? null, format: config.format ?? null, scenario: config.scenario ?? null, objective: config.objective ?? null, won: row.winner_seat === row.seat, reason: state?.winner?.reason ?? null, at: row.finished_at });
+    entry.played++; if (row.winner_seat === row.seat) entry.won++; else if (!row.winner_seat) entry.drawn = (entry.drawn ?? 0) + 1; byGame[key] = entry;
+    if (recent.length < 10) recent.push({ id: row.id, game: config.game ?? null, format: config.format ?? null, scenario: config.scenario ?? null, objective: config.objective ?? null, won: row.winner_seat === row.seat, drawn: !row.winner_seat, reason: state?.winner?.reason ?? null, at: row.finished_at });
   }
   return {
-    started, completed, won, lost, abandons, completion: started ? Math.round(completed / started * 100) : null, humanGames, bestStreak, records: { fastestWin: fastest, widestMargin: widest },
+    started, completed, won, lost, drawn, abandons, completion: started ? Math.round(completed / started * 100) : null, humanGames, bestStreak, records: { fastestWin: fastest, widestMargin: widest },
     opponents: [...opponents.values()].filter(item => item.username).sort((x, y) => (y.won + y.lost) - (x.won + x.lost)).slice(0, 10), rating: rating?.rating ?? SOCIAL.rating.start, rankedGames: rating?.ranked ?? 0, season, score: scoreOf(rating ?? { rating: SOCIAL.rating.start, ranked: 0 }), world: { ...scoreOf(world ?? { rating: SOCIAL.rating.start, ranked: 0 }), ranked: world?.ranked ?? 0, played: world?.played ?? 0, won: world?.won ?? 0, lost: world?.lost ?? 0, reliability: reliabilityOf(world) }, reliability: reliabilityOf(rating), awards, byGame: Object.values(byGame), recent,
     note: 'Pareggi: la sfida non prevede il pareggio (a parità di tutto decide un sorteggio deterministico pubblicato a fine partita).'
   };
@@ -589,7 +601,7 @@ export async function socialRoutes(ctx) {
   if (path === '/api/mp/ranking' && get) {
     const asked = url.searchParams.get('season') ?? '';
     const season = SEASON_ID.test(asked) ? asked : `S${Math.max(1, seasonNumberAt(Date.parse(at)))}`;   // before Season 1 the page shows the season that is about to open: empty, with its date
-    return ok({ ranking: await rankingBoard(db, account.id, season, at) });
+    return ok({ ranking: await rankingBoard(db, account.id, season, at, pageAsked(url.searchParams)) });
   }
   if (path === '/api/mp/stats' && get) return ok({ stats: await myStats(db, account.id) });
   if (path === '/api/mp/friends/activity' && get) {

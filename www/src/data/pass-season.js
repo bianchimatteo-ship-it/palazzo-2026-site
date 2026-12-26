@@ -1,7 +1,7 @@
 // THE POLITICANDO PASS: one season (dates, levels, prizes), the missions, where the experience (XP) comes from and how much, the repeatable bonus after level 30. The dates are in season-clock.js; the game and the Worker read the same tables.
 // The Worker decides everything (worker-pass.js); PASS_CONFIG (a JSON variable) can change the numbers of XP and of the bonus without a new version, never the prizes already given.
 // The amounts were calibrated with scripts/sim-pass.mjs (docs/qa/pass-simulazione.json): they are parameters of TEST, not approved prices.
-import { SEASON_ONE, phaseOf, romeInstant } from './season-clock.js?v=20261226-1';
+import { SEASON_ONE, phaseOf, romeInstant } from './season-clock.js?v=20261226-2';
 export const LEVELS = 30;
 export const SEASON = Object.freeze({ id: 's1-istituzioni', number: 1, title: 'La vita delle Istituzioni', text: 'Dall’apertura dell’anno politico al lavoro in Aula: trentuno giorni di cerimonie, territorio e servizio pubblico.', startsAt: SEASON_ONE.startsAt, days: SEASON_ONE.days });
 
@@ -43,8 +43,8 @@ export const XP = Object.freeze({
   // A level costs a little more than the one before it, always by the same step: level 1 is `levelFirst`, level n is levelFirst + (n - 1) x levelStep. No jump, and nothing is held back at the end.
   levelFirst: 60, levelStep: 3,
   minutesPerXp: 1, playCapDay: 45,                       // 1 XP for every valid minute in the foreground, at most 45 a day
-  // a video is worth less than one mission of the day: it helps a little and is never needed (docs/qa/pass-simulazione.json)
-  daily: 20, dailyMax: 2, weekly: 35, weeklyMax: 5, goal: 100, video: 15, videoMaxDay: 2, tier: 10, tierMax: 50,
+  // all three missions of the day pay (what is shown is what is paid); with the week at 45 who plays about eighteen days gets to the end without videos. A video is worth less than one mission: it helps a little and is never needed (docs/qa/pass-simulazione.json)
+  daily: 20, dailyMax: 3, weekly: 45, weeklyMax: 5, goal: 100, video: 15, videoMaxDay: 3, tier: 10, tierMax: 50,
   events: { winLocal: 40, winMid: 50, winNational: 60, majority: 25, law: 10, term: 30 }, eventsMax: 500,
   bonusEvery: 250, bonus: { type: 'funds', amount: 1000 }   // the prize that repeats after level 30: the 500 of the first design, doubled with all the other personal funds of the Pass (24 December 2026)
 });
@@ -52,7 +52,7 @@ export function configOf(text) {
   let custom = null; try { custom = JSON.parse(text ?? 'null'); } catch { custom = null; }
   if (!custom || typeof custom !== 'object') return XP;
   const n = (key, min, max) => (Number.isFinite(custom[key]) && custom[key] >= min && custom[key] <= max ? custom[key] : XP[key]);
-  return Object.freeze({ ...XP, levelFirst: n('levelFirst', 10, 1000), levelStep: n('levelStep', 0, 50), minutesPerXp: n('minutesPerXp', 1, 60), playCapDay: n('playCapDay', 0, 500), daily: n('daily', 0, 200), dailyMax: n('dailyMax', 0, 3), weekly: n('weekly', 0, 500), weeklyMax: n('weeklyMax', 0, 5), goal: n('goal', 0, 1000), video: n('video', 0, 200), videoMaxDay: n('videoMaxDay', 0, 2), tier: n('tier', 0, 100), tierMax: n('tierMax', 0, 1000), eventsMax: n('eventsMax', 0, 3000), bonusEvery: n('bonusEvery', 50, 5000) });
+  return Object.freeze({ ...XP, levelFirst: n('levelFirst', 10, 1000), levelStep: n('levelStep', 0, 50), minutesPerXp: n('minutesPerXp', 1, 60), playCapDay: n('playCapDay', 0, 500), daily: n('daily', 0, 200), dailyMax: n('dailyMax', 0, 3), weekly: n('weekly', 0, 500), weeklyMax: n('weeklyMax', 0, 5), goal: n('goal', 0, 1000), video: n('video', 0, 200), videoMaxDay: n('videoMaxDay', 0, 3), tier: n('tier', 0, 100), tierMax: n('tierMax', 0, 1000), eventsMax: n('eventsMax', 0, 3000), bonusEvery: n('bonusEvery', 50, 5000) });
 }
 export const levelCost = (level, cfg = XP) => cfg.levelFirst + (level - 1) * cfg.levelStep;
 // The XP in all that open a level (0 for level 0), and the level that an amount of XP has opened.

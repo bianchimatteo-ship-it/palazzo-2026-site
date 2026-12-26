@@ -35,13 +35,13 @@ try {
   // the levels: the first is the shortest, each costs a little more than the one before, always by the same step
   const costs = Array.from({ length: 30 }, (_, k) => D.levelCost(k + 1)); ok(costs.every((c, k) => !k || c - costs[k - 1] === D.XP.levelStep) && costs[0] <= 60, 'Nessun salto fra i livelli.'); ok(costs.every((c, k) => D.levelOf(D.xpAt(k + 1)) === k + 1 && D.levelOf(D.xpAt(k + 1) - 1) === k), 'Ogni livello si apre alla sua soglia esatta.');
   // ---- 2. XP of the time played: server time, a cap a day, never twice
-  let state = await pass(A); eq([state.xp, state.level, state.season.state, state.season.day, state.video.left], [0, 0, 'in-corso', 20, 2], 'Si parte da zero.');
+  let state = await pass(A); eq([state.xp, state.level, state.season.state, state.season.day, state.video.left], [0, 0, 'in-corso', 20, 3], 'Si parte da zero.');
   time(A, day(Date.now()), 41); state = await pass(A); eq(state.sources.gioco, 41, '41 minuti: 41 XP.'); await pass(A); eq((await pass(A)).sources.gioco, 41, 'Rileggere non aggiunge.');
   time(A, day(Date.now()), 900); eq((await pass(A)).sources.gioco, D.XP.playCapDay, 'Il tetto del giorno.'); time(A, day(Date.now() - 40 * DAY), 60); eq((await pass(A)).sources.gioco, D.XP.playCapDay, 'I giorni prima della stagione non contano.');
-  // ---- 3. videos for XP: two a day, the completion once
+  // ---- 3. videos for XP: three a day, the completion once
   const video = (u, id) => call(u.token, '/api/account/rewards/ad', { method: 'POST', body: { id, platform: 'android', reward: 'xp', deposit: true } });
   const V = await register(); eq([(await video(V, 'apd-xp-000000000001')).xp, (await video(V, 'apd-xp-000000000001')).xp], [D.XP.video, 0], 'Un video: i suoi XP una volta.');
-  const burst = await Promise.all([2, 3, 4, 5].map(k => video(V, `apd-xp-00000000000${k}`))); eq(burst.filter(r => r.credited).length, 1, 'Quattro richieste insieme: resta un solo video per oggi.'); state = await pass(V); eq([state.sources.video, state.video.left], [2 * D.XP.video, 0], 'Due video al giorno, non di più.');
+  const burst = await Promise.all([2, 3, 4, 5].map(k => video(V, `apd-xp-00000000000${k}`))); eq(burst.filter(r => r.credited).length, 2, 'Quattro richieste insieme: restano due video per oggi.'); state = await pass(V); eq([state.sources.video, state.video.left], [3 * D.XP.video, 0], 'Tre video al giorno, non di più.');
   eq(one("SELECT COUNT(*) AS n FROM credit_ledger WHERE user_id = ?", V.id).n, 0, 'Il video per XP non dà altri premi.');
   // ---- 4. real results of a career: once for each career, whatever the copies
   const G = await register(), base = JSON.parse(store.exportSave()); base.game.week.index = 1; base.career.electionHistory = []; await upload(G, base);

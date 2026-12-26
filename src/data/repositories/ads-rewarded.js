@@ -1,11 +1,11 @@
 // Rewarded videos, apart from the engine of the rewards. This file knows nothing about polls, resources or saves: it only decides whether a video can be offered and whether one was REALLY completed, and then
 // hands the completion (with its unique id) to `grant`. The reward is given only for an authentic completion, once for each id; a video that fails, cannot be shown or is closed early gives nothing.
 //
-// A provider is the adapter of the advertising SDK (data/repositories/inmobi-adapter.js: InMobi, the only provider):
-//   { kind: 'inmobi', isReady(): boolean | Promise<boolean>, show(): Promise<{ completed: boolean, verified: boolean, completionId: string }> }
+// A provider is the adapter of the advertising SDK: data/repositories/appodeal-adapter.js (Appodeal, Android and iOS). inmobi-adapter.js answers to the same contract, is legacy and is not started by the app:
+//   { kind: 'appodeal', isReady(): boolean | Promise<boolean>, show(): Promise<{ completed: boolean, verified: boolean, completionId: string }> }
 // `completed` is the SDK's own confirmation that the user earned the reward, `verified` that it comes from the SDK / the ad network (and not from the page), `completionId` an id that is unique for each completion
 // (the transaction id of the network). A `demo` provider (kind: 'demo') is for tests only and is refused unless the caller passes `allowDemo: true`; production never does.
-import { ADS_CONFIG } from '../ads-config.js?v=20261226-1';
+import { ADS_CONFIG } from '../ads-config.js?v=20261226-2';
 
 // The kinds of reward a video can give (the SAME provider and placement for both: what the video is worth is chosen by the button that started it). The kind is fixed when watch() is called and is the
 // one handed to `grant` with the completion: it cannot change while the video plays or after it.

@@ -1,6 +1,6 @@
 # Catalogo degli asset e delle icone
 
-Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 64 voci, 1172 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 22,0 MB, nel repository e non pubblicate col gioco.
+Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 69 voci, 1370 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 22,5 MB, nel repository e non pubblicate col gioco.
 
 Per rifare un'immagine (Blender 5.3): `Blender -b --factory-startup -P art/blender/<script> -- <cartella> <scena>`, poi il comando di esportazione del gruppo (serve Pillow, solo qui). I pezzi comuni sono in `art/blender/comune.py` e `art/blender/pezzi.py`. Il gioco non dipende da Blender.
 
@@ -160,3 +160,15 @@ Sorgente: `art/blender/social.py`. Dove si vede: testata di Politigram e di Face
 | --- | --- | --- | --- | --- | --- |
 | `social-politigram` | Marchio di Politigram | `social-politigram` (`social-politigram.blend`) | `src/art/social-politigram.webp` | 192×192 | 5,3 KB |
 | `social-facepolis` | Marchio di Facepolis | `social-facepolis` (`social-facepolis.blend`) | `src/art/social-facepolis.webp` | 192×192 | 6,0 KB |
+
+## Schermata iniziale
+
+Sorgente: `art/blender/apertura.py`. Dove si vede: i primi istanti, mentre il gioco si carica. Componenti: `src/boot-guard.js`, `src/styles.css`. Senza il file: logo, nome e riga di avanzamento restano da soli. Movimento: le quattro luci si accendono una dopo l’altra (src/boot-guard.js, src/styles.css), senza far aspettare l’avvio; con movimento ridotto la scena è ferma. Esportazione: `Blender --background --python art/blender/apertura-file.py -- <cartella dei PNG>`.
+
+| ID | Nome | Scena e sorgente | File | Misure | Peso |
+| --- | --- | --- | --- | --- | --- |
+| `apertura` | Schermata iniziale: la sala dietro al logo, a luci spente | `apertura` (`apertura.blend`) | `src/art/apertura.webp` | 1080×1080 | 58,0 KB |
+| `apertura-verde` | Schermata iniziale: la luce verde | `apertura` (`apertura.blend`) | `src/art/apertura-verde.webp` | 540×540 | 33,5 KB |
+| `apertura-bianca` | Schermata iniziale: la luce bianca | `apertura` (`apertura.blend`) | `src/art/apertura-bianca.webp` | 540×540 | 26,8 KB |
+| `apertura-rossa` | Schermata iniziale: la luce rossa | `apertura` (`apertura.blend`) | `src/art/apertura-rossa.webp` | 540×540 | 38,3 KB |
+| `apertura-oro` | Schermata iniziale: la luce oro | `apertura` (`apertura.blend`) | `src/art/apertura-oro.webp` | 540×540 | 41,3 KB |

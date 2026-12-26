@@ -43,10 +43,12 @@ export const FORMATS = Object.freeze({
   async: { id: 'async', label: 'Con i propri tempi', text: 'Ognuno gioca quando vuole, entro la scadenza. Nessuna settimana aspetta l’altro.' },
   live: { id: 'live', label: 'Live', text: 'Tutti insieme, con un tempo per ogni settimana. Le stesse pagine, meno settimane e passaggi più rapidi.' }
 });
-// weeks → the days the whole match may last (asynchronous: always the sixty of MATCH_DAYS, because each week has seven days of its own and a shorter limit would take them away), or the seconds of each week (live)
+// weeks → the days the whole match may last (asynchronous: always the sixty of MATCH_DAYS, because each week has seven days of its own and a shorter limit would take them away), or the seconds of each week (live).
+// Live: 20, 21 and 25 minutes of clock at the most plus the minute of the first week; two people who think and confirm take about thirteen, eighteen and twenty-six (scripts/sim-mp-live.mjs). Sixty seconds for twenty weeks
+// would close nine weeks out of ten before the choices are made. A match keeps the seconds written in its own rules when it was opened (`config.seconds`): the ones that were 240, 180 and 150 end with those, cups included.
 export const LENGTHS = Object.freeze({
   async: Object.freeze([{ weeks: 26, days: 60 }, { weeks: 52, days: 60 }, { weeks: 104, days: 60 }, { weeks: 260, days: 60 }]),
-  live: Object.freeze([{ weeks: 8, seconds: 240 }, { weeks: 12, seconds: 180 }, { weeks: 20, seconds: 150 }])
+  live: Object.freeze([{ weeks: 8, seconds: 150 }, { weeks: 12, seconds: 105 }, { weeks: 20, seconds: 75 }])
 });
 export const TEAM_SIZES = Object.freeze([1, 2, 3]);
 // The roles of a team: what each one answers for. The part of the score of his role counts double for him, so a team that shares the work does better than one that does the same thing three times.
@@ -95,9 +97,12 @@ export const JABS = Object.freeze({
   sfida: { id: 'sfida', label: 'Sfida sui risultati', capital: 4, text: 'Chiedi conto dei risultati: pesa di più se i tuoi sono migliori.' }
 });
 export const JAB_GAP_WEEKS = 4;
-export const DEBATE = Object.freeze({ rounds: 5, answerSeconds: 45, minSeconds: 15, askSeconds: 20, tailSeconds: 8, answerHours: 24, gapWeeks: 6, perMatch: 4 });
+export const DEBATE = Object.freeze({ rounds: 5, answerSeconds: 45, minSeconds: 15, liveSeconds: 25, askSeconds: 20, tailSeconds: 8, answerHours: 24, gapWeeks: 6, perMatch: 4 });
 // A live debate lives inside its week: the seconds of each answer are what is left of the week, shared among the phases still to come (45 at most). Under `minSeconds` for each it cannot begin: null.
 export function liveAnswerMs(at, endsAt, phasesLeft = DEBATE.rounds) { const each = (ms(endsAt) - ms(at) - DEBATE.tailSeconds * 1000) / Math.max(1, phasesLeft); return each < DEBATE.minSeconds * 1000 ? null : Math.min(DEBATE.answerSeconds * 1000, Math.floor(each)); }
+// With the shorter weeks a debate has a time of its own (`config.debateTime`, written in the rules of the match): when it is accepted the clock of the week is moved forward, for everybody, up to `liveSeconds` for each of the five answers.
+// Null: there is already enough. The matches opened before keep the rule above.
+export const debateEnd = (at, endsAt) => { const need = ms(at) + (DEBATE.rounds * DEBATE.liveSeconds + DEBATE.tailSeconds) * 1000; return ms(endsAt) >= need ? null : new Date(need).toISOString(); };
 export const LIVE = Object.freeze({ firstExtraSeconds: 60, closingSeconds: 60, marginMinutes: 15 });
 
 export const ladderOf = config => [config.teamSize > 1 ? `squadre${config.teamSize}` : 'singolo', config.scenario === 'repubblica' ? config.game : config.scenario, config.format].join(':');
@@ -112,9 +117,9 @@ export function matchConfig(raw = {}, { past = false } = {}) {
   const teamSize = TEAM_SIZES.includes(Number(raw.teamSize)) ? Number(raw.teamSize) : 1, start = past && STARTS.some(item => item.id === raw.start) ? raw.start : MATCH_START;
   // the race to Palazzo Chigi needs a Government that answers to a Parliament
   if (game === 'corsa' && !['repubblica', 'monarchia-costituzionale'].includes(scenario)) return { ok: false, error: 'La Corsa a Palazzo Chigi si gioca dove c’è un Governo che risponde al Parlamento: Repubblica o Monarchia costituzionale.' };
-  return { ok: true, config: { v: past ? 1 : MATCH_VERSION, game, scenario, format, start, weeks: length.weeks, ...(format === 'live' ? { seconds: length.seconds } : { days: length.days }), teamSize, difficulty: 'normale', ranked: raw.ranked !== false, watch: raw.watch !== false } };
+  return { ok: true, config: { v: past ? 1 : MATCH_VERSION, game, scenario, format, start, weeks: length.weeks, ...(format === 'live' ? { seconds: length.seconds, debateTime: true } : { days: length.days }), teamSize, difficulty: 'normale', ranked: raw.ranked !== false, watch: raw.watch !== false } };
 }
-export const configKey = c => [c.v, c.game, c.scenario, c.format, c.start, c.weeks, c.teamSize, c.ranked ? 1 : 0].join('|');
+export const configKey = c => [c.v, c.game, c.scenario, c.format, c.start, c.weeks, c.teamSize, c.ranked ? 1 : 0, ...(c.seconds ? [c.seconds] : [])].join('|');   // (the seconds: who looks for a live match never ends in one opened with another clock)
 
 // ---------- the comparison ----------
 // Five parts, a thousand points in all. The weights change with the game; the measure of each part is the same for everybody and is shown with its numbers.

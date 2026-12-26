@@ -31,8 +31,11 @@ export const FORMATS = Object.freeze({
   live: { id: 'live', label: 'Live', detail: 'Sessione breve con entrambi presenti: ogni settimana ha un orologio di pochi secondi e si chiude quando entrambi confermano.' }
 });
 export const ASYNC_HOURS = Object.freeze([24, 72, 168]);      // the longest real time a player may take for EACH game week of an asynchronous match (matches created before `clock: 'turn'`: for the whole match)
-export const LIVE_SECONDS = Object.freeze([60, 90, 120]);     // clock of every week of a live session
-export const LIVE_WEEKS = Object.freeze({ partito: 6, corsa: 12 });   // a live session is short: 6 weeks (12 for the race to the Government, which is not reachable in less: scripts/check-mp-tracks.mjs), at most 12 × 2 minutes of clock
+// THE LIVE SESSIONS: twelve weeks for both games, with 75, 90 or 120 seconds for each: 15, 18 or 24 minutes of clock at the most, and about fifteen for two people who think and confirm (scripts/sim-mp-live.mjs). Partito contro partito had six
+// weeks, 6 to 12 minutes in all; the race to the Government is not reachable in less than twelve (scripts/check-mp-tracks.mjs). A match keeps the weeks and the seconds of its own configuration, the ones of before included.
+export const LIVE_SECONDS = Object.freeze([75, 90, 120]);     // clock of every week of a live session
+export const LIVE_SECONDS_PAST = Object.freeze({ 60: 75 });   // a clock that is no longer offered, asked again by a rematch or by a page still open: the nearest one
+export const LIVE_WEEKS = Object.freeze({ partito: 12, corsa: 12 });
 export const CORSA_DURATIONS = Object.freeze([12, 20]);
 export const LIVE_LOBBY_MINUTES = 10;                         // a live session that nobody starts in ten minutes is closed
 export const LIVE_PRESENCE_SECONDS = 75;                      // a player without a heartbeat for this long is «not here»: his turn is the automatic one when the clock ends

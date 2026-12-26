@@ -10,8 +10,8 @@
 // The last one is kept per CAREER (not per slot name and not per account) together with what the copy was when it was synced (its local revision and how far it had got). A copy
 // goes online only if it descends from that: an older copy with the same name does not inherit the newest revision. Without that proof (a copy that was never linked, a record written by
 // the old protocol) nothing is uploaded automatically: the player reconciles first.
-import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261226-1';
-import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, addPendingRevocation, removePendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261226-1';
+import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261226-2';
+import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, addPendingRevocation, removePendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261226-2';
 export { hydrateSession, vaultMode, vaultIssue, rememberedUsername };
 const PRODUCTION_ORIGIN = 'https://palazzo-2026-site.bianchimatteo657.workers.dev';
 // The old record (revision per slot and per account, with no provenance): never trusted again to authorize an upload; kept only so that nothing is erased.
@@ -398,7 +398,7 @@ export const accountCall = (path, options) => call(path, options);   // the modu
 export const claimRewardBlocks = body => call('/api/account/rewards/blocks', { method: 'POST', body });
 // A one-off community reward (today «instagram»): the Worker gives it once for each account: { claimed: true } the first time, { claimed: false, already: true, mine } afterwards.
 export const claimAdRewardOnServer = (id, careerId, device = null, platform = null, reward = null, extra = {}) => call('/api/account/rewards/ad', { method: 'POST', body: { id: String(id), ...extra, ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}), ...(platform ? { platform: String(platform) } : {}), ...(reward ? { reward: String(reward) } : {}) } });   // `platform` lets the Worker check the rewarded format of THAT platform
-// The remote advertising configuration (public, no account) and the booking of a rewarded video of a device without an account: the Worker validates both (docs/inmobi.md).
+// The remote advertising configuration (public, no account) and the booking of a rewarded video of a device without an account: the Worker validates both (docs/appodeal.md).
 export const fetchAdsConfig = () => call('/api/account/ads/config', { auth: false, timeout: 8000 });
 export const claimAdRewardForDevice = (id, careerId, device, platform = null, reward = null) => call('/api/account/ads/reward', { method: 'POST', auth: false, body: { id: String(id), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}), ...(platform ? { platform: String(platform) } : {}), ...(reward ? { reward: String(reward) } : {}) } });
 export const claimCommunityReward = (reward, careerId, device = null, deposit = false) => call(`/api/account/rewards/community/${encodeURIComponent(reward)}`, { method: 'POST', body: { ...(deposit ? { deposit: true } : {}), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });

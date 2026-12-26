@@ -29,7 +29,7 @@
 .is-apertura .kx-burst i { animation: kx-burst .9s cubic-bezier(.15,.75,.35,1) calc(.95s + var(--d)) both; } .is-premio .kx-burst i { animation: kx-burst 1.1s cubic-bezier(.15,.75,.35,1) calc(.25s + var(--d)) both; }
 @keyframes kx-burst { from { transform: translate(0, 0) rotate(0) scale(.3); opacity: 0; } 25% { opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); opacity: 0; } }
 .is-premio .kx-ring { animation: kx-swell .8s ease-out .15s both; } .is-premio .is-rare .kx-ring { animation: kx-swell .9s ease-out .15s both, kx-breathe 2.8s ease-in-out 1.2s infinite; }
-.is-chiusa .kc { animation: kx-in .45s cubic-bezier(.2,.9,.3,1) both; } @keyframes kx-in { from { transform: translateY(26px) scale(.94); opacity: 0; } }
+.is-chiusa .kc { animation: kx-in .45s cubic-bezier(.2,.9,.3,1) both; } @keyframes kx-in { from { transform: translateY(26px) scale(.94); opacity: 0; } } .kx-overlay.is-again .is-chiusa .kc { animation: none; }
 /* the seven moments of the opening (art/blender/casse.py) are side by side in one picture: the case trembles, then the strip goes from the first to the last. It starts only when the page draws «apertura», after the answer of the Worker */
 .kc.is-photo { overflow: hidden; } .is-opening .kc.is-photo { animation: kx-shake .46s ease-in-out both; }
 .is-opening .kc-strip { animation: kx-strip .66s steps(7, jump-none) .44s both; will-change: transform; } @keyframes kx-strip { from { transform: none; } }

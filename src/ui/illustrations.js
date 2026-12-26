@@ -1,6 +1,6 @@
 // Inline line-art scenes for the game's main screens. Drawn here, no external image is loaded;
 // the accent follows the player's party colour through currentColor and CSS variables.
-import { PALAZZO } from './menu-art.js?v=20261226-1';
+import { PALAZZO } from './menu-art.js?v=20261226-2';
 const SCENES = Object.freeze({
   // A palazzo facade with colonnade, pediment and flag: the seat of power.
   palazzo: PALAZZO,

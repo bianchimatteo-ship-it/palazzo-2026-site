@@ -1,12 +1,12 @@
 // «Compra tutto»: a card on the first page of the shop and a page of its own (view.tab «tutto»). What it holds, thing by thing, how long it lasts, how the chests work, and the ONE reason why it can or cannot be bought now, as the
-// Worker says it (GET /api/account/bundle). The odds of its random prizes come right before the payment (wheel-odds.js discloseOdds). No price unless the store gave one, no comparison with the sum of the parts, no crossed-out price.
-import { MEGA_PRODUCT } from '../data/billing-catalog.js?v=20261226-1';
-import { chestSvg, reactionSvg } from './prize-art.js?v=20261226-1';
-import { glyph } from './visuals.js?v=20261226-1';
-import { esc } from './charts.js?v=20261226-1';
-import { seasonNow } from '../data/pass-season.js?v=20261226-1';
-import { CHECK, LOCK, buyButton, dateText, euro, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261226-1';
-const FX = MEGA_PRODUCT.effect, token = `<img src="${new URL('../art/gettone-ruota.webp?v=20261226-1', import.meta.url).href}" width="34" height="34" alt="">`;
+// Worker says it (GET /api/account/bundle). What the stores ask to tell about its random prizes comes right before the payment (wheel-odds.js discloseOdds). No price unless the store gave one, no comparison with the sum of the parts, no crossed-out price.
+import { MEGA_PRODUCT } from '../data/billing-catalog.js?v=20261226-2';
+import { chestSvg, reactionSvg } from './prize-art.js?v=20261226-2';
+import { glyph } from './visuals.js?v=20261226-2';
+import { esc } from './charts.js?v=20261226-2';
+import { seasonNow } from '../data/pass-season.js?v=20261226-2';
+import { CHECK, LOCK, buyButton, dateText, euro, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261226-2';
+const FX = MEGA_PRODUCT.effect, token = `<img src="${new URL('../art/gettone-ruota.webp?v=20261226-2', import.meta.url).href}" width="34" height="34" alt="">`;
 const REASON = Object.freeze({ partial: 'Possiedi già una parte di questi contenuti: non te lo vendiamo una seconda volta. Quello che ti manca lo trovi nelle altre sezioni.', season: 'Contiene il Pass della Stagione 1: si potrà avere solo mentre la stagione è in corso.', closed: 'Non è ancora in vendita.' });
 // one row for each content; `key` is the one of the delivery the Worker reads back
 const ROWS = [
@@ -47,12 +47,12 @@ export function megaPage(snap, service, view) {
   const hero = (label, extra) => `<button type="button" class="primary-button is-hero sc-cta" ${extra}>${label}</button>`;
   const act = delivery ? `${hero('Apri il Deposito premi', 'data-shop-hub="premi"')}<p class="shop-why">Consegnato il ${esc(dateText(Date.parse(delivery.at)))}.</p>`
     : reason === 'login' ? `${buyButton(MEGA_PRODUCT.id, 'login')}`
-      : test || sale ? `${hero(busy ? 'Consegna in corso…' : test ? 'Prova senza pagare' : 'Acquista', `data-shop-mega-ask${busy ? ' disabled aria-busy="true"' : ''}`)}<p class="shop-why">${test ? 'Solo su questo sito di TEST: consegna tutto davvero, senza pagamento e senza registrare un acquisto.' : 'Prima del pagamento vedi le probabilità di casse e Ruota.'}</p>`
+      : test || sale ? `${hero(busy ? 'Consegna in corso…' : test ? 'Prova senza pagare' : 'Acquista', `data-shop-mega-ask${busy ? ' disabled aria-busy="true"' : ''}`)}<p class="shop-why">${test ? 'Solo su questo sito di TEST: consegna tutto davvero, senza pagamento e senza registrare un acquisto.' : 'Prima del pagamento vedi il riepilogo dei premi casuali.'}</p>`
         : `<button type="button" class="primary-button is-hero sc-cta is-closed" disabled aria-disabled="true">${LOCK}<span>Non ancora disponibile</span></button><p class="shop-why">${esc(REASON[reason] ?? REASON.closed)}</p>`;
   const row = key => { const [, art, title] = byKey[key], own = had(key); return `<li class="${own ? 'is-owned' : ''}"><span class="sg-art" aria-hidden="true">${art()}</span><div><b>${esc(title)}</b><p>${esc(text[key])}</p></div>${tag(own, delivery)}</li>`; };
   return `<section class="shop-section mg" aria-labelledby="mg-h" data-shop-product="${MEGA_PRODUCT.id}"><button type="button" class="shop-back shop-link" data-shop-tab="evidenza">‹ Consigliato</button>
     <header class="mg-hero"><div class="mg-text">${type('once')}<h3 id="mg-h">Compra tutto</h3><p>Undici contenuti in un acquisto solo: le due modalità, l’avatar completo, il Pass della stagione, le casse e un anno senza pubblicità.</p>${priceBlock(price, 'una tantum')}<div class="mg-act">${act}</div>${view.megaError ? `<p class="shop-notice is-warn" role="alert">${esc(view.megaError)}</p>` : ''}</div>
       <div class="mg-art" aria-hidden="true"><span class="is-a">${chestSvg('argento', { size: 150 })}</span><span class="is-b">${chestSvg('presidenziale', { size: 150 })}</span><span class="is-c">${chestSvg('tricolore', { size: 210 })}</span></div></header>
     ${GROUPS.map(([title, keys]) => `<section class="mg-group"><h4>${title}</h4><ul>${keys.map(row).join('')}</ul></section>`).join('')}
-    <section class="mg-group mg-rules"><h4>Prima di comprare</h4><ul class="shop-list"><li>Si può comprare solo se non possiedi già una delle sue parti permanenti, il Pass Premium di questa stagione o un altro «Compra tutto»: così non paghi due volte la stessa cosa.</li><li>Casse e Ruota danno anche premi casuali: tutte le probabilità compaiono prima del pagamento, e lo store si apre solo dopo la tua conferma.</li><li>In caso di rimborso dello store le parti non ancora usate vengono ritirate.</li><li>Niente di quello che contiene dà punti, azioni o vantaggi nelle partite Multiplayer.</li></ul></section></section>`;
+    <section class="mg-group mg-rules"><h4>Prima di comprare</h4><ul class="shop-list"><li>Si può comprare solo se non possiedi già una delle sue parti permanenti, il Pass Premium di questa stagione o un altro «Compra tutto»: così non paghi due volte la stessa cosa.</li><li>Casse e Ruota danno anche premi casuali. Dalle casse non esce mai un oggetto che hai già.</li><li>In caso di rimborso dello store le parti non ancora usate vengono ritirate.</li><li>Niente di quello che contiene dà punti, azioni o vantaggi nelle partite Multiplayer.</li></ul></section></section>`;
 }

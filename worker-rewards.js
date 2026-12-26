@@ -10,7 +10,7 @@
 // again by id when that career is opened, on any device (the save keeps the ids it has received: src/core/funds-credit.js); two devices cannot take the same voucher because the UPDATE asks for state = 'pending'.
 // RESIDUAL RISK: the career is played on the device. The Worker checks the copy it holds, it cannot stop a player from editing a save by hand. The prizes give nothing in the Multiplayer.
 import { careerFactsOf, optionFor, payloadOfDay, ROTATION, rotationOf, voucherFor, weekdayOf, VIDEO_VOUCHERS, BLOCK_VOUCHERS, COMMUNITY_VOUCHERS } from './src/data/rewards-center.js';
-import { chestShop, chestsOf, openChest, passChestsDue, seenChest, testBuyChest, weeklyChests } from './worker-chests.js';
+import { chestOdds, chestShop, chestsOf, openChest, passChestsDue, seenChest, testBuyChest, weeklyChests } from './worker-chests.js';
 import { ACHIEVEMENTS, ACHIEVEMENTS_VERSION, METRICS, TIER_VOUCHERS, achievementValues, careerMetrics, mergeMetrics, reachedTiers, tierItems } from './src/data/achievements.js';
 
 export const REWARDS_SCHEMA = [
@@ -223,6 +223,7 @@ export async function handleRewards(request, env, url, { json, account, db, unpa
   if (path === '/api/account/deposit/chest/open' && request.method === 'POST') return send(await openChest(db, account.id, body?.id, CHEST_TOOLS));
   if (path === '/api/account/deposit/chest/seen' && request.method === 'POST') return send(await seenChest(db, account.id, body?.id));
   if (path === '/api/account/deposit/chest/shop' && request.method === 'GET') return json(request, await chestShop(env, db, account.id));
+  if (path === '/api/account/deposit/chest/odds' && request.method === 'GET') { const [status, body] = await chestOdds(db, account.id); return json(request, body, status); }
   if (path === '/api/account/deposit/chest/test-buy' && request.method === 'POST') return send(await testBuyChest(env, db, account.id, body));
   if (path === '/api/account/deposit/release' && request.method === 'POST') return send(await releaseVoucher(db, account.id, body, unpackSave));
   if (path === '/api/account/achievements' && request.method === 'GET') {

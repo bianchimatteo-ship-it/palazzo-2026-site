@@ -3,14 +3,14 @@
 // reads a vote the institutes do not measure) or PROIEZIONE (what a count would give), and a block with no data says so instead of a zero.
 // A local vote (region, province, comune) shows its RACE: the candidates who stand there, the lists behind each of them, the coalitions registered for that vote, the runoff and the council. The parties
 // that do not stand are named as such and have no percentage; nobody is put together because of where he stands on the axis.
-import { coalitionMembersFor, isElectoralFor } from '../core/alliance-rules.js?v=20261226-1';
-import { allocateSeats, VOTE_TYPE_ORDER, VOTE_TYPES, voteTypeModel } from '../core/vote-types.js?v=20261226-1';
-import { formatDate } from '../core/time.js?v=20261226-1';
-import { lineChart } from './charts.js?v=20261226-1';
-import { donut, rangeChart, stackedBar } from './chart-kit.js?v=20261226-1';
-import { bar, esc, kpi, num, signed } from './sections-kit.js?v=20261226-1';
-import { heatmap, regionAbbreviation } from './territory-charts.js?v=20261226-1';
-import { pollPanel } from './polls-mode.js?v=20261226-1';
+import { coalitionMembersFor, isElectoralFor } from '../core/alliance-rules.js?v=20261226-2';
+import { allocateSeats, VOTE_TYPE_ORDER, VOTE_TYPES, voteTypeModel } from '../core/vote-types.js?v=20261226-2';
+import { formatDate } from '../core/time.js?v=20261226-2';
+import { lineChart } from './charts.js?v=20261226-2';
+import { donut, rangeChart, stackedBar } from './chart-kit.js?v=20261226-2';
+import { bar, esc, kpi, num, signed } from './sections-kit.js?v=20261226-2';
+import { heatmap, regionAbbreviation } from './territory-charts.js?v=20261226-2';
+import { pollPanel } from './polls-mode.js?v=20261226-2';
 
 const TAG = Object.freeze({ reale: 'REALE', simulato: 'SIMULATO', stima: 'STIMA', proiezione: 'PROIEZIONE', utente: 'TUO' });
 const tag = kind => `<span class="obs-tag is-${esc(kind)}">${TAG[kind] ?? esc(kind)}</span>`;

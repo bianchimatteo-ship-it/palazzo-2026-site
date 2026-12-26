@@ -52,7 +52,7 @@ try {
     ok(await evaluate(`Boolean(document.querySelector('.career-wizard [data-mp-objective="vincere-elezioni"]')) && !document.querySelector('.career-wizard [name="mp_objective"]')`), 'regole: il traguardo è deciso dal server e si legge soltanto');
     await measure('v2-creazione-partito');
     await W.pick('format', 'live');
-    ok(await evaluate(`document.querySelectorAll('.career-wizard input[name="mp_liveSeconds"]').length === 3 && document.querySelectorAll('.career-wizard input[name="mp_weeks"]').length === 0`), 'live: tre orologi (60/90/120 s) e durata fissa');
+    ok(await evaluate(`document.querySelectorAll('.career-wizard input[name="mp_liveSeconds"]').length === 3 && document.querySelectorAll('.career-wizard input[name="mp_weeks"]').length === 0`), 'live: tre orologi (75/90/120 s) e durata fissa');
     await measure('v2-creazione-live'); await click('[data-mpw-cancel]'); await pause(400);
     await page('home'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-lobby]'))`)); await click('[data-mp-lobby="corsa"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.mpl-ways [data-mp-game="corsa"]'))`)); await click('.mpl-ways [data-mp-game="corsa"]'); await W.opened(); await W.next();
     ok(await evaluate(`[...document.querySelectorAll('.career-wizard input[name="mp_weeks"]')].map(b => b.value).join(',') === '12,20,0' && ${NOPLACE}`), 'Corsa: durate 12, 20 e illimitata, nessuno scenario e nessun Comune');

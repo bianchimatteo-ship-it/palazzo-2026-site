@@ -1,6 +1,6 @@
 // The course of a regime (used by core/regime-engine.js only): who decides and who can only push, the consultations a «regime autoritario» calls and counts, the goals of each role
 // with their victories and defeats. Pure functions of the regime: the same seed gives the same history.
-import { REGIME_ROLES, knownForm, regimeRoleCaps } from './game-modes.js?v=20261226-1';
+import { REGIME_ROLES, knownForm, regimeRoleCaps } from './game-modes.js?v=20261226-2';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;

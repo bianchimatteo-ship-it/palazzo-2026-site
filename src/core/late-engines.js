@@ -4,17 +4,17 @@
 //   · concurrent callers share one load; after a failure the next call tries again (the module that failed to load is requested again under a retry stamp);
 //   · in a Node script (the test suites, no page) the module waits for them while it evaluates, so a script can import the store and use it at once.
 const LOADERS = {
-  news: () => import('./news-engine.js?v=20261226-1'),
-  regime: () => import('./regime-engine.js?v=20261226-1'),
-  scene: () => import('./scene-engine.js?v=20261226-1'),
-  referendum: () => import('./referendum-engine.js?v=20261226-1'),
-  lab: () => import('./test-lab.js?v=20261226-1'),
-  office: () => import('./party-office.js?v=20261226-1'),
-  plan: () => import('./campaign-plan.js?v=20261226-1'),
-  talks: () => import('./talks-engine.js?v=20261226-1'),
-  social: () => import('./social-engine.js?v=20261226-1'),
-  radical: () => import('./radical-change.js?v=20261226-1'),
-  eu: () => import('./eu-engine.js?v=20261226-1')
+  news: () => import('./news-engine.js?v=20261226-2'),
+  regime: () => import('./regime-engine.js?v=20261226-2'),
+  scene: () => import('./scene-engine.js?v=20261226-2'),
+  referendum: () => import('./referendum-engine.js?v=20261226-2'),
+  lab: () => import('./test-lab.js?v=20261226-2'),
+  office: () => import('./party-office.js?v=20261226-2'),
+  plan: () => import('./campaign-plan.js?v=20261226-2'),
+  talks: () => import('./talks-engine.js?v=20261226-2'),
+  social: () => import('./social-engine.js?v=20261226-2'),
+  radical: () => import('./radical-change.js?v=20261226-2'),
+  eu: () => import('./eu-engine.js?v=20261226-2')
 };
 const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js', office: './party-office.js', plan: './campaign-plan.js', talks: './talks-engine.js', social: './social-engine.js', radical: './radical-change.js', eu: './eu-engine.js' };
 const loaded = {};

@@ -293,9 +293,9 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- live format: Corsa in lockstep ----------
 {
   const h = mk();
-  const id = await open(h, cfgCorsa({ format: 'live', liveSeconds: 60 }));
+  const id = await open(h, cfgCorsa({ format: 'live', liveSeconds: 75 }));
   const mp = await view(h, 'anna', id);
-  is(mp.config.pace === 'lockstep' && mp.config.weeks === 12 && mp.config.liveSeconds === 60, 'sessione live: ritmo sincrono, durata tecnica, orologio di 60 secondi');
+  is(mp.config.pace === 'lockstep' && mp.config.weeks === 12 && mp.config.liveSeconds === 75, 'sessione live: ritmo sincrono, durata tecnica, orologio di 75 secondi');
   // presence: the session starts only when both are there
   await h.call('anna', 'POST', `/api/mp/matches/${id}/confirm-start`, {});
   h.advanceSeconds(100);
@@ -304,7 +304,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   const ok = await h.call('anna', 'GET', `/api/mp/matches/${id}`);
   is(ok.data.match.status === 'running', 'appena entrambi sono presenti la sessione parte');
   const m1 = await view(h, 'anna', id);
-  is(Date.parse(m1.deadline) - Date.parse(h.now()) === 60000, 'il turno live dura 60 secondi, deciso dal server');
+  is(Date.parse(m1.deadline) - Date.parse(h.now()) === 75000, 'il turno live dura 75 secondi, deciso dal server');
   const c1 = await confirm(h, 'anna', id, 1);
   is(c1.status === 200 && c1.data.match.turn.confirmed && c1.data.match.week === 1, 'Anna conferma: attende Bruno');
   const bv = await view(h, 'bruno', id);
@@ -314,7 +314,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   const a2 = await view(h, 'anna', id);
   is(a2.race.mine.week === 1 && a2.race.rival.week === 1 && a2.turn.confirmed === false, 'i due percorsi avanzano insieme');
   // timeout: nobody confirms → automatic turn
-  h.advanceSeconds(61);
+  h.advanceSeconds(76);
   await h.call('anna', 'GET', `/api/mp/matches/${id}`);
   const a3 = await view(h, 'anna', id);
   is(a3.race.mine.week === 2 && a3.race.rival.week === 2, 'allo scadere dell’orologio il turno si chiude da solo (turno prudente automatico)');
@@ -326,7 +326,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   is(JSON.parse(track(h, id, 'B').state).parties.A.missed === 0, 'tornato in gioco, il conteggio dei turni saltati riparte da zero');
   // the other one never comes: forfeit after two missed rounds, only if declared
   let state = await view(h, 'anna', id);
-  for (let i = 0; i < 4 && state.status === 'running'; i++) { await confirm(h, 'anna', id, state.week); h.advanceSeconds(61); state = await view(h, 'anna', id); }
+  for (let i = 0; i < 4 && state.status === 'running'; i++) { await confirm(h, 'anna', id, state.week); h.advanceSeconds(76); state = await view(h, 'anna', id); }
   is(state.status === 'finished' && state.result.winner.reason === 'forfait' && state.winner === 'A', 'due turni saltati di seguito: forfait, vince chi era presente');
   const after = await confirm(h, 'anna', id, 1);
   is(after.status === 409, 'a sessione chiusa nessun altro turno si accetta');
@@ -337,12 +337,12 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- live: Partito (shared world, short clock) ----------
 {
   const h = mk();
-  const id = await open(h, cfgPartito({ format: 'live', liveSeconds: 60, scenario: 'comunale', objective: 'primo-partito' }));
+  const id = await open(h, cfgPartito({ format: 'live', liveSeconds: 75, scenario: 'comunale', objective: 'primo-partito' }));
   const m = await view(h, 'anna', id);
-  is(m.config.pace === 'turns' && m.config.resolution === 'shared' && m.config.weeks === 6, 'Partito live: mondo condiviso, 6 settimane, turni brevi');
+  is(m.config.pace === 'turns' && m.config.resolution === 'shared' && m.config.weeks === 12, 'Partito live: mondo condiviso, 12 settimane, turni brevi');
   await start(h, id);
   const run = await view(h, 'anna', id);
-  is(run.status === 'running' && Date.parse(run.deadline) - Date.parse(h.now()) === 60000, 'il turno live ha l’orologio in secondi');
+  is(run.status === 'running' && Date.parse(run.deadline) - Date.parse(h.now()) === 75000, 'il turno live ha l’orologio in secondi');
   const c1 = await confirm(h, 'anna', id, 1);
   is(c1.status === 200 && c1.data.match.week === 1, 'Anna conferma, si attende l’avversario');
   h.advanceSeconds(10);
@@ -352,9 +352,17 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   is(absent.week === 2, 'se l’avversario non dà segni di presenza da 75 s il turno si chiude subito con il turno automatico');
   const c2 = await confirm(h, 'bruno', id, 2);
   void c2;
-  h.advanceSeconds(61);
+  h.advanceSeconds(76);
   const end = await view(h, 'anna', id);
   is(end.week >= 3, 'la sessione prosegue turno dopo turno');
+}
+
+// ---------- live: the matches of before keep their weeks and their seconds; an old clock asked again becomes the nearest one ----------
+{
+  const h = mk(), again = await h.call('anna', 'POST', '/api/mp/matches', { config: cfgPartito({ format: 'live', liveSeconds: 60 }), player: pa(), mode: 'human' }); is(again.status === 201 && JSON.parse(matchRow(h, again.data.id).config).liveSeconds === 75, 'una rivincita con l’orologio di prima prende il più vicino');
+  const h2 = mk(), id = await open(h2, cfgPartito({ format: 'live', liveSeconds: 90 })), was = JSON.parse(matchRow(h2, id).config); h2.db.sqlite.prepare('UPDATE mp_matches SET config = ? WHERE id = ?').run(JSON.stringify({ ...was, weeks: 6, liveSeconds: 60 }), id); await start(h2, id);
+  let m = await view(h2, 'anna', id); is(Date.parse(m.deadline) - Date.parse(h2.now()) === 60000 && m.config.weeks === 6, 'una sessione già creata conserva 6 settimane da 60 secondi');
+  for (let i = 0; i < 9 && m.status === 'running'; i++) { for (const who of ['anna', 'bruno']) await confirm(h2, who, id, m.week); m = await view(h2, 'anna', id); } is(m.status === 'finished' && m.week <= 7 && Boolean(m.result), 'e finisce alla sesta settimana, con un risultato');
 }
 
 // ---------- the queue ----------

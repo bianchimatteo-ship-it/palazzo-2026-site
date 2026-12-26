@@ -1,8 +1,8 @@
 // MULTIPLAYER outside its page — the one line that the opening screen and the Home of the career say about it: the opponent found while the game was closed, the search that ended without anybody, the search still
 // going on, the weeks waiting for a decision. It is what a player without notifications reads at his next visit. It asks the server the light counters (`/api/mp/hub`) once in a while, only when somebody is signed
 // in; the mode itself (rules, lists, wizard) is loaded only when it is opened.
-import { glyph } from './visuals.js?v=20261226-1';
-import { esc } from './sections-kit.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-2';
+import { esc } from './sections-kit.js?v=20261226-2';
 
 const EVERY = 5 * 60 * 1000, PUT_ASIDE = 'politicando.mp-news.v1', ASIDE_FOR = 24 * 60 * 60 * 1000;
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;

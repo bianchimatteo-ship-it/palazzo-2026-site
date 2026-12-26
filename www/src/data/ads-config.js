@@ -1,7 +1,7 @@
-// Advertising: Appodeal is the ACTIVE provider of the apps that show ads (Android; the iOS flag is below); the InMobi configuration in the first half of this file is LEGACY: it is kept as documentation of what was
+// Advertising: Appodeal is the ACTIVE provider of both apps (Android, and iOS since 1.0.4: IOS_APPODEAL_ENABLED below); the InMobi configuration in the first half of this file is LEGACY: it is kept as documentation of what was
 // built and paused, and for its tests, and nothing in the app resolves it any more. The automatic formats are BANNER, INTERSTITIAL and the MREC 300 × 250 (reading pages only); REWARDED is only ever started by the player. Ad-Free silences every automatic one. Nothing here calls an SDK: this file holds the SAFE DEFAULTS and the rules that turn the remote configuration (served by the Worker,
 // GET /api/ads/config, see worker.js and docs/inmobi.md) into what the app may do. Whatever the remote answer is, the result is clamped and validated here; an unreachable, invalid or missing answer means
-// the safe defaults below: every format OFF. Real ads stay OFF until the owner verifies the integration (Appodeal mode 'test' by default: test creatives only, never real ads; the InMobi test mode below is the legacy one).
+// the safe defaults below: every format OFF. That holds for the InMobi half. Appodeal is in PRODUCTION mode (APPODEAL_MODE, authorised by the owner) and works without a remote answer: the remote configuration can only switch it off (APPODEAL_CONFIG).
 //
 // Identifiers (the owner's, from the InMobi dashboard; they are PLACEMENT ids, not secrets). ONE set PER PLATFORM, never mixed: Android reads only `INMOBI.android`, iOS only `INMOBI.ios`.
 //   Android · App Key 10000256631 (the dashboard's id of the app: NOT used by the SDK, kept for the record) · Rewarded 10000884972 · Banner 10000884973 · Interstitial 10000884974
@@ -18,8 +18,8 @@ export const INMOBI = Object.freeze({
 });
 // Test Mode OFF and Audience Bidding OFF in the dashboard (both apps); Global eCPM floor 0.01 is a dashboard setting, not read by the code.
 export const ADS_PROVIDER = 'inmobi';
-// iOS 1.0.1+: NO advertising of any kind (no Appodeal, no InMobi, no SDK, no request, no banner, interstitial or rewarded video). The legacy InMobi configuration above stays in the file only as documentation of what was
-// built and paused: with this switch false nothing resolves from it (resolveAds('ios') is all off whatever the remote says) and providerFor('ios') is 'none'. It is turned on only by a deliberate change here AND the plugin in the iOS build.
+// The InMobi switch of iOS. From 1.0.1 to 1.0.3 iOS had no advertising of any kind; since 1.0.4 it has APPODEAL (IOS_APPODEAL_ENABLED, below), never InMobi. The legacy InMobi configuration above stays in the file only as documentation of what was
+// built and paused: with this switch false nothing resolves from it (resolveAds('ios') is all off whatever the remote says) and providerFor('ios') answers 'appodeal'. It is turned on only by a deliberate change here AND the plugin in the iOS build.
 export const IOS_ADS_ENABLED = false;
 // 'off' (the DEFAULT: nothing is asked, nothing is shown), 'test' (InMobi test mode, no real ad, no earnings: only the remote configuration can set it) or 'live' (set only by the remote configuration, after the checks of docs/inmobi.md). 'off' disables everything.
 export const ADS_MODE = 'off';

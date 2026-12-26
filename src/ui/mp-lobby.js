@@ -1,14 +1,14 @@
 // THE LOBBY: who is looking for a match NOW, in every mode («tutte», the way in from the first page) or in one of them. Three real sources read by the server in one request (GET /api/mp/lobby): the open searches of the quick duels (mp_searches, the same rows the pairing uses), the public rooms of the
 // whole matches (mp_rooms), and the open duels (mp_matches). Nothing is invented here: no counters that move by themselves, no players of ours. It is read again every six seconds while the page is in view; without a network the last list
 // stays, dated, and the page says that it is trying again.
-import { mpCall } from '../core/mp-client.js?v=20261226-1';
-import { GAMES, MATCH_GAMES } from '../data/match-rules.js?v=20261226-1';
-import { modeText } from './mp-career-view.js?v=20261226-1';
-import { newsRow, searchRow, termsLine } from './mp-social.js?v=20261226-1';
-import { playerFace } from './mp-shell.js?v=20261226-1';
-import { S } from './mp-state.js?v=20261226-1';
-import { card, empty, esc } from './sections-kit.js?v=20261226-1';
-import { glyph } from './visuals.js?v=20261226-1';
+import { mpCall } from '../core/mp-client.js?v=20261226-2';
+import { GAMES, MATCH_GAMES } from '../data/match-rules.js?v=20261226-2';
+import { modeText } from './mp-career-view.js?v=20261226-2';
+import { newsRow, searchRow, termsLine } from './mp-social.js?v=20261226-2';
+import { playerFace } from './mp-shell.js?v=20261226-2';
+import { S } from './mp-state.js?v=20261226-2';
+import { card, empty, esc } from './sections-kit.js?v=20261226-2';
+import { glyph } from './visuals.js?v=20261226-2';
 const FORMATS = [['tutte', 'Tutte'], ['async', 'Con i propri tempi'], ['live', 'In diretta']];
 const MODES = [['tutte', 'Tutte le modalità'], ...MATCH_GAMES.map(id => [id, GAMES[id].label])];
 const ICON = { tutte: 'users', partito: 'scales', corsa: 'dome' };

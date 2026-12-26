@@ -2,9 +2,9 @@
 // road and its site, the industrial area, the transport hub — drawn in SVG from the record of the protest (its cause, its heat, its size, its slogans) and animated with CSS. Nothing is the same twice: the
 // crowd (its size, its people, its signs, its banner), the framing, the weather and the setting come from the seed of the protest, so two protests of the same cause do not look alike.
 // The motion follows the player's setting (html[data-scene-motion]: full / reduced / off, see protest.css): with the motion off the scene is simply the final picture.
-import { esc } from './charts.js?v=20261226-1';
-import { translateText } from '../core/i18n.js?v=20261226-1'; // (a sign is translated whole, before it is broken into lines)
-import { PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261226-1';
+import { esc } from './charts.js?v=20261226-2';
+import { translateText } from '../core/i18n.js?v=20261226-2'; // (a sign is translated whole, before it is broken into lines)
+import { PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261226-2';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const unit = text => hash(text) / 4294967296;

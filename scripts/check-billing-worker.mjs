@@ -4,7 +4,7 @@
 // duplicates and revokes; the raw token is never stored; restore.
 import assert from 'node:assert/strict';
 import { openSale } from './lib/open-sale.mjs';
-openSale('CHEST_SALE_AUTHORIZED');   // the chests as if the owner had authorised them; closed: check-sale-locks.mjs
+openSale('CHEST_SALE_AUTHORIZED', 'CHEST_ODDS_PUBLIC');   // the chests as if the owner had authorised them; closed: check-sale-locks.mjs
 import { webcrypto } from 'node:crypto';
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true, writable: true });
 globalThis.location = new URL('http://127.0.0.1:8798/');

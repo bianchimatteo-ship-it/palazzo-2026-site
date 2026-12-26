@@ -4,38 +4,39 @@ Stato: **vendita spenta**. `CHEST_SALE_AUTHORIZED` è `false` nel catalogo e il 
 
 ## Che cosa si compra (contenuti del 26/12/2026)
 
-La tabella vera è `src/data/chests.js`: la legge la pagina prima dell’apertura e la usa il Worker per estrarre. Qui se ne spiega il perché.
+Che cosa può uscire è scritto in `src/data/chests.js` (gioco e Worker). **Quanto è probabile** ogni premio sta soltanto in `worker-chest-odds.js`: è un file del servizio, non finisce in nessuna versione del gioco e nessuna risposta lo dice. È una scelta del titolare del 26/12/2026.
 
-| Cassa | Identificativo logico | Sempre | A sorte |
+| Cassa | Identificativo logico | Sempre | Scelto dal servizio |
 |---|---|---|---|
-| Argento | `politicando_chest_argento` | 5.000 € di fondi e, finché ne manca uno, un oggetto Argento che non hai (sei in tutto, stessa probabilità) | un terzo premio: 28% capitale politico +12 · 28% preparazione +12 · 24% tesoreria 5.000 € · 20% un secondo oggetto Argento |
-| Tricolore | `politicando_chest_tricolore` | capitale politico 20–30, preparazione 15–25, fondi 12.000–18.000 € | 75% un oggetto bonus della collezione «Bandiera», al massimo uno · 25% nessun bonus |
-| Presidenziale | `politicando_chest_presidenziale` | abito «Gran gala» completo, cornice «Alta carica» animata, ambiente «Salone delle Feste» animato, sfondo «Il Colle al tramonto» **e quattro risorse**: capitale +35, preparazione +30, tesoreria 10.000 €, fondi 20.000 € | 75% un oggetto bonus della collezione «Colle», al massimo uno · 25% nessun bonus |
+| Argento | `politicando_chest_argento` | 5.000 € di fondi e, finché ne manca uno, un oggetto Argento che non hai | quale oggetto, e un terzo premio: capitale politico +12, preparazione +12, tesoreria 5.000 € o un secondo oggetto Argento |
+| Tricolore | `politicando_chest_tricolore` | capitale politico 20–30, preparazione 15–25, fondi 12.000–18.000 € e, finché ne manca uno, un oggetto «Bandiera» che non hai | quale oggetto, e la quantità dentro gli intervalli |
+| Presidenziale | `politicando_chest_presidenziale` | abito «Gran gala» completo, cornice «Alta carica» animata, ambiente «Salone delle Feste» animato, sfondo «Il Colle al tramonto», capitale +35, preparazione +30, tesoreria 10.000 €, fondi 20.000 € e, finché ne manca uno, un oggetto «Colle» che non hai | quale oggetto «Colle» |
 
 Un acquisto verificato vale una sola cassa, scritta sul server prima dell’animazione. Le due casse Tricolore del Pass (livelli 24 e 28) non estraggono nulla: danno i tre oggetti dichiarati dal loro livello.
 
-Quando all’Argento mancano meno di due oggetti, il 20% dell’oggetto passa alle risorse: 35% capitale, 35% preparazione, 30% tesoreria. Se una famiglia di bonus è completa, la sua quota va alle altre: il totale resta 75%.
-
 ## Se l’oggetto è già tuo
 
-Niente si ripete e niente si perde: al suo posto arriva un buono, detto prima dell’apertura e mostrato nel risultato.
+Niente si ripete e niente si perde: finché la collezione non è completa esce un oggetto che manca; quando è completa arriva una risorsa, detta prima dell’apertura.
 
-| Cassa | Buono | Perché questo valore |
-|---|---:|---|
-| Argento, collezione completa | 2.500 € | metà della parte garantita: la cassa resta conveniente, ma non più di quando dava un oggetto |
-| Tricolore, tutti i bonus presi | 2.500 € | è solo il bonus a mancare: le tre risorse arrivano comunque |
-| Presidenziale, per ogni pezzo | abito: capitale +12 · cornice: preparazione +12 · ambiente: tesoreria 5.000 € · sfondo: 5.000 € di fondi | mai quattro buoni di fondi: ogni pezzo già tuo diventa una risorsa diversa, oltre alle quattro sempre garantite |
+| Cassa | Al posto dell’oggetto |
+|---|---|
+| Argento, collezione completa | 4.000 € di fondi |
+| Tricolore, collezione «Bandiera» completa | 5.000 € di fondi |
+| Presidenziale, collezione «Colle» completa | 7.500 € di fondi |
+| Presidenziale, per ogni pezzo «Palazzo» già tuo | abito: capitale +12 · cornice: preparazione +12 · ambiente: tesoreria 5.000 € · sfondo: 5.000 € di fondi |
+
+Valore e simulazioni: `docs/qa/casse-valore-premi.md`.
 
 ## Da dove vengono i numeri
 
 - **Capitale politico 20–30**: scelto dal titolare.
 - **Preparazione 15–25**: un quinto in meno, perché giocando cresce a metà della velocità del capitale.
 - **Fondi 12.000–18.000 €**: una Tricolore deve valere più di due Argento. Altrimenti il terzo posto della classifica renderebbe meno del quarto.
-- **Bonus al 75%**: con sei oggetti divisi in tre famiglie, bastano in media otto casse per averli tutti.
+- **Oggetto sempre presente**: prima usciva tre volte su quattro; ora la collezione «Bandiera» si completa in sei casse, «Colle» in tre.
 
 - **Presidenziale (REV5)**: prima, a chi possedeva già i quattro oggetti, dava soltanto fondi. Ora contiene sempre quattro risorse, ciascuna superiore al massimo della Tricolore (capitale 35 contro 30, preparazione 30 contro 25, fondi 20.000 contro 18.000 €, più la tesoreria): è la cassa più importante per tutti, anche alla seconda apertura.
 
-Nella classifica di stagione, le quantità restano quelle decise dal titolare. In fondi, compreso il contenuto medio delle casse, un posto vale circa 55.000 € (1°), 39.250 € (2°), 23.500 € (3°), 17.400 € (4°–7°) e 9.700 € (8°–10°): un posto migliore dà sempre di più.
+Nella classifica di stagione, le quantità restano quelle decise dal titolare. In fondi, compreso il contenuto medio delle casse, un posto migliore dà sempre di più, nel minimo, nella media e nel massimo (`scripts/check-season-prizes.mjs`).
 
 **Da tenere d’occhio.** L’Argento settimanale ora porta 5.000 €, cioè 9–10 settimane di entrate lorde di chi fa politica in un Comune. È la quantità chiesta dal titolare. All’inizio della carriera pesa molto, dal Parlamento in su poco.
 
@@ -63,14 +64,17 @@ Prezzi del listino indicato dal titolare il 26/12/2026. **Da valutare prima di v
 
 - [ ] Prezzi e prodotti approvati dal titolare
 - [ ] Prodotti creati e in stato attivo nei due store, prova con account di test
-- [ ] Probabilità di tutte e tre le casse visibili prima del pagamento nella versione inviata alla revisione (già presenti nella pagina)
+- [ ] **BLOCCO: probabilità di tutte e tre le casse visibili prima del pagamento.** Oggi non sono pubblicate per scelta del titolare. Google Play e Apple le chiedono per gli oggetti casuali a pagamento: finché `CHEST_ODDS_PUBLIC` è `false` il codice rende impossibile la vendita di casse, «Compra tutto» e Pass Premium a pagamento con la Cassa Argento
 - [ ] Questionario sull’età aggiornato: dichiarare «oggetti casuali a pagamento»: ora vale per tutte e tre le casse
 - [ ] Paesi esclusi decisi: Belgio e Brasile richiedono una scelta esplicita per tutte e tre le casse
 - [ ] Pubblico di destinazione: nessuna fascia sotto i 13 anni, acquisti disattivati per i minori dove richiesto
 - [ ] Testi e condizioni di vendita rivisti da un legale
 - [ ] Rimborso e revoca provati nei due ambienti di prova
 
-Alternativa più semplice: vendere le casse senza estrazione, con un contenuto fisso dichiarato, e lasciare a sorte solo quelle che si vincono giocando. Oggi non è più possibile per Tricolore e Presidenziale così come sono, perché il bonus è a sorte. È una scelta del titolare.
+**Due strade, da decidere dal titolare** (nessuna è stata avviata):
+
+1. pubblicare le probabilità soltanto nel riepilogo prima del pagamento (`CHEST_ODDS_PUBLIC = true`): il servizio e la pagina sono già pronti;
+2. vendere solo contenuti fissi e dichiarati, senza estrazione, e lasciare le casse a sorte soltanto a chi gioca.
 
 ## Regole consultate
 
@@ -86,7 +90,7 @@ Letti soltanto i riassunti dei risultati di ricerca, non i testi integrali: da c
 ## Dal negozio all'apertura (REV5)
 
 1. **Scheda della cassa**: categorie di premi, esempi con immagine, contenuto sempre garantito. Nessuna percentuale.
-2. **Riepilogo prima di pagare** (`src/ui/wheel-odds.js`): tutte le probabilità, lette dal server. Senza riepilogo l'acquisto non parte.
+2. **Prima di pagare**: con `CHEST_ODDS_PUBLIC = false` lo store non si apre per nessun prodotto che contiene una cassa casuale. Le prove su TEST non fanno pagare nulla e non mostrano percentuali.
 3. **Consegna**: la cassa si scrive nel Deposito del server solo dopo la verifica della ricevuta.
 4. **Apertura automatica**: dopo la consegna confermata la cassa si apre da sola con la sua animazione (`src/ui/chest-scene.js`). Non c'è una seconda estrazione: la scena mostra l'esito già scritto.
 5. **Interruzione**: se la pagina si chiude o la rete cade, la cassa resta nel Deposito e si apre da lì, con lo stesso contenuto.

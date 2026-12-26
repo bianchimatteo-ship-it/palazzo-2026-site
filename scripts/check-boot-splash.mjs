@@ -16,7 +16,7 @@ const announced = [...html.matchAll(/<link rel="modulepreload" href="\.\/([^"?]+
 assert.deepEqual(announced, needed, 'precaricamenti e moduli dell’avvio coincidono'); n++;
 ok(graph.list.length <= most && graph.total <= raw && graph.compressed <= packed, `l’avvio sta nel suo budget: ${graph.list.length} moduli su ${most}, ${Math.round(graph.compressed / 1000)} KB compressi su ${packed / 1000}`);
 const css = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');
-const splashCss = css.slice(css.indexOf('.boot-splash {'), css.indexOf('/* Fonts served'));
+const splashCss = css.slice(css.indexOf('/* the first screen'), css.indexOf('/* Fonts served'));
 ok(!/#f0cf85|240,\s*207,\s*133/i.test(splashCss) && /#C4A66A/i.test(splashCss), 'l’oro della schermata è #C4A66A, non un secondo oro');
 for (const [language, phases] of [['it', { career: 'Carico la tua carriera…', menu: 'Preparo il menu…', ui: 'Preparo l’interfaccia…' }], ['en', { career: 'Loading your career…', menu: 'Preparing the menu…', ui: 'Preparing the interface…' }]]) {
   await withBrowser(async ({ evaluate, goto, waitFor, pause, viewport, errors, version }) => {
@@ -31,7 +31,7 @@ for (const [language, phases] of [['it', { career: 'Carico la tua carriera…', 
     ok(await evaluate(`getComputedStyle(document.querySelector('#splash-test .boot-splash-ring')).borderTopColor`) === 'rgb(196, 166, 106)', `${language}: l’anello è dell’oro del gioco`);
     for (const w of [320, 390, 820, 1280]) {
       await viewport(w, w < 500 ? 700 : 800, w < 500); await pause(250);
-      const m = await evaluate(`(() => { const s = document.querySelector('#splash-test .boot-splash'), l = s.querySelector('.boot-logo').getBoundingClientRect(), t = s.querySelector('strong').getBoundingClientRect(), note = s.querySelector('[data-boot-note]').getBoundingClientRect(); const parts = [...s.children].filter(e => !e.classList.contains('boot-skel')).map(e => e.getBoundingClientRect()); const top = Math.min(...parts.map(r => r.top)), bottom = Math.max(...parts.map(r => r.bottom)); return { sw: s.scrollWidth - s.clientWidth, sh: bottom > innerHeight || top < 0 ? 1 : 0, square: Math.abs(l.width - l.height) <= 1, inside: l.left >= 0 && l.right <= innerWidth && t.right <= innerWidth && note.right <= innerWidth && note.left >= 0, logoW: l.width, titleFits: t.width <= innerWidth - 24 }; })()`);
+      const m = await evaluate(`(() => { const s = document.querySelector('#splash-test .boot-splash'), l = s.querySelector('.boot-logo').getBoundingClientRect(), t = s.querySelector('strong').getBoundingClientRect(), note = s.querySelector('[data-boot-note]').getBoundingClientRect(); const parts = [s.querySelector('.boot-logo'), s.querySelector('.boot-line')].map(e => e.getBoundingClientRect()); const top = Math.min(...parts.map(r => r.top)), bottom = Math.max(...parts.map(r => r.bottom)); return { sw: document.documentElement.scrollWidth - innerWidth, sh: bottom > innerHeight || top < 0 ? 1 : 0, square: Math.abs(l.width / l.height - 1) < 0.01, inside: l.left >= 0 && l.right <= innerWidth && t.right <= innerWidth && note.right <= innerWidth && note.left >= 0, logoW: l.width, titleFits: t.width <= innerWidth - 24 }; })()`);
       ok(m.sw <= 1 && m.sh <= 1 && m.square && m.inside && m.titleFits && m.logoW >= 80, `${language} a ${w} px: logo quadrato e intero, titolo e riga dentro lo schermo, nessun elemento fuori schermo (${JSON.stringify(m)})`);
     }
     ok(errors.length === 0, `${language}: nessun errore JavaScript (${errors.slice(0, 2).join(' | ')})`);

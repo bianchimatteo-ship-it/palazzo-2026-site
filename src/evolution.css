@@ -795,8 +795,9 @@ body .sx-empty,body .quiet-copy:only-child{border:1px dashed rgba(196,166,106,.3
 /* focus is always visible and gold */
 body :is(button,a,[role="tab"],[tabindex="0"]):focus-visible{outline:2px solid var(--mu-gold-hi);outline-offset:2px;border-radius:10px}
 /* shared charts (chart-kit.js): donut, stacked bar, range, radar */
-.kit-donut{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:0}.kit-donut svg{flex:none;max-width:100%;height:auto}
-.kit-legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:150px;flex:1}.kit-legend li>span{min-width:0;overflow-wrap:anywhere}.kit-legend li>b{white-space:nowrap}.kit-legend li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.86rem}.kit-legend i{width:12px;height:12px;border-radius:4px}.kit-legend b{font-weight:720}
+/* The room of the legend is its flex BASIS, not a min-width: theme.css sets min-width:0 on every list of a page, and the legend was squeezed to one letter for each line. With less than ring + 190 px it goes below the ring; words go to the next line whole. */
+.kit-donut{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px;margin:0}.kit-donut svg{flex:none;max-width:100%;height:auto}
+.kit-legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;max-width:100%;flex:1 1 190px}.kit-legend li>span{min-width:0;overflow-wrap:break-word;line-height:1.3}.kit-legend li>b{white-space:nowrap}.kit-legend li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.86rem}.kit-legend i{width:12px;height:12px;border-radius:4px}.kit-legend b{font-weight:720}
 .kit-legend-inline{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.kit-legend-inline li{grid-template-columns:12px auto auto}
 .kit-stack{margin:0}.kit-bar{display:flex;gap:2px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06)}.kit-seg{display:block;min-width:3px;transform-origin:left center}
 .kit-range-chart{margin:0;overflow-x:auto}.kit-range-chart svg{max-width:100%;height:auto;color:var(--ink-2,#d6d0c1)}
@@ -1372,7 +1373,7 @@ body .ro-page .sx-hero-main{align-items:center}.ro-page .sx-hero-icon{align-self
 .ro-person>header{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center}.ro-person>header h3{margin:2px 0;color:var(--ink);font:700 18px/1.2 var(--font-display,Newsreader,serif)}.ro-person>header p{margin:0;color:var(--ink-2);font-size:13px;line-height:1.35}
 .ro-person .pp-tags,.ro-cand .pp-tags{margin:0}.ro-page .pp-tag{font-size:12px;padding:1px 9px}
 .ro-goal{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:baseline;padding:10px 12px;border-radius:10px;background:var(--panel-2)}.ro-goal small{color:var(--ink-3)}.ro-goal strong{font-size:14px;color:var(--ink)}.ro-goal .pp-gauge{grid-column:1/-1}
-.ro-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}.ro-top li{display:grid;gap:1px;min-width:0}.ro-top span{color:var(--ink-3);font-size:12px;overflow-wrap:anywhere}.ro-top b{color:var(--gold-light);font-size:17px;font-variant-numeric:tabular-nums}
+.ro-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr));gap:8px;margin:0;padding:0;list-style:none}.ro-top li{display:grid;gap:1px;min-width:0}.ro-top span{color:var(--ink-3);font-size:12px;overflow-wrap:break-word}.ro-top b{color:var(--gold-light);font-size:17px;font-variant-numeric:tabular-nums}
 .ro-memory{margin:0;padding-left:10px;border-left:2px solid var(--line-strong);color:var(--ink-2);font-size:13px;line-height:1.45}.ro-memory.is-bad{border-color:var(--critical)}.ro-memory.is-good{border-color:var(--good)}
 .ro-page .pp-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.ro-page .pp-more[open]{display:grid;gap:10px}
 .ro-posts{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))!important;align-items:start}.ro-page .pp-positions{display:grid;gap:16px}
