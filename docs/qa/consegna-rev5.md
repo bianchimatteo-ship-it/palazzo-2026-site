@@ -6,9 +6,9 @@
 |---|---|
 | Ramo | `feature/inmobi-integrazione`, PR n. 8 aperta e **non unita** |
 | Commit iniziale | `b93408e3` |
-| Commit pubblicato su TEST | `@@COMMIT@@` |
+| Commit finale, pubblicato su TEST | `bd34c484` (quello successivo aggiorna solo questo rapporto) |
 | Versione del gioco | `20261226-1` |
-| TEST | https://politicando-test.bianchimatteo657.workers.dev (con password), versione `@@TESTV@@` |
+| TEST | https://politicando-test.bianchimatteo657.workers.dev (con password), versione `fbca4319-93fa-4a94-85a0-0788d864f588` |
 | Database di TEST | `politicando-accounts-test`, `cab5333f-c324-4818-98b1-a77dfed32306`, migrazioni fino alla 0035: REV5 non ne aggiunge |
 | Production e `main` | invariati: Production `393bff42-ef48-46f4-9b7d-da75aa9cae0a`, `main` `7cfc6f67` |
 
@@ -59,7 +59,12 @@ Tabella completa con cause e prove: [audit-cumulativo.md](../audit-cumulativo.md
 
 ## 5. Prove
 
-**Tutto ciò che è eseguibile da questo computer è stato eseguito sul codice consegnato.** Le percentuali non si usano: accanto a ogni gruppo c'è quanti sono.
+**Tutto ciò che è eseguibile da questo computer è stato eseguito.** Le percentuali non si usano: accanto a ogni gruppo c'è quanti sono.
+
+Su quale codice:
+
+- **Codice pubblicato**: tutte le 393 suite di logica e 35 suite nel browser (lingue, caricamento, salvataggi, Multiplayer, Negozio, casse, club, sondaggi, social, navigazione).
+- **Poche ore prima**: le 219 suite nel browser al completo e le prove lunghe. Dopo di loro sono cambiati solo testi, dizionari, traduttore e, per calendario, sondaggi e monarchia, anche piccole correzioni di stile e la cronaca del Parlamento.
 
 | Gruppo | Eseguite | PASS | FAIL finali | Ambiente |
 |---|---|---|---|---|
@@ -124,7 +129,7 @@ I percorsi 6, 7 e 9 sono PASS con store, annunci e secondo giocatore **di prova*
 
 **SKIPPED**: `check-published-site` legge il sito pubblico, che REV5 non tocca.
 
-**Copertura dei comandi**: 35 pagine, 115 percorsi del server (tutti con una prova) e 761 famiglie di comandi; 255 famiglie non hanno una prova dedicata e sono coperte solo da `check-every-control`, che le preme e controlla che rispondano. Elenco in [inventario-funzioni.md](inventario-funzioni.md).
+**Copertura dei comandi**: 35 pagine, 115 percorsi del server (tutti con una prova) e 761 famiglie di comandi; 255 famiglie non hanno una prova dedicata: `check-every-control` preme quelle che compaiono nelle sue tre carriere; quelle che compaiono solo in altre situazioni non sono state premute una per una. Elenco in [inventario-funzioni.md](inventario-funzioni.md).
 
 **Lingue**: inglese completo su tutto ciò che le prove hanno aperto. Ogni carriera però genera frasi diverse: in questo lavoro ne sono emerse ancora a ogni giro, quindi una frase rara in italiano resta possibile. In francese, spagnolo e russo sono pronte le schermate essenziali (circa 13 frasi su 100 del dizionario); il resto passa dal traduttore del sito, che qui non si è potuto provare.
 
@@ -151,6 +156,19 @@ Nessuna migrazione nuova: il registro di TEST è alla 0035, con zero istruzioni 
 | File | `politicando-accounts-test-20261226-rev5b.sql`, nella cartella `backup-politicando-test` fuori dal repository |
 | Dimensione e impronta | 63.091.881 byte, SHA-256 che inizia con `69dbafe7e6ee002d9b50` |
 | Ripristino di prova | in un database locale: `integrity_check` ok, nessuna chiave esterna rotta, 115 tabelle di dati contate riga per riga |
+
+**Dopo la pubblicazione** (26/12/2026, 12:25 UTC):
+
+| Controllo | Esito |
+|---|---|
+| Versione attiva su TEST | `fbca4319-93fa-4a94-85a0-0788d864f588` |
+| Sito, codice, API e file interni senza password | 401 |
+| Righe delle 115 tabelle, prima e dopo | identiche |
+| Lavori periodici sulla versione nuova | alle 12:30 UTC tutti e sei completati, nessun errore |
+| Production | `393bff42-ef48-46f4-9b7d-da75aa9cae0a`, del 7/12/2026: invariata |
+| `main` | `7cfc6f67`: invariato |
+
+Le pagine dietro la password non sono state aperte sul sito: la password non è mia. Il contenuto pubblicato è stato provato in locale, file per file lo stesso.
 
 ## 8. BLOCKED: che cosa non si può provare da qui
 
