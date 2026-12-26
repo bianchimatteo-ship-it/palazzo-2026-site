@@ -33,7 +33,7 @@ assert.ok(get().game.resources.politicalCapital <= capital0 - 1 + 0.001, 'La nom
 assert.equal(get().game.appointments.comunicazione.personId, target.personId, 'La nomina è nello stato della carriera.');
 const named = store.peopleView().people.find(p => p.id === target.personId);
 assert.ok(named.memory[0].text.includes('Nominato') && named.profile.post === 'comunicazione', 'La persona ricorda la nomina.');
-assert.throws(() => store.appoint('comunicazione', target.personId), /già questo incarico/, 'Non si nomina due volte la stessa persona.');
+assert.throws(() => store.appoint('comunicazione', target.personId), /già questo incarico|confermare negli ultimi due mesi del mandato/, 'Non si nomina due volte la stessa persona: si conferma solo a fine mandato.');
 if (skillsBefore) {
   const delta = store.staffView().skills.comunicazione - skillsBefore.comunicazione;
   assert.ok(Math.abs(delta - E.appointmentBonus(get().game.appointments.comunicazione.fit)) <= 1, 'Il bonus della nomina arriva alle competenze dello staff di comunicazione (−6 … +8 punti).');

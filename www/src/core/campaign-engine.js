@@ -1,13 +1,13 @@
-import { advanceDays } from './time.js?v=20261225-9';
-import { genderOf } from './avatar.js?v=20261225-9';
-import { identityOf } from './identity.js?v=20261225-9';
-import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261225-9';
-import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261225-9';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261225-9';
-import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261225-9';
-import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261225-9';
-import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261225-9';
-import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261225-9';
+import { advanceDays } from './time.js?v=20261226-1';
+import { genderOf } from './avatar.js?v=20261226-1';
+import { identityOf } from './identity.js?v=20261226-1';
+import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261226-1';
+import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261226-1';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261226-1';
+import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261226-1';
+import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261226-1';
+import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261226-1';
+import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261226-1';
 
 const SOURCE = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, value));
@@ -512,7 +512,10 @@ const partyKindOf = source => source === 'user' ? 'utente' : source === 'simulat
 // not have the same field): active parties only, regional parties only in their own region, the forces with more weight in the polls more often than the
 // small ones, the real parties the polls do not measure at their small weight, and now and then a candidacy without a party, declared independent
 // (never a made-up party: a simulated candidate belongs to a real force, to a force of the player or to nobody).
-function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], { type = null, region = null, weights = {}, roster = null, place = null, independents = 0, excluded = [], allies = [], allyProfiles = [] } = {}) {
+const STABLE_FIELD_WEIGHT = 1.25;
+// What a list of a rival coalition brings to the candidate it backs: most of its weight in the polls, never a strength of its own (a coalition of ten small lists is worth their votes, not ten candidacies).
+const PACT_FOLLOW = .7;
+function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], { type = null, region = null, weights = {}, roster = null, place = null, independents = 0, excluded = [], allies = [], allyProfiles = [], pacts = [], stable = false } = {}) {
   const placeKey = place ? `${place.municipalityCode ?? place.municipality ?? ''}|${place.region ?? region ?? ''}` : null;
   const rand = randomFrom(placeKey ? (seed ^ 0x5bd1e995) ^ pollHash(placeKey) : seed ^ 0x5bd1e995);
   const home = regionIdOf(region);
@@ -526,9 +529,26 @@ function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], 
         && !['historical', 'inactive', 'sciolto'].includes(item.status) && !item.adminHidden && !item.sameEntityAs
         && (!item.regionId || item.regionId === home))
       .sort((a,b) => String(a.id).localeCompare(String(b.id)));
-    const parties = [];
+    let parties = [];
+    const weightOf = item => Math.max(.3, Number(weights[item.id] ?? 0)) + (item.parliamentaryPresence ? 1 : 0) + (item.regionId && item.regionId === home ? 2 : 0);
+    // The field of a vote known in advance (config.fieldSeed: the career, the vote and the place): each party has its own draw, weighed by its strength here, so the polls published before the race
+    // and the race itself name the same candidacies, and a week of polls moves the field only where two parties are nearly level. A weighted draw without replacement like the one below, in which the big forces of the place are rarely missing (STABLE_FIELD_WEIGHT).
+    if (stable) parties = pool.splice(0).map(item => ({ item, key: Math.pow(randomFrom(pollHash(`campo|${seed}|${item.id}`))(), 1 / Math.pow(weightOf(item), STABLE_FIELD_WEIGHT)) })).sort((a, b) => b.key - a.key || a.item.id.localeCompare(b.item.id)).map(entry => entry.item);
+    // The parties of one coalition registered for this vote stand behind ONE candidate: the strongest of them here. The others do not take the place of another candidacy.
+    const pactOf = id => pacts.find(list => list.includes(id)) ?? null;
+    if (pacts.length || stable) {
+      const heads = [], seen = new Set();
+      for (const item of parties) {
+        if (stable && (allies ?? []).includes(item.id)) continue;
+        const pact = pactOf(item.id);
+        if (!pact) { heads.push(item); continue; }
+        if (seen.has(pact)) continue;
+        seen.add(pact);
+        heads.push([...parties].filter(entry => pact.includes(entry.id)).sort((a, b) => Number(weights[b.id] ?? 0) - Number(weights[a.id] ?? 0) || a.id.localeCompare(b.id))[0]);
+      }
+      parties = heads;
+    }
     while (pool.length) {
-      const weightOf = item => Math.max(.3, Number(weights[item.id] ?? 0)) + (item.parliamentaryPresence ? 1 : 0) + (item.regionId && item.regionId === home ? 2 : 0);
       const total = pool.reduce((sum, item) => sum + weightOf(item), 0);
       let pick = rand() * total;
       const index = Math.max(0, pool.findIndex(item => (pick -= weightOf(item)) < 0));
@@ -538,6 +558,11 @@ function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], 
     // A candidacy without a party: a civic list or an independent, for as many slots as the kind of election gives (at most one fewer than the field).
     const free = clamp(Math.round(independents), 0, Math.max(0, slots.length - 1));
     for (let index = 0; index < free; index++) slots[slots.length - 1 - index] = { independent: true };
+    // The other lists of a coalition stand beside the candidate they back (createCampaign makes them allies at once).
+    if (pacts.length) for (const head of slots.filter(slot => slot && !slot.independent)) for (const id of pactOf(head.id) ?? []) {
+      const item = id === partyId || slots.some(slot => slot?.id === id) ? null : catalog.find(entry => entry?.id === id) ?? allyProfiles.find(entry => entry?.id === id);
+      if (item) slots.push({ id: item.id, officialName: item.officialName ?? item.name, name: item.name ?? item.officialName, abbreviation: item.abbreviation ?? null, source: item.source, rosterReason: 'coalizione', surveyed: Number(weights[item.id] ?? 0) > 0, regional: Boolean(item.regionId), pactLeader: head.id });
+    }
     // The partners of a coalition registered for this vote stand in the race with their lists, beside the player (createCampaign makes them allies at once): a slot each, beyond the rivals, never in place of one.
     for (const id of allies ?? []) {
       if (id === partyId || slots.some(slot => slot?.id === id)) continue;
@@ -557,7 +582,7 @@ function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], 
     const rivalSeed = seed + index * 97;
     const aiProfile = profileForCandidate(seed, candidateId, index, type);
     const party = slot?.independent ? null : slot;
-    const trace = party ? { partyKind: partyKindOf(party.source), rosterReason: party.rosterReason ?? null, surveyed: party.surveyed ?? null } : { partyKind: 'indipendente', independent: true, rosterReason: 'indipendente', surveyed: false };
+    const trace = party ? { partyKind: partyKindOf(party.source), rosterReason: party.rosterReason ?? null, surveyed: party.surveyed ?? null, ...(party.pactLeader ? { pactLeader: party.pactLeader } : {}) } : { partyKind: 'indipendente', independent: true, rosterReason: 'indipendente', surveyed: false };
     if (person) candidates.push({ ...createCandidate({ id:candidateId, partyId:national ? party?.id ?? null : null, displayName:person.fullName, seed:rivalSeed }), aiProfile, ...(national && party ? { partyLabel:party.officialName ?? party.name ?? null, partyAbbreviation:party.abbreviation ?? null } : {}), ...trace, realReference:{ politicianId:person.id, fullName:person.fullName, chamber:person.chamber, groupId:person.groupId ?? null, groupName:person.groupName ?? null, electedOnList:person.electedOnList ?? null, circoscription:person.circoscription ?? null, sourceUrl:person.sourceUrl, sourceName:person.sourceName, source:'real', verified:true } });
     else if (slot?.independent) candidates.push({ ...createCandidate({ id:candidateId, partyId:null, displayName:simulatedName(seed,index+1,takenNames), seed:rivalSeed }), generated:true, aiProfile, ...trace });
     else candidates.push({ ...createCandidate({ id:candidateId, partyId:party?.id ?? null, displayName:simulatedName(seed,index+1,takenNames), seed:rivalSeed }), generated:true, aiProfile, partyLabel:party?.officialName ?? party?.name ?? null, partyAbbreviation:party?.abbreviation ?? null, ...trace });
@@ -1167,8 +1192,11 @@ function chooseRivalAction(campaign, rival, ranked, rivals, player) {
   const rankedActions = Object.entries(scores).map(([action, score]) => ({ action, score: score + draw(campaign) * .08 })).sort((a, b) => b.score - a.score);
   return rankedActions[0]?.action ?? 'defend';
 }
+// A candidate at the head of a registered coalition who joins another candidacy brings the lists that back him: they follow him, with the same losses, and go back to him if the agreement is broken. Without this their share would stand behind nobody.
+const listsBehind = (campaign, head) => (head?.partyId ? campaign.candidates.filter(item => item.pactLeader === head.partyId && item.id !== head.id && item.status !== 'eliminated') : []);
+function bringLists(campaign, head, leaderId) { for (const list of listsBehind(campaign, head)) { list.coalitionLeaderId = leaderId; mergeAlliance(campaign, leaderId, list); } }
 function formRivalAlliance(campaign, rival, rivals) {
-  if (campaign.alliances.some(item => item.status === 'active')) return false;
+  if (campaign.alliances.some(item => item.status === 'active' && !item.pact)) return false;
   const profile = ensureRivalProfile(campaign, rival, rivals.indexOf(rival));
   const partner = rivals.filter(item => item.id !== rival.id && item.status === 'active')
     .sort((a, b) => rivalRelationship(campaign, rival, b.id) - rivalRelationship(campaign, rival, a.id))[0];
@@ -1177,7 +1205,7 @@ function formRivalAlliance(campaign, rival, rivals) {
   const chance = clamp(.08 + (profile?.personality === 'diplomatico' ? .16 : 0) + (profile?.objectives?.includes('costruire-alleanza') ? .15 : 0) + trust / 500, .03, .48);
   if (trust < 58 || draw(campaign) >= chance) return false;
   rival.status = 'allied'; rival.coalitionLeaderId = partner.id;
-  const transfer = mergeAlliance(campaign, partner.id, rival);
+  const transfer = mergeAlliance(campaign, partner.id, rival); bringLists(campaign, rival, partner.id);
   campaign.alliances.push({ id:ids('alleanza', campaign.seed, campaign.day + rivals.indexOf(rival)), leaderCandidateId:partner.id, partnerCandidateId:rival.id, status:'active', transfer, terms:'Sostegno e campagna condivisi; seggi calcolati insieme nello scenario.', formedOn:campaign.currentDate, source:SOURCE });
   rivalMemory(campaign, rival, 'agreement', partner.id, { relationDelta: 8, action:'accordo-tra-rivali' });
   rivalMemory(campaign, partner, 'agreement', rival.id, { relationDelta: 8, action:'accordo-tra-rivali' });
@@ -1244,7 +1272,9 @@ function opponentTurn(campaign) {
     rival.campaignStats.momentum = round(clamp(Number(rival.campaignStats.momentum ?? 0) * .8 + gaussian(campaign) * 1.2, -5, 5));
     moveSupport(campaign, rival.id, rival.campaignStats.momentum * .06 * listSize(campaign, rival.id));
   }
-  const field = [...activeOpponents(campaign)].sort((a, b) => weightedShare(campaign, b.id) - weightedShare(campaign, a.id));
+  // (a candidate stands for the lists behind him too)
+  const standing = item => weightedShare(campaign, item.id) + listsBehind(campaign, item).reduce((sum, list) => sum + weightedShare(campaign, list.id), 0);
+  const field = [...activeOpponents(campaign)].sort((a, b) => standing(b) - standing(a));
   if (field.length >= 2) {
     const [first, second] = field;
     const aggressiveness = RIVAL_PERSONALITIES[ensureRivalProfile(campaign, second, 0)?.personality]?.attack ?? 1;
@@ -1259,7 +1289,7 @@ function opponentTurn(campaign) {
     }
   }
   const last = field.at(-1);
-  if (field.length >= 3 && last && weightedShare(campaign, last.id) < 8 && campaign.day < campaign.totalDays - 7) {
+  if (field.length >= 3 && last && standing(last) < 8 && campaign.day < campaign.totalDays - 7) {
     const profile = ensureRivalProfile(campaign, last, rivals.indexOf(last));
     const withdrawChance = clamp(.04 + (profile?.personality === 'prudente' ? .1 : 0) + (profile?.objectives?.includes('restare-competitivo') ? .05 : 0) + (1 - (profile?.loyalty ?? 50) / 100) * .08, .03, .25);
     if (draw(campaign) < withdrawChance) {
@@ -1267,8 +1297,9 @@ function opponentTurn(campaign) {
       const candidates = [...field.slice(0, -1), ...(last.recognition && player?.status === 'active' && rivalRelationship(campaign, last, player.id) >= 60 ? [player] : [])];
       const backed = candidates.sort((a, b) => rivalRelationship(campaign, last, b.id) - rivalRelationship(campaign, last, a.id))[0];
       const rate = clamp(.5 + (rivalRelationship(campaign, last, backed.id) - 50) / 200, .35, .85);
-      releaseSupport(campaign, last.id, backed.id, rate);
-      last.status = 'withdrawn'; last.endorsedId = backed.id;
+      // the lists of his coalition leave with him: nobody is left for them to back
+      for (const item of [...listsBehind(campaign, last), last]) { releaseSupport(campaign, item.id, backed.id, rate); item.status = 'withdrawn'; item.endorsedId = backed.id; }
+      for (const item of campaign.alliances ?? []) if (item.pact && item.leaderCandidateId === last.id) item.status = 'ended';
       last.lastAction = backed.isPlayer ? 'Si è ritirata e sostiene la tua candidatura.' : `Si è ritirata e sostiene ${candidateLabel(backed)}.`;
       rivalMemory(campaign, last, backed.isPlayer ? 'agreement' : 'defeat', backed.id, { action:backed.isPlayer ? 'sostegno-al-giocatore' : 'ritiro', relationDelta:backed.isPlayer ? 5 : 2, weight:1 });
       if (!backed.isPlayer) rivalMemory(campaign, backed, 'aid', last.id, { action:'endorsement-ricevuto', relationDelta:4, weight:1 });
@@ -1895,6 +1926,8 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   if (!career?.id || !player?.id) throw new Error('Crea prima un politico per iniziare la campagna.');
   const type=config.electionType;
   const model=ELECTION_MODELS[type];
+  // (the rivals of a local vote are the ones of that vote in that place, whichever day the campaign opens: the polls of the weeks before have named them already)
+  const fieldSeed=['comunale','provinciale','regionale'].includes(type)&&Number.isFinite(config.fieldSeed)?config.fieldSeed:null;
   if (!model) throw new Error('Tipo di elezione non valido.');
   const seed=hash(`${career.id}|${currentDate}|${type}|${config.objective ?? 'build'}`);
   const partyId=player.partyId ?? career.partyId ?? null;
@@ -1910,7 +1943,7 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   const role=config.role ?? (type==='comunale'?'sindaco':type==='provinciale'?'consigliere':type==='regionale'?'presidente':type==='politiche'?'deputato':'eurodeputato');
   if(!validRoles[type].includes(role)) throw new Error('Il ruolo selezionato non è compatibile con il tipo di elezione.');
   const campaignAreas=campaignTerritories(type,player,userTerritories,config.territoryWeights??null,config.role??null);
-  const localTrendRandom=randomFrom(seed ^ 0x27d4eb2f);
+  const localTrendRandom=randomFrom((fieldSeed??seed) ^ 0x27d4eb2f);
   campaignAreas.forEach(area=>{area.localTrend=round((localTrendRandom()-.5)*3);});
   if (type==='comunale') campaignAreas[0].region=player.region;
   const campaignId=ids('campagna',seed);
@@ -1926,9 +1959,10 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   const rivals=RIVALS_BY_TYPE[type]?.[type==='comunale'&&config.municipalityBand!=='oltre-15000'?'small':'default'] ?? 3;
   // A local race is seeded by the place too, and some of its candidacies may stand without a party; a general or European one is the roster of the forces that stand.
   const place=config.place ?? null;
-  const independentsOf=()=>{ if(!['comunale','provinciale','regionale'].includes(type)) return 0; const key=type==='comunale'?(config.municipalityBand==='oltre-15000'?'comunale':'comunaleSmall'):type; const chance=CAMPAIGN_POLL_RULES.independents[key]??0; const roll=randomFrom(hash(`indipendenti|${seed}|${place?.municipalityCode??place?.municipality??''}|${place?.region??player.region??''}`)); return (roll()<chance?1:0)+(key==='comunale'&&roll()<chance*.3?1:0); };
+  const independentsOf=()=>{ if(!['comunale','provinciale','regionale'].includes(type)) return 0; const key=type==='comunale'?(config.municipalityBand==='oltre-15000'?'comunale':'comunaleSmall'):type; const chance=CAMPAIGN_POLL_RULES.independents[key]??0; const roll=randomFrom(hash(`indipendenti|${fieldSeed??seed}|${place?.municipalityCode??place?.municipality??''}|${place?.region??player.region??''}`)); return (roll()<chance?1:0)+(key==='comunale'&&roll()<chance*.3?1:0); };
   const roster=config.roster?.participants?.length?config.roster:null;
-  const opponents=buildOpponents(partyId,partyCatalog,seed,rivals,config.realCandidates??[],{ type, region:player.region ?? null, weights:config.partyWeights ?? {}, roster, place, independents:Number.isFinite(config.independents)?config.independents:independentsOf(), excluded:config.excluded ?? [], allies:config.allies ?? [], allyProfiles:config.allyProfiles ?? [] });
+  const local0=['comunale','provinciale','regionale'].includes(type);
+  const opponents=buildOpponents(partyId,partyCatalog,fieldSeed??seed,rivals,config.realCandidates??[],{ type, region:player.region ?? null, weights:config.partyWeights ?? {}, roster, place, independents:Number.isFinite(config.independents)?config.independents:independentsOf(), excluded:config.excluded ?? [], allies:config.allies ?? [], allyProfiles:config.allyProfiles ?? [], pacts:local0?config.pacts ?? []:[], stable:fieldSeed!==null });
   const candidates=[candidate,...opponents];
   // What each candidacy stands for in the segments of the electorate: the agenda and the stance of its force (the forces of the world give them), else of its camp.
   const campOf=position=>/destra/.test(position??'')?'destra':/sinistra/.test(position??'')?'sinistra':'centro';
@@ -1946,10 +1980,12 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   if(incumbencyRecord) extra[playerCandidateId]=incumbencyRecord.start;
   const rooted=Number.isFinite(config.rooting);
   if(rooted) extra[playerCandidateId]=round(Number(extra[playerCandidateId]??0)+config.rooting);
-  if(fieldIncumbent&&opponents[0]) {
+  // (the outgoing administration is carried by the candidate of the party that leads it, or of a list of his coalition; a civic list by the candidate without a party; when who leads it does not stand, nobody answers for it)
+  const outgoing=!fieldIncumbent?null:fieldIncumbent.partyId===null?opponents.find(item=>!item.partyId)??null:fieldIncumbent.partyId?(item=>item?.pactLeader?opponents.find(head=>head.partyId===item.pactLeader):item)(opponents.find(item=>item.partyId===fieldIncumbent.partyId))??null:opponents[0]??null;
+  if(outgoing) {
     const boost=round(clamp(Number(fieldIncumbent.score)*clamp(Number(fieldIncumbent.confidence??1),.3,1)*INCUMBENCY_RULES.consensus,-INCUMBENCY_RULES.consensusCap,INCUMBENCY_RULES.consensusCap));
-    opponents[0].incumbent=true; opponents[0].incumbency={score:round(Number(fieldIncumbent.score)),boost,label:fieldIncumbent.label??'amministrazione uscente',source:SOURCE};
-    extra[opponents[0].id]=boost;
+    outgoing.incumbent=true; outgoing.incumbency={score:round(Number(fieldIncumbent.score)),boost,label:fieldIncumbent.label??'amministrazione uscente',source:SOURCE};
+    extra[outgoing.id]=boost;
   }
   // Rivals the player has already met in this place: the registry of the game recognises them (decayed to today).
   const rivalScope=rivalScopeOf(type,player);
@@ -1966,7 +2002,15 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
     const shareOf=id=>roster.participants.find(item=>item.id===id)?.share;
     for(const item of candidates) { const value=item.isPlayer?(partyId?shareOf(partyId):null):shareOf(item.partyId); anchors[item.id]=Number.isFinite(value)?value:item.isPlayer?.3:.3; }
   }
-  initSupport(campaignAreas,candidates,player,seed,{extra,edges:PARTY_PULL[type]?{}:partyEdges(candidates,config.partyWeights??{}),pulls:partyPulls(candidates,config.partyWeights??{},type),roots:rivalRoots(opponents,campaignAreas,seed),homeExtra,spread:local?1.8:1.2,anchors,rooted});
+  // A coalition of rivals runs as ONE candidacy with the weight of its lists; its share is then told list by list, in proportion to what each of them weighs.
+  const backers=opponents.filter(item=>item.pactLeader), running=candidates.filter(item=>!item.pactLeader), fieldWeights={ ...(config.partyWeights??{}) };
+  for(const item of backers) if(running.some(head=>head.partyId===item.pactLeader)) fieldWeights[item.pactLeader]=Number(fieldWeights[item.pactLeader]??0)+PACT_FOLLOW*Number(config.partyWeights?.[item.partyId]??0);
+  initSupport(campaignAreas,running,player,fieldSeed??seed,{extra,edges:PARTY_PULL[type]?{}:partyEdges(running,fieldWeights),pulls:partyPulls(running,fieldWeights,type),roots:rivalRoots(opponents,campaignAreas,fieldSeed??seed),homeExtra,spread:local?1.8:1.2,anchors,rooted});
+  for(const area of campaignAreas) for(const head of running.filter(item=>backers.some(list=>list.pactLeader===item.partyId))) {
+    const lists=backers.filter(list=>list.pactLeader===head.partyId), weigh=item=>.3+Number(config.partyWeights?.[item.partyId]??0)*(item===head?1:PACT_FOLLOW), all=[head,...lists].reduce((sum,item)=>sum+weigh(item),0), share=Number(area.supportByCandidate[head.id]??0);
+    let given=0; for(const list of lists) { const part=round(share*weigh(list)/all); area.supportByCandidate[list.id]=part; given+=part; }
+    area.supportByCandidate[head.id]=round(share-given);
+  }
   const focus=campaignAreas.find(area=>area.name===player.municipality)?.id ?? campaignAreas.find(area=>area.region===player.region)?.id ?? campaignAreas.find(area=>area.constituency && (config.constituency === area.constituency))?.id ?? campaignAreas[0].id;
   const deadlineDay=model.nominationDays;
   const internalSupport=partyId && !userOrIndependent ? round(1.5+playerStats.influence*.035+(incumbency?1.5:0)) : 10;
@@ -2010,6 +2054,12 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   // The forces already standing with the player's (an intesa or a coalition of the world, the coalition of a general or European vote) start the race allied.
   const alliedParties=new Set(config.allies??[]);
   if(alliedParties.size) for(const rival of campaign.candidates.filter(item=>!item.isPlayer&&item.partyId&&alliedParties.has(item.partyId))) addHistory(campaign,'alleanza',formPlayerAlliance(campaign,campaign.candidates.find(item=>item.isPlayer),rival,'Intesa già in vigore tra i due partiti',2,{existing:true}),{source:SOURCE});
+  // The coalitions of the others registered for this vote: their lists back one candidate from the first day.
+  for(const partner of campaign.candidates.filter(item=>item.pactLeader&&item.status==='active')) {
+    const leader=campaign.candidates.find(item=>item.partyId===partner.pactLeader&&!item.isPlayer&&item.id!==partner.id); if(!leader) continue;
+    partner.status='allied'; partner.coalitionLeaderId=leader.id;
+    campaign.alliances.push({ id:ids('coalizione',campaign.seed,campaign.alliances.length+1), leaderCandidateId:leader.id, partnerCandidateId:partner.id, status:'active', transfer:1, terms:'Coalizione registrata per questa elezione', formedOn:currentDate, existing:true, pact:true, source:SOURCE });
+  }
   const openingWeight=campaignAreas.reduce((sum,item)=>sum+item.weight,0)||1;
   const openingConsensus=campaignAreas.reduce((sum,item)=>sum+Number(item.supportByCandidate[playerCandidateId]??0)*item.weight,0)/openingWeight*voteScale(campaign);
   campaign.consensusHistory.push({day:0,date:currentDate,value:round(openingConsensus),stage:'campagna',metric:'quota-primo-turno',source:SOURCE});
@@ -2253,7 +2303,7 @@ function negotiateAllianceInPlace(campaign,targetId,costAlreadyPaid=false) {
 // The partner joins the coalition of the player: part of his voters follows the agreement, the machine grows a little, the party feels the price of sharing the list.
 function formPlayerAlliance(campaign,player,target,terms,relationDelta,{ existing=false }={}) {
   target.status='allied'; target.coalitionLeaderId=player.id;
-  const transfer = mergeAlliance(campaign, player.id, target);
+  const transfer = mergeAlliance(campaign, player.id, target); bringLists(campaign, target, player.id);
   campaign.alliances.push({id:ids('alleanza',campaign.seed,campaign.day+campaign.alliances.length),leaderCandidateId:player.id,partnerCandidateId:target.id,status:'active',transfer,terms,formedOn:campaign.currentDate,existing,source:SOURCE});
   rivalMemory(campaign, target, 'agreement', player.id, { action:'accordo-con-il-giocatore', relationDelta, weight:existing?.6:1.2 });
   // An agreement made today costs a little at home and brings a little help; one that was already in force when the campaign starts is a given.
@@ -2280,7 +2330,7 @@ export function breakCampaignAlliance(input,allianceId) {
   if(alliance.leaderCandidateId!==campaign.playerCandidateId) throw new Error('L’accordo tra le altre candidature non è sotto il tuo controllo.');
   alliance.status='broken'; alliance.endedOn=campaign.currentDate;
   const partner=campaign.candidates.find(item=>item.id===alliance.partnerCandidateId);
-  if(partner){partner.status='active';partner.coalitionLeaderId=null;rivalMemory(campaign, partner, 'betrayal', campaign.playerCandidateId, { action:'rottura-dell-alleanza', relationDelta:-18, weight:1.7 });}
+  if(partner){partner.status='active';partner.coalitionLeaderId=null;for(const list of listsBehind(campaign,partner)) list.coalitionLeaderId=partner.id;rivalMemory(campaign, partner, 'betrayal', campaign.playerCandidateId, { action:'rottura-dell-alleanza', relationDelta:-18, weight:1.7 });}
   campaign.candidateStats.reputation=round(clamp(campaign.candidateStats.reputation-1.2));
   campaign.candidates.find(item=>item.isPlayer).resources.politicalCapital=Math.max(0,campaign.candidates.find(item=>item.isPlayer).resources.politicalCapital-1);
   addHistory(campaign,'alleanza','Hai interrotto un accordo; il rapporto politico ne risente.',{source:SOURCE});

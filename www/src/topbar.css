@@ -17,6 +17,9 @@
   .main-area > .topbar .topbar-title { flex: 1 1 0; min-width: 0; overflow: hidden; grid-template-columns: auto minmax(0, 1fr); }
   .main-area > .topbar .topbar-title > strong, .main-area > .topbar .topbar-title > span:not(.topbar-brands) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .main-area > .topbar .topbar-title > .topbar-brands { flex: none; }
+  /* the title of the page may take two short lines before it is cut */
+  .main-area > .topbar .topbar-title > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.15; }
+  @media (max-width: 1360px) { .main-area > .topbar .topbar-title > strong { font-size: 13px; letter-spacing: -.01em; } }
   .main-area > .topbar .top-actions { flex: none; flex-wrap: nowrap; }
   .main-area > .topbar .top-tools, .main-area > .topbar .top-time { flex-wrap: nowrap; }
 }

@@ -13,7 +13,7 @@
 //   POST /api/account/deposit/chest/test-buy   { product, requestId }   TEST only
 import { CHEST_PRODUCTS, chestProduct } from './src/data/billing-catalog.js';
 import { chestLevels, SEASON } from './src/data/pass-season.js';
-import { CHEST_KINDS, COMPENSATION, WEEK_FROM, WEEK_NEED, contentsOf, mondayOf, newItemsOf, plusDays, promiseOf, voucherPayload } from './src/data/chests.js';
+import { CHEST_KINDS, compensationOf, WEEK_FROM, WEEK_NEED, contentsOf, mondayOf, newItemsOf, plusDays, promiseOf, voucherPayload } from './src/data/chests.js';
 
 export const CHESTS_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS reward_chests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, edition TEXT, source TEXT NOT NULL, source_id TEXT NOT NULL, season_id TEXT, state TEXT NOT NULL DEFAULT 'disponibile', contents TEXT, created_at TEXT NOT NULL, opened_at TEXT, delivered_at TEXT, seen_at TEXT)",
@@ -76,12 +76,12 @@ async function deliver(db, row, { grantStatement, issueStatements }, at) {
     const voucher = async (money, when = null) => statements.push(...(await issueStatements(db, row.user_id, { source: 'cassa', sourceId: `${row.id}:${index}`, seasonId: row.season_id, payload: voucherPayload(money) }, { at, when })).statements);
     if (prize.kind === 'buono') { await voucher(prize); continue; }
     for (const id of [prize.id, ...(prize.with ?? [])]) statements.push(grantStatement(db, row.user_id, id, mark, row.season_id, at));
-    await voucher(COMPENSATION[row.kind], { sql: 'EXISTS (SELECT 1 FROM cosmetic_grants WHERE user_id = ? AND item_id = ? AND source <> ?)', params: [row.user_id, prize.id, mark] });
+    await voucher(compensationOf(row.kind, prize.id), { sql: 'EXISTS (SELECT 1 FROM cosmetic_grants WHERE user_id = ? AND item_id = ? AND source <> ?)', params: [row.user_id, prize.id, mark] });
   }
   if (statements.length) await db.batch(statements);
   // what was really given: an object that came from elsewhere between the draw and here is written as its compensation
   const mine = new Map((await all(db.prepare('SELECT item_id AS id, source FROM cosmetic_grants WHERE user_id = ?').bind(row.user_id))).map(item => [item.id, item.source]));
-  const given = contents.map(prize => (prize.kind === 'oggetto' && mine.has(prize.id) && mine.get(prize.id) !== mark ? { ...COMPENSATION[row.kind], instead: prize.id, compensation: true } : prize));
+  const given = contents.map(prize => (prize.kind === 'oggetto' && mine.has(prize.id) && mine.get(prize.id) !== mark ? { ...compensationOf(row.kind, prize.id), instead: prize.id, compensation: true } : prize));
   await db.prepare("UPDATE reward_chests SET state = 'consegnata', contents = ?, delivered_at = ? WHERE id = ? AND state = 'avviata'").bind(JSON.stringify(given), at, row.id).run();
 }
 export async function openChest(db, userId, id, tools, { random = secureRandom, now = Date.now() } = {}) {
@@ -125,7 +125,7 @@ async function comingOf(db, userId) {
   for (const row of await all(db.prepare("SELECT kind, edition FROM reward_chests WHERE user_id = ? AND state = 'disponibile' AND kind <> 'argento' ORDER BY created_at, id").bind(userId))) for (const prize of promiseOf(row.kind, { owned, edition: row.edition }).certain) if (prize.kind === 'oggetto') owned.add(prize.id);
   return owned;
 }
-// Nothing new could come out: a chest made of objects only is not sold again. The Argento and the Tricolore always hold resources, so they are.
+// Who already owns every object of the Presidenziale is not sold another: its price is for the objects. The Argento and the Tricolore are bought for their resources.
 const spent = (product, promise) => product.chest === 'presidenziale' && !newItemsOf(promise).length;
 export async function chestShop(env, db, userId) {
   const owned = await comingOf(db, userId), test = chestTestOpen(env), prices = parse(env.CHEST_TEST_PRICES) ?? {};

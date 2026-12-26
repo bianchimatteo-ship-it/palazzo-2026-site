@@ -53,7 +53,9 @@ async function open(type, party, profile, seed) {
   // the REAL strength of the field drawn (25/11/2026, option B): the weight in the polls of each rival's party (an independent or civic candidacy has none: its strength is not known in advance;
   // a real party the polls do not measure counts at the same small weight the engine draws it with, 0,3)
   const pollOf = Object.fromEntries((store.getState().world?.polls?.at(-1)?.results ?? []).map(item => [item.partyId, item.share]));
-  const field = campaign.candidates.filter(item => !item.isPlayer).map(item => ({ share: share(item.id), partyId: item.partyId ?? null, weight: item.partyId ? (pollOf[item.partyId] ?? 0.3) : null, label: item.partyLabel ?? item.partyId ?? 'indipendente' }));
+  // (26/12/2026) a list of a registered coalition is not a rival of its own: it stands behind the candidate of its coalition, and a rival is measured with all the lists that support it
+  const backing = leader => campaign.candidates.filter(item => item.pactLeader && item.pactLeader === leader.partyId).reduce((sum, item) => sum + share(item.id), 0);
+  const field = campaign.candidates.filter(item => !item.isPlayer && !item.pactLeader).map(item => ({ share: share(item.id) + backing(item), partyId: item.partyId ?? null, weight: item.partyId ? (pollOf[item.partyId] ?? 0.3) : null, label: item.partyLabel ?? item.partyId ?? 'indipendente' }));
   const summary = campaignSummary(campaign);
   // what the opening screen shows is the real data of the campaign, and it stays still when nothing is done
   assert.ok(Math.abs(summary.consensus - me) < 0.02 && Math.abs((campaign.expectation?.share ?? me) - me) < 0.02 && Math.abs((campaign.consensusHistory[0]?.value ?? me) - me) < 0.02, `${type}/${party}/${profile}/${seed}: la schermata iniziale (${summary.consensus}), la previsione (${campaign.expectation?.share}) e lo storico (${campaign.consensusHistory[0]?.value}) sono la quota reale (${me.toFixed(2)}).`);

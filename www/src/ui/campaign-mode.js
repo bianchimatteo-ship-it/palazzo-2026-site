@@ -1,22 +1,22 @@
-import { candidacyRoleBlock } from '../core/game-modes.js?v=20261225-9';
-import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261225-9';
-import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261225-9';
-import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261225-9';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261225-9';
-import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261225-9';
-import { resultDescription } from '../core/election-engine.js?v=20261225-9';
-import { formatDate } from '../core/time.js?v=20261225-9';
-import { careerLevelLabel } from '../data/regions.js?v=20261225-9';
-import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261225-9';
-import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261225-9';
-import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261225-9';
-import { selectionGuideRows } from '../core/primaries-view.js?v=20261225-9';
-import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261225-9';
-import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261225-9';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261225-9';
-import { renderCampaignRoom } from './campaign-room.js?v=20261225-9';
-import { glyph } from './visuals.js?v=20261225-9';
-import { ring, ringRow } from './rings.js?v=20261225-9';
+import { candidacyRoleBlock } from '../core/game-modes.js?v=20261226-1';
+import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261226-1';
+import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261226-1';
+import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261226-1';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261226-1';
+import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261226-1';
+import { resultDescription } from '../core/election-engine.js?v=20261226-1';
+import { formatDate } from '../core/time.js?v=20261226-1';
+import { careerLevelLabel } from '../data/regions.js?v=20261226-1';
+import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261226-1';
+import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261226-1';
+import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261226-1';
+import { selectionGuideRows } from '../core/primaries-view.js?v=20261226-1';
+import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261226-1';
+import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261226-1';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261226-1';
+import { renderCampaignRoom } from './campaign-room.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-1';
+import { ring, ringRow } from './rings.js?v=20261226-1';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roleLabels={sindaco:'Candidatura a sindaco',consigliere:'Candidato in lista per il consiglio',presidente:'Candidato alla presidenza (Regione o Provincia)',deputato:'Candidato alla Camera',senatore:'Candidato al Senato',uninominale:'Collegio uninominale simulato',eurodeputato:'Candidato al Parlamento europeo'};
@@ -349,7 +349,7 @@ function renderActive(campaign,parties,logoFor,picks={},state=null) {
 function renderResult(campaign,parties,logoFor,state={}) {
   const result=campaign.result;
   const report=state.career?.lastElectionReport?.campaignId===campaign.id?state.career.lastElectionReport:null;
-  return `<section class="campaign-result-cta" aria-label="Prossima elezione"><button class="primary-button campaign-new-button" data-action="campaign-new">Prepara una nuova elezione</button></section>
+  return `<section class="campaign-result-cta" aria-label="Prossima elezione"><button class="primary-button is-hero campaign-new-button" data-action="campaign-new">Prepara una nuova elezione</button></section>
   <section class="campaign-result-head"><span class="campaign-kicker">SCRUTINIO CONCLUSO · RISULTATO SIMULATO</span><h2>${esc(result?.outcome?.label??(result?.objectiveMet?'Obiettivo raggiunto.':'La corsa è finita.'))}</h2><p>${esc(resultDescription(campaign,result))}${parliamentOutcome(campaign,state)?` ${esc(parliamentOutcome(campaign,state))}`:''}</p></section>
   ${report?renderElectionReport(report,{place:mandatePlace(state,report)}):`<p class="campaign-real-note">Percentuale ${pct(result?.playerShare??0)} · seggi ${number(result?.playerSeats??0)} · mandato ${result?.personalMandate?'sì':'no'}.</p>`}
   <section class="campaign-result-actions" aria-label="Dopo il risultato"><div class="campaign-next-copy"><span class="campaign-kicker">E ADESSO?</span><strong>Il risultato e l’impatto sulla carriera sono salvati in questo browser.</strong></div>${(place=>place?`<button class="secondary-button" data-nav="${place.nav}"${place.scroll?` data-scroll="${place.scroll}"`:''}>${esc(place.label)}</button>`:'')(mandatePlace(state,report??{electionType:campaign.electionType,personalMandate:result?.personalMandate}))}</section>

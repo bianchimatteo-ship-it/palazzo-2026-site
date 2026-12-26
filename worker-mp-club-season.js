@@ -7,7 +7,7 @@
 //   mp_club_season_members     the members at the end, eligible or not and why, with what they received
 // THE RANKING: one line for each club. Score = 1000 + the points won and lost in every ranked ladder between clubs. Level on points: more matches won, then fewer lost, then who got there first (the last match that counted), then the club
 // id. Out: a club dissolved before the end (its place goes to the next one) and a club without one member who may be rewarded only because all of them are test accounts.
-// WHO RECEIVES THE PRIZE: member when the season ends (entered before, not left before) AND at least one valid ranked match between clubs played for THAT club in the season, without leaving it. A club dissolved after the end keeps its place and
+// WHO RECEIVES THE PRIZE: member when the season ends (entered before, not left before) AND at least one valid ranked match between clubs played for THAT club in the season, without leaving it and SINCE the last entry: who leaves and comes back starts from zero. A club dissolved after the end keeps its place and
 // its members keep the prize; an account deleted before the assignment receives nothing, one deleted after leaves its line without a name; test accounts (worker-qa-mark.js) receive nothing. There is no ban in the game today: if it is added, it
 // belongs to `excluded` below.
 // THE CHESTS go in the deposit of the account, closed (source «classifica-club»): the same rows, ids and opening as any other chest. Everything is ONE transaction: the header is written first and every other row exists only if the header is of
@@ -40,7 +40,8 @@ export async function clubStandings(db, season, at) {
   const list = await rows(db.prepare("SELECT c.id, c.name, c.abbr, c.color, c.motto, SUM(r.rating - ?) AS gain, SUM(r.played) AS played, SUM(r.won) AS won, SUM(r.lost) AS lost, MAX(r.updated_at) AS last FROM mp_room_ratings r JOIN mp_clubs c ON 'c:' || c.id = r.holder WHERE r.season = ? AND r.ladder LIKE 'club:%' AND (c.dissolved_at IS NULL OR c.dissolved_at >= ?) GROUP BY c.id").bind(CLUB_SCORE_START, season, at));
   return list.map(row => ({ ...row, score: CLUB_SCORE_START + Number(row.gain) })).sort(clubOrder).map((row, i) => ({ ...row, position: i + 1 }));
 }
-const playsOf = async (db, season) => new Map((await rows(db.prepare('SELECT club_id, user_id, COUNT(*) AS n FROM mp_club_plays WHERE season = ? GROUP BY club_id, user_id').bind(season))).map(row => [`${row.club_id}|${row.user_id}`, Number(row.n)]));
+// The matches of each member that belong to the membership that is being judged: a match played before the last entry stays in the past of the club and never comes back with who returns.
+const playsOf = async (db, season) => { const all = new Map(); for (const row of await rows(db.prepare('SELECT club_id, user_id, at FROM mp_club_plays WHERE season = ?').bind(season))) { const key = `${row.club_id}|${row.user_id}`; if (all.has(key)) all.get(key).push(row.at); else all.set(key, [row.at]); } return (club, user, since) => (all.get(`${club}|${user}`) ?? []).filter(at => at >= since).length; };
 
 // The statement that copies a list of rows from one JSON text (a season of many clubs stays a handful of statements).
 const copy = (db, table, columns, list, when) => {
@@ -53,13 +54,13 @@ export async function closeClubSeasons(db, at) {
   for (let number = 1; number <= last; number++) {
     const season = `S${number}`; if (have.has(season)) continue;
     const end = iso(seasonWindow(number).endsAt), run = hex(12), when = { sql: 'EXISTS (SELECT 1 FROM mp_club_seasons WHERE season = ? AND run = ?)', params: [season, run] }, tests = await qaUsers(db), plays = await playsOf(db, season);
-    const inside = await rows(db.prepare('SELECT m.club_id, m.user_id, MIN(m.joined_at) AS joined_at FROM (SELECT club_id, user_id, joined_at FROM mp_club_history WHERE joined_at < ? AND (left_at IS NULL OR left_at >= ?) UNION SELECT club_id, user_id, joined_at FROM mp_club_members WHERE joined_at < ?) m JOIN users u ON u.id = m.user_id GROUP BY m.club_id, m.user_id ORDER BY m.club_id, joined_at, m.user_id').bind(end, end, end));
+    const inside = await rows(db.prepare('SELECT m.club_id, m.user_id, MAX(m.joined_at) AS joined_at FROM (SELECT club_id, user_id, joined_at FROM mp_club_history WHERE joined_at < ? AND (left_at IS NULL OR left_at >= ?) UNION SELECT club_id, user_id, joined_at FROM mp_club_members WHERE joined_at < ?) m JOIN users u ON u.id = m.user_id GROUP BY m.club_id, m.user_id ORDER BY m.club_id, joined_at, m.user_id').bind(end, end, end));
     const excluded = id => (tests.has(id) ? 'account-di-prova' : null);
     const clubs = (await clubStandings(db, season, end)).map(club => ({ ...club, people: inside.filter(row => row.club_id === club.id) })).filter(club => !club.people.length || club.people.some(row => !tests.has(row.user_id))), standing = [], members = [], chests = [];
     for (const [i, club] of clubs.entries()) {
       const position = i + 1, prize = clubPrizeOf(position); let eligible = 0;
       for (const [slot, person] of club.people.entries()) {
-        const played = plays.get(`${club.id}|${person.user_id}`) ?? 0, why = excluded(person.user_id) ?? (played ? null : 'nessuna-sfida'); if (!why) eligible++;
+        const played = plays(club.id, person.user_id, person.joined_at), why = excluded(person.user_id) ?? (played ? null : 'nessuna-sfida'); if (!why) eligible++;
         members.push([season, club.id, slot, person.user_id, person.joined_at, played, why ? 0 : 1, why, why || !prize ? null : prize.chest, why || !prize ? 0 : prize.count]);
         if (!why && prize) for (let n = 1; n <= prize.count; n++) chests.push({ userId: person.user_id, kind: prize.chest, source: 'classifica-club', sourceId: `${season}:${position}:${n}`, seasonId: season });
       }
@@ -87,5 +88,5 @@ export async function clubSeasonView(db, { me, club, season, at }) {
     history: club ? (await rows(db.prepare('SELECT s.season, s.position, s.score, s.chest, s.count, s.eligible, s.members, m.eligible AS mine, m.count AS got, m.why FROM mp_club_season_standings s LEFT JOIN mp_club_season_members m ON m.season = s.season AND m.club_id = s.club_id AND m.user_id = ? WHERE s.club_id = ? ORDER BY s.season DESC LIMIT 12').bind(me, club))).map(row => ({ season: row.season, position: row.position, score: row.score, chest: row.chest, count: row.count, eligible: row.eligible, members: row.members, got: Number(row.got ?? 0), was: row.mine !== null })) : []
   };
 }
-// how many valid matches each member has played for the club in the season
-export async function clubPlays(db, club, season) { return new Map((await rows(db.prepare('SELECT user_id, COUNT(*) AS n FROM mp_club_plays WHERE season = ? AND club_id = ? GROUP BY user_id').bind(season, club))).map(row => [row.user_id, Number(row.n)])); }
+// how many valid matches each member has played for the club in the season, since they last entered it (the same count that decides the prize)
+export async function clubPlays(db, club, season) { return new Map((await rows(db.prepare('SELECT p.user_id, COUNT(*) AS n FROM mp_club_plays p JOIN mp_club_members m ON m.user_id = p.user_id AND m.club_id = p.club_id AND p.at >= m.joined_at WHERE p.season = ? AND p.club_id = ? GROUP BY p.user_id').bind(season, club))).map(row => [row.user_id, Number(row.n)])); }

@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261225-9';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261226-1';
 
 // Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
 // interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
@@ -458,7 +458,25 @@ export function keepNames(group, names = []) {
   kept.set(group, list); keptList = [...new Set([...kept.values()].flat())].sort((a, b) => b.length - a.length); cache.clear();
 }
 const TOKENS = 'ABCDEFGHJK';
+// a line whose last piece is an element of its own («7 Paesi · rapporto medio 59/100 · <b>da seguire</b>»): when the book does not know it whole, the separator at its end stays and what comes before is translated as if it were alone
+// «Controllo del territorio 48/65 · Responsabili locali con te 2/2»: a label with how far along it is, once or more; the label is a phrase of the book, the figures stay as they are
+const PROGRESS = /^([^·\d:;,.!?]{2,44}(?: \d+)?) (\d+(?:[.,]\d+)?%?\/\d+(?:[.,]\d+)?%?)$/;   // (a sentence that happens to end with a fraction is not a label: no punctuation, no figure in the middle, no more than a few words)
+function translateProgress(text) {
+  if (!/\d\/\d|%\/\d/.test(text)) return null;
+  const parts = text.trim().split(' · ').map(part => part.match(PROGRESS)); if (parts.some(part => !part)) return null;
+  const said = parts.map(([, label, figures]) => { const found = translateKept(label); return found === label ? null : `${found} ${figures}`; });
+  return said.some(part => part === null) ? null : text.match(/^\s*/)[0] + said.join(' · ') + text.match(/\s*$/)[0];
+}
 export function translateText(text) {
+  if (language !== 'it' && typeof text === 'string') { const progress = translateProgress(text); if (progress !== null) return progress; }
+  const said = translateKept(text);
+  // a title is the sentence without its full stop («Le istituzioni cedono di nuovo»): when only the sentence with the stop is in the book, that one is used
+  if (language === 'en' && typeof text === 'string' && /[\p{L}\d»]$/u.test(text) && /\s/.test(text.trim()) && (said === text || residualItalian(said) !== null)) { const full = translateKept(`${text}.`); if (full !== `${text}.` && full.endsWith('.') && residualItalian(full) === null) return full.slice(0, -1); }
+  if (language === 'it' || typeof text !== 'string' || !/\S\s+·\s*$/.test(text) || (said !== text && residualItalian(said) === null)) return said;
+  const [, before, end] = text.match(/^([\s\S]*\S)(\s+·\s*)$/), alone = translateKept(before);
+  return alone === before ? said : alone + end;
+}
+function translateKept(text) {
   if (language === 'it' || typeof text !== 'string' || !keptList.length) return translateWhole(text);
   const found = keptList.filter(name => text.includes(name)).slice(0, TOKENS.length);
   if (!found.length) return translateWhole(text);
@@ -619,11 +637,11 @@ export function watchTree(root) {
 const loading = new Map();
 // (the addresses are built at run time on purpose: the server of the Multiplayer career bundles the engine, never the dictionaries: thirteen megabytes it would never read)
 const bookFile = path => import(/* @vite-ignore */ new URL(path, import.meta.url).href);
-const OTHERS = { fr: () => bookFile('../data/i18n/fr-ui-book.js?v=20261225-9'), es: () => bookFile('../data/i18n/es-ui-book.js?v=20261225-9'), ru: () => bookFile('../data/i18n/ru-ui-book.js?v=20261225-9') };
+const OTHERS = { fr: () => bookFile('../data/i18n/fr-ui-book.js?v=20261226-1'), es: () => bookFile('../data/i18n/es-ui-book.js?v=20261226-1'), ru: () => bookFile('../data/i18n/ru-ui-book.js?v=20261226-1') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? bookFile('../data/i18n/index.js?v=20261225-9').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), bookFile('../data/i18n/essential.js?v=20261225-9')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? bookFile('../data/i18n/index.js?v=20261226-1').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), bookFile('../data/i18n/essential.js?v=20261226-1')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }

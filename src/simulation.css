@@ -111,6 +111,8 @@
 .society-kpi strong { color: var(--ink-hi); font: 800 26px/1 Manrope, sans-serif; letter-spacing: -.04em; }
 .society-kpi .sparkline { grid-column: 1 / -1; width: 100%; height: 30px; }
 .society-kpi small { grid-column: 1 / -1; color: var(--sage); font-size: 12px; }
+/* on a tablet the three figures are narrow: the badge goes under its number instead of leaving the card */
+@media (min-width: 601px) and (max-width: 900px) { .society-kpi { min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: start; } .society-kpi .state-badge { justify-self: start; } .society-kpi .sparkline { min-width: 0; } }
 .economy-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid rgba(44,52,48,0.14); padding-top: 12px; }
 .economy-item { display: grid; gap: 4px; align-content: start; padding: 0 12px; }
 .economy-item + .economy-item { border-left: 1px solid rgba(44,52,48,0.1); }

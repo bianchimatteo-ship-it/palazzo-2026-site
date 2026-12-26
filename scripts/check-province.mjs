@@ -189,7 +189,9 @@ for (const place of places) {
   assert.equal(campaign.electionType, 'provinciale');
   assert.deepEqual(campaign.territories.map(area => area.kind), ['fascia-comuni-simulata', 'fascia-comuni-simulata', 'fascia-comuni-simulata'], 'L’elettorato sono fasce di comuni, pesate per popolazione');
   assert.equal(campaign.territories.reduce((sum, area) => sum + area.weight, 0), 100);
-  assert.ok(campaign.candidates.length >= 3 && campaign.candidates.length <= 5, 'Poche liste in campo');
+  const heads = campaign.candidates.filter(item => !item.pactLeader);   // the lists that back somebody else's candidate (a coalition) are in the field but are not candidacies
+  assert.ok(heads.length >= 3 && heads.length <= 5, 'Poche candidature in campo');
+  assert.ok(campaign.candidates.every(item => !item.pactLeader || heads.some(head => head.partyId === item.pactLeader)), 'Ogni lista collegata ha il suo candidato');
   for (let i = 0; i < 12 && store.getState().campaign?.status === 'active'; i++) {
     for (const event of [...(store.getState().campaign.pendingEvents ?? [])]) { try { store.decideCampaignEvent(event.id, event.choices[0].id); } catch { /* done */ } }
     try { store.performCampaignActivity('party_meeting', { territoryId: store.getState().campaign.territories[0].id }); } catch { /* not affordable */ }

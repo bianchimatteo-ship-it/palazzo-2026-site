@@ -197,7 +197,7 @@ assert.ok(order.every((position, index) => position > 0 && (index === 0 || posit
   assert.ok(board.includes('id="hq-inbox"') && board.includes('id="hq-planner"'), 'Home: le decisioni e le attività della settimana sono vicine, nello stesso blocco.');
   assert.equal((home.match(/class="hq-planner"/g) ?? []).length, 1, 'Home: l’elenco delle attività c’è una volta sola (non ripetuto negli approfondimenti).');
   assert.equal((home.match(/class="hq-meters"/g) ?? []).length, 1, 'Home: gli indicatori personali non sono ripetuti.');
-  assert.ok((home.match(/class="hqc-resource"/g) ?? []).length === 4 && ['Giorni disponibili', 'Fondi', 'Capitale politico', 'Consenso'].every(label => home.includes(`<small>${label}</small>`)), 'Home: il riepilogo delle risorse ha giorni, fondi, capitale politico e consenso.');
+  assert.ok((home.match(/class="hqc-resource"/g) ?? []).length === 4 && ['Giorni disponibili', 'Fondi', 'Capitale politico', 'Consenso'].every(label => new RegExp(`<small>(?:(?!</small>).)*${label}(?:(?!</small>).)*</small>`, 's').test(home)), 'Home: il riepilogo delle risorse ha giorni, fondi, capitale politico e consenso.');
 }
 {
   const cardOrder = ['ELEZIONI E SONDAGGI', 'RELAZIONI', 'CARRIERA', 'PARLAMENTO E GOVERNO', 'PARTITO', 'FINANZE'].map(area => home.indexOf(`<span class="section-kicker">${area}</span>`));
@@ -281,7 +281,7 @@ assert.ok(store.getState().game.party.org.investments.some(item => item.id === '
 // the rest of the secretary's controls: programme, communication style, and the agenda / register of the decisions
 {
   const desk = await goto('partito');
-  for (const text of ['data-secretary-agenda', 'Puoi decidere ora', 'Registro delle decisioni', 'data-remember="segreteria-organi"', 'data-remember="segreteria-programma"', 'data-remember="segreteria-investimenti"']) assert.ok(desk.includes(text), `Segreteria: manca ${text}`);
+  for (const text of ['data-secretary-agenda', 'Puoi decidere ora', 'Registro delle decisioni', 'data-remember="tenda-segreteria-organi"', 'data-remember="tenda-segreteria-programma"', 'data-remember="tenda-segreteria-investimenti"']) assert.ok(desk.includes(text), `Segreteria: manca ${text}`);
   assert.ok(/Linea politica<\/strong><small>decisa alla settimana/.test(desk), 'Il registro mostra la linea cambiata');
   store.setPartyProgram(['lavoro', 'sanita']);
   assert.deepEqual([...store.getState().game.party.program.areas].sort(), ['lavoro', 'sanita'], 'Il programma del partito si approva');

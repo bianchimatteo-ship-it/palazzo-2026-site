@@ -34,3 +34,18 @@ I testi lunghi generati giocando (articoli, cronache, dichiarazioni) che il libr
 | `check-i18n-auto` | servizio di traduzione con un provider finto: modelli anonimi, limiti, cache | PASS (simulata) |
 | traduzione vera con DeepL sul sito di prova | — | BLOCKED: il sito è protetto da password e la prova consuma la quota del titolare |
 | `check-admin-area` | area amministrativa in cinque lingue | PASS |
+
+## REV5 (26/12/2026)
+
+Aggiunte circa 300 frasi in inglese, francese, spagnolo e russo: Ruota, casse, club, obiettivo della settimana, sondaggi per tipo di voto, ballottaggi, testi social, pagine vuote del Multiplayer, iniziative del partito. `check-i18n-offline` non trova frasi mancanti né inglese con parole italiane dentro.
+
+**Da far rileggere a un madrelingua** (francese, spagnolo, russo):
+
+| Gruppo | File |
+|---|---|
+| Testi social pronti: aperture, fatti e chiusure per tipo e tono | `src/data/i18n/essential-zip56.js`, frasi di `MY_DRAFTS`, `DRAFT_FACTS`, `DRAFT_ENDS` in `social-rules.js` |
+| Sondaggi e ballottaggi: «turno unico», «lista collegata», «apparentamento» | stesse righe di `vote-types-view.js` e `campaign-engine.js` |
+| Club: richieste, tappe, regole dei premi | frasi di `mp-clubs.js` |
+| Probabilità e condizioni delle casse, che gli store leggono | frasi di `shop-chests.js` e `prize-view.js` |
+
+Restano su richiesta circa 110 frasi rare della carriera giocata dentro il Multiplayer: senza rete si leggono intere in italiano.

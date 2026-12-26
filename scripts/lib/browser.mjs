@@ -2,7 +2,7 @@
 // player's is touched). `withBrowser(callback)` gives the callback { evaluate, send, viewport, goto, waitFor, pause, errors, base, version } and cleans up. When Chrome is not
 // installed `chromeAvailable` is false: the checks skip themselves with a message.
 import { connect } from 'node:net';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 export const CHROME = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(path => path && existsSync(path));
 export const chromeAvailable = Boolean(CHROME);
 // A picture that is already in docs/qa/screenshots is evidence of its day: no check writes over it (`--overwrite-shots` to redo them on purpose; the folder of the round in progress is free). `--no-shots` writes nothing at all.
-const ROUND = 'rev4';
+const ROUND = 'rev5';
 const mayNotWrite = file => process.argv.includes('--no-shots') || (!process.argv.includes('--overwrite-shots') && file.includes('/docs/qa/screenshots/') && !file.includes(`/${ROUND}/`) && existsSync(file));
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const waitFor = async (check, timeout = 25000) => { const start = Date.now(); for (;;) { try { const value = await check(); if (value) return value; } catch { /* not yet */ } if (Date.now() - start > timeout) throw new Error('Tempo scaduto'); await pause(150); } };
@@ -65,6 +65,12 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
     };
     const screenshot = async file => { if (mayNotWrite(String(file))) return; const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(shot.data, 'base64')); };
     await send('Page.enable');
+    // POLITICANDO_FILM=folder: the frames the page really showed during the run, kept as pictures with their instant (Chrome sends one only when something on the screen changed): scripts/film-sheet.py makes of them the sheets and the films of docs/qa
+    if (process.env.POLITICANDO_FILM) {
+      const folder = process.env.POLITICANDO_FILM; mkdirSync(folder, { recursive: true }); const before = socket.onmessage; let shots = 0;
+      socket.onmessage = message => { const data = JSON.parse(message.data); if (data.method !== 'Page.screencastFrame') return before(message); send('Page.screencastFrameAck', { sessionId: data.params.sessionId }).catch(() => {}); writeFileSync(`${folder}/${String(Math.round(data.params.metadata.timestamp * 1000))}-${++shots}.jpg`, Buffer.from(data.params.data, 'base64')); };
+      await send('Page.startScreencast', { format: 'jpeg', quality: 62, maxWidth: 800, maxHeight: 800, everyNthFrame: 1 });
+    }
     await send('Runtime.enable');
     // POLITICANDO_TEXTS=file: every text shown by the overlays of the account, the shop and the saves during the run is written there (scripts/check-account-i18n.mjs reads them and asks for their English); POLITICANDO_TEXTS_WHERE=selector: of other parts of the page (body: all of it)
     const textsFile = process.env.POLITICANDO_TEXTS, seenTexts = new Set();

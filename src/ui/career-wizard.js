@@ -1,27 +1,27 @@
-import { canStartMode } from '../data/mode-access.js?v=20261225-9';
-import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261225-9';
+import { canStartMode } from '../data/mode-access.js?v=20261226-1';
+import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261226-1';
 export { moveOnMap };
-import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261225-9';
-import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261225-9';
-import { residentsText } from '../core/municipal-rules.js?v=20261225-9';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261225-9';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261225-9';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261225-9';
-import { assetUrl, photo } from '../data/assets.js?v=20261225-9';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-9';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261225-9';
-import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261225-9';
-import { avatarSvg } from './avatar-svg.js?v=20261225-9';
-import { avatarFullSvg } from './stage-art.js?v=20261225-9';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261225-9';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261225-9';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261225-9';
-import { startStep, startSummary } from './start-wizard.js?v=20261225-9';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261225-9';
-import { normalizeStart } from '../core/start-engine.js?v=20261225-9';
-import { legacyBanner } from './hall-view.js?v=20261225-9';
-import { formatDate } from '../core/time.js?v=20261225-9';
-import { situationsOf, startSituation } from '../core/start-situations.js?v=20261225-9';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261226-1';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261226-1';
+import { residentsText } from '../core/municipal-rules.js?v=20261226-1';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261226-1';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261226-1';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261226-1';
+import { assetUrl, photo } from '../data/assets.js?v=20261226-1';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261226-1';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261226-1';
+import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261226-1';
+import { avatarSvg } from './avatar-svg.js?v=20261226-1';
+import { avatarFullSvg } from './stage-art.js?v=20261226-1';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261226-1';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261226-1';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261226-1';
+import { startStep, startSummary } from './start-wizard.js?v=20261226-1';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261226-1';
+import { normalizeStart } from '../core/start-engine.js?v=20261226-1';
+import { legacyBanner } from './hall-view.js?v=20261226-1';
+import { formatDate } from '../core/time.js?v=20261226-1';
+import { situationsOf, startSituation } from '../core/start-situations.js?v=20261226-1';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 
@@ -36,7 +36,7 @@ const iconPaths = {
 };
 // The six screens of a new career, from the essential to the detail: who you are (with the avatar), the territory you start from, the career path, the party (or none), the advanced
 // settings (difficulty and starting conditions) and the summary. Each screen runs the checks it gathers (career-rules: WIZARD_CHECKS, which keeps its own numbering).
-import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261225-9';
+import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261226-1';
 export { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults };
 const LAST_STEP = WIZARD_STEPS.length;
 const ico = (name, size) => icon(iconPaths[name], size);
@@ -128,7 +128,7 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   // «Annulla» is there at every step (and the × in the header): it always goes back to the initial menu, without creating or loading anything.
   const backButton = `${draft.step > 1 ? `<button type="button" class="secondary-button wizard-back" data-wizard-action="back">${ico('back', 16)} Indietro</button>` : ''}<button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>`;
   const actionButton = draft.step === LAST_STEP
-    ? `<button type="button" class="primary-button" data-wizard-action="finish">${draft.match ? draft.match.place ? 'Entra nella partita' : 'Crea la partita' : 'Inizia carriera'} ${ico('arrow', 16)}</button>`
+    ? `<button type="button" class="primary-button is-hero" data-wizard-action="finish">${draft.match ? draft.match.place ? 'Entra nella partita' : 'Crea la partita' : 'Inizia carriera'} ${ico('arrow', 16)}</button>`
     : `<button type="button" class="primary-button" data-wizard-action="next">Continua ${ico('arrow', 16)}</button>`;
   // When the career in progress cannot be kept, the new one does not start: the box says why and offers the file of the career in progress.
   const exportBox = draft.blocked ? `<div class="wizard-errors wizard-blocked" role="alert"><button type="button" class="secondary-button" data-wizard-action="export-current">Esporta la carriera in corso su file</button>${draft.exported ? '<span>File scaricato: controlla che sia nella cartella dei download prima di liberare spazio.</span>' : ''}</div>` : '';

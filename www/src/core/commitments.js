@@ -6,8 +6,8 @@
 //   · the promises made on a local crisis (game.promises, kind «territorio»)     → source «territorio» (verdict: territorialVerdict, below)
 // and the VERIFICATION of the ones the player can keep by his own action: a commitment is kept only if the game holds the evidence of what was done (an act presented, a decision of the executive, a meeting held),
 // never because time passed or a die was cast. The pure functions here take the state; the store passes `verifyCommitment` to the weekly engine.
-import { COMMITMENT_TYPES } from './powers-rules.js?v=20261225-9';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261225-9';
+import { COMMITMENT_TYPES } from './powers-rules.js?v=20261226-1';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261226-1';
 
 export const COMMITMENT_STATES = Object.freeze({
   aperto: { label: 'In corso', tone: 'neutral' },
@@ -152,7 +152,7 @@ export function commitmentRegistry(state) {
     out.push(make({
       id: `incontro:${item.id}`, source: 'incontro', title: item.label, description: COMMITMENT_TYPES[c.type]?.detail ?? item.label, type: c.type, area: c.area, areaLabel: areaLabel(c.area), recipient: 'Chi era presente', role: c.level ?? null,
       state: c.late ? 'ritardata' : left < 0 ? 'ritardata' : 'aperto', madeWeek: item.madeWeek, dueWeek: item.dueWeek, next: nextStepOf(c), go: goOf(c),
-      history: c.asked ? [`Richiesto «${c.asked}»: il tuo ruolo consente solo «${c.kind}».`] : []
+      history: c.asked ? [`Richiesto «${COMMITMENT_TYPES[c.asked]?.label ?? c.asked}»: il tuo ruolo consente solo «${COMMITMENT_TYPES[c.kind]?.label ?? c.kind}».`] : []
     }));
   }
   for (const entry of game.commitmentLog ?? []) {

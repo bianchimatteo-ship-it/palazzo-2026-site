@@ -1,11 +1,11 @@
 // «La carta del territorio»: the chart of core/territory-model.js on the page. Every entry wears its kind (real with its source, estimate with its method, simulated, not available), and the tabs keep only one kind on the page.
-import { FACT_GROUPS, FACT_KINDS, territoryChart } from '../core/territory-model.js?v=20261225-9';
-import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261225-9';
-import { nationalIndicators } from '../core/society-engine.js?v=20261225-9';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261225-9';
-import { formatDate } from '../core/time.js?v=20261225-9';
-import { esc } from './charts.js?v=20261225-9';
-import { foldTools } from './sections-kit.js?v=20261225-9';
+import { FACT_GROUPS, FACT_KINDS, territoryChart } from '../core/territory-model.js?v=20261226-1';
+import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261226-1';
+import { nationalIndicators } from '../core/society-engine.js?v=20261226-1';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261226-1';
+import { formatDate } from '../core/time.js?v=20261226-1';
+import { esc } from './charts.js?v=20261226-1';
+import { foldTools } from './sections-kit.js?v=20261226-1';
 const it = (value, digits = 0) => Number(value).toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: 'always' });
 const RACE_LEVEL = { comune: 'comunale', provincia: 'provinciale', regione: 'regionale' };
 

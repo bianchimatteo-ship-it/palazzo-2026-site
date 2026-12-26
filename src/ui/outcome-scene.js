@@ -1,8 +1,8 @@
 // The official result of something decisive (core/celebration.js), told once in a card: a different scene for each result, drawn with the figures of the engine — bars of the vote, the assembly with its threshold, the seal of a Government, the act with
 // its stamp, the empty seat of who was not elected. The scene plays once, when the card is new, and follows «Animazioni delle scene»; without motion the last picture is there at once. A defeat has the same care as a victory.
-import { VERDICTS } from '../core/celebration.js?v=20261225-9';
-import { esc } from './charts.js?v=20261225-9';
-import { shareButton } from './sections-kit.js?v=20261225-9';
+import { VERDICTS } from '../core/celebration.js?v=20261226-1';
+import { esc } from './charts.js?v=20261226-1';
+import { shareButton } from './sections-kit.js?v=20261226-1';
 
 const num = value => String(Math.round(Number(value) * 10) / 10).replace('.', ',');
 const svg = (body, label, h = 150) => `<svg class="oc-svg" viewBox="0 0 360 ${h}" role="img" aria-label="${esc(label)}">${body}</svg>`;
@@ -43,9 +43,9 @@ export function outcomeArt(card) {
   return v === 'vittoria-piena' ? laurel : '';
 }
 
-export function renderOutcome(card, { fresh = false } = {}) {
+export function renderOutcome(card, { fresh = false, career = '' } = {}) {
   const lines = card.lines ?? [], at = lines.findIndex(line => /^Risultato:/i.test(line)), stat = at >= 0 ? lines[at].replace(/^Risultato:\s*/i, '') : '', rest = lines.filter((_, k) => k !== at), verdict = card.verdict ?? { win: 'vittoria-piena', partial: 'vittoria-parziale', loss: 'sconfitta' }[card.tone] ?? 'neutro', art = outcomeArt({ ...card, verdict });
   // Confetti only for a real victory (a vote, a congress, an office), once: the rain itself is a canvas (ui/confetti.js) that starts when the card is drawn. The button stops the animation or plays it again.
-  const confetti = card.tone === 'win' && fresh ? `<div class="outcome-confetti" aria-hidden="true" data-confetti="esito-${esc(card.id)}"></div>` : '', again = art || card.tone === 'win' ? `<button type="button" class="text-button outcome-again" data-confetti-again${card.tone === 'win' ? '' : ' data-still'} aria-pressed="false">Rivedi l’animazione</button>` : '';
+  const confetti = card.tone === 'win' && fresh ? `<div class="outcome-confetti" aria-hidden="true" data-confetti="esito-${esc(career)}-${esc(card.id)}" data-confetti-once></div>` : '', again = art || card.tone === 'win' ? `<button type="button" class="text-button outcome-again" data-confetti-again${card.tone === 'win' ? '' : ' data-still'} aria-pressed="false">Rivedi l’animazione</button>` : '';
   return `<div class="outcome-overlay is-${esc(card.tone)} ${fresh ? 'is-fresh' : ''}" data-outcome-overlay>${confetti}<aside class="outcome-popup is-${esc(card.tone)} is-v-${esc(verdict)} ${fresh ? 'is-fresh' : ''}" role="dialog" aria-modal="true" aria-labelledby="outcome-title" aria-describedby="outcome-lines" data-outcome="${esc(card.id)}" data-outcome-kind="${esc(card.kind)}" data-outcome-tone="${esc(card.tone)}" data-outcome-verdict="${esc(verdict)}"><small class="outcome-kicker"><b>${esc(VERDICTS[verdict] ?? 'Esito')}</b> · ${esc(card.title)}</small><h2 class="outcome-headline" id="outcome-title">${esc(card.headline)}</h2>${art ? `<div class="oc-scene">${art}</div>` : ''}${stat ? `<div class="outcome-stat"><b>${esc(stat)}</b></div>` : ''}<ul id="outcome-lines">${rest.map(line => `<li>${esc(line)}</li>`).join('')}</ul><div class="outcome-actions">${card.tone === 'win' ? shareButton({ kind: { elezione: 'elezione', referendum: 'traguardo', legge: 'legge', congresso: 'congresso' }[card.kind] ?? 'traguardo', headline: card.headline ?? card.title, text: card.title, detail: stat || rest[0] || null, date: card.date }) : ''}<button type="button" class="cta-hero" data-outcome-dismiss="${esc(card.id)}">Chiudi</button></div>${again}</aside></div>`;
 }

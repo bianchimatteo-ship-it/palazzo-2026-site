@@ -1,11 +1,11 @@
 // One prize of a chest, said and drawn the same way in the deposit, in the Pass and in the opening (ui/chest-scene.js): name, kind, rarity, what it is for, its picture. A prize is { kind: 'buono' | 'oggetto', … } of data/chests.js.
-import { BONUS, CHAMPION_ITEMS, COLLECTIONS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261225-9';
-import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261225-9';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-9';
-import { avatarFullSvg } from './stage-art.js?v=20261225-9';
-import { itemArt } from './profile-items.js?v=20261225-9';
-import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261225-9';
-import { amountOf, esc, glyph, resourceArt, resourceName } from './hub-kit.js?v=20261225-9';
+import { BONUS, CHAMPION_ITEMS, COLLECTIONS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261226-1';
+import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261226-1';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261226-1';
+import { avatarFullSvg } from './stage-art.js?v=20261226-1';
+import { itemArt } from './profile-items.js?v=20261226-1';
+import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261226-1';
+import { amountOf, esc, glyph, resourceArt, resourceName } from './hub-kit.js?v=20261226-1';
 
 export const CROP = { accessory: '-46 -210 92 84', wrist: '-78 -140 72 56', headwear: '-42 -314 84 84', trousers: '-62 -128 124 132', shoes: '-62 -30 124 38' };
 export const coin = option => `<span class="hb-coin is-${option.type}">${resourceArt(option.type, 56)}<b>${esc(amountOf(option))}</b></span>`;
@@ -49,7 +49,7 @@ export function outcomeHtml(row) {
   if (row.prize.compensation) return `<span>${esc(amountOf(row.prize))}</span>, <span>perché hai già tutti gli oggetti</span>`;
   return row.prize.kind === 'oggetto' ? named(row.prize.id) : `<span>${esc(amountOf(row.prize))}</span> <span>${esc(resourceName(row.prize.type))}</span>`;
 }
-const COUNT = Object.freeze({ 1: 'Sempre', 3: 'Sempre, tutti e tre', 4: 'Sempre, tutti e quattro' });
+const COUNT = Object.freeze({ 1: 'Sempre', 3: 'Sempre, tutti e tre', 4: 'Sempre, tutti e quattro', 8: 'Sempre, tutti e otto' });
 // WHAT CAN COME OUT, by kind and always in the same order: no number, no bar, nothing that says what is more likely. The odds are told before a payment, next to its button (ui/wheel-odds.js), and nowhere else.
 const KIND_ORDER = Object.freeze(['funds', 'treasury', 'capital', 'prep']);
 export function kindsHtml(draw) {
@@ -63,5 +63,5 @@ export function promiseHtml(chest, avatar) {
   return `<div class="hb-promise"><h4>${COUNT[certain.length] ?? 'Sempre'}</h4><ul class="hb-prize-cards">${certain.map(prize => prizeCard(prize, avatar)).join('')}</ul>${draws.map(kindsHtml).join('')}</div>`;
 }
 // what a chest holds, in one line: on the deposit, on the shop's first page
-const NATURE = Object.freeze({ argento: '3 premi: uno certo, due a sorte', tricolore: '3 premi certi e un bonus possibile', presidenziale: '4 premi certi e un bonus possibile' });
+const NATURE = Object.freeze({ argento: '3 premi: uno certo, due a sorte', tricolore: '3 premi certi e un bonus possibile', presidenziale: '8 premi certi e un bonus possibile' });
 export const natureOf = (kind, edition = '') => ['onori', 'picchetto'].includes(edition) ? 'Tre oggetti importanti, garantiti' : NATURE[kind];

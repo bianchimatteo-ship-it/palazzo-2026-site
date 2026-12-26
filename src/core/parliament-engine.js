@@ -1,9 +1,9 @@
-import { DATA_SOURCES } from '../data/schema.js?v=20261225-9';
-import { formatDate } from './time.js?v=20261225-9';
-import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261225-9';
-import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261225-9';
-import { evaluateAdvancement } from './progression-engine.js?v=20261225-9';
-import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261225-9';
+import { DATA_SOURCES } from '../data/schema.js?v=20261226-1';
+import { formatDate } from './time.js?v=20261226-1';
+import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261226-1';
+import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261226-1';
+import { evaluateAdvancement } from './progression-engine.js?v=20261226-1';
+import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261226-1';
 
 export const CHAMBERS = Object.freeze({
   camera: { label: 'Camera dei deputati', shortLabel: 'Camera', source: DATA_SOURCES.REAL },
@@ -144,7 +144,15 @@ export function record(parliament, date, type, text, details = {}) {
   const entry = { id: newId('attivita-parlamentare'), date, type, text, details, source: DATA_SOURCES.SIMULATION };
   // the chronicle keeps the last HISTORY_LIMIT entries (a career of thirty years would otherwise carry thousands: the archives of laws, governments and votes keep what matters)
   const history = [...(parliament.history ?? []), entry];
+  for (let i = Math.max(0, history.length - HISTORY_FRESH - 20); i < history.length - HISTORY_FRESH; i++) history[i] = settledEntry(history[i]);
   return { ...parliament, history: history.length > HISTORY_LIMIT ? history.slice(-HISTORY_LIMIT) : history };
+}
+// What an entry that is no longer news leaves behind: the text, the date and what it is about. The origin is written once (it is on the entry itself), and the inner codes of a closed dossier and of its minister, which no page reads, go.
+function settledEntry(entry) {
+  const details = entry?.details;
+  if (!details || (details.source === undefined && details.dossierId === undefined && details.ministerId === undefined)) return entry;
+  const { source, dossierId, ministerId, ...kept } = details;
+  return { ...entry, details: source !== undefined && source !== entry.source ? { ...kept, source } : kept };
 }
 function setRelation(parliament, groupId, delta) {
   const current = parliament.relations?.[groupId] ?? { value: 50, source: DATA_SOURCES.SIMULATION };
@@ -238,7 +246,7 @@ export function statuteBlock(parliament, { area = null, instrument = null, title
 }
 const weeksBetweenDates = (from, to) => Math.floor((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 604800000);
 export const PAST_GOVERNMENTS_LIMIT = 12;
-const HISTORY_LIMIT = 700;
+const HISTORY_LIMIT = 500, HISTORY_FRESH = 150;
 // A Government that has ended is kept small: the evaluations of the ministers shrink to the last one, the dossiers to what they came to, the life of the cabinet (requests, clashes, Councils) to the last few: they are told by the history, and the state of a career of thirty years must stay within what the browser can store.
 // A minister of a Government that has ended keeps who they were, how they were judged and why they left; what only served the weeks in office (the mood towards the player, the pressure, the next dossier) goes.
 const compactMinister = ({ nextDossierWeek, pressure, traits, ...minister }) => ({ ...minister, ...(traits?.evaluations?.length ? { traits: { evaluations: traits.evaluations.slice(-1) } } : {}) });
@@ -311,7 +319,7 @@ export function normalizeParliamentState(parliament) {
     chambers, relations, player, government, laws, careerStanding: standing,
     ...(Array.isArray(parliament.pastGovernments) ? { pastGovernments: archiveGovernment({ pastGovernments: parliament.pastGovernments }) } : {}),
     resources: { source: DATA_SOURCES.SIMULATION, ...(parliament.resources ?? {}), politicalCapital: clamp(numberOr(parliament.resources?.politicalCapital, 50), 0, 100) },
-    history: Array.isArray(parliament.history) ? parliament.history : [],
+    history: Array.isArray(parliament.history) ? parliament.history.map((entry, index, all) => (index < all.length - HISTORY_FRESH - 50 ? settledEntry(entry) : entry)) : [],
     pastMandates: Array.isArray(parliament.pastMandates) ? parliament.pastMandates : []
   };
 }

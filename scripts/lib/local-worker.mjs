@@ -120,6 +120,10 @@ export async function startLocalWorker({ port = 8791, root = fileURLToPath(new U
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) { res.writeHead(500, { 'content-type': 'text/plain' }); res.end(String(error?.message ?? error)); }
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
+  // Many checks need this very port (the game knows it): when another one is using it, this one waits for its turn (three minutes at most) instead of failing.
+  for (const from = Date.now(); ;) {
+    const error = await new Promise(resolve => { const failed = problem => { server.off('listening', done); resolve(problem); }, done = () => { server.off('error', failed); resolve(null); }; server.once('error', failed); server.once('listening', done); server.listen(port, '127.0.0.1'); });
+    if (!error) break; if (error.code !== 'EADDRINUSE' || Date.now() - from > 180_000) throw error; await new Promise(resolve => setTimeout(resolve, 400));
+  }
   return { origin, port, env, kvData, sqlite, r2Data, r2Control, worker, close: () => new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); }) };
 }

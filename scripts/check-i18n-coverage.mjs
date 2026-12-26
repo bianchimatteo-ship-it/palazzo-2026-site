@@ -29,7 +29,7 @@ assert.equal(new Set(rows.map(row => row[0])).size, rows.length, 'Nessuna frase 
 // (the player is addressed as «tu»; a crowd that speaks to its institutions says «voi» in Italian too: only the slogans, signs and answers of the protests, taken from their own list)
 const crowdSays = new Set(); { const walk = value => typeof value === 'string' ? crowdSays.add(value) : value && typeof value === 'object' ? Object.values(value).forEach(walk) : null; [PROTEST_CAUSES.map(item => item.slogans), PROTEST_VOICES, PROTEST_SPECIAL, PROTEST_REACTIONS].forEach(walk); }
 // (two players at the same table, or a post that speaks to its readers: the Italian itself says «voi», and French has one word for both)
-const toSeveral = /(^|[\s«’(])(voi|vi|vostr[aeio]|avete|siete|state|fate|dite|ditemi|dividervi|potete|venite|leggetela|la presentate|li trovate|cambiereste)(?=[\s,.:;!?»)]|$)/i;
+const toSeveral = /(^|[\s«’(])(voi|vi|vostr[aeio]|avete|siete|state|fate|dite|ditemi|dividervi|potete|venite|leggetela|la presentate|li trovate|cambiereste|comincereste)(?=[\s,.:;!?»)]|$)/i;
 const toPlayer = row => !crowdSays.has(row[0]) && !toSeveral.test(row[0]);
 for (const row of rows) {
   assert.ok(row.length === 4 && row.every(cell => String(cell).trim()), `Riga incompleta: ${row[0]}`);

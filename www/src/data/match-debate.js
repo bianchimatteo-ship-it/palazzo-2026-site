@@ -1,7 +1,7 @@
 // THE DEBATE BETWEEN TWO PLAYERS. PURE: the server holds the state and calls these functions; the page only draws them. Five phases, each answered by both without seeing the other's choice; what one says
 // is weighed on what he really is in his career (position of the party, programme, record, reputation, promises kept or betrayed) and on what the other one said. A good debate moves credibility, coverage
 // and popularity a little: it never decides a match.
-import { DEBATE_TOPICS } from './simulation/campaign-rules.js?v=20261225-9';
+import { DEBATE_TOPICS } from './simulation/campaign-rules.js?v=20261226-1';
 export { DEBATE_TOPICS };
 const AREA = Object.freeze({ lavoro: ['economia', 'lavoro', 'impresa'], servizi: ['welfare', 'sociale', 'territorio'], ambiente: ['ambiente', 'energia'], istituzioni: ['istituzioni', 'riforme', 'giustizia'], sanita: ['sanita', 'welfare'], sicurezza: ['sicurezza', 'giustizia'], scuola: ['scuola', 'istruzione', 'sapere'], casa: ['casa', 'welfare'], europa: ['europa', 'esteri'], tasse: ['fisco', 'economia', 'conti'], immigrazione: ['immigrazione', 'sicurezza'] });
 const choice = (id, label, text, fit) => Object.freeze({ id, label, text, fit });

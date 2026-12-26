@@ -32,9 +32,9 @@ Generata da `scripts/check-institutional-matrix.mjs` dai motori del gioco (caree
 | Scenario | Forma | Pagine assenti | Ruoli |
 |---|---|---|---|
 | Monarchia costituzionale | monarchia-costituzionale | — | Dirigente di partito, Sovrano, Erede al trono, Consigliere della Corona, Oppositore |
-| Monarchia assoluta | monarchia-assoluta | partito, partiti-lista, sondaggi, elezioni, risultati, leggi, attuazione, iniziative, referendum | Sovrano, Erede al trono, Consigliere della Corona, Oppositore |
-| Dittatura | dittatura | partito, partiti-lista, sondaggi, elezioni, risultati, leggi, attuazione, iniziative, referendum | Vertice del regime, Gerarca dell’apparato, Oppositore |
-| Regime autoritario | regime-autoritario | partito, partiti-lista, sondaggi, leggi, attuazione, iniziative, referendum | Vertice del regime, Dirigente del partito di regime, Oppositore |
+| Monarchia assoluta | monarchia-assoluta | partito, trattative, partiti-lista, sondaggi, elezioni, risultati, leggi, attuazione, iniziative, referendum | Sovrano, Erede al trono, Consigliere della Corona, Oppositore |
+| Dittatura | dittatura | partito, trattative, partiti-lista, sondaggi, elezioni, risultati, leggi, attuazione, iniziative, referendum | Vertice del regime, Gerarca dell’apparato, Oppositore |
+| Regime autoritario | regime-autoritario | partito, trattative, partiti-lista, sondaggi, leggi, attuazione, iniziative, referendum | Vertice del regime, Dirigente del partito di regime, Oppositore |
 | Crisi di regime e colpo di Stato | repubblica-in-crisi | — | Parlamentare, Presidente della Repubblica, Ufficiale dei comandi, Oppositore |
 
 ## Aree e suite di verifica

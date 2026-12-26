@@ -1,4 +1,4 @@
-# Collaudo del titolare: procedure esatte (aggiornate a REV4, 25/12/2026)
+# Collaudo del titolare: procedure esatte (aggiornate a REV5, 26/12/2026)
 
 Qui c'è solo ciò che non si può provare da questo computer: servono telefoni, password, account degli store o chiavi. Finché non è stato fatto, ogni voce resta **BLOCKED**. Le prove automatiche sullo stesso argomento non la sostituiscono.
 
@@ -68,6 +68,24 @@ Se un passo non riesce, annota l'ora: nei registri del server si ritrova.
 3. Nella pagina del club ogni membro legge se è in regola per i premi e che cosa manca.
 4. B esce dal club e prova a entrare in un altro: deve leggere quante ore mancano.
 5. I premi si assegnano da soli alla fine della stagione, il 27/01/2027 alle 23:59. Non c'è un pulsante per anticiparli.
+
+### Club: richieste e obiettivo della settimana (REV5)
+
+1. Account A: crea un club «Su richiesta». Account B: lo cerca e tocca «Chiedi di entrare».
+2. A trova la richiesta nella pagina del club e la accetta. B ricarica: è membro.
+3. A e B finiscono una partita Multiplayer ciascuno: la barra dell'obiettivo sale per tutti e due.
+4. Alla tappa raggiunta ognuno di chi ha giocato trova il premio nel Deposito, una volta sola. Chi non ha giocato non riceve nulla.
+
+### Casse (REV5)
+
+1. Negozio → Casse → «Prova l'acquisto» (solo sul sito di prova, nessun pagamento).
+2. Compaiono le probabilità; conferma. La cassa si apre da sola.
+3. Ripeti, ma chiudi il browser appena confermato: al ritorno la cassa è nel Deposito premi, con gli stessi premi.
+
+### Pagine e cache (REV5)
+
+1. Su un telefono che ha già aperto il gioco prima del 26/12/2026: apri il sito di prova e passa da Panoramica a Partito, Sondaggi, Multiplayer, Negozio.
+2. Non si deve vedere né uno scheletro grigio né la grafica vecchia. Se succede: nome della pagina, ora e un video dello schermo.
 
 ### Finestra di ringraziamento e giri extra (REV4)
 

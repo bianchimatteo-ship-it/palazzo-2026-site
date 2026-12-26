@@ -1,8 +1,8 @@
 // THE THANK-YOU OF AN UPDATE: one window on the opening page, the first time an account comes in after the update, with two extra spins of the wheel. Which campaign it is, who has already seen it and who has claimed it is written by the
 // Worker (worker-wheel.js, CAMPAIGN): this file draws the window and sends one request. Closed without claiming it does not come back: the card on the opening page (ui/menu.js) opens it again until midnight.
-import { loadHubStyle, esc, glyph } from './hub-kit.js?v=20261225-9';
-import { leftText, wheelArt } from './hub-rewards.js?v=20261225-9';
-import { trapFocus } from './focus-trap.js?v=20261225-9';
+import { loadHubStyle, esc, glyph } from './hub-kit.js?v=20261226-1';
+import { leftText, wheelArt } from './hub-rewards.js?v=20261226-1';
+import { trapFocus } from './focus-trap.js?v=20261226-1';
 
 const LATE = 'Il servizio non ha risposto. Riprova: i giri extra si riscattano una volta sola, non ne perdi e non ne ricevi il doppio.';
 const body = (state, wheel, now) => {

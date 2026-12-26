@@ -2,13 +2,13 @@
 // earned — five daily prizes in a week, five levels of the Pass, the season ranking — or bought one at a time once the sale is authorised (CHEST_PRODUCTS of data/billing-catalog.js); what is inside never reaches a Multiplayer match.
 //   argento        5.000 € of personal funds and TWO more prizes. While a Silver object is missing the first of the two is always one of those missing (same chance for each); the second is drawn with the weights of POOL
 //   tricolore      three resources, always, each in a declared range (TRICOLORE), and at most ONE bonus of the collection «Bandiera»
-//   presidenziale  the four pieces of the collection «Palazzo», always, and at most ONE bonus of the collection «Colle»
+//   presidenziale  the four pieces of the collection «Palazzo» AND four resources, always (PRESIDENTIAL_FIXED: each more than the Tricolore can give), and at most ONE bonus of the collection «Colle»
 // The two Tricolori of the Pass have an `edition` and hold the three objects declared by their level, as before: no draw and no bonus.
 // An object already owned is never given twice and never lost: in its place comes the voucher of COMPENSATION, said before the opening and shown in the result.
 export const CHEST_KINDS = Object.freeze({
   argento: Object.freeze({ id: 'argento', name: 'Cassa Argento', rarity: 'raro', text: 'Fondi garantiti e altri due premi. Finché ti manca un oggetto Argento, uno dei due è sempre un oggetto che non hai.' }),
   tricolore: Object.freeze({ id: 'tricolore', name: 'Cassa Tricolore', rarity: 'prestigioso', text: 'Tre risorse garantite, ognuna in un intervallo dichiarato, e la possibilità di un oggetto bonus della collezione «Bandiera».' }),
-  presidenziale: Object.freeze({ id: 'presidenziale', name: 'Cassa Presidenziale', rarity: 'esclusivo', text: 'Quattro oggetti esclusivi, sempre questi, e la possibilità di un quinto oggetto bonus.' })
+  presidenziale: Object.freeze({ id: 'presidenziale', name: 'Cassa Presidenziale', rarity: 'esclusivo', text: 'La cassa più ricca: quattro oggetti esclusivi, quattro risorse per la carriera e la possibilità di un oggetto bonus.' })
 });
 export const RARITY = Object.freeze({ comune: 'Comune', raro: 'Raro', prestigioso: 'Prestigioso', esclusivo: 'Esclusivo' });
 const V = (type, amount, rarity = 'comune') => Object.freeze({ kind: 'buono', type, amount, rarity }), range = (type, min, max, step = 1) => Object.freeze({ kind: 'buono', type, min, max, step, rarity: 'prestigioso' });
@@ -22,6 +22,8 @@ const RESOURCES_ONLY = Object.freeze([35, 35, 30].map((weight, k) => Object.free
 // The three resources of the Tricolore (every whole value of the range has the same chance; the funds go by 500). Where the numbers come from: docs/qa/casse-negozio.md — capital decided by the owner; preparation a fifth lower, because in
 // play it grows at half the pace; funds high enough for ONE Tricolore to be worth more than TWO silver chests, or the third place of the ranking would give less than the fourth.
 export const TRICOLORE = Object.freeze([range('capital', 20, 30), range('prep', 15, 25), range('funds', 12_000, 18_000, 500)]);
+// The four resources of the Presidenziale, always these: more than the most a Tricolore can hold of each, so that the first chest of the three is the first also for who already owns its objects.
+export const PRESIDENTIAL_FIXED = Object.freeze([V('capital', 35, 'esclusivo'), V('prep', 30, 'esclusivo'), V('treasury', 10_000, 'esclusivo'), V('funds', 20_000, 'esclusivo')]);
 // The bonus: three families that alternate, at most one for each opening. Each family gives its first piece not owned; a family already complete leaves its share to the others. 75% in all while something is missing.
 export const BONUS_CHANCE = 75;
 export const BONUS = Object.freeze({
@@ -29,6 +31,9 @@ export const BONUS = Object.freeze({
   presidenziale: Object.freeze([Object.freeze(['badge-stella-colle']), Object.freeze(['win-luci-colle']), Object.freeze(['title-alta-rappresentanza'])])
 });
 export const COMPENSATION = Object.freeze({ argento: V('funds', 2500, 'raro'), tricolore: V('funds', 2500, 'prestigioso'), presidenziale: V('funds', 4000, 'esclusivo') });
+// A piece of «Palazzo» already owned becomes a voucher of its own kind of resource, never four vouchers of funds: the same worth as the prizes left to chance of the Argento (POOL).
+export const PALAZZO_INSTEAD = Object.freeze({ 'avatar-outfit-gran-gala': V('capital', 12, 'esclusivo'), 'frame-alta-carica': V('prep', 12, 'esclusivo'), 'room-salone-feste': V('treasury', 5000, 'esclusivo'), 'card-quirinale': V('funds', 5000, 'esclusivo') });
+export const compensationOf = (chest, id = null) => (chest === 'presidenziale' ? PALAZZO_INSTEAD[id] : null) ?? COMPENSATION[chest];
 export const HONOURS = Object.freeze(['avatar-accessory-collare-onore', 'avatar-headwear-basco-istituzionale', 'avatar-wrist-cronografo-aula']);
 // THE COLLECTIONS. A piece can be a whole outfit (`SETS`: the jacket brings its trousers and its shoes).
 //   onori      level 28 of the Pass     picchetto  level 24 of the Pass     argento, bandiera, palazzo, colle   the chests above
@@ -58,7 +63,7 @@ export const plusDays = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n 
 // `random(n)` → an integer from 0 to n - 1, all equally likely. `owned`: a Set of the ids of the account. Returns the prizes, each { kind: 'buono' | 'oggetto', … , compensation?, bonus? }.
 const LEVEL = Object.freeze({ argento: 'raro', tricolore: 'prestigioso', presidenziale: 'esclusivo' });
 const object = (id, chest) => ({ kind: 'oggetto', id, rarity: LEVEL[chest], ...(SETS[id] ? { with: [...SETS[id]] } : {}) });
-const instead = (chest, id = null) => ({ ...COMPENSATION[chest], ...(id ? { instead: id } : {}), compensation: true });
+const instead = (chest, id = null) => ({ ...compensationOf(chest, id), ...(id ? { instead: id } : {}), compensation: true });
 const missing = (list, owned) => list.filter(id => !owned.has(id));
 const poolOf = left => (left >= 2 ? POOL : RESOURCES_ONLY);
 const pieces = (chest, edition, owned) => { const list = COLLECTIONS[chest === 'presidenziale' ? 'palazzo' : edition]?.items; return list ? list.map(id => (owned.has(id) ? instead(chest, id) : object(id, chest))) : null; };
@@ -74,7 +79,7 @@ export function contentsOf(chest, { owned = new Set(), random, edition = null })
     return [{ ...SILVER_FIXED }, first ? object(first, chest) : instead(chest), prize.kind === 'buono' ? { ...prize } : object(left[random(left.length)], chest)];
   }
   if (PASS_EDITIONS.includes(edition)) return pieces(chest, edition, owned);
-  const certain = chest === 'presidenziale' ? pieces(chest, edition, owned) : TRICOLORE.map(prize => pick(prize, random)), can = bonuses(chest, edition, owned);
+  const certain = chest === 'presidenziale' ? [...pieces(chest, edition, owned), ...PRESIDENTIAL_FIXED.map(prize => ({ ...prize }))] : TRICOLORE.map(prize => pick(prize, random)), can = bonuses(chest, edition, owned);
   // one number decides both whether there is a bonus and which: the shares are equal, whatever their number
   const roll = random(100 * Math.max(1, can.length)); if (roll >= BONUS_CHANCE * Math.max(1, can.length)) return certain;
   return [...certain, { ...(can.length ? object(can[Math.floor(roll / BONUS_CHANCE)], chest) : instead(chest)), bonus: true }];
@@ -91,7 +96,7 @@ export function promiseOf(chest, { owned = new Set(), edition = null } = {}) {
   }
   if (PASS_EDITIONS.includes(edition)) return { certain: pieces(chest, edition, owned), draws: [] };
   const can = bonuses(chest, edition, owned);
-  return { certain: chest === 'presidenziale' ? pieces(chest, edition, owned) : TRICOLORE.map(prize => ({ ...prize })), draws: [{ id: 'bonus', title: 'Il premio bonus', odds: [
+  return { certain: chest === 'presidenziale' ? [...pieces(chest, edition, owned), ...PRESIDENTIAL_FIXED.map(prize => ({ ...prize }))] : TRICOLORE.map(prize => ({ ...prize })), draws: [{ id: 'bonus', title: 'Il premio bonus', odds: [
     ...(can.length ? can.map(id => ({ percent: share(BONUS_CHANCE / can.length), prize: object(id, chest), left: null })) : [{ percent: BONUS_CHANCE, prize: instead(chest), left: null }]), { percent: 100 - BONUS_CHANCE, prize: null, left: null }] }] };
 }
 // Every object this chest can still give to this account (none: only vouchers would come out).

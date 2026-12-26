@@ -1,5 +1,5 @@
-import { countBallots, distributeVotes, withVotes } from './electorate.js?v=20261225-9';
-import { ELECTION_MODELS, EUROPEAN_CONSTITUENCIES, EUROPEAN_THRESHOLD, OUTCOME_LABELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261225-9';
+import { countBallots, distributeVotes, withVotes } from './electorate.js?v=20261226-1';
+import { ELECTION_MODELS, EUROPEAN_CONSTITUENCIES, EUROPEAN_THRESHOLD, OUTCOME_LABELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261226-1';
 
 const SCALE_FALLBACK = 100000;
 // every candidate of a local or regional race is a row: the shares add up to 100 (up to rounding), so no «other lists» row is made
@@ -212,6 +212,11 @@ function normalizedTwoRound(campaign,qualifiers) {
   return retained.map(group=>({...group,share:rounded(group.share*100/total)})).sort(byShare(campaign));
 }
 
+// The council a local vote would elect with these shares (the polls page projects its readings with the very rule of the count): groups = [{ id, share }].
+export function localCouncil(campaign, groups, winnerId = null) {
+  const rows = [...groups].sort((a,b)=>b.share-a.share||a.id.localeCompare(b.id));
+  return campaign.electionType==='comunale'?municipalSeats(campaign,rows,winnerId):campaign.electionType==='provinciale'?provincialSeats(campaign,rows):allocateRegional(campaign,rows);
+}
 export function runFirstRound(campaign) {
   const groups=aggregateShares(campaign);
   const leader=groups[0];

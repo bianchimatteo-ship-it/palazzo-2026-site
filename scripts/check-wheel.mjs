@@ -17,10 +17,12 @@ try {
   for (const kind of ['free', 'premium']) {
     const table = Q.WHEEL[kind]; eq(table.reduce((sum, item) => sum + item.weight, 0), 1000, `${kind}: 100 % esatto.`); eq(table.length, 14, `${kind}: quattordici spicchi.`);
     ok(table.every(item => ['funds', 'treasury', 'capital', 'prep'].includes(item.type) && item.amount > 0 && item.weight > 0) && new Set(table.map(item => item.id)).size === 14, `${kind}: solo risorse del gioco, nessun premio a probabilità zero.`);
-    const seen = new Map(), draws = 60_000; for (let k = 0; k < draws; k++) { const item = Q.drawPrize(kind, secureRandom); seen.set(item.id, (seen.get(item.id) ?? 0) + 1); }
-    for (const item of table) ok(Math.abs((seen.get(item.id) ?? 0) / draws * 100 - Q.percentOf(item)) < 0.9, `${item.id}: estratto ${((seen.get(item.id) ?? 0) / draws * 100).toFixed(2)} %, dichiarato ${Q.percentOf(item)} %.`);
+    const seen = new Map(), draws = 200_000; for (let k = 0; k < draws; k++) { const item = Q.drawPrize(kind, secureRandom); seen.set(item.id, (seen.get(item.id) ?? 0) + 1); }
+    for (const item of table) ok(Math.abs((seen.get(item.id) ?? 0) / draws * 100 - Q.percentOf(item)) < 0.5, `${item.id}: estratto ${((seen.get(item.id) ?? 0) / draws * 100).toFixed(2)} %, dichiarato ${Q.percentOf(item)} %.`);
     let at = 0; for (const [index, item] of table.entries()) { eq([Q.drawPrize(kind, () => at).id, Q.drawPrize(kind, () => at + item.weight - 1).index], [item.id, index], `${item.id}: i suoi numeri e solo quelli.`); at += item.weight; }
   }
+  { const free = Q.WHEEL.free, share = type => free.filter(item => item.type === type).reduce((sum, item) => sum + item.weight, 0); eq([free.find(item => item.id === 'f-prep-2').weight, share('prep'), Q.WHEEL_VERSION], [80, 150, 4], 'Gratis: «+2 preparazione» esce otto volte su cento, tutta la preparazione quindici.');
+    eq(Q.WHEEL.premium.map(item => item.weight), [170, 150, 70, 50, 60, 25, 16, 20, 8, 16, 60, 90, 115, 150], 'Premium: le probabilità non sono cambiate.'); }
   const best = kind => Math.max(...Q.WHEEL[kind].filter(item => item.type === 'funds').map(item => item.amount)), f = Q.expectedOf('free'), p = Q.expectedOf('premium');
   ok(best('premium') > best('free') && Object.keys(f).every(key => p[key] > f[key]), 'Premium: premi e valore atteso più alti.');
   ok(Q.WHEEL.premium.find(i => i.amount === best('premium')).weight > Q.WHEEL.free.find(i => i.amount === best('free')).weight, 'Premium: il premio massimo è più probabile.');
@@ -98,6 +100,7 @@ try {
     const ad2 = await video(d, ad(20), one1.spin.ledgerId); eq([ad2.status, ad2.code], [409, 'not-doublable'], 'Un giro extra non si raddoppia con un video.'); }
   // ---- 7. closed in production, open to a trial only on the TEST site
   eq([(await call(k.token, '/api/account/wheel/test-buy', { requestId: req() })).status], [404], 'Senza il sito di TEST nessun acquisto di prova.');
+  { const asks = await register(), ask = who => call(who, '/api/account/wheel/can-buy', { requestId: req() }), first = await ask(asks.token); await W.buyWheelDay(db, asks.id, 'ca'.repeat(32)); const then = await ask(asks.token); eq([first.status, first.ok, then.status, then.code, (await ask(null)).status], [200, true, 409, 'active', 401], 'Prima di aprire lo store la pagina chiede: sì se oggi non se ne è comprata una, no se la giornata è attiva, mai senza account.'); }
   delete env.WHEEL_ENABLED; eq([(await call(k.token, '/api/account/wheel')).code, (await call(null, '/api/account/status')).features.includes('wheel')], ['disabled', false], 'Senza la variabile la ruota non esiste.'); env.WHEEL_ENABLED = '1';
   Object.assign(env, { WHEEL_TEST_PURCHASES: '1', TEST_ACCESS_ENABLED: '1', PUBLIC_BASE_URL: 'https://politicando.example' }); eq(W.testSite(env, 'WHEEL_TEST_PURCHASES'), false, 'Un indirizzo che non è «test» resta chiuso.'); env.PUBLIC_BASE_URL = 'https://politicando-test.example'; eq(W.testSite(env, 'WHEEL_TEST_PURCHASES'), true, 'Sul sito di TEST è aperto.'); delete env.TEST_ACCESS_ENABLED;
   // ---- 8. the account deleted

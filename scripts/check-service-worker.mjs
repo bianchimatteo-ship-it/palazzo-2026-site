@@ -27,12 +27,13 @@ const makeCaches = () => ({
   async delete(name) { return stored.delete(name); }
 });
 let online = true;
+let build = null; // the build whose page the network gives
 let denied = false; // a protected site (the private test) whose session is over answers 401
 const network = [];
 const listeners = {};
 const context = {
   self: { location: new URL(SCOPE), registration: { scope: SCOPE }, addEventListener: (type, fn) => { listeners[type] = fn; }, skipWaiting() {}, clients: { claim: async () => {} } },
-  fetch: async request => { network.push(`${request.method} ${new URL(request.url).pathname}`); if (!online) throw new TypeError('offline'); if (denied) return new Response('Accesso riservato.', { status: 401 }); if (new URL(request.url).pathname.endsWith('/missing-optional.json')) return new Response('non trovato', { status: 404 }); return new Response(`contenuto di ${request.url}`, { status: 200, headers: { 'content-type': 'text/plain' } }); },
+  fetch: async request => { network.push(`${request.method} ${new URL(request.url).pathname}`); if (!online) throw new TypeError('offline'); if (denied) return new Response('Accesso riservato.', { status: 401 }); if (new URL(request.url).pathname.endsWith('/missing-optional.json')) return new Response('non trovato', { status: 404 }); if (build && request.url === SCOPE) return new Response(`<script src="./src/main.js?v=${build}"></script>`, { status: 200, headers: { 'content-type': 'text/html' } }); return new Response(`contenuto di ${request.url}`, { status: 200, headers: { 'content-type': 'text/plain' } }); },
   URL, Request, Response
 };
 caches = makeCaches();
@@ -115,8 +116,28 @@ assert.ok(warmed.includes('GET /palazzo/src/ui/app.js') && !warmed.some(url => u
 
 // Offline: the kept files are still served, the navigation falls back to the page.
 online = false;
-result = await run('src/main.js?v=2');
-assert.ok(result.handled && (await result.response.text()).includes('src/main.js'), 'Offline il file in cache viene servito (anche con un altro numero di build).');
+result = await run('src/main.js?v=1');
+assert.ok(result.handled && (await result.response.text()).includes('src/main.js'), 'Offline il file in cache viene servito.');
+result = await run('src/data/real/parties.json?v=9');
+assert.ok((await result.response.text()).includes('parties.json'), 'Offline un documento reale vale anche con il timbro di un’altra versione.');
+await assert.rejects(run('src/main.js?v=2'), 'Offline il codice di un’altra versione non si mescola con quello della pagina.');
+
+// Two builds: the old one stays whole until the new one is.
+{
+  online = true; const texts = async list => { const out = []; for (const item of list) out.push(await (await run(item)).response.text()); return out; };
+  const warm = async (build, list) => { const jobs = []; listeners.message({ data: { type: 'warm', build, urls: list.map(item => new URL(item, SCOPE).href) }, waitUntil: job => jobs.push(job) }); await Promise.all(jobs); };
+  const urlsOf = async () => { const out = []; for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) out.push(request.url.replace(SCOPE, '')); return out; };
+  build = 'a'; await run('./'); await warm('a', ['./', 'src/main.js?v=a', 'src/theme.css?v=a', 'src/ui/x.js?v=a']);
+  build = 'b'; const page = await (await run('./')).response.text(); assert.ok(page.includes('main.js?v=b'), 'In linea la versione nuova si vede subito.'); await run('src/main.js?v=b');
+  online = false;   // the network goes half way through the new build
+  assert.ok((await (await run('./')).response.text()).includes('main.js?v=a'), 'Rete persa a metà: si riapre la versione tenuta intera.');
+  assert.ok((await texts(['src/main.js?v=a', 'src/theme.css?v=a', 'src/ui/x.js?v=a'])).every(Boolean), 'Con tutti i suoi file: codice e stile della stessa versione.');
+  await assert.rejects(run('src/theme.css?v=b'), 'Lo stile vecchio non veste mai la pagina nuova.');
+  await warm('b', ['./', 'src/main.js?v=b', 'src/theme.css?v=b']); assert.ok((await (await run('./')).response.text()).includes('v=a'), 'Un aggiornamento incompleto non diventa la versione conservata.');
+  online = true; await warm('b', ['./', 'src/main.js?v=b', 'src/theme.css?v=b', 'src/ui/x.js?v=b']); online = false;
+  assert.ok((await (await run('./')).response.text()).includes('main.js?v=b'), 'Arrivati tutti i file, senza rete si apre la nuova.');
+  assert.deepEqual((await urlsOf()).filter(url => /\.(js|css)\?v=/.test(url)).filter(url => !url.endsWith('v=b')), [], 'E del codice vecchio non resta nulla.');
+}
 
 // A protected site whose session is over answers 401: the offline copy is emptied, so the old version cannot be opened again without logging in.
 assert.ok((await caches.keys()).length > 0 && (await cachedUrls()).length > 0, 'Prima del 401 c’è una copia offline.');
@@ -132,6 +153,6 @@ stored.set('politicando-offline-v1', new Map([['x', { request: new Request(new U
 const activation = [];
 listeners.activate({ waitUntil: promise => activation.push(promise) });
 await Promise.all(activation);
-assert.deepEqual(await caches.keys(), ['politicando-offline-v4'], 'Le cache delle versioni precedenti (con eventuali risposte API) vengono eliminate.');
+assert.deepEqual(await caches.keys(), ['politicando-offline-v5'], 'Le cache delle versioni precedenti (con eventuali risposte API) vengono eliminate.');
 
 console.log('Service worker verificato: in cache solo le GET dei file del gioco; POST, PUT, DELETE, PATCH e HEAD, l’API account/salvataggi/archivio, le richieste con credenziali e gli altri siti vanno sempre alla rete senza copie; preriscaldamento filtrato, file serviti offline, cache precedenti eliminate.');

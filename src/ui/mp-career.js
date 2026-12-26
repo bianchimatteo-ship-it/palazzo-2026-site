@@ -1,13 +1,13 @@
 // THE MULTIPLAYER CAREERS in the pages of the mode: the choice of a match, its rules, the creator of the character (the one of the career), the room that waits for its players, the matches in progress, the
 // invitations, the ladders, the matches one may watch. Once a match runs it is played inside the career (core/match-guest.js).
-import { mpCall } from '../core/mp-client.js?v=20261225-9';
-import { enterMatch } from '../core/match-guest.js?v=20261225-9';
-import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261225-9';
-import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_START, SCENARIOS, TURN_DAYS } from '../data/match-rules.js?v=20261225-9';
-import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261225-9';
-import { group, S } from './mp-state.js?v=20261225-9';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-9';
-import { glyph } from './visuals.js?v=20261225-9';
+import { mpCall } from '../core/mp-client.js?v=20261226-1';
+import { enterMatch } from '../core/match-guest.js?v=20261226-1';
+import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261226-1';
+import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_START, SCENARIOS, TURN_DAYS } from '../data/match-rules.js?v=20261226-1';
+import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261226-1';
+import { group, S } from './mp-state.js?v=20261226-1';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-1';
 const KEEP = 'politicando.mp.person.v1';
 export const C = { data: null, at: 0, form: null, room: null, code: '', preview: null, ladder: null, ladderId: '', error: '', busy: '', ui: { tab: 'confronto', metric: 's', error: '' }, watch: false };
 // where the page goes back to: the lobby of the mode when the player came from there

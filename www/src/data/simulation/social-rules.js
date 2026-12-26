@@ -38,12 +38,39 @@ export const PRIVACY = Object.freeze({
   numeri: { label: 'Chi vede i tuoi numeri', options: [['tutti', 'Tutti'], ['io', 'Solo tu']] },
   partita: { label: 'Nelle partite Multiplayer', options: [['partita', 'I post si vedono nella partita'], ['squadra', 'Solo la tua squadra'], ['nessuno', 'Non si vedono']] }
 });
-// what the player's posts say: kind → tone → text ({} = the subject, in lower case)
-export const MY_TEXTS = Object.freeze({
-  proposta: { misurato: 'Su questo tema ho una proposta scritta, con costi e tempi: {}. Leggetela e ditemi che cosa manca.', deciso: 'Basta rinvii: {}. La proposta c’è, adesso serve il coraggio di votarla.', polemico: 'Da anni promettono e non fanno: {}. Noi la proposta l’abbiamo scritta, loro nemmeno quella.' },
-  dichiarazione: { misurato: 'Ho ascoltato chi la pensa in modo diverso: {}. Una soluzione seria tiene insieme le ragioni di tutti.', deciso: 'La mia posizione è chiara: {}. Chi governa deve scegliere, e deve farlo ora.', polemico: 'È una vergogna: {}. Qualcuno dovrebbe spiegarlo guardando i cittadini negli occhi.' },
-  racconto: { misurato: 'Oggi ho parlato a lungo con chi se ne occupa ogni giorno: {}. Ho preso appunti, torno con delle risposte.', deciso: 'Quello che ho visto oggi non si può lasciare così: {}. Ci lavoriamo da domani mattina.', polemico: 'Venite a vedere con i vostri occhi invece di fare conferenze stampa: {}.' },
-  domanda: { misurato: 'Voglio capire meglio prima di decidere: {}. Che cosa cambiereste per prima cosa?', deciso: 'Una domanda diretta a tutti: {}. Da dove cominciamo?', polemico: 'Ditemi la verità: {}. Chi ha fallito, secondo voi?' }
+// The text the staff prepares when the player asks for it (social-engine.js draftOf): an opening that suits the kind of post and the tone ({} = the subject), one TRUE fact of the career when there is one
+// (a law of the player, a published proposal, a piece of news, the party, the place) and a closing. No text ever claims a proposal, a meeting or a result the game does not know.
+export const MY_DRAFTS = Object.freeze({
+  proposta: {
+    misurato: ['Un’idea da discutere, senza slogan: {}.', 'Prima i costi, poi gli annunci. Il tema è questo: {}.', 'Vi dico da dove partirei su questo tema: {}.'],
+    deciso: ['Su questo tema non serve un altro tavolo: {}.', 'Una priorità, detta con chiarezza: {}.', 'Si può fare presto, se lo si vuole: {}.'],
+    polemico: ['Troppi annunci e poche decisioni: {}.', 'Un tema che molti ricordano solo in campagna elettorale: {}.', 'Rinviare è una scelta, ed è quella sbagliata: {}.']
+  },
+  dichiarazione: {
+    misurato: ['Su questo tema servono risposte serie, non il tifo: {}.', 'Ascolto chi la pensa in modo diverso, poi dico la mia: {}.', 'Un punto su cui vale la pena ragionare insieme: {}.'],
+    deciso: ['Per me questo tema viene prima di altri: {}.', 'Su un punto non cambio idea: {}.', 'Chi fa politica deve prendere posizione: {}.'],
+    polemico: ['Le scuse sono finite: {}.', 'Su questo tema c’è chi preferisce il silenzio: {}.', 'Basta scaricare la colpa sugli altri: {}.']
+  },
+  racconto: {
+    misurato: ['Quando si gira tra le persone, un tema torna sempre: {}.', 'Fuori dai palazzi si parla di cose concrete: {}.', 'Prendo appunti su un tema che riguarda tutti: {}.'],
+    deciso: ['Basta guardarsi intorno per capire quanto conta questo tema: {}.', 'Dal territorio arriva una richiesta precisa: {}.', 'Chi lavora ogni giorno su questo tema merita una risposta: {}.'],
+    polemico: ['Chi decide dovrebbe uscire più spesso dal suo ufficio: {}.', 'Nei comunicati questo problema non si vede, per strada sì: {}.', 'Meno conferenze stampa e più sopralluoghi: {}.']
+  },
+  domanda: {
+    misurato: ['Voglio capire meglio prima di decidere: {}.', 'Mi serve il vostro punto di vista su un tema: {}.', 'Prima ascolto, poi scelgo: {}.'],
+    deciso: ['Una domanda diretta a tutti: {}.', 'Voglio risposte sincere su questo tema: {}.', 'Parliamone senza giri di parole: {}.'],
+    polemico: ['Ditemi la verità su questo tema: {}.', 'Quante promesse avete già sentito su questo tema: {}?', 'C’è qualcuno soddisfatto di come vanno le cose? Il tema è questo: {}.']
+  }
+});
+export const DRAFT_FACTS = Object.freeze({
+  legge: 'Una legge con la mia firma c’è già: «{}».', testo: 'Il mio testo è depositato: «{}».', programma: 'Nel mio programma c’è già una proposta: «{}».',
+  notizia: 'Se ne parla anche per una notizia di questi giorni: «{}».', partito: 'È un tema che porto anche nel mio partito, {}.', luogo: 'Io parto da qui: {}.'
+});
+export const DRAFT_ENDS = Object.freeze({
+  proposta: { scritto: ['Leggetela e ditemi che cosa manca.', 'Il testo c’è: ora discutiamone.', 'Chi ha un’idea migliore la porti.'], vuoto: ['Non ho ancora un testo pronto: ditemi da dove partire.', 'La proposta va scritta bene: aspetto le vostre idee.', 'Prima di scriverla voglio sentire chi ci vive dentro.'] },
+  dichiarazione: ['Una soluzione seria tiene insieme le ragioni di tutti.', 'Ne rispondo io, con nome e cognome.', 'Su questo mi potete giudicare.'],
+  racconto: ['Continuo ad ascoltare.', 'Le risposte si costruiscono partendo da chi c’è.', 'Scrivetemi quello che vedete voi.'],
+  domanda: ['Da dove comincereste?', 'Che cosa cambiereste per prima cosa?', 'Raccontatemi la vostra esperienza.']
 });
 export const CLIP_LINES = Object.freeze({
   discorso: ['Un minuto, tre cose.', 'Primo: il problema è {}.', 'Secondo: si può risolvere. Terzo: tocca a noi.'],

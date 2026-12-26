@@ -373,7 +373,7 @@ html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="red
 .scene.is-stage-paused *, .scene.is-stage-paused *::before, .scene.is-stage-paused *::after { animation-play-state: paused !important; }
 
 /* ---- the dialogue, one line at a time (ui/scene-beats.js) ---- */
-.scene-shell { --sb-ground: #1f1c18; --sb-panel: #2b2c27; --sb-raise: #373833; --sb-line: rgba(196, 166, 106, .32); --sb-gold: #d9b878; --sb-ink: #f8f4ea; --sb-soft: #d3cbbb; background: var(--sb-ground); }
+.scene-shell { --sb-ground: #151917; --sb-panel: #212624; --sb-raise: #2d332f; --sb-line: rgba(196, 166, 106, .32); --sb-gold: #d9b878; --sb-ink: #f8f4ea; --sb-soft: #d3cbbb; background: var(--sb-ground); }
 .scene-shell .scene-head { background: var(--sb-panel); border-color: var(--sb-line); padding: 10px 14px 12px; } .scene-shell .scene-head h2 { font: 500 clamp(20px, 3vw, 27px)/1.15 var(--font-display, Georgia, serif); color: #fff; } .scene-shell .scene-steps { height: 4px; background: var(--sb-raise); } .scene-shell .scene-steps span { background: var(--sb-gold); }
 .scene-left, .scene-right { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .scene-shell .scene-dialogue { position: relative; gap: 10px; padding: 14px; background: var(--sb-panel); border-color: var(--sb-line); color: var(--sb-ink); }
@@ -419,3 +419,4 @@ html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="red
 .cs-overlay .scene-stage .cs-stage { border-radius: 0; } .cs-overlay .cs-panel .cs-q { font-weight: 500; } .cs-overlay .scene-dialogue .sb-beat + .sb-beat { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(196, 166, 106, .18); }
 .cs-overlay .cs-outcome { display: grid; gap: 6px; margin: 0; padding-left: 18px; } .cs-overlay .cs-fx { margin-top: 10px; }
 @media (max-width: 700px) { .cs-overlay.scene-shell { padding: 8px; } .cs-overlay .cs-tag { display: none; } }
+@media (max-width: 480px) { .scene-cast li { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; row-gap: 5px; text-align: center; } .scene-cast li { grid-template-rows: none; } .scene-cast b { align-self: start; font-size: 12px; max-width: 100%; overflow-wrap: break-word; } .scene-cast small { grid-column: auto; margin-top: 0; max-width: 100%; } }

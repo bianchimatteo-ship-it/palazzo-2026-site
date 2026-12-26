@@ -38,7 +38,17 @@ export const RESOURCE_ASSET = Object.freeze({ funds: 'risorsa-fondi', capital: '
 const WORDS = [['capital', /capitale politico|cap\. politico|\bcap\.|peso politico speso/i], ['treasury', /tesoreria|cassa del partito|dal partito|cassa di partito/i], ['prep', /preparazione( elettorale| al voto| accumulata|$)/i], ['funds', /fondi personali|tuoi fondi|^fondi$|saldo in cassa|€/i]];
 export const resourceOfText = text => { const words = String(text ?? '').trim(); return WORDS.find(([, rule]) => rule.test(words))?.[0] ?? null; };
 
-// One of these pictures inside a drawing (an <image> of the SVG), over the drawn version: `drawn` in the registry means that the drawing stays under it, so that without the file nothing is missing (ui/visuals.js takes away a picture that did not arrive).
+// One of these pictures inside a drawing (an <image> of the SVG). `drawn` in the registry means that a drawing takes its place when the file does not arrive, and only then (ui/visuals.js): while it is on its way one sees a plain ground (photoOver) or
+// nothing (photoOr), never the drawing, which would look like an old version of the page that is replaced a moment later.
 export const photo = (id, x, y, w, h, extra = '') => `<image data-asset="${id}" href="${assetUrl(id)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"${extra}/>`;
 // a layer with a transparent ground: the drawing it stands for is there, hidden, and comes back if the file does not arrive
 export const photoOr = (id, x, y, w, h, drawn, extra = '') => `<g data-photo="or">${photo(id, x, y, w, h, extra)}<g class="ph-or" display="none">${drawn}</g></g>`;
+// a picture that fills its box: the ground of the game while it arrives, the drawing only if it does not
+export const photoOver = (id, x, y, w, h, drawn, extra = '') => `<g data-photo="or"><path class="ph-wait" d="M${x} ${y}h${w}v${h}h-${w}z" fill="#18211c"/>${photo(id, x, y, w, h, extra)}<g class="ph-or" display="none">${drawn}</g></g>`;
+// The pictures of the pages one is about to open, fetched and decoded before the visit: the page is drawn with them already there. A file that is missing is not an error here (the page has its drawing).
+const READY = new Map();
+export const pictureReady = id => READY.get(id)?.done === true;
+export function preparePictures(ids) {
+  if (typeof Image === 'undefined') return Promise.resolve([]);
+  return Promise.all([...new Set(ids)].filter(id => ASSETS[id]).map(id => { let kept = READY.get(id); if (!kept) { const image = new Image(); image.decoding = 'async'; image.src = assetUrl(id); kept = { image, done: false }; kept.wait = (image.decode?.() ?? Promise.resolve()).then(() => { kept.done = true; }, () => { READY.delete(id); }); READY.set(id, kept); } return kept.wait; }));
+}

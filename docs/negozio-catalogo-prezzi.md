@@ -1,35 +1,37 @@
-# Negozio: catalogo, SKU e prezzi proposti (24/12/2026)
+# Negozio: catalogo, SKU e listino (26/12/2026, REV5)
 
-I prezzi qui sotto sono **proposte del titolare**. Nel codice non ce n'è nemmeno uno: quelli mostrati al giocatore arrivano sempre da Google Play o dall'App Store. Un prodotto che lo store non restituisce compare come «non ancora disponibile», senza prezzo e senza pulsante d'acquisto.
+Il listino qui sotto è **quello indicato dal titolare il 26/12/2026** e sostituisce le proposte precedenti. Nel codice non ce n'è nemmeno uno: quelli mostrati al giocatore arrivano sempre da Google Play o dall'App Store. Un prodotto che lo store non restituisce compare come «non ancora disponibile», senza prezzo e senza pulsante d'acquisto.
 
-I prezzi già registrati nelle Console (tabella del 6/12/2026 in [acquisti-in-app.md](acquisti-in-app.md)) **non sono stati toccati**: dove la proposta è diversa serve una modifica nelle Console.
+I prezzi già registrati nelle Console (tabella del 6/12/2026 in [acquisti-in-app.md](acquisti-in-app.md)) **non sono stati toccati**: dove il listino è diverso serve una modifica del titolare nelle Console. Il file dell'app non contiene prezzi, quindi nemmeno la versione 1.0.18 pubblicata può confermarli: il valore vero si legge solo in Play Console.
 
 ## Catalogo
 
-| Prodotto | ID (uguale nei due store, salvo Ad-Free) | Tipo | Ripristino | Già nelle Console | Proposto ora |
+| Prodotto | ID (uguale nei due store, salvo Ad-Free) | Tipo | Ripristino | Già nelle Console (6/12) | Listino REV5 |
 |---|---|---|---|---:|---:|
 | Guardaroba Presidenziale | `politicando_wardrobe_presidential` | permanente (non consumabile) | sì | 1,99 € | 1,99 € |
 | Accessori Politici | `politicando_accessories` | permanente | sì | 0,99 € | 1,49 € |
 | Pacchetto Avatar (Guardaroba + Accessori) | `politicando_presidential_bundle` | permanente | sì | 2,49 € | 2,49 € |
 | Archivio Plus | `politicando_archive_plus` | permanente | sì | 1,49 € | 1,99 € |
 | **Pacchetto Completo** (Avatar + Archivio Plus) | `politicando_complete_bundle` | permanente | sì | **da creare** | 3,99 € |
-| **Pacchetto Reazioni** (15) | `politicando_reactions_pack` | permanente | sì | **da creare** | 2,99 € (*) |
+| **Pacchetto Reazioni** (15) | `politicando_reactions_pack` | permanente | sì | **da creare** | 2,99 € |
 | 6.000 fondi | `politicando_funds_6000` | consumabile | no: il credito sta sul server | 0,99 € | 0,99 € |
 | 15.000 fondi | `politicando_funds_15000` | consumabile | no | 1,99 € | 1,99 € |
 | 40.000 fondi | `politicando_funds_40000` | consumabile | no | 3,99 € | 4,99 € |
 | 100.000 fondi | `politicando_funds_100000` | consumabile | no | 6,99 € | 9,99 € |
 | Pass Premium della stagione (31 giorni) | nessuno: da decidere, vedi sotto | acquisto per una sola stagione | sì, dall'account | da creare | 3,99 € |
-| Ad-Free settimanale | Google `politicando_adfree`/`weekly-vs`; Apple `politicando_adfree_weekly` | abbonamento | sì | 0,69 € | 0,99 € |
-| Ad-Free mensile | `monthly`; `politicando_adfree_monthly` | abbonamento | sì | 1,49 € | 2,49 € |
-| Ad-Free semestrale | `six-months`; `politicando_adfree_six_months` | abbonamento | sì | 4,99 € | 11,99 € |
-| Ad-Free annuale | `yearly`; `politicando_adfree_yearly` | abbonamento | sì | 8,99 € | 19,99 € |
-| Cassa Argento | `politicando_chest_argento` | consumabile, **vendita spenta** | no: la cassa sta nel deposito | non creato | 0,99 €, indicativo |
-| Cassa Tricolore | `politicando_chest_tricolore` | consumabile, **vendita spenta** | no | non creato | 2,49 €, indicativo |
-| Cassa Presidenziale | `politicando_chest_presidenziale` | consumabile, **vendita spenta** | no | non creato | 3,99 €, indicativo |
+| Ad-Free settimanale | Google `politicando_adfree`/`weekly-vs`; Apple `politicando_adfree_weekly` | abbonamento | sì | 0,69 € | 0,69 € |
+| Ad-Free mensile | `monthly`; `politicando_adfree_monthly` | abbonamento | sì | 1,49 € | 1,99 € |
+| Ad-Free semestrale | `six-months`; `politicando_adfree_six_months` | abbonamento | sì | 4,99 € | 6,49 € |
+| Ad-Free annuale | `yearly`; `politicando_adfree_yearly` | abbonamento | sì | 8,99 € | 11,49 € |
+| Cassa Argento | `politicando_chest_argento` | consumabile, **vendita spenta** | no: la cassa sta nel deposito | non creato | 0,99 € |
+| Cassa Tricolore | `politicando_chest_tricolore` | consumabile, **vendita spenta** | no | non creato | 1,99 € |
+| Cassa Presidenziale | `politicando_chest_presidenziale` | consumabile, **vendita spenta** | no | non creato | 3,49 € |
 | **Ruota Premium**, una giornata | `politicando_wheel_day` | consumabile | no: giri e gettoni stanno sul server | **da creare** | 0,99 € |
-| **Compra tutto** | `politicando_mega_bundle` | permanente, **vendita spenta** | sì, dall'account | **da creare** | 34,99 €, proposta: vedi sotto |
+| **Compra tutto** | `politicando_mega_bundle` | permanente, **vendita spenta** | sì, dall'account | **da creare** | 29,99 € |
 
-(*) La richiesta riporta due prezzi per le reazioni: 1,49 € nel testo e 2,99 € nella tabella. Qui c'è quello della tabella: lo sceglie il titolare quando crea il prodotto.
+**Da cambiare nelle Console, prodotti già esistenti**: Accessori 0,99 → 1,49 €; Archivio Plus 1,49 → 1,99 €; fondi 40.000 3,99 → 4,99 €; fondi 100.000 6,99 → 9,99 €; Ad-Free mensile 1,49 → 1,99 €, semestrale 4,99 → 6,49 €, annuale 8,99 → 11,49 €. Restano uguali Guardaroba, Pacchetto Avatar, fondi 6.000 e 15.000, Ad-Free settimanale.
+
+**Da creare**: Pacchetto Completo, Reazioni, Ruota Premium, Pass Premium. **Da creare solo se il titolare autorizza la vendita**: le tre casse e «Compra tutto».
 
 Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si decide se mantenere il vecchio prezzo per loro o chiedere il consenso previsto dallo store.
 
@@ -47,9 +49,8 @@ Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si deci
 
 `politicando_mega_bundle` è diverso da `politicando_complete_bundle`. Contiene: Pass Premium della Stagione 1, un gettone per una giornata di Ruota Premium, 100.000 € di fondi personali, un anno di Ad-Free, Guardaroba e Accessori, Pacchetto Reazioni, una cassa Argento, una Tricolore e una Presidenziale, Archivio Plus, Monarchia assoluta, Crisi di regime.
 
-- **Prezzo proposto: 34,99 €** (ZIP61). È una proposta da creare e confermare nelle Console, non un numero nel codice: il gioco mostra solo il prezzo restituito dallo store; se lo store non restituisce il prodotto si legge «Non ancora disponibile» e non si può comprare.
-- **Ancora da decidere** (REV4): 29,99 € o 34,99 €. Nessuno dei due è approvato. Lo stesso vale per il Pacchetto Reazioni, che nei documenti compare sia a 1,49 € sia a 2,99 €.
-- **Confronto**: con i prezzi proposti qui sopra i componenti fanno circa 49,90 €. Più della metà non esiste ancora negli store o ha un prezzo solo proposto (Pass, reazioni, giornata della ruota, casse, modalità): perciò nel gioco non compaiono né prezzo barrato né risparmio. Si potrà mostrare un confronto solo quando ogni componente avrà un prezzo vero e il prodotto sarà in vendita.
+- **Prezzo del listino: 29,99 €.** Non è un numero nel codice: il gioco mostra solo il prezzo restituito dallo store; se lo store non restituisce il prodotto si legge «Non ancora disponibile» e non si può comprare.
+- **Confronto**: con il listino, i componenti che hanno un prezzo fanno 41,39 € (Pass 3,99 · giornata Ruota 0,99 · 100.000 fondi 9,99 · un anno Ad-Free 11,49 · Guardaroba 1,99 · Accessori 1,49 · Reazioni 2,99 · casse 0,99 + 1,99 + 3,49 · Archivio Plus 1,99); le due modalità non hanno un prezzo. Nel gioco non compaiono né prezzo barrato né risparmio: si potrà mostrare un confronto solo quando ogni componente sarà davvero in vendita a quel prezzo.
 - **Pagina** (`src/ui/shop-mega.js`, ZIP61): «Compra tutto» ha una pagina sua nel Negozio, con gli undici contenuti divisi fra «Subito attivo» e «Nel Deposito premi», chi non può comprarlo, le probabilità delle casse e della Ruota prima del pulsante, lo stato di ogni contenuto dopo la consegna.
 - **Consegna** (`worker-bundle.js`): tutto in un solo gruppo di istruzioni D1, o tutto o niente; ripetuta, non assegna due volte. `GET /api/account/bundle` rilegge ogni contenuto dalle sue tabelle.
 - **Chi possiede già un componente** (o ha il Pass della stagione, o un Ad-Free in corso) non può comprarlo: non paga due volte.
@@ -67,15 +68,17 @@ Il Pass vale per **una** stagione di 31 giorni, non si rinnova e si deve poter r
 
 Il ripristino è già risolto dal gioco: il diritto sta sul server, legato all'account e alla stagione (`pass_rights`), e un secondo acquisto nella stessa stagione è rifiutato.
 
+**Identificativo.** Nel codice non esiste ancora un ID del Pass, verificato il 26/12/2026: è voluto, perché una ricevuta per un prodotto non catalogato viene rifiutata dal Worker. Proposta: `politicando_pass_premium`, lo stesso nei due store e per ogni stagione. Va confermato dal titolare **prima** di crearlo, perché un ID usato in una Console non si può più cambiare.
+
 **Che cosa manca prima di venderlo**: creare il prodotto nelle due Console; collegare l'ID al catalogo; insegnare al ponte iOS il tipo «senza rinnovo»; decidere che cosa fare di un pagamento approvato a stagione già chiusa (proposta: rimborso, mai la stagione seguente senza chiederlo). Fino ad allora il pulsante dice «Non ancora in vendita».
 
 ## Da fare nelle Console
 
 1. Google Play Console → Monetizzazione → Prodotti singoli: creare `politicando_complete_bundle`, `politicando_reactions_pack` e `politicando_wheel_day` (consumabile), attivarli e dare il prezzo per l'Italia.
-2. App Store Connect → Acquisti in-app: gli stessi due ID, tipo **non consumabile**, con testo e immagine per la revisione.
-3. Aggiornare i prezzi che cambiano rispetto alle Console.
+2. App Store Connect → Acquisti in-app: gli stessi ID (Completo e Reazioni **non consumabili**, giornata della Ruota **consumabile**), con testo e immagine per la revisione.
+3. Aggiornare i prezzi che cambiano rispetto alle Console (elenco sotto la tabella del catalogo).
 4. Pubblicare di nuovo il verificatore Google con `billing-verifier/products.json` aggiornato: senza, l'acquisto dei due prodotti nuovi non viene riconosciuto.
-5. Togliere `toCreate: true` ai due prodotti in `src/data/billing-catalog.js`.
+5. Togliere `toCreate: true` ai prodotti creati in `src/data/billing-catalog.js`.
 6. Provare acquisto, ripristino e rimborso con un account di prova dello store.
 
 ## Casse: restano non in vendita

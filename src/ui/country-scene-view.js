@@ -1,14 +1,14 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
-import { glyph } from './visuals.js?v=20261225-9';
-import { esc } from './charts.js?v=20261225-9';
-import { actorSvg } from './stage-art.js?v=20261225-9';
-import { avatarParts } from './avatar-svg.js?v=20261225-9';
-import { avatarSvg } from './avatar-svg.js?v=20261225-9';
-import { hasRoom, roomBackdrop } from './room-art.js?v=20261225-9';
-import { photo } from '../data/assets.js?v=20261225-9';
-import { characterAvatar, normalizeAvatar } from '../core/avatar.js?v=20261225-9';
+import { glyph } from './visuals.js?v=20261226-1';
+import { esc } from './charts.js?v=20261226-1';
+import { actorSvg } from './stage-art.js?v=20261226-1';
+import { avatarParts } from './avatar-svg.js?v=20261226-1';
+import { avatarSvg } from './avatar-svg.js?v=20261226-1';
+import { hasRoom, roomBackdrop } from './room-art.js?v=20261226-1';
+import { photoOver } from '../data/assets.js?v=20261226-1';
+import { characterAvatar, normalizeAvatar } from '../core/avatar.js?v=20261226-1';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#46433B', '#b5563a', '#4a7a8a', '#6e8f4a'];
@@ -24,7 +24,7 @@ const ROOM_OF = { sciopero: 'piazza-comizio', inchiesta: 'redazione', fuga: 'sed
 // the places made with Blender (art/blender/ambienti.py), over the drawn room of the same moment; the people, the votes and the words stay drawn and moved by the game
 const PLACE_OF = { commissione: 'commissione', 'piazza-comizio': 'piazza', consiglio: 'palazzo', trattativa: 'trattativa' };
 const NIGHT = '<rect width="640" height="360" fill="#061226" opacity=".34"/>';
-const backdrop = (kind, setting, id) => ROOM_OF[kind] && hasRoom(ROOM_OF[kind]) ? `<g data-room="${ROOM_OF[kind]}">${roomBackdrop(ROOM_OF[kind], { id, seed: id, activityId: '', heading: null })}${PLACE_OF[ROOM_OF[kind]] ? photo(`ambiente-${PLACE_OF[ROOM_OF[kind]]}`, 0, 0, 640, 360) : ''}</g>${kind === 'golpe' ? NIGHT : ''}` : BACKDROP[setting] ?? BACKDROP.sala;
+const backdrop = (kind, setting, id) => ROOM_OF[kind] && hasRoom(ROOM_OF[kind]) ? `<g data-room="${ROOM_OF[kind]}">${PLACE_OF[ROOM_OF[kind]] ? photoOver(`ambiente-${PLACE_OF[ROOM_OF[kind]]}`, 0, 0, 640, 360, roomBackdrop(ROOM_OF[kind], { id, seed: id, activityId: '', heading: null })) : roomBackdrop(ROOM_OF[kind], { id, seed: id, activityId: '', heading: null })}</g>${kind === 'golpe' ? NIGHT : ''}` : BACKDROP[setting] ?? BACKDROP.sala;
 // The people who watch, seen from behind along the lower edge: a full square is two rows with a few signs, a room is a handful of heads.
 const HAIR = ['#17110f', '#3a2618', '#5a3a24', '#8a5a34', '#b98a4a', '#8d8a86', '#2b2118'];
 function crowd(scene, n) {

@@ -1,5 +1,5 @@
 // The strip of the television studio, apart from the lines of the scenes (core/studio-lines.js re-exports it): the store writes it when a debate is prepared.
-import { TICKER } from '../data/studio-ticker.js?v=20261225-9';
+import { TICKER } from '../data/studio-ticker.js?v=20261226-1';
 // the free parts are filled in order from the first argument: every variant of a line uses the first n of the arguments the line is given
 export const fill = (template, args = []) => { let i = 0; return template.replace(/\{\}/g, () => String(args[i++] ?? '')); };
 // the strip of the studio: short headlines made from the situation, one per beat

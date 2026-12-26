@@ -67,6 +67,8 @@ Come si legge: una distribuzione di produzione riscrive le variabili dichiarate 
 ## Release 1.0.10 (versionCode 11): permesso BILLING e operazioni manuali (5/12/2026)
 **Permesso.** `android/app/src/main/AndroidManifest.xml` dichiara direttamente sotto `<manifest>` `com.android.vending.BILLING` (oltre a `INTERNET`); Billing Library 9.1.0 e plugin Capacitor `politicando-billing` invariati. Manifest unito (`processReleaseManifest`) e manifest dentro l'AAB firmato contengono il permesso (prova: `android/release-out/politicando-1.0.10-11-release.aab`, `base/manifest/AndroidManifest.xml`). `check-android` e `check-inmobi-native` attendono ora i due permessi (INTERNET + BILLING). Firma: chiave di upload esistente, impronta SHA-256 identica a quella degli AAB 1.0.6–1.0.8.
 
+**Il listino aggiornato (REV5, 26/12/2026) è in [negozio-catalogo-prezzi.md](negozio-catalogo-prezzi.md): la tabella qui sotto resta come fotografia di ciò che era impostato nelle Console il 6/12/2026.**
+
 **Catalogo e prezzi (impostazione da fare negli store; mai nel codice, l'app mostra solo il prezzo restituito dallo store).**
 | Prodotto (ID logico) | Google Play | App Store | Prezzo |
 |---|---|---|---|

@@ -1,13 +1,13 @@
 // THE ODDS, BEFORE A PAYMENT. Both stores ask that the odds of the random prizes are told before the purchase and next to it: this panel opens from the button of every such purchase (billing-service.js buy() waits for its answer before it
 // opens the store) and is the only place of the game where they are written. The numbers are the ones the Worker draws from (data/wheel.js, data/chests.js). `discloseOdds()` answers true when the player goes on, false when they leave, null when
 // the odds of this account could not be read: then nothing is bought.
-import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261225-9';
-import { amountOf, esc, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261225-9';
+import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261226-1';
+import { amountOf, esc, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261226-1';
 const percent = weight => `${(weight / WHEEL_TOTAL * 100).toFixed(1).replace('.', ',')} %`;
 export const oddsList = kind => `<ul class="wo-list">${['funds', 'treasury', 'capital', 'prep'].map(type => `<li>${resourceArt(type, 48)}<b>${esc(resourceName(type))}</b><dl>${WHEEL[kind].filter(item => item.type === type).sort((a, b) => a.amount - b.amount).map(item => `<div><dt data-no-translate>${esc(amountOf(item))}</dt><dd data-no-translate>${percent(item.weight)}</dd></div>`).join('')}</dl></li>`).join('')}</ul>`;
 // The odds of one chest for this account (data/chests.js promiseOf): the certain part said in a line, every draw with all its outcomes.
 export const chestOdds = async (kind, promise) => {
-  const [{ outcomeHtml, percent: share, prizeName }, { CHEST_KINDS }, { chestSvg }] = await Promise.all([import('./prize-view.js?v=20261225-9'), import('../data/chests.js?v=20261225-9'), import('./prize-art.js?v=20261225-9')]);
+  const [{ outcomeHtml, percent: share, prizeName }, { CHEST_KINDS }, { chestSvg }] = await Promise.all([import('./prize-view.js?v=20261226-1'), import('../data/chests.js?v=20261226-1'), import('./prize-art.js?v=20261226-1')]);
   return `<section class="wo-chest"><header>${chestSvg(kind, { size: 58 })}<h3>${esc(CHEST_KINDS[kind].name)}</h3></header><p class="wo-sure"><b>Sempre</b> ${promise.certain.map(item => `<span>${esc(prizeName(item))}</span>`).join(', ')}</p>${promise.draws.map(draw => `<h4>${esc(draw.title)}</h4><ul class="wo-draw">${draw.odds.map(row => `<li><b data-no-translate>${share(row.percent)}</b><span>${outcomeHtml(row)}</span></li>`).join('')}</ul>`).join('')}</section>`;
 };
 // The panel: all the odds in sight, then the price and the button of the payment right under them. Answers true when the player goes on.

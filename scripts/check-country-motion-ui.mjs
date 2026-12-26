@@ -9,6 +9,7 @@ await withBrowser(async ({ evaluate, goto, waitFor, pause, viewport, version, er
   const names = list => `document.getAnimations().filter(a => a.animationName && !/^xmas/.test(a.animationName) && (${list}))`, close = () => evaluate(`document.querySelectorAll('[data-news-popup-close],[data-news-popup] header button,[data-outcome-dismiss],[data-report-close]').forEach(e => e.click()), true`);
   await close(); await pause(600); await evaluate(`location.hash = '#societa'; true`); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-country-scene]'))`)); await pause(700);
   // the bars below the screen
+  await waitFor(() => evaluate(`${names(`a.playState === 'paused'`)}.length > 0`), 6000).catch(() => {});
   const held = await evaluate(`${names(`a.playState === 'paused'`)}.length`); ok(held > 0, `Società: le barre sotto lo schermo aspettano (${held}).`);
   await evaluate(`{ const a = ${names(`a.playState === 'paused'`)}[0]; window.__bar = a; a.effect.target.scrollIntoView({ block: 'center' }); } true`); await pause(250); ok(await evaluate(`__bar.playState !== 'paused'`), 'Quando si arriva alla barra, la barra si riempie.'); await pause(900); ok(await evaluate(`__bar.playState !== 'running'`), 'Il riempimento finisce.');
   // a scene

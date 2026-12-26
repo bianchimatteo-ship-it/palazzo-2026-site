@@ -1,11 +1,11 @@
 // Diplomacy and the European Union (diplomacy-engine.js): the standing in the Union, the summit that asks for a line, the crises that wait for an answer, the negotiation at the table, the treaties
 // (the President ratifies them), and the countries with their relations as a history of trust and tension. Every button calls the store (diplomacyAction): nothing is decorative.
-import { BLOC_LABELS, CRISIS_ANSWERS, CRISIS_KINDS, STANCES, SUMMIT_STANCES, TREATY_TYPES, COUNTRIES, DIPLOMACY_RULES, diplomacyView } from '../core/diplomacy-engine.js?v=20261225-9';
-import { badge, card, empty, esc, kpi, kpiStrip } from './sections-kit.js?v=20261225-9';
-import { glyph } from './visuals.js?v=20261225-9';
-import { flag } from './flags.js?v=20261225-9';
-import { EU_RULES, INFRINGEMENT_STAGES, euView } from '../core/eu-engine.js?v=20261225-9';
-import { crownText, formAllows, formOf, regimeRoleCaps, regimeRoleOf } from '../core/game-modes.js?v=20261225-9';
+import { BLOC_LABELS, CRISIS_ANSWERS, CRISIS_KINDS, STANCES, SUMMIT_STANCES, TREATY_TYPES, COUNTRIES, DIPLOMACY_RULES, diplomacyView } from '../core/diplomacy-engine.js?v=20261226-1';
+import { badge, card, empty, esc, kpi, kpiStrip } from './sections-kit.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-1';
+import { flag } from './flags.js?v=20261226-1';
+import { EU_RULES, INFRINGEMENT_STAGES, euView } from '../core/eu-engine.js?v=20261226-1';
+import { crownText, formAllows, formOf, regimeRoleCaps, regimeRoleOf } from '../core/game-modes.js?v=20261226-1';
 
 const meter = (value, tone = '') => `<b class="dp-meter ${tone}" role="img" aria-label="${esc(String(Math.round(value ?? 0)))}"><i style="width:${Math.max(0, Math.min(100, Number(value) || 0))}%"></i></b>`;
 // what the move costs and whether the player can pay it now: the button says it, instead of an error after the touch

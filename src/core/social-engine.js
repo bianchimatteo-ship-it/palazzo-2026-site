@@ -1,12 +1,12 @@
 // The social networks of a career (data/simulation/social-rules.js): what the player publishes, who answers, what the others say in the same days, the groups, the followers. It lives in game.social and moves only with a week or a command.
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-9';
-import { AREA_ASKS, BACKS, CASE, CATEGORIES, CATEGORY_AREAS, CLIPS, CONTEXT_COMMENTS, CREDIT, NET_WEIGHT, REPEAT_WEIGHT, WHY, CLIP_COMMENTS, CLIP_LINES, COMMENTS, GROUP_WORK, MY_TEXTS, NETS, NPC_CLIPS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261225-9';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261226-1';
+import { AREA_ASKS, BACKS, CASE, CATEGORIES, CATEGORY_AREAS, CLIPS, CONTEXT_COMMENTS, CREDIT, NET_WEIGHT, REPEAT_WEIGHT, WHY, CLIP_COMMENTS, CLIP_LINES, COMMENTS, DRAFT_ENDS, DRAFT_FACTS, GROUP_WORK, MY_DRAFTS, NETS, NPC_CLIPS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261226-1';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value)), round1 = value => Math.round(value * 10) / 10, round2 = value => Math.round(value * 100) / 100;
 const clone = value => typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
 const hash = text => { let n = 2166136261; for (const char of String(text)) n = Math.imul(n ^ char.charCodeAt(0), 16777619) >>> 0; n = Math.imul(n ^ (n >>> 15), 2246822507) >>> 0; return (n ^ (n >>> 13)) >>> 0; };
 const chance = text => hash(text) / 4294967296, pick = (list, text) => list[hash(text) % list.length];
-const areaLabel = id => (AREA_BY_ID[id]?.label ?? 'il Paese').toLowerCase(), fill = (text, value) => text.replace('{}', value);
+const areaLabel = id => { const label = AREA_BY_ID[id]?.label ?? 'il Paese'; return ['europa', 'mezzogiorno'].includes(id) ? label : label.toLowerCase(); }, fill = (text, value) => text.replace('{}', value);
 const seed = s => s.career?.id ?? 'carriera';
 const player = s => s.dataset?.politicians?.find(item => item.id === s.career?.playerId) ?? null;
 const stat = (s, metric) => Number(s.dataset?.statistics?.find(item => item.subjectId === s.career?.playerId && item.metric === metric)?.value ?? 40);
@@ -80,7 +80,26 @@ function commentsFor(s, post, count) {
 }
 const start = s => { const game = clone(s.game); game.social = clone(socialOf(s)); game.social.used = usedOf(game.social, game.week.index); return game; };
 
-export function publish(s, { net = 'piazza', kind, tone = 'misurato', area = null, moment = null, text = null } = {}) {
+// ---------- the text prepared for the player ----------
+// `turn` = how many times it has been asked for: each one gives another opening, another fact and another closing. Same career, same request, same text: nothing is published and nothing is stored here.
+const LAW_OF = (s, area) => (s.parliament?.laws ?? []).concat(s.parliament?.lawArchive ?? []).filter(item => (item.policy?.area ?? item.category) === area && item.sponsor?.kind === 'giocatore');
+export function draftOf(s, { kind, tone = 'misurato', area, turn = 0 }) {
+  const opens = MY_DRAFTS[kind]?.[tone]; if (!opens || !AREA_BY_ID[area]) throw new Error('Scegli il tema.');
+  const step = Math.max(0, Math.floor(Number(turn) || 0)), from = hash(`${seed(s)}|bozza|${s.game.week.index}|${kind}|${tone}|${area}`), at = (list, shift = 0) => list[(from + step + shift) % list.length];
+  const short = (text, max = 90) => { const clean = String(text ?? '').replace(/https?:\S*|www\.\S*|@\w+/gi, '').replace(/[«»]/g, '').replace(/\s+/g, ' ').trim(); return clean.length <= max ? clean : ''; };
+  const facts = [], add = (type, value) => { const text = short(value); if (text) facts.push(fill(DRAFT_FACTS[type], text)); };
+  const laws = LAW_OF(s, area), done = laws.find(item => ['approved', 'in-vigore'].includes(item.stage)), open = laws.find(item => ['proposal', 'commission', 'amendments', 'final-vote'].includes(item.stage));
+  if (done) add('legge', done.title); if (open) add('testo', open.title);
+  const plan = (s.game?.proposals ?? []).find(item => item.area === area && item.status === 'pubblicata'); if (plan) add('programma', plan.title ?? plan.label);
+  const news = trendsOf(s).find(item => item.area === area && !item.mine); if (news?.why && (s.world?.events ?? []).some(item => item.title === news.why)) add('notizia', news.why);
+  if (kind === 'racconto') { const place = s.game?.place?.municipality?.name ?? s.game?.place?.municipality; if (typeof place === 'string') add('luogo', place); }
+  if (!facts.length || kind === 'dichiarazione') { const party = s.world?.parties?.find(item => item.isPlayer)?.label; if (party && !s.game?.party?.suspended) add('partito', party); }
+  const ends = kind === 'proposta' ? DRAFT_ENDS.proposta[done || open || plan ? 'scritto' : 'vuoto'] : DRAFT_ENDS[kind];
+  let parts = [fill(at(opens), areaLabel(area)), facts.length ? at(facts) : null, at(ends, 1 + Math.floor(step / opens.length))].filter(Boolean);
+  if (parts.join(' ').length > SOCIAL.own) parts = [parts[0], parts.at(-1)];
+  return { text: parts.join(' '), parts, turn: step };
+}
+export function publish(s, { staff = 0, net = 'piazza', kind, tone = 'misurato', area = null, moment = null, text = null } = {}) {
   const game = start(s), social = game.social, week = game.week.index, clip = net === 'visione';
   if (!['piazza', 'visione'].includes(net) || !(clip ? CLIPS[kind] : POST_KINDS[kind]) || (!clip && !TONES[tone])) throw new Error('Scegli che cosa pubblicare.');
   if (clip ? social.used.clips >= SOCIAL.clips : social.used.posts >= SOCIAL.posts) throw new Error(clip ? 'Una clip alla settimana basta: la prossima arriva più lontano.' : `Hai già pubblicato ${SOCIAL.posts} post questa settimana.`);
@@ -89,8 +108,8 @@ export function publish(s, { net = 'piazza', kind, tone = 'misurato', area = nul
   if (!fact && !AREA_BY_ID[area]) throw new Error('Scegli il tema.');
   if (clip && (game.week.ap ?? 0) < 1) throw new Error('Per girare una clip serve un giorno libero.');
   const own = !clip && typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''; if (own.length > SOCIAL.own) throw new Error(`Il testo può avere al massimo ${SOCIAL.own} caratteri.`); if (/https?:|www\.|@\w/i.test(own)) throw new Error('Nel testo non si possono mettere link o contatti.');
-  const plan = forecast(s, { net, kind, tone, area }), subject = areaLabel(area); social.seq += 1;
-  const post = { id: `post-${social.seq}`, net, kind, tone: clip ? null : tone, area: fact ? null : area, week, date: s.clock?.currentDate ?? null, text: clip ? null : own || fill(MY_TEXTS[kind][tone], subject), own: Boolean(own), lines: clip ? CLIP_LINES[kind].map(line => fill(line, fact ? fact.text : subject)) : null, trust: plan.trust, heat: plan.heat, causes: fact ? [] : plan.causes, order: social.used.posts + social.used.clips, views: 0, target: Math.round(plan.views * (0.75 + chance(`${seed(s)}|${social.seq}|corsa`) * 0.6)), likes: 0, against: 0, shares: 0, pinned: false, hidden: false, comments: [], settled: 0 };
+  const plan = forecast(s, { net, kind, tone, area }), subject = areaLabel(area), made = clip || own ? null : draftOf(s, { kind, tone, area, turn: staff }); social.seq += 1;
+  const post = { id: `post-${social.seq}`, net, kind, tone: clip ? null : tone, area: fact ? null : area, week, date: s.clock?.currentDate ?? null, text: clip ? null : own || made.text, ...(made ? { parts: made.parts } : {}), own: Boolean(own), lines: clip ? CLIP_LINES[kind].map(line => fill(line, fact ? fact.text : subject)) : null, trust: plan.trust, heat: plan.heat, causes: fact ? [] : plan.causes, order: social.used.posts + social.used.clips, views: 0, target: Math.round(plan.views * (0.75 + chance(`${seed(s)}|${social.seq}|corsa`) * 0.6)), likes: 0, against: 0, shares: 0, pinned: false, hidden: false, comments: [], settled: 0 };
   grow(post, 0.45); post.comments = commentsFor(s, post, 2 + Math.round(post.views / 1400) + (kind === 'domanda' ? 2 : 0));
   social.posts = [post, ...social.posts].slice(0, SOCIAL.kept); social.used[clip ? 'clips' : 'posts'] += 1; if (clip) game.week = { ...game.week, ap: game.week.ap - 1 };
   return { game, post, stats: {}, toast: clip ? 'Clip pubblicata su Facepolis.' : 'Post pubblicato su Politigram.' };

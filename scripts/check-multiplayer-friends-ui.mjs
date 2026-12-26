@@ -59,6 +59,7 @@ try {
     await set('[data-mp-fsearch-form] input', 'luc'); await click('[data-mp-fsearch-form] button'); await pause(900);
     ok(await evaluate(`!!document.querySelector('[data-mp-fr-send="lucia"]')`), 'ricerca per nome utente: trova lucia');
     await click('[data-mp-fr-send="lucia"]'); await pause(900);
+    await evaluate(`(document.querySelectorAll('politicando-multiplayer details').forEach(e => { if (/Richieste inviate/.test(e.querySelector('summary')?.textContent ?? '')) e.querySelector('summary').click(); }), true)`); await pause(300);   // the requests sent are in a panel that opens
     ok(/Richiesta inviata/.test(await text()) && /lucia[\s\S]*non ha ancora risposto/.test(await text()), 'richiesta inviata e visibile come in attesa');
     await measure('amici-lista');
     // profile

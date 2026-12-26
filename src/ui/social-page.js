@@ -1,16 +1,16 @@
 // The page «Social»: two networks that never share a timeline, Politigram (what people write; `piazza` in the saves) and Facepolis (short clips; `visione`), and three tools that serve both: the groups, the profile with its statistics and its settings, the cards to take outside the game (share-card.js).
-import { CATEGORIES, CLIPS, GROUP_WORK, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES, CASE, WHY } from '../data/simulation/social-rules.js?v=20261225-9';
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-9';
-import { avatarSvg } from './avatar-svg.js?v=20261225-9';
-import { sparkline } from './charts.js?v=20261225-9';
-import { glyph } from './visuals.js?v=20261225-9';
-import { esc, num, phoneFold, sectionHero, signed } from './sections-kit.js?v=20261225-9';
-import { keepNames } from '../core/i18n.js?v=20261225-9';
-import { MATCH } from '../core/match-guest.js?v=20261225-9';
-import { characterAvatar } from '../core/avatar.js?v=20261225-9';
-import { logoOfParty } from './person-marks.js?v=20261225-9';
-import { BRANDS, brandMark } from './social-brands.js?v=20261225-9';
-import { shareItems } from './share-card.js?v=20261225-9';
+import { CATEGORIES, CLIPS, GROUP_WORK, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES, CASE, WHY } from '../data/simulation/social-rules.js?v=20261226-1';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261226-1';
+import { avatarSvg } from './avatar-svg.js?v=20261226-1';
+import { sparkline } from './charts.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-1';
+import { esc, num, phoneFold, sectionHero, signed } from './sections-kit.js?v=20261226-1';
+import { keepNames, translateText } from '../core/i18n.js?v=20261226-1';
+import { MATCH } from '../core/match-guest.js?v=20261226-1';
+import { characterAvatar } from '../core/avatar.js?v=20261226-1';
+import { logoOfParty } from './person-marks.js?v=20261226-1';
+import { BRANDS, brandMark } from './social-brands.js?v=20261226-1';
+import { shareItems } from './share-card.js?v=20261226-1';
 
 const NET_TABS = ['piazza', 'visione'], TOOLS = [['comunita', 'Comunità', 'users'], ['profilo', 'Il tuo profilo', 'user'], ['condividi', 'Condividi fuori', 'link']], TABS = [...NET_TABS, ...TOOLS.map(([id]) => id)];
 const STATS = { notoriety: 'Attenzione dei media', reputation: 'Credibilità', popularity: 'Consenso', influence: 'Influenza' };
@@ -23,12 +23,27 @@ const initials = name => String(name).split(/\s+/).slice(0, 2).map(word => word[
 const mark = (name, color, size = '') => `<span class="so2-mark ${size}" style="--c:${/^#[0-9a-f]{6}$/i.test(color ?? '') ? color : '#7c7a5c'}" aria-hidden="true">${esc(initials(name))}</span>`;
 
 // what one is writing survives a redraw of the page (another tone, another subject) until it is published
-let draft = '', client = null, touched = null;
+let draft = '', staff = null, turn = -1, checking = false, drafts = null, draftOwner = null, client = null, touched = null;
 // a clip that is being watched goes on from where it was when the page is drawn again: its start is kept here, the animation gets it as a negative delay
 const started = new Map();
 globalThis.document?.addEventListener?.('toggle', event => { const clip = event.target?.closest?.('.so2-clip')?.dataset.clip; if (!clip || event.target.tagName !== 'DETAILS' || !event.target.querySelector(':scope > summary .so2-screen')) return; if (event.target.open) { if (!started.has(clip)) { started.set(clip, Date.now()); event.target.style.setProperty('--from', '0ms'); } } else started.delete(clip); }, true);
-if (MATCH) import('../core/mp-career-client.js?v=20261225-9').then(module => { client = module; }).catch(() => {});
-globalThis.document?.addEventListener?.('input', event => { if (event.target.matches?.('[data-social-text]')) draft = event.target.value; });
+if (MATCH) import('../core/mp-career-client.js?v=20261226-1').then(module => { client = module; }).catch(() => {});
+// The box of the post: written by the player, or prepared by the staff on request (engine draftOf) and then corrected freely. `staff` remembers which prepared text is in the box: published as it is, it is
+// said in the language of whoever reads it; touched by the player, it is the player's own. Nothing is published from here: «Pubblica» exists only under the preview.
+const boxOf = node => node?.closest?.('[data-social-form]');
+const paint = form => {
+  if (!form) return; const text = draft.trim(), box = form.querySelector('[data-social-text]'), say = form.querySelector('[data-social-draft] span');
+  if (box && box.value !== draft) box.value = draft;
+  form.querySelector('[data-social-count]').textContent = `${draft.length}/${SOCIAL.own}`; form.querySelector('[data-social-said]').textContent = text; if (say) say.textContent = translateText(turn >= 0 && text ? 'Genera un altro testo' : 'Genera testo per me');
+  form.querySelector('[data-social-preview]').hidden = !(checking && text); form.querySelector('[data-social-edit]').hidden = checking && Boolean(text);
+};
+const prepare = form => { const { kind, tone } = form.querySelector('[data-social-draft]').dataset, made = drafts?.({ kind, tone, area: form.querySelector('[data-social-area]').value, turn: turn + 1 }); if (!made) return; turn = made.turn; draft = made.parts.map(part => translateText(part)).join(' ').slice(0, SOCIAL.own); staff = { turn, kind, tone, area: form.querySelector('[data-social-area]').value, text: draft }; };
+globalThis.document?.addEventListener?.('input', event => { if (event.target.matches?.('[data-social-text]')) { draft = event.target.value; paint(boxOf(event.target)); } });
+globalThis.document?.addEventListener?.('click', event => {
+  const node = event.target.closest?.('[data-social-draft],[data-social-check],[data-social-back]'), form = boxOf(node); if (!node) { if (event.target.closest?.('[data-view-filter="social-tipo"],[data-view-filter="social-tono"]')) checking = false; return; } if (!form) return;
+  if (node.matches('[data-social-draft]')) { prepare(form); checking = false; } else if (node.matches('[data-social-check]')) { if (!draft.trim()) prepare(form); checking = true; } else checking = false;
+  paint(form); if (checking) form.querySelector('[data-social-preview]').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); else form.querySelector('[data-social-text]').focus({ preventScroll: true });
+});
 
 function face(state, profile, logo, size = 46) {
   const player = state.dataset.politicians.find(item => item.id === state.career.playerId) ?? {};
@@ -61,8 +76,8 @@ function resultOf(post, view) {
   return `<details class="so2-left"${view.now - post.week <= 1 ? ' open' : ''}><summary>Che cosa ha lasciato${post.case ? '<b class="so2-tag is-case">Un caso</b>' : ''}</summary>${marks ? `<ul class="so2-effects">${marks}</ul>` : '<p class="so2-hint">Nessun effetto sulle tue statistiche.</p>'}${left.why.length ? `<ul class="so2-why">${left.why.map(id => `<li class="${WHY[id].good ? 'is-good' : 'is-bad'}">${esc(WHY[id].text)}</li>`).join('')}</ul>` : ''}</details>`;
 }
 function myPost(state, post, view, logo, open = true) {
-  const body = post.net === 'visione' ? post.lines.map(line => `<span>${esc(line)}</span>`).join(' ') : esc(post.text);
-  return `<article class="so2-post is-mine${post.pinned ? ' is-pinned' : ''}"><header>${face(state, view.profile, logo)}<div><strong data-no-translate>${esc(view.profile.name)}</strong><small>${(post.net === 'visione' ? CLIPS[post.kind] : POST_KINDS[post.kind]).label}, ${ago(post.week, view.now)}</small></div><span class="so2-tags"><b class="so2-tag is-me">${post.pinned ? `${glyph('pin', 14)} Fissato` : 'Tu'}</b></span></header><p class="so2-text"${post.own ? ' data-no-translate' : ''}>${body}</p>${numbers(post)}${split(post)}${resultOf(post, view)}${comments(post, view.left, open)}<footer>${act('social-manage', `fissa|${post.id}`, post.pinned ? 'Non fissare' : 'Fissa in alto', { tone: 'text' })}${act('social-manage', `elimina|${post.id}`, 'Elimina', { tone: 'text' })}</footer></article>`;
+  const body = post.net === 'visione' ? post.lines.map(line => `<span>${esc(line)}</span>`).join(' ') : post.parts ? post.parts.map(part => `<span>${esc(part)}</span>`).join(' ') : esc(post.text);
+  return `<article class="so2-post is-mine${post.pinned ? ' is-pinned' : ''}"><header>${face(state, view.profile, logo)}<div><strong data-no-translate>${esc(view.profile.name)}</strong><small><span>${(post.net === 'visione' ? CLIPS[post.kind] : POST_KINDS[post.kind]).label}</span>, <span>${ago(post.week, view.now)}</span></small></div><span class="so2-tags"><b class="so2-tag is-me">${post.pinned ? `${glyph('pin', 14)} Fissato` : 'Tu'}</b></span></header><p class="so2-text"${post.own ? ' data-no-translate' : ''}>${body}</p>${numbers(post)}${split(post)}${resultOf(post, view)}${comments(post, view.left, open)}<footer>${act('social-manage', `fissa|${post.id}`, post.pinned ? 'Non fissare' : 'Fissa in alto', { tone: 'text' })}${act('social-manage', `elimina|${post.id}`, 'Elimina', { tone: 'text' })}</footer></article>`;
 }
 // The three answers to what somebody else wrote: the figure is on the button, the one that was chosen stays lit
 const REACT = [['sostieni', 'Sostieni', 'like', 'likes'], ['critica', 'Critica', 'dislike', 'against'], ['condividi', 'Condividi', 'share', 'shares']];
@@ -86,7 +101,8 @@ const VIEWS = [['tutti', 'Tutti', () => true], ['te', 'Tu e chi ti cita', item =
 const composer = (state, view, logo, { id, ask, left, body }) => `<details class="so2-write so2-compose" data-social-form data-remember="social-${id}" data-fold-default="desktop" open><summary>${face(state, view.profile, logo, 42)}<span><strong>${ask}</strong><small>${left}</small></span><span class="so2-plus" aria-hidden="true"></span></summary><div class="so2-body">${body}</div></details>`;
 function piazza(state, view, filters, forecast, logo) {
   const kind = POST_KINDS[filters['social-tipo']] ? filters['social-tipo'] : 'dichiarazione', tone = TONES[filters['social-tono']] ? filters['social-tono'] : 'misurato', topic = AREA_BY_ID[filters['social-tema']] ? filters['social-tema'] : view.trends[0].area, only = AREA_BY_ID[filters['social-tema']] ? filters['social-tema'] : null, left = view.left.posts > 0 ? `${view.left.posts} di ${SOCIAL.posts} post questa settimana` : 'Hai pubblicato tutti i post della settimana';
-  const write = composer(state, view, logo, { id: 'scrivi', ask: 'Scrivi un post', left, body: `${chips('social-tipo', POST_KINDS, kind)}<p class="so2-hint">${POST_KINDS[kind].detail}</p><div class="so2-pair"><label><span>Tema</span>${areas(topic, view.trends)}</label><div><span>Tono</span>${chips('social-tono', TONES, tone)}</div></div><label class="so2-own"><span>Con parole tue, se vuoi</span><textarea data-social-text maxlength="${SOCIAL.own}" rows="2" placeholder="Se lo lasci vuoto, il testo lo prepara il tuo staff.">${esc(draft)}</textarea></label>${notesOf(forecast({ net: 'piazza', kind, tone, area: topic }))}<footer>${act('social-post', `${kind}|${tone}`, 'Pubblica', { tone: 'primary', off: view.left.posts > 0 ? '' : 'Per questa settimana hai pubblicato abbastanza.' })}</footer>` });
+  const off = view.left.posts > 0 ? '' : 'Per questa settimana hai pubblicato abbastanza.';
+  const write = composer(state, view, logo, { id: 'scrivi', ask: 'Scrivi un post', left, body: `${chips('social-tipo', POST_KINDS, kind)}<p class="so2-hint">${POST_KINDS[kind].detail}</p><div class="so2-pair"><label><span>Tema</span>${areas(topic, view.trends)}</label><div><span>Tono</span>${chips('social-tono', TONES, tone)}</div></div><div class="so2-own"><div class="so2-ownhead"><label for="so2-text">Con parole tue, se vuoi</label><button type="button" class="secondary-button so2-draft" data-social-draft data-kind="${kind}" data-tone="${tone}">${glyph('star', 16)}<span>${turn >= 0 && draft ? 'Genera un altro testo' : 'Genera testo per me'}</span></button></div><textarea id="so2-text" data-social-text data-no-translate maxlength="${SOCIAL.own}" rows="3" placeholder="Scrivi qui il tuo post.">${esc(draft)}</textarea><small class="so2-count" data-social-count data-no-translate>${draft.length}/${SOCIAL.own}</small></div>${notesOf(forecast({ net: 'piazza', kind, tone, area: topic }))}<div class="so2-preview" data-social-preview${checking && draft.trim() ? '' : ' hidden'}><p class="so2-hint">Così lo vedranno gli altri</p><article class="so2-post is-draft"><header>${face(state, view.profile, logo)}<div><strong data-no-translate>${esc(view.profile.name)}</strong><small><span>${POST_KINDS[kind].label}</span>, <span>${esc(area(topic))}</span></small></div></header><p class="so2-text" data-social-said data-no-translate>${esc(draft.trim())}</p></article><footer>${act('social-post', `${kind}|${tone}`, 'Pubblica', { tone: 'primary', off })}<button type="button" class="text-button" data-social-back>Modifica</button></footer></div><footer data-social-edit${checking && draft.trim() ? ' hidden' : ''}><button type="button" class="primary-button" data-social-check${off ? ` disabled title="${esc(off)}"` : ''}>Vedi l’anteprima</button></footer>` });
   const all = [...view.posts.filter(item => item.net === 'piazza').map(post => ({ post, mine: true })), ...view.feed.filter(item => item.net === 'piazza').map(post => ({ post, mine: false }))].filter(item => !only || item.post.area === only).sort((a, b) => b.post.week - a.post.week || Number(b.mine) - Number(a.mine));
   const shown = VIEWS.find(([id]) => id === filters['social-vista']) ?? VIEWS[0], recent = all.filter(item => !item.mine && view.now - item.post.week <= 2), top = shown[0] === 'tutti' && !only && recent.length >= 4 ? [...recent].sort((a, b) => b.post.views - a.post.views)[0] : null, list = all.filter(item => shown[2](item) && item !== top), size = Math.min(40, Math.max(8, Number(filters['social-quanti']) || 8)), wall = list.slice(0, size);
   const pick = `<div class="so2-view" role="group" aria-label="Che cosa vedere">${VIEWS.map(([id, label, test]) => `<button type="button" aria-pressed="${id === shown[0]}" data-view-filter="social-vista" data-view-filter-value="${id}">${label} <small>${all.filter(test).length}</small></button>`).join('')}</div>${only ? `<p class="so2-only">Solo i post su <b>${esc(area(only))}</b> <button type="button" class="text-button" data-view-filter="social-tema" data-view-filter-value="">Vedi tutto</button></p>` : ''}`;
@@ -135,8 +151,9 @@ function condividi(state) {
 }
 // what the others of the match have published, when their profile lets it be seen
 const rivals = (match, net) => { const list = (match?.seats ?? []).filter(seat => seat.seat !== match.mine?.seat).map(seat => ({ ...seat, said: (seat.card?.social?.posts ?? []).filter(post => (post.net ?? 'piazza') === net) })).filter(seat => seat.said.length); return list.length ? `<section class="so2-write so2-match"><h3>Dalla partita</h3>${list.map(seat => `<div class="so2-rival"><header>${mark(seat.name, seat.card.party?.color)}<strong data-no-translate>${esc(seat.name)}</strong></header><ul>${seat.said.slice(0, 3).map(post => `<li><span>${esc(post.text)}</span><small>sett. ${post.week}${post.views === null ? '' : `, ${count(post.views)} visualizzazioni`}</small></li>`).join('')}</ul></div>`).join('')}</section>` : ''; };
-export function renderSocialPage(state, view, { filters = {}, forecast = () => null, logo = null, match = client?.match?.room ?? null } = {}) {
+export function renderSocialPage(state, view, { filters = {}, forecast = () => null, drafts: drafter = null, logo = null, match = client?.match?.room ?? null } = {}) {
   if (!view) return `<section class="sx-page">${sectionHero({ title: 'Social', lead: 'Comincia una carriera per aprire il tuo profilo.', icon: 'megaphone' })}</section>`;
+  drafts = drafter; if (draftOwner !== state.career?.id) { if (draftOwner) { draft = ''; staff = null; turn = -1; checking = false; } draftOwner = state.career?.id ?? null; }
   keepNames('social', [view.profile.name, view.profile.bio, ...view.groups.filter(item => item.mine).map(item => item.name)]);
   const tab = TABS.includes(filters['social-rete']) ? filters['social-rete'] : 'piazza', last = view.history.at(-1), before = view.history.at(-2);
   const nets = `<div class="so2-nets" role="tablist" aria-label="I due social">${NET_TABS.map(id => `<button type="button" role="tab" class="is-${id}" aria-selected="${id === tab}" data-view-filter="social-rete" data-view-filter-value="${id}">${brandMark(id, 40)}<span><strong data-no-translate>${BRANDS[id].name}</strong><small>${id === 'visione' ? 'Clip da guardare' : 'Post da leggere'}</small></span></button>`).join('')}</div>`;
@@ -153,7 +170,7 @@ function netHead(state, view, net, logo, last, before) {
 }
 export function officeAct(button, { store }) {
   const kind = button.dataset.office, [first, second] = button.dataset.officeValue.split('|'), form = button.closest('[data-social-form]'), of = key => form?.querySelector(`[data-social-${key}]`)?.value;
-  if (kind === 'social-post') { const text = of('text') || null, kept = draft; draft = ''; try { return store.publishSocial({ net: 'piazza', kind: first, tone: second, area: of('area'), text }); } catch (error) { draft = kept; throw error; } }
+  if (kind === 'social-post') { const text = (of('text') ?? '').trim(), kept = [draft, staff, turn], asIs = staff && text === staff.text.trim() && staff.kind === first && staff.tone === second && staff.area === of('area'); if (!text) throw new Error('Scrivi il post o fatti preparare un testo.'); draft = ''; staff = null; turn = -1; checking = false; try { return store.publishSocial({ net: 'piazza', kind: first, tone: second, area: of('area'), ...(asIs ? { staff: kept[1].turn } : { text }) }); } catch (error) { [draft, staff, turn] = kept; checking = true; throw error; } }
   if (kind === 'social-clip') return store.publishSocial({ net: 'visione', kind: first, area: of('area') ?? null, moment: of('moment') ?? null });
   if (kind === 'social-reply') return store.replySocial(first, second);
   if (kind === 'social-manage') return store.manageSocial(first, second);

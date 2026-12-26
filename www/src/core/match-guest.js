@@ -5,6 +5,8 @@ const KEY = 'politicando.match.v1';
 const read = () => { try { const value = JSON.parse(globalThis.sessionStorage?.getItem(KEY) ?? 'null'); return value && /^[a-z0-9]{6,40}$/.test(value.room ?? '') ? Object.freeze({ room: value.room, watch: value.watch === true }) : null; } catch { return null; } };
 export const MATCH = read();              // the match this page was opened for, or null: decided once, when the page starts
 export const inMatch = () => MATCH !== null;
+// A command already on the screen and not yet repeated by the server (core/mp-career-client.js says it): nothing is celebrated until it is, because the server may still correct it.
+export const waiting = { server: false, then: null };   // `then`: what to do as soon as it is confirmed
 export function enterMatch(room, { watch = false } = {}) { globalThis.sessionStorage.setItem(KEY, JSON.stringify({ room, watch })); const url = new URL(location.href); url.hash = 'panoramica'; history.replaceState(null, '', url); location.reload(); }
 export function leaveMatch() { try { globalThis.sessionStorage.removeItem(KEY); } catch { /* nothing to remove */ } const url = new URL(location.href); url.hash = ''; history.replaceState(null, '', url); try { globalThis.sessionStorage.setItem('politicando.match.back', '1'); } catch { /* the menu opens on its first page */ } location.reload(); }
 // Back from a match (once): the menu opens on the Multiplayer.

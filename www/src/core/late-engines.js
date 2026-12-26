@@ -4,18 +4,19 @@
 //   · concurrent callers share one load; after a failure the next call tries again (the module that failed to load is requested again under a retry stamp);
 //   · in a Node script (the test suites, no page) the module waits for them while it evaluates, so a script can import the store and use it at once.
 const LOADERS = {
-  news: () => import('./news-engine.js?v=20261225-9'),
-  regime: () => import('./regime-engine.js?v=20261225-9'),
-  scene: () => import('./scene-engine.js?v=20261225-9'),
-  referendum: () => import('./referendum-engine.js?v=20261225-9'),
-  lab: () => import('./test-lab.js?v=20261225-9'),
-  office: () => import('./party-office.js?v=20261225-9'),
-  plan: () => import('./campaign-plan.js?v=20261225-9'),
-  talks: () => import('./talks-engine.js?v=20261225-9'),
-  social: () => import('./social-engine.js?v=20261225-9'),
-  radical: () => import('./radical-change.js?v=20261225-9')
+  news: () => import('./news-engine.js?v=20261226-1'),
+  regime: () => import('./regime-engine.js?v=20261226-1'),
+  scene: () => import('./scene-engine.js?v=20261226-1'),
+  referendum: () => import('./referendum-engine.js?v=20261226-1'),
+  lab: () => import('./test-lab.js?v=20261226-1'),
+  office: () => import('./party-office.js?v=20261226-1'),
+  plan: () => import('./campaign-plan.js?v=20261226-1'),
+  talks: () => import('./talks-engine.js?v=20261226-1'),
+  social: () => import('./social-engine.js?v=20261226-1'),
+  radical: () => import('./radical-change.js?v=20261226-1'),
+  eu: () => import('./eu-engine.js?v=20261226-1')
 };
-const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js', office: './party-office.js', plan: './campaign-plan.js', talks: './talks-engine.js', social: './social-engine.js', radical: './radical-change.js' };
+const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js', office: './party-office.js', plan: './campaign-plan.js', talks: './talks-engine.js', social: './social-engine.js', radical: './radical-change.js', eu: './eu-engine.js' };
 const loaded = {};
 let pending = null;
 let attempts = 0;
@@ -52,7 +53,8 @@ export const late = {
   plan: () => need('plan'),
   talks: () => need('talks'),
   social: () => need('social'),
-  radical: () => need('radical')
+  radical: () => need('radical'),
+  eu: () => need('eu')
 };
 const call = (key, name) => (...args) => need(key)[name](...args);
 
@@ -115,3 +117,8 @@ export const movementDecide = call('radical', 'movementDecide');
 export const movementView = call('radical', 'movementView');
 export const promoteRadical = call('radical', 'promoteRadical');
 export const radicalView = call('radical', 'radicalView');
+
+// The European Parliament (eu-engine.js).
+export const advanceEu = call('eu', 'advanceEu');
+export const euAction = call('eu', 'euAction');
+export const euView = call('eu', 'euView');

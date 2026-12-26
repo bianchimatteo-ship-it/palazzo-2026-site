@@ -1,17 +1,17 @@
 // The drawings of what a PROFILE wears (data/cosmetics.js): frames, backgrounds, rooms, badges, trophies, entrances and victory effects. Every id has a drawing of its own (scripts/check-pass-assets.mjs draws them all); no image file.
 // The movement is in src/profile-items.css, asked for by this module, and stops with «reduced motion»: every drawing is complete also when still.
-import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261225-9';
-import { avatarFullSvg } from './stage-art.js?v=20261225-9';
-import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261225-9';
-import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261225-9';
-import { glyph } from './visuals.js?v=20261225-9';
-import { avatarSvg } from './avatar-svg.js?v=20261225-9';
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261225-9';
-import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261225-9';
-import { photo, photoOr } from '../data/assets.js?v=20261225-9';
-import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261225-9';
+import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261226-1';
+import { avatarFullSvg } from './stage-art.js?v=20261226-1';
+import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261226-1';
+import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-1';
+import { avatarSvg } from './avatar-svg.js?v=20261226-1';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261226-1';
+import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261226-1';
+import { photoOr, photoOver } from '../data/assets.js?v=20261226-1';
+import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261226-1';
 
-export const loadItemStyle = (doc = globalThis.document) => { watchFit(doc); if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261225-9', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
+export const loadItemStyle = (doc = globalThis.document) => { watchFit(doc); if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261226-1', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
 
 // ---------- what must never be cut away ----------
 // A background is shown in many shapes: the wide head of a profile, the head on a phone, the tile of the collection. For each picture the box of its SUBJECT, in the units of the drawing: x0 y0 x1 y1. The cut always keeps this box inside, moving as
@@ -88,9 +88,9 @@ const CARD = {
     <g fill="none" stroke-linecap="round">${each(5, k => `<path d="M${400 - 90 - k * 62} 250A${90 + k * 62} ${64 + k * 27} 0 0 1 ${400 + 90 + k * 62} 250" stroke="${k % 2 ? '#7f2f28' : '#93392f'}" stroke-width="17"/><path d="M${400 - 90 - k * 62} 241A${90 + k * 62} ${64 + k * 27} 0 0 1 ${400 + 90 + k * 62} 241" stroke="${GOLD}" stroke-width="1.6" opacity=".7"/>`)}</g><path d="M360 206H440V240H360Z" fill="#5a3a2c"/><path d="M354 200H446V208H354Z" fill="${GOLD}"/>`,
   'card-tricolore': () => `<path d="M0 0H640V240H0Z" fill="#1d1f20"/>${each(9, k => `<path d="M0 ${18 + k * 27}H640" stroke="${GOLD}" stroke-width=".7" opacity=".09"/>`)}<g transform="translate(402 -34) rotate(17)">${[[TRE[0], 0], [IVORY, 46], [TRE[2], 92]].map(([c, x], k) => `<path class="pi-drape" style="--d:${k * -1.3}s" d="M${x} -40C${x + 22} 40 ${x - 18} 110 ${x} 190S${x + 18} 300 ${x} 380H${x + 46}C${x + 64} 300 ${x + 28} 270 ${x + 46} 190S${x + 68} 40 ${x + 46} -40Z" fill="${c}"/>`).join('')}<path d="M0 -40C22 40 -18 110 0 190S18 300 0 380H16C34 300 -2 270 16 190S38 40 16 -40Z" fill="#0f0d0b" opacity=".2"/></g><path d="M0 236H640" stroke="${GOLD}" stroke-width="3"/>`
 };
-// the backgrounds and the rooms that have their picture in the registry: it lies over the drawing (which stays for when the file does not arrive)
-for (const id of ['card-palazzo', 'card-servizio-pubblico', 'card-sala-istituzioni']) { const drawn = CARD[id]; CARD[id] = () => drawn() + photo(id, 0, 0, 640, 240); }
-{ const drawn = CARD['card-tricolore']; CARD['card-tricolore'] = () => `${drawn()}<path d="M0 0H640V240H0Z" fill="#0d100e"/>${photo('card-tricolore', -14, -10, 668, 256, ' class="pi-sway"')}<path d="M0 236H640" stroke="${GOLD}" stroke-width="3"/>`; }
+// the backgrounds and the rooms that have their picture in the registry: the drawing stays for when the file does not arrive
+for (const id of ['card-palazzo', 'card-servizio-pubblico', 'card-sala-istituzioni']) { const drawn = CARD[id]; CARD[id] = () => photoOver(id, 0, 0, 640, 240, drawn()); }
+{ const drawn = CARD['card-tricolore']; CARD['card-tricolore'] = () => `${photoOver('card-tricolore', -14, -10, 668, 256, drawn(), ' class="pi-sway"')}<path d="M0 236H640" stroke="${GOLD}" stroke-width="3"/>`; }
 export const cardSvg = (id, className = '') => { loadItemStyle(); return `<svg class="pi-card ${className}" viewBox="0 0 640 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-item="${id}">${(CARD[id] ?? CARD['card-antracite'])()}</svg>`; };
 
 // ---------- rooms: 400 x 340, the floor from y = 276; the figure stands in the middle ----------
@@ -109,7 +109,7 @@ const ROOM = {
     <path d="M160 60H240V118H160Z" fill="#3b4f6b"/><path d="M160 60H240V118H160Z" fill="none" stroke="${GOLD}" stroke-width="4"/><path d="M160 104L184 84L204 100L222 86L240 102V118H160Z" fill="#5c8d72"/><circle cx="222" cy="74" r="6" fill="${PALE}"/>${[8, 340].map(x => `<path d="M${x + 6} 40h40v236h-40z" fill="${IVORY}"/><path d="M${x + 14} 44v228M${x + 26} 44v228M${x + 38} 44v228" stroke="#c9bea6" stroke-width="3"/><path d="M${x} 24h52v18h-52zM${x} 262h52v16h-52z" fill="${GOLD}"/>`).join('')}<path d="M0 276H400V340H0Z" fill="#3b2a22"/>${each(9, k => `<path d="M${200 + (k - 4) * 34} 276L${200 + (k - 4) * 74} 340" stroke="#5a4435" stroke-width="1.6"/>`)}<path d="M0 304H400" stroke="#5a4435" stroke-width="1.6"/>
     <path d="M200 0V18" stroke="${GOLD}" stroke-width="2.4"/><path d="M170 18Q200 42 230 18Z" fill="${GOLD}"/>${each(5, k => `<circle class="pi-lamp" style="--d:${k * .4}s" cx="${176 + k * 12}" cy="${22 + [0, 5, 7, 5, 0][k]}" r="3.6" fill="#fff3c9"/>`)}${flag(70, TRE)}${flag(296, ['#2d4a86', '#2d4a86', '#2d4a86'])}<path d="${starPath(313, 176, 6)}" fill="${PALE}"/>`
 };
-for (const id of ['room-studio', 'room-sala-consiglio', 'room-sala-istituzioni']) { const drawn = ROOM[id]; ROOM[id] = () => drawn() + photo(id, 0, 0, 400, 340); }
+for (const id of ['room-studio', 'room-sala-consiglio', 'room-sala-istituzioni']) { const drawn = ROOM[id]; ROOM[id] = () => photoOver(id, 0, 0, 400, 340, drawn()); }
 export const roomSvg = (id, className = '') => { loadItemStyle(); return `<svg class="pi-room ${className}" viewBox="0 0 400 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true" data-item="${id}">${(ROOM[id] ?? ROOM['room-studio'])()}${LIGHT}</svg>`; };
 // The whole person in the room: the figure of the game, standing.
 export const inRoom = (avatar, room, { size = 260, preview = false, label = '' } = {}) => `<span class="pi-scene">${roomSvg(room)}<span class="pi-figure">${avatarFullSvg(avatar, { size, preview, label })}</span></span>`;
@@ -135,7 +135,7 @@ export const badgeSvg = (id, size = 40, className = '') => { if (!BADGE[id]) { c
 const confetti = (n, colors) => each(n, k => `<path class="pi-fall" style="--d:${f1((k * 0.37) % 1.4)}s;--x:${((k * 53) % 60) - 30}px" d="M${(k * 97) % 640} ${20 + (k * 61) % 220}l7 3l-3 7l-7 -3z" fill="${colors[k % colors.length]}"/>`);
 const EFFECT = {
   ...PRIZE_EFFECT, ...GREAT_EFFECT,
-  'intro-aula': () => `<path d="M0 0H640V360H0Z" fill="#15110e"/><g><path d="M170 360V130A150 120 0 0 1 470 130V360Z" fill="#8f785f"/>${each(4, k => `<path d="M${262 - k * 26} 352A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 352" fill="none" stroke="${k % 2 ? '#7f2f28' : '#93392f'}" stroke-width="15"/><path d="M${262 - k * 26} 344A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 344" fill="none" stroke="${GOLD}" stroke-width="1.6"/>`)}<path d="M286 96H354V166H286Z" fill="#1f3b2e" stroke="${GOLD}" stroke-width="3"/><path d="${starPath(320, 131, 21)}" fill="${PALE}"/><path class="pi-beam" d="M320 60L150 360H490Z" fill="#fff3c9" opacity=".3"/><path d="M150 360V130A170 134 0 0 1 490 130V360" fill="none" stroke="${GOLD}" stroke-width="9"/>${photo('intro-aula', 0, 0, 640, 360)}</g>
+  'intro-aula': () => `<path d="M0 0H640V360H0Z" fill="#15110e"/><g>${photoOver('intro-aula', 0, 0, 640, 360, `<path d="M170 360V130A150 120 0 0 1 470 130V360Z" fill="#8f785f"/>${each(4, k => `<path d="M${262 - k * 26} 352A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 352" fill="none" stroke="${k % 2 ? '#7f2f28' : '#93392f'}" stroke-width="15"/><path d="M${262 - k * 26} 344A${58 + k * 26} ${40 + k * 24} 0 0 1 ${378 + k * 26} 344" fill="none" stroke="${GOLD}" stroke-width="1.6"/>`)}<path d="M286 96H354V166H286Z" fill="#1f3b2e" stroke="${GOLD}" stroke-width="3"/><path d="${starPath(320, 131, 21)}" fill="${PALE}"/><path class="pi-beam" d="M320 60L150 360H490Z" fill="#fff3c9" opacity=".3"/><path d="M150 360V130A170 134 0 0 1 490 130V360" fill="none" stroke="${GOLD}" stroke-width="9"/>`)}</g>
     <g class="pi-door is-l" style="transform-origin:211.4px 0">${photoOr('intro-aula-anta', 211.4, 13.4, 108.8, 333.4, `<path d="M170 360V130A150 120 0 0 1 320 10V360Z" fill="#5a3a26"/><path d="M190 340V140A124 100 0 0 1 304 40V180H190M190 200H304V340H190Z" fill="none" stroke="${GOLD}" stroke-width="3"/><circle cx="306" cy="214" r="6" fill="${PALE}"/>`)}</g><g class="pi-door is-r" style="transform-origin:428.6px 0">${photoOr('intro-aula-anta', 211.4, 13.4, 108.8, 333.4, `<path d="M470 360V130A150 120 0 0 0 320 10V360Z" fill="#5a3a26"/><path d="M450 340V140A124 100 0 0 0 336 40V180H450M450 200H336V340H450Z" fill="none" stroke="${GOLD}" stroke-width="3"/><circle cx="334" cy="214" r="6" fill="${PALE}"/>`, ' transform="translate(640 0) scale(-1 1)"')}</g>`,
   'win-notte-elettorale': () => `<path d="M0 0H640V360H0Z" fill="#141a2b"/>${each(26, k => `<circle cx="${(k * 83) % 640}" cy="${(k * 47) % 130}" r="${1 + k % 2 * .8}" fill="#cfd8ee" opacity=".7"/>`)}<path class="pi-sweep" d="M120 360L10 0H120Z" fill="#fff3c9" opacity=".16"/><path class="pi-sweep is-b" d="M520 360L630 0H520Z" fill="#fff3c9" opacity=".16"/><path d="M0 268L40 250H70V230H96V256H140V240H166V262H640V360H0Z" fill="#0d1120"/><path d="M430 262V226H446V214L470 196L494 214V226H510V262Z" fill="#0d1120"/><path d="M470 196V180" stroke="#0d1120" stroke-width="3"/>
     <path d="M150 84H490V280H150Z" fill="#1f2941" stroke="${GOLD}" stroke-width="4"/>${[[190, 92, TRE[2]], [250, 126, GOLD], [310, 164, TRE[0]], [370, 74, '#4a6fa5'], [430, 48, '#8d98b3']].map(([x, h, c], k) => `<path class="pi-grow" style="--d:${k * .12}s" d="M${x} ${266 - h}h36v${h}h-36z" fill="${c}"/>`).join('')}<path d="M170 266H470" stroke="${IVORY}" stroke-width="2"/><path d="${starPath(328, 90, 12)}" fill="${PALE}"/>${confetti(34, [...TRE, PALE])}`,

@@ -53,14 +53,22 @@ export function cheer(scope = document) {
   label();
 }
 // The offices of the player: the first look only takes note, a new one in the same career is a conquest (an appointment has no card of its own). While a result card is open, the card does it.
+// An office is known by what it is (title and institution), not by its id: the engine may write the same office again under another id. The rank inside the party counts only when it goes up in the same party.
 let known = null;
+const officeName = item => `${String(item.title ?? '').replace(/ \(scenario\)$/, '')}|${item.institution ?? ''}`;
 export function officesTaken(state) {
   const id = state?.career?.playerId, career = state?.career?.id; if (!id || !state.game) { known = null; return []; }
-  const now = new Set((state.dataset?.offices ?? []).filter(item => item.politicianId === id && !item.endDate && !/iscritt|inizial/i.test(item.title ?? '')).map(item => item.id)); if (state.regime && !state.regime.ended && ['vertice', 'sovrano', 'capo-stato'].includes(state.regime.playerRole)) now.add(`regime-${state.regime.playerRole}`);
-  const before = known; known = { id: career, now };
-  return before?.id === career ? [...now].filter(item => !before.now.has(item)) : [];
+  const now = new Set((state.dataset?.offices ?? []).filter(item => item.politicianId === id && !item.endDate && item.level !== 'partito' && !/iscritt|inizial/i.test(item.title ?? '')).map(officeName)); if (state.regime && !state.regime.ended && ['vertice', 'sovrano', 'capo-stato'].includes(state.regime.playerRole)) now.add(`regime-${state.regime.playerRole}`);
+  const party = state.game.party?.affiliation === 'member' ? { id: state.game.party.partyId ?? state.game.party.label ?? null, rank: Number(state.game.party.rank) || 0 } : null;
+  const before = known; known = { id: career, now, party };
+  if (before?.id !== career) return [];
+  const taken = [...now].filter(item => !before.now.has(item));
+  if (party && before.party && party.id === before.party.id && party.rank > before.party.rank) taken.push(`partito-${party.rank}`);
+  return taken;
 }
 export const cheerOffices = (state, busy = false) => { const taken = officesTaken(state); if (taken.length && !busy && !run) throwConfetti({ key: `carica-${taken[0]}` }); };
+// Another page: what was being celebrated is no longer on screen.
+globalThis.addEventListener?.('hashchange', () => stopConfetti());
 
 if (typeof document !== 'undefined') document.addEventListener('click', event => {
   const button = event.target?.closest?.('[data-confetti-again]'); if (!button) return;

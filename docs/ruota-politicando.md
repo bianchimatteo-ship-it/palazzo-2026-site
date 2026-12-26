@@ -1,6 +1,6 @@
 # Ruota di Politicando
 
-Le tabelle stanno in un solo posto, `src/data/wheel.js` (`WHEEL_VERSION` 3, quattordici premi per ruota): il Worker estrae da lì, la pagina disegna gli spicchi, le prove le sommano e le verificano su molte estrazioni.
+Le tabelle stanno in un solo posto, `src/data/wheel.js` (`WHEEL_VERSION` 4, quattordici premi per ruota): il Worker estrae da lì, la pagina disegna gli spicchi, le prove le sommano e le verificano su molte estrazioni.
 
 ## Regole
 
@@ -14,15 +14,15 @@ Le tabelle stanno in un solo posto, `src/data/wheel.js` (`WHEEL_VERSION` 3, quat
 
 | Premio | Probabilità |
 |---|---:|
-| 300 € Fondi personali | 20,0 % |
-| +2 Capitale politico | 17,0 % |
-| +2 Preparazione elettorale | 17,0 % |
-| 400 € Tesoreria del partito | 12,0 % |
-| 500 € Fondi personali | 8,0 % |
+| 300 € Fondi personali | 22,0 % |
+| +2 Capitale politico | 19,0 % |
+| 400 € Tesoreria del partito | 13,0 % |
+| 500 € Fondi personali | 10,0 % |
+| +2 Preparazione elettorale | 8,0 % |
+| 750 € Fondi personali | 6,0 % |
 | +4 Preparazione elettorale | 6,0 % |
 | +4 Capitale politico | 6,0 % |
-| 750 € Fondi personali | 5,0 % |
-| 800 € Tesoreria del partito | 4,0 % |
+| 800 € Tesoreria del partito | 5,0 % |
 | 2.000 € Fondi personali | 1,5 % |
 | +8 Capitale politico | 1,0 % |
 | 2.000 € Tesoreria del partito | 1,0 % |
@@ -30,7 +30,7 @@ Le tabelle stanno in un solo posto, `src/data/wheel.js` (`WHEEL_VERSION` 3, quat
 | 5.000 € Fondi personali | 0,5 % |
 | **Totale** | **100,0 %** |
 
-In media per giro: 192,5 € fondi, 100 € tesoreria, 0,66 capitale, 0,66 preparazione.
+In media per giro: 216 € fondi, 112 € tesoreria, 0,70 capitale, 0,48 preparazione.
 
 ## Giro Premium
 
@@ -56,9 +56,23 @@ In media per giro: 863,5 € fondi, 437,25 € tesoreria, 1,33 capitale, 1,33 pr
 
 **Che cosa è cambiato con la versione 3 (ZIP61)**: le probabilità sono le stesse; crescono del 10 % circa gli importi in fondi e tesoreria (per esempio 1.000 → 1.100 €, 15.000 → 16.500 €) e i premi da +7 diventano +9. Gli identificativi dei premi non cambiano: i giri già registrati conservano il premio vinto allora. Il giro gratuito, il premio del giorno e il suo raddoppio con video sono identici a prima.
 
+**Che cosa è cambiato con la versione 4 (REV5)**: nel giro gratuito «+2 Preparazione elettorale» usciva troppo spesso. Scende dal 17 % all'8 %; i nove punti liberati vanno ai premi comuni delle altre risorse, in proporzione semplice:
+
+| Premio del giro gratuito | Prima | Ora |
+|---|---:|---:|
+| +2 Preparazione elettorale | 17 % | 8 % |
+| 300 € Fondi | 20 % | 22 % |
+| +2 Capitale politico | 17 % | 19 % |
+| 500 € Fondi | 8 % | 10 % |
+| 750 € Fondi | 5 % | 6 % |
+| 400 € Tesoreria | 12 % | 13 % |
+| 800 € Tesoreria | 4 % | 5 % |
+
+Tutta la preparazione insieme passa dal 24 % al 15 %. I premi rari (dal +4 in su per i punti, da 2.000 € in su) restano identici, così come **l'intera tabella Premium**. Il server estrae prima, la ruota si ferma dopo sullo spicchio estratto: `check-wheel` lo verifica su grandi serie di estrazioni.
+
 ## Perché questi valori
 
-- Il premio del giorno vale 500 € o +4 punti; un video 1.000 €, 1.200 € di tesoreria o +4. Il giro gratuito rende in media meno del premio del giorno.
+- Il premio del giorno vale 500 € o +4 punti; un video 1.000 €, 1.200 € di tesoreria o +4. Il giro gratuito rende in media circa 330 € fra fondi e tesoreria e 1,2 punti: meno del premio del giorno.
 - Quattro giri Premium valgono in media circa 5.200 € fra fondi e tesoreria e 10,7 punti (prima 4.730 € e 9,7 punti): meno del pacchetto di fondi più piccolo (6.000 €). La ruota non sostituisce il lavoro della carriera né i pacchetti.
 - Il premio più alto (5.000 € e 16.500 €) resta sotto il pacchetto di fondi intermedio.
 

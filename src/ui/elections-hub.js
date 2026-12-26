@@ -1,28 +1,28 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261225-9';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261225-9';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261225-9';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261225-9';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261225-9';
-import { formatDate } from '../core/time.js?v=20261225-9';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261225-9';
-import { societyMood } from '../core/society-engine.js?v=20261225-9';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261225-9';
-import { rewardOffer } from './funds-ad.js?v=20261225-9';
-import { politicalPhase } from './game-mode.js?v=20261225-9';
-import { lineChart, SERIES } from './charts.js?v=20261225-9';
-import { glyph } from './visuals.js?v=20261225-9';
-import { faceOf, playerOf } from './candidacy-cards.js?v=20261225-9';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261225-9';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261225-9';
-import { renderNationalView } from './national-view.js?v=20261225-9';
-import { renderQuirinale } from './presidency-view.js?v=20261225-9';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261225-9';
-import { renderActionFirst } from './action-first.js?v=20261225-9';
-import { donut } from './chart-kit.js?v=20261225-9';
-import { FORMS, electoralModeOf, formHasPresident, formOf } from '../core/game-modes.js?v=20261225-9';
-import { ballotPanel } from './regime-view.js?v=20261225-9';
-import { ballotStage } from '../core/regime-course.js?v=20261225-9';
+import { renderProgram } from './program-view.js?v=20261226-1';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261226-1';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261226-1';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261226-1';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261226-1';
+import { formatDate } from '../core/time.js?v=20261226-1';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261226-1';
+import { societyMood } from '../core/society-engine.js?v=20261226-1';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261226-1';
+import { rewardOffer } from './funds-ad.js?v=20261226-1';
+import { politicalPhase } from './game-mode.js?v=20261226-1';
+import { lineChart, SERIES } from './charts.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-1';
+import { faceOf, playerOf } from './candidacy-cards.js?v=20261226-1';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261226-1';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261226-1';
+import { renderNationalView } from './national-view.js?v=20261226-1';
+import { renderQuirinale } from './presidency-view.js?v=20261226-1';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261226-1';
+import { renderActionFirst } from './action-first.js?v=20261226-1';
+import { donut } from './chart-kit.js?v=20261226-1';
+import { FORMS, electoralModeOf, formHasPresident, formOf } from '../core/game-modes.js?v=20261226-1';
+import { ballotPanel } from './regime-view.js?v=20261226-1';
+import { ballotStage } from '../core/regime-course.js?v=20261226-1';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -67,7 +67,7 @@ function hero(state, summary, active = '') {
         { label: 'Strategia', value: esc(strategy.short ?? 'Libera') },
         { label: 'Fondi', value: euro(campaign.candidates.find(item => item.isPlayer)?.resources.money ?? 0) }
       ],
-      actions: `<button class="primary-button" data-section-tab="elezioni" data-section-tab-value="campagna">Guida la campagna ${arrow}</button>`
+      actions: `<button class="primary-button is-hero" data-section-tab="elezioni" data-section-tab-value="campagna">Guida la campagna ${arrow}</button>`
     });
   }
   const next = upcomingElections(game).find(item => item.status !== 'missed') ?? upcomingElections(game)[0];
@@ -226,7 +226,7 @@ function raceRow(race, { state, leader, options }) {
   const stand = !leader && race.round && ['planned', 'confirmed'].includes(race.status) && today <= race.windowClosesAt && options?.player
     ? (candidacyOf?.kind === 'player'
       ? `<button type="button" class="secondary-button" data-race-action="withdraw" data-race-id="${esc(race.id)}">Ritira la candidatura</button>`
-      : options.player.available ? `<button type="button" class="primary-button" data-race-action="stand" data-race-id="${esc(race.id)}">Mi candido</button>` : `<small class="sx-note">Non puoi candidarti: ${esc(options.player.reason ?? '')}</small>`) : '';
+      : options.player.available ? `<button type="button" class="primary-button is-hero" data-race-action="stand" data-race-id="${esc(race.id)}">Mi candido</button>` : `<small class="sx-note">Non puoi candidarti: ${esc(options.player.reason ?? '')}</small>`) : '';
   const picker = choosing && options ? `${roster(state, race, options, current)}<div class="eh-race-pick"><label><span>Candidato scelto</span><select data-race-pick="${esc(race.id)}" aria-label="Candidato per ${esc(race.label)}"><option value="none" ${current === 'none' ? 'selected' : ''}>Nessun candidato</option>${groups}</select></label><button type="button" class="primary-button" data-race-action="confirm" data-race-id="${esc(race.id)}">Conferma</button></div>` : '';
   const play = race.status === 'confirmed' && candidacyOf?.kind === 'player' && open && state.campaign?.status !== 'active' ? `<button type="button" class="secondary-button" data-race-action="play" data-race-id="${esc(race.id)}" data-race-level="${esc(race.level)}">Guida la campagna ${arrow}</button>` : '';
   // the candidacy of the player stays valid after the candidacies close: until the vote it is filed, and the party runs the campaign he does not lead

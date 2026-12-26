@@ -1,15 +1,15 @@
 // MULTIPLAYER — the pages around the matches: the two modes and the matches in progress, the friends, the invites and their codes, the rankings, the tournaments, the privacy, the search of an opponent, the rematch.
 // The same section heroes, cards, tabs, tables and badges of the career (sections-kit.js). A player is the portrait of the public profile when its owner shows it, else a monogram, never an invented face. Codes are shown once and never kept.
-import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261225-9';
-import { glyph } from './visuals.js?v=20261225-9';
-import { localeOf } from '../core/i18n.js?v=20261225-9';
-import { romeMoment } from './season-text.js?v=20261225-9';
-import * as v2 from './multiplayer-v2.js?v=20261225-9';
-import { group, S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-9';
-import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261225-9';
-import { historyPage } from './mp-history.js?v=20261225-9';
-import { aiPick } from './mp-match.js?v=20261225-9';
-import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261225-9';
+import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261226-1';
+import { glyph } from './visuals.js?v=20261226-1';
+import { localeOf } from '../core/i18n.js?v=20261226-1';
+import { romeMoment } from './season-text.js?v=20261226-1';
+import * as v2 from './multiplayer-v2.js?v=20261226-1';
+import { group, S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261226-1';
+import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261226-1';
+import { historyPage } from './mp-history.js?v=20261226-1';
+import { aiPick } from './mp-match.js?v=20261226-1';
+import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261226-1';
 
 const LIVE = ['lobby', 'ready', 'running'];
 const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };
@@ -167,7 +167,7 @@ export function tournamentPage() {
   const code = S.tournamentCode ? `<div class="mp-code"><span class="section-kicker">CODICE DEL TORNEO</span><strong>${esc(S.tournamentCode)}</strong><small>Lo vedi solo adesso: chi lo ha può iscriversi finché ci sono posti.</small><div class="mp-actions">${button('secondary-button', `data-mp-copy="${esc(S.tournamentCode)}"`, 'Copia il codice')}</div></div>` : '';
   const invite = t.owner && t.status === 'registration' ? '<form class="mp-inline" data-mp-tinvite-form><input name="username" autocomplete="off" maxlength="32" placeholder="Nome pubblico di un amico" aria-label="Invita un amico" /><button class="secondary-button" type="submit">Invita</button></form>' : '';
   const join = t.invited && !t.youIn ? `<div class="mp-offer"><strong>Ti hanno invitato</strong><p>Scegli il tuo politico e il tuo partito per iscriverti.</p><div class="mp-actions">${button('primary-button', `data-mp-new="tjoin" data-mp-tid="${esc(t.id)}"`, 'Iscriviti')}${button('ghost-button', `data-mp-tdecline="${esc(t.id)}"`, 'Rifiuta')}</div></div>` : '';
-  return `${sectionHero({ kicker: `TORNEO · ${t.size} PARTECIPANTI`, title: t.name, lead: t.status === 'registration' ? 'Comincia da solo quando i posti sono pieni.' : t.status === 'running' ? `Turno ${t.round} di ${t.rounds.length}.` : t.status === 'finished' ? `Ha vinto ${t.winner?.name ?? ''}.` : 'Il torneo è stato annullato.', icon: 'trophy', kpis, aside: badge(...T_STATE(t)), actions: button('ghost-button', 'data-mp-view="tournaments"', '← Tutti i tornei') })}${next}${join || code || invite ? card({ kicker: 'ISCRIZIONI', title: 'Invita e partecipa', body: join + code + invite }) : ''}${card({ kicker: t.status === 'registration' ? 'ISCRITTI' : 'TABELLONE', title: t.status === 'registration' ? `${t.players.length} su ${t.size}` : 'La strada per la finale', body: `${t.status === 'registration' ? `<ul class="mp-list">${t.players.map(p => `<li><span class="mp-person">${playerFace(p.name, 36)}<span><strong>${esc(p.name)}${p.you ? ' (tu)' : ''}</strong><small>${esc(p.party ?? '')}</small></span></span></li>`).join('')}</ul>` : bracket}<p class="mp-note">${esc(t.rules)}</p>${t.status === 'registration' && (t.owner || t.youIn) ? `<div class="mp-actions">${button('ghost-button danger', `data-mp-twithdraw="${esc(t.id)}"`, t.owner ? 'Annulla il torneo' : 'Ritirati')}</div>` : ''}` })}${more}`;
+  return `${sectionHero({ kicker: `TORNEO · ${t.size} PARTECIPANTI`, title: t.name, lead: t.status === 'registration' ? 'Comincia da solo quando i posti sono pieni.' : t.status === 'running' ? `Turno ${t.round} di ${t.rounds.length}.` : t.status === 'finished' ? `Ha vinto ${t.winner?.name ?? ''}.` : 'Il torneo è stato annullato.', icon: 'trophy', kpis, aside: badge(...T_STATE(t)), actions: button('ghost-button', 'data-mp-view="tournaments"', '← Tutti i tornei') })}${t.status === 'finished' && t.winner && t.players.find(p => p.you)?.name === t.winner.name ? `<div class="mp-offer" data-confetti="torneo-${esc(String(t.id))}" data-confetti-once><strong>Hai vinto il torneo</strong><p>Il tabellone è tuo: nessuno ti ha fermato fino alla finale.</p></div>` : ''}${next}${join || code || invite ? card({ kicker: 'ISCRIZIONI', title: 'Invita e partecipa', body: join + code + invite }) : ''}${card({ kicker: t.status === 'registration' ? 'ISCRITTI' : 'TABELLONE', title: t.status === 'registration' ? `${t.players.length} su ${t.size}` : 'La strada per la finale', body: `${t.status === 'registration' ? `<ul class="mp-list">${t.players.map(p => `<li><span class="mp-person">${playerFace(p.name, 36)}<span><strong>${esc(p.name)}${p.you ? ' (tu)' : ''}</strong><small>${esc(p.party ?? '')}</small></span></span></li>`).join('')}</ul>` : bracket}<p class="mp-note">${esc(t.rules)}</p>${t.status === 'registration' && (t.owner || t.youIn) ? `<div class="mp-actions">${button('ghost-button danger', `data-mp-twithdraw="${esc(t.id)}"`, t.owner ? 'Annulla il torneo' : 'Ritirati')}</div>` : ''}` })}${more}`;
 }
 
 // ---------- privacy, report, rematch ----------

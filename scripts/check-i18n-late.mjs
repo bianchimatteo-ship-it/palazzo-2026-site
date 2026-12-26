@@ -20,6 +20,19 @@ for (const lang of ['en', 'fr', 'es', 'ru']) {
   ok(below.includes('ora!') && below.includes('Noi Moderati') && /1[.,]6%/.test(below) && /1[.,]2%/.test(below), `${lang}: i partiti sotto la soglia restano tutti, «ora!» è un nome: ${below}`);
   const names = I.translateText(TEXTS.at(-2)); ok(names.includes('Noi Moderati'), `${lang}: l’elenco della coalizione non perde nessuno: ${names}`);
 }
+// a goal with how far along it is («Controllo del territorio 48/65 · Responsabili locali con te 2/2»): every label of the rules of the goals, in the four languages, with its figures untouched
+{
+  const labels = [...new Set([...readFileSync(new URL('src/data/simulation/objective-rules.js', root), 'utf8').matchAll(/label: '([^']+)'/g)].map(match => match[1]))];
+  ok(labels.length > 40, `etichette degli obiettivi trovate: ${labels.length}`);
+  for (const lang of ['en', 'fr', 'es', 'ru']) { await I.setLanguage(lang); for (const label of labels) { const alone = I.translateText(label), said = I.translateText(`${label} 48/65 · ${label} 2/2`); ok(said === `${alone} 48/65 · ${alone} 2/2`, `${lang}: «${label} 48/65» → «${said}»`); if (lang === 'en') ok(alone !== label, `en: «${label}» resta in italiano`); } }
+}
+// the news of the regimes: the whole sentence, the title without its full stop, the head before the colon («Una congiura di palazzo fallisce»): never in Italian for who plays in English
+{
+  const source = readFileSync(new URL('src/core/regime-engine.js', root), 'utf8'), forms = new Set();
+  for (const match of source.matchAll(/emit\((?:'((?:[^'\\]|\\.)*)'|`([^`$]*)`)/g)) { const text = match[1] ?? match[2]; forms.add(text); forms.add(text.replace(/\.$/, '')); if (text.includes(':')) forms.add(text.split(':')[0]); }
+  ok(forms.size > 25, `notizie dei regimi trovate: ${forms.size}`);
+  await I.setLanguage('en'); for (const text of forms) ok(I.translateText(text) !== text, `en: «${text}» resta in italiano`);
+}
 // the chronicle never shows the code of the engine («fiducia-ottenuta»): every code written by the parliament has its words, and the words are in the four books
 {
   const { chronicleLabel, chronicleText } = await import(`../src/ui/sections-kit.js?v=${version}`);

@@ -3,10 +3,11 @@
 //   · only resources of a career, always as a voucher of the Reward Center: no objects, no chests, no products, no modes;
 //   · `weight` is in thousandths: the draw is an integer from 0 to 999, the same for every account; each table adds up to exactly 1000 (100 %);
 //   · the amounts come from the prizes the game already gives (data/rewards-center.js): the daily prize is 500 € or +4 points, a rewarded video 1.000 € or 1.200 € of treasury or +4. One free spin is worth on average
-//     about 290 € and 1,3 points, less than the daily prize; the whole Premium day (four spins) about 5.200 € and 11 points, less than the smallest pack of funds (6.000 €). Reasoning and expected values: docs/ruota-politicando.md.
+//     about 330 € and 1,2 points, less than the daily prize; the whole Premium day (four spins) about 5.200 € and 11 points, less than the smallest pack of funds (6.000 €). Reasoning and expected values: docs/ruota-politicando.md.
 //   · version 3: every Premium amount of money is 10 % higher and the middle prize of the two kinds of points goes from +7 to +9 (+9,9 %); the odds and the free table are the ones of version 2. The ids are names, kept as they were
 //     (the spins already made are read by their id): the amount is the number beside them.
-export const WHEEL_VERSION = 3;
+//   · version 4: in the free table «+2 preparazione» goes from 17 % to 8 %; the 90 thousandths go to the commonest prizes of the other three resources (300 €, 500 €, 750 €, 400 € and 800 € of treasury, +2 capital). The Premium table does not change.
+export const WHEEL_VERSION = 4;
 export const WHEEL_TOTAL = 1000;
 export const PREMIUM_SPINS = 4;
 export const WHEEL_PRODUCT = 'politicando_wheel_day';
@@ -14,10 +15,10 @@ const prize = (id, type, amount, weight) => Object.freeze({ id, type, amount, we
 // In the order they stand on the wheel (clockwise from the pointer): fourteen slices, never two of the same kind side by side, the greatest prize far from the smallest. Five levels of funds, three of every other resource.
 export const WHEEL = Object.freeze({
   free: Object.freeze([
-    prize('f-funds-300', 'funds', 300, 200), prize('f-capital-2', 'capital', 2, 170), prize('f-funds-750', 'funds', 750, 50), prize('f-treasury-800', 'treasury', 800, 40),
+    prize('f-funds-300', 'funds', 300, 220), prize('f-capital-2', 'capital', 2, 190), prize('f-funds-750', 'funds', 750, 60), prize('f-treasury-800', 'treasury', 800, 50),
     prize('f-prep-4', 'prep', 4, 60), prize('f-funds-2000', 'funds', 2000, 15), prize('f-capital-8', 'capital', 8, 10), prize('f-treasury-2000', 'treasury', 2000, 10),
-    prize('f-funds-5000', 'funds', 5000, 5), prize('f-prep-8', 'prep', 8, 10), prize('f-capital-4', 'capital', 4, 60), prize('f-funds-500', 'funds', 500, 80),
-    prize('f-treasury-400', 'treasury', 400, 120), prize('f-prep-2', 'prep', 2, 170)
+    prize('f-funds-5000', 'funds', 5000, 5), prize('f-prep-8', 'prep', 8, 10), prize('f-capital-4', 'capital', 4, 60), prize('f-funds-500', 'funds', 500, 100),
+    prize('f-treasury-400', 'treasury', 400, 130), prize('f-prep-2', 'prep', 2, 80)
   ]),
   premium: Object.freeze([
     prize('p-funds-1000', 'funds', 1100, 170), prize('p-capital-4', 'capital', 4, 150), prize('p-funds-3000', 'funds', 3300, 70), prize('p-treasury-2500', 'treasury', 2750, 50),

@@ -1,8 +1,9 @@
 // A MULTIPLAYER CAREER, in the browser. The pages are those of the career and ask the same store the same things; here every command that changes the career is written down, repeated by the server on ITS copy and
 // compared. The screen answers at once (the command runs here too, sealed: core/sealed-run.js), the state that counts is the server's: when the two differ, or a week closes, the page takes the one that comes back.
-import { mpCall } from './mp-client.js?v=20261225-9';
-import { BARRED, PLAY, SEEN, WEEK, WORLD } from './mp-commands.js?v=20261225-9';
-import { commandSeed, commandTime, fingerprint, sealOpen } from './sealed-run.js?v=20261225-9';
+import { mpCall } from './mp-client.js?v=20261226-1';
+import { BARRED, PLAY, SEEN, WEEK, WORLD } from './mp-commands.js?v=20261226-1';
+import { waiting } from './match-guest.js?v=20261226-1';
+import { commandSeed, commandTime, fingerprint, sealOpen } from './sealed-run.js?v=20261226-1';
 const ASYNC = new Set(['startActivityScene', 'dissolveMerger']);      // these load a module: the server runs them and the page waits for its answer
 const SILENT = /^(credit|claim|reconcile|apply|save|slot|cloud|list|preserve|export|when|resume|local|canImport|careerIds|queue|lab)/;   // what the frame of the game does by itself: nothing, in a match
 const plain = value => (value === undefined ? [] : JSON.parse(JSON.stringify(value)));
@@ -11,7 +12,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const match = { id: null, watch: false, room: null, step: 0, busy: false, sending: false, error: '', offline: false, seenEvents: 0 };
 const listeners = new Set();
 export const onMatch = fn => { listeners.add(fn); return () => listeners.delete(fn); };
-const tell = () => { for (const fn of listeners) { try { fn(match); } catch (error) { console.error(error); } } };
+const tell = () => { waiting.server = queue.length > 0 || match.sending || match.busy; for (const fn of listeners) { try { fn(match); } catch (error) { console.error(error); } } if (!waiting.server && waiting.then) { const go = waiting.then; waiting.then = null; go(); } };
 let store = null, salt = '', startedAt = '', depth = 0, queue = [], timer = null, chain = Promise.resolve(), poll = null, originals = {}, clockSkew = 0, onReject = () => {};
 const path = (act = '') => `/careers/${match.id}${act ? `/${act}` : ''}`;
 export const serverNow = () => Date.now() + clockSkew;
@@ -65,7 +66,7 @@ function install() {
   for (const name of WEEK) if (originals[name]) store[name] = (...args) => { if (depth) return originals[name].apply(store, args); throw new Error('In una partita la settimana la chiude il server.'); };
   for (const name of BARRED) if (originals[name] && name !== 'saveStatus' && name !== 'openMatch' && name !== 'matchEvent') store[name] = (...args) => { if (depth) return originals[name].apply(store, args); if (SILENT.test(name)) return name === 'save' ? { ok: true } : name === 'whenSaved' || name === 'slotConfirmed' || name === 'preserveCurrent' ? Promise.resolve(true) : name === 'listSlots' || name === 'localVersions' || name === 'careerIdsOnDevice' ? [] : null; throw new Error('Non disponibile durante una partita.'); };
 }
-const arm = (ms = 450) => { clearTimeout(timer); timer = setTimeout(flush, ms); };
+const arm = (ms = 450) => { waiting.server = true; clearTimeout(timer); timer = setTimeout(flush, ms); };
 export function flush() { clearTimeout(timer); chain = chain.then(sendQueue, sendQueue); return chain; }
 async function sendQueue() {
   if (!queue.length || match.busy) return;

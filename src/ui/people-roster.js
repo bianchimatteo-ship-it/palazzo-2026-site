@@ -1,12 +1,12 @@
 // «Persone e liste»: four rooms of the same page. The politicians around the player (cards with bond, ambition and strengths; the table to compare them), the posts of the party (who holds each one, what it needs,
 // what a nomination costs and does before confirming, what the last ones did), the lists of an election (a numbered ballot, moved by the secretary) and the figures of the other parties.
 // Nothing here computes: it draws peopleView, appointmentsView, partyLists and figuresView, and every button is one of the store's actions.
-import { avatarOf } from '../core/avatar.js?v=20261225-9';
-import { avatarSvg } from './avatar-svg.js?v=20261225-9';
-import { donut, radar, stackedBar } from './chart-kit.js?v=20261225-9';
-import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261225-9';
-import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261225-9';
-import { emblem, glyph, resText } from './visuals.js?v=20261225-9';
+import { avatarOf } from '../core/avatar.js?v=20261226-1';
+import { avatarSvg } from './avatar-svg.js?v=20261226-1';
+import { donut, radar, stackedBar } from './chart-kit.js?v=20261226-1';
+import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261226-1';
+import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261226-1';
+import { emblem, glyph, resText } from './visuals.js?v=20261226-1';
 
 // The face of a person: the avatar system of the game (stable by id, the base follows the stated gender; no gender → the neutral default), never a second engine.
 let GENDERS = new Map();
@@ -172,7 +172,7 @@ function ballotCard(type, list, { canEdit, roles, people, mark }) {
   const force = listStrength(list, people), last = list.entries.length;
   const row = entry => `<li class="ro-cand${entry.player ? ' is-player' : ''}${entry.position === 1 ? ' is-head' : ''}"><b class="ro-n">${entry.position}</b>${entry.player ? `<span class="ro-ghost is-you" aria-hidden="true">${glyph('star', 18)}</span>` : face(entry.personId, 44)}<div class="ro-cand-copy"><strong>${esc(entry.name)}</strong><span class="pp-tags">${entry.position === 1 ? '<i class="pp-tag is-office">Capolista</i>' : ''}${entry.player ? (entry.name === 'Tu' ? '' : '<i class="pp-tag is-list">Tu</i>') : roles.get(entry.personId) ? `<i class="pp-tag">${esc(roles.get(entry.personId))}</i>` : ''}</span><small>${esc(entry.why)}</small></div>${entry.player ? '<span class="ro-cand-m"></span>' : `<dl class="ro-cand-m">${Number.isFinite(entry.fitSkills) ? meter('Adatto al voto', entry.fitSkills, toneOf(entry.fitSkills)) : ''}${Number.isFinite(entry.popularity) ? meter('Popolarità', entry.popularity) : ''}${Number.isFinite(entry.loyalty) ? meter('Lealtà', entry.loyalty) : ''}</dl>`}${canEdit ? `<span class="pp-move"><button type="button" class="icon-button" data-list-move="${esc(type)}|${esc(entry.personId)}|su" aria-label="Sposta su ${esc(entry.name)}" title="${esc(moveSays(list, people, entry, 'su'))}"${entry.position === 1 ? ' disabled' : ''}>↑</button><button type="button" class="icon-button" data-list-move="${esc(type)}|${esc(entry.personId)}|giu" aria-label="Sposta giù ${esc(entry.name)}" title="${esc(moveSays(list, people, entry, 'giu'))}"${entry.position === last ? ' disabled' : ''}>↓</button></span>` : ''}</li>`;
   return `<article class="pp-ballot ro-ballot" data-list="${esc(type)}"><header>${mark}<div><span class="section-kicker">LISTA</span><h3>${esc(LIST_NAME[type] ?? type)}</h3></div>${list.edited ? badge('Modificata da te', 'warn') : badge('Proposta del partito', 'neutral')}</header>
-    <dl class="ro-facts"><div><dt>Candidati</dt><dd>${last}</dd></div><div><dt>Il tuo posto</dt><dd>${list.playerPosition ? `n. ${list.playerPosition}` : 'fuori'}</dd></div><div><dt>Forza dei primi quattro</dt><dd class="${force > 0 ? 'tone-good' : force < 0 ? 'tone-bad' : ''}">${signed(force)}</dd></div></dl>
+    <dl class="ro-facts"><div><dt>Candidati in lista</dt><dd>${last}</dd></div><div><dt>Il tuo posto</dt><dd>${list.playerPosition ? `n. ${list.playerPosition}` : 'fuori'}</dd></div><div><dt>Forza dei primi quattro</dt><dd class="${force > 0 ? 'tone-good' : force < 0 ? 'tone-bad' : ''}">${signed(force)}</dd></div></dl>
     <ol>${list.entries.map(row).join('')}</ol></article>`;
 }
 function listsPanel(state, lists, view, mark) {

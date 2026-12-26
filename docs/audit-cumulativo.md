@@ -2,6 +2,54 @@
 
 Difetti confermati sul codice, dal più recente. Per ognuno: dove, perché, come è stato corretto, quale prova lo copre. Le consegne complete sono in `docs/qa/consegna-zip*.md`.
 
+## REV5 (26/12/2026)
+
+### Difetti confermati e corretti
+
+| Dove | Difetto | Correzione | Prova |
+|---|---|---|---|
+| `app.js`, `lazy-views.js`, `warm-up.js` | la prima apertura di una sezione mostrava uno scheletro, o per un istante la grafica vecchia | la pagina precedente resta finché codice, stile e immagini sono pronti; poi il cambio avviene una volta sola | `check-page-flash` a cache fredda e calda, filmati prima e dopo |
+| `sw.js` | la cache poteva restituire file di una versione diversa da quella della pagina | cache v5: ogni file è legato alla sua versione; quella vecchia viene svuotata | `check-service-worker`, `check-cache-ui` partendo da una versione vecchia vera |
+| `app.js`, `shopOf` | tre tocchi su «Negozio» a rete lenta aprivano tre negozi sovrapposti; ne restava uno sotto dopo la chiusura | se ne crea sempre uno solo | `check-double-open`: fallisce sulla versione precedente, passa ora |
+| `wheel.js` | premi alti troppo rari e fondi poco utili nella ruota gratuita | tabella v4, scritta in `docs/ruota-politicando.md` | `check-wheel`, simulazione statistica |
+| `chests.js`, `worker-chests.js` | la Cassa Presidenziale valeva poco per chi aveva già gli oggetti | quattro oggetti e quattro risorse, sempre; chi possiede già un oggetto riceve al suo posto un altro buono | `check-chests`, `check-casse-ui` |
+| `shop-controller.js`, `chest-scene.js` | dopo l'acquisto bisognava cercare la cassa nel deposito | si apre appena l'acquisto è verificato; se si chiude prima, resta nel deposito con gli stessi premi | `check-chests-ui`, `check-casse-ui` |
+| `shop-pages.css` | a 320 px la Presidenziale usciva di lato per chi possiede già tutto; una scritta copriva il volto della figura del Pass | colonne che si stringono, testo che va a capo, figura spostata | `check-casse-ui` in tre lingue e sette larghezze |
+| `confetti.js`, `outcome-scene.js` | coriandoli anche per esiti che non sono una vittoria | solo per vittorie vere, una volta, fermi con «Riduci movimento» | `check-confetti` |
+| `worker-mp-clubs.js` | per entrare in un club si poteva solo essere invitati o trovarlo aperto; nessun obiettivo comune | richieste di ingresso, accettate da chi guida; obiettivo della settimana con premio per chi ha contribuito | `check-club-membership`, `check-clubs-ui`, `check-mp-clubs` |
+| `vote-types.js`, `campaign-engine.js` | in «Per tipo di voto» i candidati sindaco, provinciali e regionali non si ricavavano dalle candidature vere; mancava il ballottaggio | candidati, liste, coalizioni e ballottaggio della campagna in corso; ciò che non c'è viene detto | `check-local-race`, `check-vote-types-ui` |
+| `campaign-engine.js` | le liste di un candidato che si alleava o si ritirava restavano da sole: in alcune sfide le quote non facevano 100 | le liste seguono il loro candidato e tornano con lui se l'alleanza si rompe | `check-poll-election-consistency` |
+| `social-engine.js`, `social-page.js` | «Genera testo per me» dava frasi uguali e non tenute insieme al tema | testi per tipo, tono e tema, con fatti veri della carriera; altro testo a richiesta, sempre modificabile, mai pubblicato da solo | `check-social`, `check-social-ui` |
+| `match-guest.js`, `mp-career-client.js`, `match-page.js` | ritorni e ricarichi nel Multiplayer lasciavano a volte la pagina vuota | ripresa dal punto salvato sul server | `check-mp-career-ui`, `check-mp-rooms-ui` |
+| `scene.css`, `home.css`, `sections.css` | fondi marroni nelle scene, nella finestra dell'esito e nel rapporto dell'amministratore | antracite, come nel resto del gioco | `check-button-palette`, immagini |
+| `match.css`, `evolution.css` | etichetta del ruolo fuori dalla scheda del club; nomi di partito tagliati da 320 a 1280 px | posizione fissa nella griglia; il nome va a capo | `check-clubs-ui`, `check-vote-types-ui` |
+| `scene.css` | nomi tagliati sotto lo studio televisivo a 360 px o meno | figura più piccola, il nome va a capo | immagini a 360 px |
+| `simulation.css` | su tablet, nella pagina del Paese, l'etichetta «Stabile −0,1» usciva dal riquadro con certi valori | va sotto il numero | `check-responsive`, 996 schermate |
+| `late-engines.js`, `store.js` | il codice scaricato all'avvio superava di 4 KB il limite fissato | il motore dell'Unione europea arriva con gli altri motori della carriera | `check-load`, `check-boot-splash` |
+| `app.js`, `menu.js` | chiudendo la prima settimana subito dopo l'avvio, la «Rassegna stampa» poteva aprirsi vuota e restarlo | si aspetta il codice del giornale, tre secondi al massimo; se manca, il resoconto mostra comunque che cosa è cambiato e si completa da solo | `check-double-open`, `check-weekly-report-safe-area`: cadeva sempre, ora passa |
+| `store.js` | nel Consiglio comunale il gruppo si chiamava «… e altri» anche in inglese | si scrive «+2», uguale in ogni lingua | `check-soak` |
+| dizionari | in inglese «rapporto buono» restava in italiano negli elenchi di più partiti; in russo Lega, +Europa e Fratelli d'Italia avevano il nome tradotto in 30 frasi | elenco tradotto in quattro lingue; i nomi dei partiti restano quelli ufficiali | `check-soak`, `check-i18n-late` |
+| `i18n.js`, dizionari | in inglese restavano in italiano «rapporto medio» nella mappa della diplomazia e la caduta del governo iniziale | una riga che finisce con un separatore si traduce come se fosse sola; frasi aggiunte in quattro lingue | `check-evolution-i18n`, `check-i18n-audit` |
+| `parliament-engine.js` | dopo trent'anni, chi sedeva insieme in Comune, Provincia ed Europarlamento superava di poco il limite di 4 MB del salvataggio | nella cronaca del Parlamento l'origine si scrive una volta sola, i codici interni dei dossier chiusi si tolgono, restano le ultime 500 voci; la cronaca personale di chi gioca non cambia | `check-long-run`, otto carriere di cui quattro di trent'anni |
+| `i18n.js` | «Controllo del territorio 48/65» e i titoli delle notizie dei regimi restavano in italiano | regola per le etichette con l'avanzamento; un titolo senza punto usa la frase intera del dizionario | `check-i18n-late`, 790 controlli |
+| dizionari | 98 frasi nuove senza traduzione o con parole italiane dentro l'inglese | tradotte in quattro lingue | `check-i18n-offline`, `check-i18n-coverage` |
+
+### Già corretti prima, verificati di nuovo
+
+MP-10 (due pause per partita), BILLING-01 (elenco autorizzato e interruttore insieme), MEGA-01 (possesso e giorni Ad-Free in coda), MEGA-02 (consegna completa o ripetibile), MP-01…MP-06, RW-01, RW-02, QA-01. Prove: `check-mp-timing`, `check-mp-recovery`, `check-sale-locks`, `check-mega-bundle`, `check-billing-worker`, `check-billing-apple`, `check-cron`, `check-wheel`.
+
+### Prove corrette perché sbagliavano loro
+
+| Prova | Perché | Correzione |
+|---|---|---|
+| tutte quelle sulla porta 8791 | due insieme si rifiutavano a vicenda | la seconda aspetta il suo turno, tre minuti al massimo |
+| `check-casse-ui` | cercava quattro importi nella Presidenziale, che ora ne ha otto | aspettativa aggiornata al contenuto nuovo |
+| `check-ui`, `check-people-stats` | cadevano già sulla versione di partenza: cercavano etichette e messaggi cambiati in REV4 | aspettative aggiornate; il gioco non è stato toccato |
+| `check-province` | contava anche le liste che appoggiano un candidato | conta le candidature alla presidenza |
+| `check-confetti` | a computer carico non aspettava la risposta del server della partita | la aspetta, 30 secondi al massimo |
+| `check-multiplayer-friends-ui` | leggeva le richieste inviate senza aprire il loro pannello | ora lo apre, come fa chi gioca |
+| `check-country-motion-ui` | a computer carico contava le barre prima che la pagina fosse ferma | aspetta che la pagina sia pronta |
+
 ## REV4 (25/12/2026)
 
 ### Difetti confermati e corretti
