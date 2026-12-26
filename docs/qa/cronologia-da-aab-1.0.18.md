@@ -1,6 +1,6 @@
 # Che cosa è cambiato dall'AAB Android 1.0.18
 
-Punto di partenza: commit `dec46506`. Punto di arrivo: `7f07fff6` sul ramo `feature/inmobi-integrazione`. 210 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i lavori della REV6 non ancora in un commit sono nel rapporto `consegna-rev6.md`.
+Punto di partenza: commit `dec46506`. Punto di arrivo: `3e88cfeb` sul ramo `feature/inmobi-integrazione`. 213 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i lavori della REV6 non ancora in un commit sono nel rapporto `consegna-rev6.md`.
 
 ## Da quale codice è nato l'AAB
 
@@ -31,14 +31,14 @@ La corrispondenza fra AAB e commit è quindi verificata sul file, non dedotta da
 
 | Parte | Differenza |
 | --- | --- |
-| Gioco (`src/`) | 521 file, 69332 righe aggiunte, 3831 tolte |
-| Worker | 31 file, 6292 righe aggiunte, 70 tolte |
-| Motore dei duelli (`duel/`) | 10 file, 4956 righe aggiunte |
-| Prove (`scripts/`) | 679 file, 96099 righe aggiunte, 564 tolte |
-| Android | 11 file, 56 righe aggiunte |
+| Gioco (`src/`) | 527 file, 69674 righe aggiunte, 3850 tolte |
+| Worker | 32 file, 6416 righe aggiunte, 73 tolte |
+| Motore dei duelli (`duel/`) | 10 file, 4960 righe aggiunte |
+| Prove (`scripts/`) | 690 file, 96625 righe aggiunte, 564 tolte |
+| Android | 12 file, 61 righe aggiunte |
 | iOS | 3 file, 20 righe aggiunte, 6 tolte |
 | Plugin nativi | 9 file, 360 righe aggiunte, 42 tolte |
-| Sorgenti Blender (`art/`) | 61 file, 1569 righe aggiunte |
+| Sorgenti Blender (`art/`) | 64 file, 1661 righe aggiunte |
 | Database | 23 migrazioni nuove: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplayer_friends.sql`, `0016_push_notifications.sql`, `0017_multiplayer_social.sql`, `0018_multiplayer_tracks.sql`, `0019_session_renewals.sql`, `0020_reward_center_pass.sql`, `0021_pass_save_events.sql`, `0022_multiplayer_searches.sql`, `0023_chests_chat.sql`, `0024_season_one.sql`, `0025_season_history.sql`, `0026_party_logos.sql`, `0027_promo_daily.sql`, `0028_season_one_dates.sql`, `0029_multiplayer_career.sql`, `0030_season_one_final_dates.sql`, `0031_wheel_and_bundle.sql`, `0032_multiplayer_turns.sql`, `0033_recovery_and_jobs.sql`, `0034_campaigns.sql`, `0035_club_seasons.sql` |
 
 ## Funzioni del tutto nuove rispetto alla 1.0.18
@@ -276,3 +276,6 @@ Nella 1.0.18 il catalogo aveva 12 prodotti. Da allora si sono aggiunti nel codic
 | 26/12/2026 00:07 | `b93408e3` | Scene, avatar e immagini | Video TikTok, revisione 2: ritocchi finali, sfidanti sotto il punteggio, controlli (5 file) | Solo repository: non fa parte del gioco |
 | 26/12/2026 13:23 | `bd34c484` | Interfaccia, Motore di gioco, Multiplayer, Social, Casse, Ruota, ricompense e altre 8 | REV5: ingresso delle pagine senza vecchia grafica, coriandoli solo per le vittorie, Ruota v4, Presidenziale e apertura dopo l'acquisto, club completi, sondaggi comunali veri, testi social, salvataggi di 30 anni, lingue, prove e documenti (873 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
 | 26/12/2026 13:32 | `7f07fff6` | Documentazione | REV5: esito della pubblicazione su TEST nel rapporto (1 file) | Solo repository |
+| 26/12/2026 20:37 | `803f0419` | Interfaccia, Motore di gioco, Multiplayer, Scene, avatar e immagini, Casse, Ruota, ricompense e altre 9 | REV6: casse senza doppioni e nuova apertura, classifiche e statistiche Multiplayer, Social e riquadri ordinati, grafici dei sondaggi, scena d'apertura, testi legali, Live allungato, prove e documenti (874 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 26/12/2026 20:53 | `01a4547d` | Android, Worker e configurazione, Scene, avatar e immagini | REV6: avvio dell'app senza lampo bianco (fondo della scena già nella schermata di sistema e sotto la pagina), con controllo (4 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 26/12/2026 21:41 | `3e88cfeb` | Interfaccia, Motore di gioco, Multiplayer, Scene, avatar e immagini, Casse, Ruota, ricompense e altre 7 | REV6: elenco dei sondaggi intero sul telefono, frase inglese sui collegi, versione dei file (684 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
