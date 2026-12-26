@@ -12,7 +12,9 @@ const current = index.match(/main\.js\?v=([^"']+)/)?.[1] ?? '';
 const [currentDay = '', currentCount = '0'] = current.split('-');
 const version = process.argv[2] || (currentDay >= today ? `${currentDay}-${Number(currentCount) + 1}` : `${today}-1`);
 if (!/^\d{8}-\d+$/.test(version)) throw new Error(`Versione non valida: ${version} (formato AAAAMMGG-N).`);
-const specifier = /(from\s+|import\s*\(\s*)(['"])(\.{1,2}\/[^'"]+?\.js)(\?v=[^'"]*)?\2/g;
+// static «from», dynamic «import(», and the bare side-effect import at the start of a line («import './ceremony-art.js?v=…';», which was left with an old stamp and broke the www build)
+// (and the dictionaries, whose address is given to bookFile in core/i18n.js)
+const specifier = /(from\s+|import\s*\(\s*|bookFile\(\s*|^[ \t]*import\s+)(['"])(\.{1,2}\/[^'"]+?\.js)(\?v=[^'"]*)?\2/gm;
 
 async function* files(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -24,7 +26,8 @@ async function* files(dir) {
 let changed = 0;
 for await (const file of files(new URL('src/', root))) {
   const source = await readFile(file, 'utf8');
-  const next = source.replace(specifier, (_, prefix, quote, path) => `${prefix}${quote}${path}?v=${version}${quote}`);
+  // … and the style sheets a module loads by itself («new URL('../hub.css?v=…', import.meta.url)»)
+  const next = source.replace(specifier, (_, prefix, quote, path) => `${prefix}${quote}${path}?v=${version}${quote}`).replace(/(['"`]\.{1,2}\/[^'"`?]+\.(?:css|webp|png|svg))\?v=[0-9-]+(?=['"`])/g, `$1?v=${version}`);
   if (next !== source) { await writeFile(file, next); changed++; }
 }
 let html = index.replace(/(\.(?:js|css))\?v=[^"']+/g, `$1?v=${version}`);

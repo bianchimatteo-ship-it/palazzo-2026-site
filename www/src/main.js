@@ -1,16 +1,21 @@
-import { mountApp } from './ui/app.js?v=20261117-3';
-import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261117-3';
-import { isNativeApp } from './data/repositories/account-sync.js?v=20261117-3';
-import { store } from './core/store.js?v=20261117-3';
-import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261117-3';
-import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261117-3';
-import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261117-3';
+import { mountApp } from './ui/app.js?v=20261226-3';
+import { hydrateSession } from './data/repositories/session-vault.js?v=20261226-3';
+import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261226-3';
+import { isNativeApp } from './data/repositories/account-sync.js?v=20261226-3';
+import { store } from './core/store.js?v=20261226-3';
+import { MATCH, leaveMatch } from './core/match-guest.js?v=20261226-3';
+import { ensureEngines } from './core/late-engines.js?v=20261226-3';
+import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261226-3';
+import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261226-3';
+import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261226-3';
 
 const BUILD = new URL(import.meta.url).searchParams.get('v');
 // iPhone and iPad (WKWebView, viewport-fit=cover): the content may run under the notch, the Dynamic Island and the home indicator, so the iOS-only rules of theme.css (class platform-ios) keep it inside the safe area.
 // Android and the web keep their layout untouched. iPadOS reports itself as a Mac with a touch screen.
 try { if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('platform-ios'); } catch { /* no navigator: nothing to mark */ }
 // The installed app (Capacitor) carries its own copy of the game: the site cannot update it, so it never asks the site for a newer build and keeps no browser cache of its own.
+// Android (WebView of the app, Chrome): the touch targets are 48 dp, on iOS 44 pt (--touch-min in theme.css).
+try { if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('platform-android'); } catch { /* no navigator: nothing to mark */ }
 const NATIVE = isNativeApp();
 
 // GitHub Pages lets browsers reuse index.html for a few minutes after a deploy. The check runs AFTER the screen is up (it never holds the first screen back, and has a time limit): if the
@@ -46,7 +51,7 @@ function registerOfflineCache() {
       // The page itself and every module and stylesheet already loaded, then the real data files.
       const loaded = performance.getEntriesByType('resource').map(entry => entry.name).filter(name => new URL(name).origin === location.origin);
       const page = new URL(location.href); page.hash = '';
-      registration.active?.postMessage({ type: 'warm', urls: [page.href, ...loaded, ...realDataUrls()] });
+      registration.active?.postMessage({ type: 'warm', build: BUILD, urls: [page.href, ...loaded, ...realDataUrls()] });
     }, 8000);
   }).catch(error => console.warn('Cache offline non disponibile:', error));
 }
@@ -90,12 +95,15 @@ function loadDocuments() {
 // a game), which needs them. One run only: asking again returns the same promise.
 let background = null;
 const loadBackground = () => background ??= Promise.all([
+  // (the engines of a career: a menu without a career does not download them until the creator or a game asks)
+  ensureEngines(),
   // (the institutions are what the Chambers, the Government and the relevance of the news depend on: until they have arrived, or failed, the weekly pop-up of the newsroom waits)
   loadInstitutions().catch(error => console.warn('Dati istituzionali non disponibili:', error)).finally(() => { boot.institutions = true; refresh(); }),
   loadDocuments()
 ]).finally(refresh);
 // “Riprova” on the notice of missing data: only what is missing is requested again.
 async function retryMissingData() {
+  await ensureEngines();
   await loadRealDatabase();
   if (!loaded(WORLD_COLLECTIONS)) { await loadRealCollectionsSettled(WORLD_COLLECTIONS); store.setRealReference(reference(loaded(INSTITUTION_COLLECTIONS) ? governingEntityIds() : [])); }
   background = null; boot.institutions = false;
@@ -110,8 +118,14 @@ function bootError(error) {
   root.querySelector('[data-boot-retry]')?.addEventListener('click', () => location.reload());
 }
 
-// The first screen comes first: the app is mounted at once (the menu, with the actions that need data waiting), then the data arrives in steps.
+// The engines of a career (newsroom, regime, scenes, referendums) are a separate download (core/late-engines.js). A saved career starts it now, next to the data, and is mounted when it has arrived
+// (its screens use them at once); the menu without a career is mounted at once and does not download them: the creator of a career, a game and every load of a save ask for them (loadBackground).
+window.__bootPhase?.(store.hasCareer() ? 'career' : 'menu');
+const enginesLoading = store.hasCareer() ? ensureEngines() : null;
+function mountTheApp() {
 try {
+  window.__bootPhase?.('ui');
+  const splash = root.querySelector('.boot-splash');
   app = mountApp(root, store, {
     bootPhase: () => boot.phase,
     // The weekly pop-up of the newsroom looks at the week once: it waits until the data that decides what is relevant (the institutions) has arrived or failed.
@@ -122,18 +136,36 @@ try {
     // The creator of a career and the first game need the institutions and the documents: they are asked for at once and waited for.
     needBackground: () => loadBackground()
   });
+  window.__politicandoBooted = true;   // the start-up guard (boot-guard.js) stops watching: the screen is mounted
+  window.__bootLeave?.(splash);
 } catch (error) { bootError(error); throw error; }
+}
+// The session of the account is read from the native vault (Keychain/Keystore) before the interface asks who is signed in: one call to the app, nothing on the web.
+const sessionReady = hydrateSession().catch(() => 'local');
+// A Multiplayer career (core/match-guest.js): everything it needs is loaded first, then the career comes from the server and the same pages open on it.
+async function bootMatch() {
+  document.documentElement.classList.add('in-match');
+  await Promise.all([sessionReady, ensureEngines(), loadRealDatabase().then(() => loadRealCollectionsSettled(WORLD_COLLECTIONS))]);
+  store.setRealReference(reference()); await loadBackground();
+  const view = await import('./ui/match-page.js?v=20261226-3');
+  await view.openMatch(store, MATCH);
+  boot.phase = 'ready'; mountTheApp(); view.settle(() => refresh());
+}
+if (MATCH) bootMatch().catch(error => { console.error(error); bootError(error); root.querySelector('main')?.insertAdjacentHTML('beforeend', '<p><button type="button" class="secondary-button" data-match-leave>Torna al menu</button></p>'); root.querySelector('[data-match-leave]')?.addEventListener('click', leaveMatch); });
+else if (store.hasCareer()) Promise.all([enginesLoading, sessionReady]).then(mountTheApp, error => { boot.error = error; bootError(error); }); else sessionReady.then(mountTheApp);
 
 let touched = false;
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { once: true, capture: true });
 
 (async () => {
+  if (MATCH) return;
   try {
     // The manifest is the index of the real data (counts, versions): without it no collection can be checked.
     await loadRealDatabase();
     // Every collection that arrives is loaded; a missing one does not stop the game (see realDataFailures).
     await loadRealCollectionsSettled(WORLD_COLLECTIONS);
     store.setRealReference(reference());
+    if (enginesLoading) await enginesLoading;
     boot.phase = 'ready';
     refresh();
     // Without a career the menu does not need them: they start a moment after it is usable, so that what the player does first is not slowed down. A saved career is entered with them: at once.

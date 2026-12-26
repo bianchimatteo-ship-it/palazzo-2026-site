@@ -3,9 +3,9 @@
 // checkInvariants(state, context) → { ok, issues: [{ code, path, message }] }
 // context (optional): the real reference the state may point to — realPartyIds, realGroupIds (Sets or arrays).
 
-import { countProblems } from './electorate.js?v=20261117-3';
-import { LEVER_BY_ID } from '../data/simulation/start-rules.js?v=20261117-3';
-import { AMBITION_LIMIT, OBJECTIVE_BY_ID } from '../data/simulation/objective-rules.js?v=20261117-3';
+import { countProblems } from './electorate.js?v=20261226-3';
+import { LEVER_BY_ID } from '../data/simulation/start-rules.js?v=20261226-3';
+import { AMBITION_LIMIT, OBJECTIVE_BY_ID } from '../data/simulation/objective-rules.js?v=20261226-3';
 
 const SEATS = { camera: 400, senato: 200 };
 // The Senate also has the senators for life (and, in the real XIX legislature, a few vacancies may appear in either
@@ -22,11 +22,13 @@ const PERCENT_KEYS = new Set(['share', 'satisfaction', 'trust', 'support', 'stab
 // Counts that can never be negative (seats, votes, sizes).
 const COUNT_KEYS = new Set(['seats', 'simulatedSeats', 'memberCount', 'yes', 'no', 'against', 'abstain', 'absent', 'total', 'needed', 'yesVotes', 'noVotes', 'abstainVotes', 'absentVotes', 'sample', 'members', 'volunteers']);
 // Containers of changes, costs and effects: their numbers are variations (they can be negative or above 100).
+// records that say what something gave (a post, a week on the social networks, an activity of the campaign): their «trust» or «volunteers» are changes, not levels
+const RELATIVE_PATHS = new Set(['game.social.posts', 'game.social.history', 'campaign.plan.review']);
 const RELATIVE_KEYS = new Set(['deltas', 'delta', 'effects', 'effect', 'outcomes', 'changes', 'change', 'impact', 'impacts', 'why', 'whyLast', 'lastWhy', 'cost', 'costs', 'bonus', 'modifiers', 'swing', 'shift', 'shifts', 'trend', 'weekStartStats', 'demands', 'reward', 'penalty', 'consequences']);
 export const DATE_KEY = /^(date|since|until|startDate|endDate|electionDate|windowOpensAt|windowClosesAt|introducedAt|updatedAt|stageSince|closedAt|formedAt|fallenAt|firstSitting|naturalEnd|appointedAt|endedAt|startedAt|asOf|votedAt|deadline|nextStepAt)$/;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 // Lists whose `id` names another record (the force a move is about), not the entry itself.
-const REFERENCE_ID_LISTS = new Set(['presenceMoves']);
+const REFERENCE_ID_LISTS = new Set(['meetings', 'presenceMoves']);
 const ID_KEYS = new Set(['id', 'partyId', 'groupId', 'politicianId', 'officeId', 'lawId', 'electionId', 'playerId', 'roleId']);
 
 // Lists as the checks read them: damaged entries (undefined, not objects) are reported by the scan, not read here.
@@ -96,7 +98,7 @@ function scanValues(root, report) {
       });
       return;
     }
-    for (const [child, entry] of Object.entries(value)) walk(entry, path ? `${path}.${child}` : child, child, relative || RELATIVE_KEYS.has(child));
+    for (const [child, entry] of Object.entries(value)) walk(entry, path ? `${path}.${child}` : child, child, relative || RELATIVE_KEYS.has(child) || RELATIVE_PATHS.has(path ? `${path}.${child}` : child));
   };
   walk(root, '', '');
 }
@@ -292,6 +294,8 @@ function checkElections(state, report, today) {
     if (['upcoming', 'open'].includes(election.status) && addDays(election.electionDate, 21) < today) report('blocco', path, `Elezione ${election.id} del ${election.electionDate} mai svolta`);
   });
   if (game.status === 'ended') return;
+  // (a form of State without free votes has no calendar to run dry: game-modes electoralModeOf)
+  if (game.flags?.electoralMode) return;
   // Right after a vote the next one is scheduled when the new institutions settle (the Chambers meet, the
   // Government is formed): a few months without a date are allowed, never more.
   for (const type of ['politiche', 'europee']) {

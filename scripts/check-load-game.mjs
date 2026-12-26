@@ -46,8 +46,8 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, errors, version
   const latest = await week();
   await click('[data-menu="carica"]'); await click('[data-menu="carica"]'); await wait(() => has('.slot-list'));
   await open();
-  assert.ok(await has('.slot-versions'), 'Le copie di sicurezza di questo browser sono elencate.');
-  await evaluate(`document.querySelector('.slot-versions').open = true`);
+  assert.ok(await has('details [data-version-row]'), 'Le copie di sicurezza di questo browser sono elencate.');
+  await evaluate(`document.querySelector('[data-version-row]').closest('details').open = true`);
   const versions = await evaluate(`[...document.querySelectorAll('[data-version-row]')].map(row => ({ id: row.dataset.versionRow, text: row.textContent.replace(/\\s+/g, ' ').trim() }))`);
   assert.ok(versions.length >= 1 && versions.every(item => /settimana \d+/.test(item.text) && /salvata il/.test(item.text)), `Ogni copia dice perché c’è, di chi è, quale settimana e quando (${versions[0]?.text}).`);
   await click('[data-version-export]');
@@ -67,7 +67,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, errors, version
   await open().catch(async () => { await click('[data-action="menu"]'); await wait(() => has('[data-menu="carica"]')); await click('[data-menu="carica"]'); await wait(() => has('.slot-list')); });
   const afterRows = await evaluate(`[...document.querySelectorAll('[data-slot-row]')].map(row => row.textContent.replace(/\\s+/g, ' ').trim())`);
   assert.equal(afterRows.length, slotsBefore + 1, 'La partita che c’era è stata messa in uno slot: nulla è andato perso.');
-  assert.ok(afterRows.some(row => /Copia automatica prima di cambiare partita/.test(row) && row.includes(`Settimana ${latest}`)), 'Lo slot automatico è riconoscibile e ha l’ultima settimana.');
+  assert.ok(afterRows.some(row => /Copia automatica|salvataggio automatico/.test(row) && row.includes(`Settimana ${latest}`)), 'Lo slot automatico è riconoscibile e ha l’ultima settimana.');
 
   // ---------- 4. errors say why and change nothing ----------
   await evaluate(`(() => { window.__realSet = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'politicando.slots.v1') throw new DOMException('quota', 'QuotaExceededError'); return window.__realSet.call(this, key, value); }; return true; })()`);
@@ -84,8 +84,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, errors, version
   await open();
   const names = await evaluate(`[...document.querySelectorAll('[data-slot-row] strong')].map(el => el.textContent)`);
   await click('[data-menu-action="save-slot"]');
-  await wait(() => has('.menu-error'));
-  assert.match(await text('.menu-error'), /al massimo 5 salvataggi/, 'Con gli slot pieni il salvataggio in uno slot è rifiutato con il motivo.');
+  await wait(() => has('.sv-form'));
+  assert.ok(await evaluate(`document.querySelector('.sv-form input[value="new"]').disabled`) && /tutti i 5 posti/.test(await text('.sv-where')), 'Con gli slot pieni non si crea un’altra copia, e la finestra dice perché.');
+  await click('.sv-form [data-save-close]');
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-slot-row] strong')].map(el => el.textContent)`), names, 'E nessuno slot è stato eliminato da sé.');
 
   // ---------- 6. localStorage with no room for the saves: loading a slot still works (the running game is kept in the browser's database first and the browser's confirmation is waited for) ----------

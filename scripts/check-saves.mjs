@@ -350,7 +350,7 @@ assert.equal((await account.downloadSave(slotOnline)).revision, 4, 'Il download 
   globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   globalThis.window = { innerWidth: 1200 };
   globalThis.addEventListener = (type, fn) => { (windowListeners[type] ??= []).push(fn); };
-  globalThis.document = { baseURI: 'http://127.0.0.1:8791/', activeElement: null, documentElement: html, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren(...items) { this.children = items; }, append() {} }), createTextNode: text => text, body: { append() {} } };
+  globalThis.document = { baseURI: 'http://127.0.0.1:8791/', activeElement: null, querySelectorAll: () => [], documentElement: html, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren(...items) { this.children = items; }, append() {} }), createTextNode: text => text, body: { append() {} } };
   globalThis.indexedDB = undefined;
   globalThis.confirm = () => { throw new Error('Il gioco non deve usare il confirm() del browser.'); };
   const api = globalThis.fetch;

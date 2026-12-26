@@ -1,0 +1,433 @@
+{
+ "generato": "scripts/sim-varieta.mjs",
+ "multiplayer": {
+  "partito v1": {
+   "20": {
+    "eventi": {
+     "diversi": 20,
+     "distanzaMinima": 999,
+     "distanzaMedia": 0
+    },
+    "attivitaDiverse": 16,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 14,
+    "fattiDiversi": 10,
+    "fatti": 10,
+    "leggi": 0,
+    "senzaEffetto": []
+   },
+   "50": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 16,
+     "distanzaMedia": 31.2
+    },
+    "attivitaDiverse": 19,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 26,
+    "fattiDiversi": 36,
+    "fatti": 49,
+    "leggi": 6,
+    "senzaEffetto": []
+   },
+   "100": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 15,
+     "distanzaMedia": 33.5
+    },
+    "attivitaDiverse": 19,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 52,
+    "fattiDiversi": 46,
+    "fatti": 100,
+    "leggi": 12,
+    "senzaEffetto": []
+   },
+   "220": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 15,
+     "distanzaMedia": 35.8
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 104,
+    "fattiDiversi": 67,
+    "fatti": 240,
+    "leggi": 31,
+    "senzaEffetto": []
+   },
+   "maiPossibili": []
+  },
+  "partito v2": {
+   "20": {
+    "eventi": {
+     "diversi": 20,
+     "distanzaMinima": 999,
+     "distanzaMedia": 0
+    },
+    "attivitaDiverse": 15,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 14,
+    "fattiDiversi": 9,
+    "fatti": 9,
+    "leggi": 0,
+    "senzaEffetto": []
+   },
+   "50": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 16,
+     "distanzaMedia": 30.9
+    },
+    "attivitaDiverse": 19,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 24,
+    "fattiDiversi": 47,
+    "fatti": 62,
+    "leggi": 6,
+    "senzaEffetto": []
+   },
+   "100": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 16,
+     "distanzaMedia": 33.7
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 46,
+    "fattiDiversi": 66,
+    "fatti": 131,
+    "leggi": 16,
+    "senzaEffetto": []
+   },
+   "220": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 16,
+     "distanzaMedia": 35.8
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 97,
+    "fattiDiversi": 78,
+    "fatti": 274,
+    "leggi": 40,
+    "senzaEffetto": []
+   },
+   "maiPossibili": []
+  },
+  "partito v3": {
+   "20": {
+    "eventi": {
+     "diversi": 20,
+     "distanzaMinima": 999,
+     "distanzaMedia": 0
+    },
+    "attivitaDiverse": 16,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 14,
+    "fattiDiversi": 10,
+    "fatti": 10,
+    "leggi": 0,
+    "senzaEffetto": []
+   },
+   "50": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 19,
+     "distanzaMedia": 32.4
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 26,
+    "fattiDiversi": 42,
+    "fatti": 47,
+    "leggi": 5,
+    "senzaEffetto": []
+   },
+   "100": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 17,
+     "distanzaMedia": 33.4
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 50,
+    "fattiDiversi": 52,
+    "fatti": 96,
+    "leggi": 10,
+    "senzaEffetto": []
+   },
+   "220": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 16,
+     "distanzaMedia": 35.8
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 103,
+    "fattiDiversi": 70,
+    "fatti": 236,
+    "leggi": 32,
+    "senzaEffetto": []
+   },
+   "maiPossibili": []
+  },
+  "corsa v1": {
+   "20": {
+    "eventi": {
+     "diversi": 20,
+     "distanzaMinima": 999,
+     "distanzaMedia": 0
+    },
+    "attivitaDiverse": 13,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 14,
+    "fattiDiversi": 10,
+    "fatti": 10,
+    "leggi": 0,
+    "senzaEffetto": []
+   },
+   "50": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 22,
+     "distanzaMedia": 33.8
+    },
+    "attivitaDiverse": 18,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 26,
+    "fattiDiversi": 39,
+    "fatti": 49,
+    "leggi": 6,
+    "senzaEffetto": []
+   },
+   "100": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 17,
+     "distanzaMedia": 33.5
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 50,
+    "fattiDiversi": 55,
+    "fatti": 106,
+    "leggi": 12,
+    "senzaEffetto": []
+   },
+   "220": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 15,
+     "distanzaMedia": 35.7
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 103,
+    "fattiDiversi": 73,
+    "fatti": 244,
+    "leggi": 34,
+    "senzaEffetto": []
+   },
+   "maiPossibili": []
+  },
+  "corsa v2": {
+   "20": {
+    "eventi": {
+     "diversi": 20,
+     "distanzaMinima": 999,
+     "distanzaMedia": 0
+    },
+    "attivitaDiverse": 13,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 14,
+    "fattiDiversi": 10,
+    "fatti": 10,
+    "leggi": 0,
+    "senzaEffetto": []
+   },
+   "50": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 18,
+     "distanzaMedia": 32
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 26,
+    "fattiDiversi": 44,
+    "fatti": 49,
+    "leggi": 6,
+    "senzaEffetto": []
+   },
+   "100": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 18,
+     "distanzaMedia": 33
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 51,
+    "fattiDiversi": 58,
+    "fatti": 103,
+    "leggi": 14,
+    "senzaEffetto": []
+   },
+   "220": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 16,
+     "distanzaMedia": 35.8
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 102,
+    "fattiDiversi": 68,
+    "fatti": 235,
+    "leggi": 36,
+    "senzaEffetto": []
+   },
+   "maiPossibili": []
+  },
+  "corsa v3": {
+   "20": {
+    "eventi": {
+     "diversi": 20,
+     "distanzaMinima": 999,
+     "distanzaMedia": 0
+    },
+    "attivitaDiverse": 15,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 14,
+    "fattiDiversi": 10,
+    "fatti": 10,
+    "leggi": 0,
+    "senzaEffetto": []
+   },
+   "50": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 15,
+     "distanzaMedia": 30.9
+    },
+    "attivitaDiverse": 18,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 26,
+    "fattiDiversi": 38,
+    "fatti": 48,
+    "leggi": 6,
+    "senzaEffetto": []
+   },
+   "100": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 15,
+     "distanzaMedia": 33.5
+    },
+    "attivitaDiverse": 19,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 51,
+    "fattiDiversi": 48,
+    "fatti": 99,
+    "leggi": 12,
+    "senzaEffetto": []
+   },
+   "220": {
+    "eventi": {
+     "diversi": 36,
+     "distanzaMinima": 15,
+     "distanzaMedia": 35.8
+    },
+    "attivitaDiverse": 20,
+    "scelteMinime": 38,
+    "settimaneSoloSondaggioEdEvento": 102,
+    "fattiDiversi": 67,
+    "fatti": 246,
+    "leggi": 34,
+    "senzaEffetto": []
+   },
+   "maiPossibili": []
+  }
+ },
+ "carriere": {
+  "comunale": {
+   "settimane": 156,
+   "notizie": 703,
+   "titoliDiversi": 337,
+   "ripetizioniMassime": [
+    [
+     "Accordo con le parti sociali",
+     10
+    ],
+    [
+     "Rincari energetici",
+     9
+    ],
+    [
+     "Movimento # Stelle cambia strategia: sostegno all’esecutivo",
+     9
+    ],
+    [
+     "Fratelli d’Italia cambia strategia: ricerca di alleanze",
+     9
+    ],
+    [
+     "Fratelli d’Italia cambia strategia: sostegno all’esecutivo",
+     9
+    ]
+   ],
+   "decisioni": 475,
+   "decisioniDiverse": 94,
+   "decisioniDistanza": {
+    "diversi": 94,
+    "distanzaMinima": 1,
+    "distanzaMedia": 46.1
+   },
+   "settimaneVuote": 1,
+   "elementiPerSettimana": 7.6
+  },
+  "deputato": {
+   "settimane": 156,
+   "notizie": 835,
+   "titoliDiversi": 387,
+   "ripetizioniMassime": [
+    [
+     "In vigore il decreto-legge “Decreto-legge: misure urgenti per europa”",
+     11
+    ],
+    [
+     "Vertice europeo decisivo",
+     10
+    ],
+    [
+     "Soddisfazione tra autonomi e piccole imprese per «Decreto-legge: misure urgenti per europa»",
+     10
+    ],
+    [
+     "Convertito in legge il decreto “Decreto-legge: misure urgenti per europa”",
+     9
+    ],
+    [
+     "Cambio di gruppo in Parlamento",
+     9
+    ]
+   ],
+   "decisioni": 629,
+   "decisioniDiverse": 116,
+   "decisioniDistanza": {
+    "diversi": 116,
+    "distanzaMinima": 1,
+    "distanzaMedia": 56.9
+   },
+   "settimaneVuote": 0,
+   "elementiPerSettimana": 9.4
+  }
+ }
+}

@@ -15,7 +15,7 @@ globalThis.window = { innerWidth: 1200 };
 const windowListeners = {};
 globalThis.addEventListener = (type, fn) => { (windowListeners[type] ??= []).push(fn); };
 globalThis.__testVoter = true;   // (a script that plays weeks through the store has a voter that casts the player's ballot: a person in the game always votes on the open vote)
-globalThis.document = { baseURI: 'http://localhost/', activeElement: null, documentElement: { dataset: {}, style: { setProperty() {} } }, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren() {}, append() {} }), createTextNode: text => text, body: { append() {} } };
+globalThis.document = { baseURI: 'http://localhost/', activeElement: null, querySelectorAll: () => [], documentElement: { dataset: {}, style: { setProperty() {} } }, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren() {}, append() {} }), createTextNode: text => text, body: { append() {} } };
 globalThis.indexedDB = undefined;
 globalThis.confirm = () => { throw new Error('Il gioco non deve usare il confirm() del browser.'); };
 // The forms of the stand-in DOM carry their values.
@@ -32,7 +32,7 @@ globalThis.fetch = async (url, options = {}) => {
     const path = new URL(href).pathname;
     if (path === '/api/account/status') probes.push(serviceDown ? 'down' : 'up');
     if (serviceDown) throw new TypeError('fetch failed');
-    if (path !== '/api/account/status') calls.push(path);
+    if (!['/api/account/status', '/api/account/deposit', '/api/account/rewards/time'].includes(path)) calls.push(path);   // (the last two are the background of an account signed in by an earlier section of this test)
     const body = ['/api/account/register', '/api/account/login'].includes(path) ? { username: JSON.parse(options.body).username, token: 'token-di-prova' } : path === '/api/saves' ? { saves: [] } : path === '/api/account/status' ? { ok: true, service: 'accounts' } : {};
     return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }), json: async () => body };
   }
@@ -144,7 +144,7 @@ game = open();
 page = game.root.innerHTML;
 assert.ok(!page.includes(WELCOME) && !page.includes('COME FUNZIONA'), 'Chi ha già un account non rivede benvenuto né tour.');
 page = await game.click({ menu: 'nuova' });
-assert.ok(page.includes('career-wizard') && !calls.some(path => path.startsWith('/api/account/') && !path.startsWith('/api/account/rewards/')), 'Nuova partita apre subito la carriera, senza nuova registrazione.');
+assert.ok(page.includes('career-wizard') && !calls.some(path => path.startsWith('/api/account/') && !path.startsWith('/api/account/rewards/') && path !== '/api/account/wheel'), 'Nuova partita apre subito la carriera, senza nuova registrazione.');
 
 // ---------- 4. another device: sign in, the career starts, no tour ----------
 mem.clear(); calls.length = 0;
@@ -204,6 +204,8 @@ await reloaded.click({ wizardAction: 'cancel' });
 page = await game.click({ wizardAction: 'cancel' });
 assert.ok(page.includes('main-menu') && !page.includes('career-wizard'), 'Chiudendo la procedura si torna al menu.');
 page = await game.click({ menu: 'guida' });
+// «Come giocare» is a module loaded when the guide opens (lazy-views: guide-view, so that check-load does not grow): once it has arrived the guide is closed and opened again (the stub root of this test does not take the redraw that follows a load)
+{ const lazy = await import(`../src/ui/lazy-views.js${v}`); for (let i = 0; i < 40 && !lazy.lazyLoaded('guide-view'); i++) await new Promise(resolve => setTimeout(resolve, 50)); await game.click({ menu: 'guida' }); page = await game.click({ menu: 'guida' }); }
 const sections = ['L’obiettivo', 'Iniziare una partita', 'Il tempo', 'Attività e decisioni', 'Attività della settimana: Partecipa o Simula', 'Il programma elettorale guidato', 'Le votazioni in Aula, in diretta', 'Ruoli e poteri', 'Il Quirinale', 'Obiettivi, Hall of Fame ed eredità', 'Partito', 'Parlamento, governo e leggi', 'Eventi', 'Consenso, sondaggi e media', 'Cittadini e territori', 'Finanze', 'Elezioni', 'Dati reali e simulazione', 'Salvataggi, account e sincronizzazione', 'Cosa cambia nel tempo', 'Difficoltà'];
 for (const title of sections) assert.ok(page.includes(`<strong>${title}</strong>`), `Come giocare: manca la sezione «${title}».`);
 assert.equal((page.match(/class="guide-card"/g) ?? []).length, sections.length);

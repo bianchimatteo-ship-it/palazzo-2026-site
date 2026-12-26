@@ -39,11 +39,16 @@ for (const [kind, stages] of Object.entries(MOVES)) {
     for (const move of list) {
       assert.ok(FUNCTIONS[move.fn], `${move.id}: funzione reale`); assert.ok(['competence', 'charisma', 'reputation'].includes(move.stat), `${move.id}: statistica`); assert.ok(isPair(move.label));
       assert.ok(!ids.has(move.id), `${move.id}: identificativo unico`); ids.add(move.id);
-      for (const tag of move.when.split(' ').filter(Boolean)) assert.ok(tags.has(tag), `${move.id}: etichetta ${tag}`);
+      for (const tag of move.when.split(' ').filter(Boolean)) assert.ok(tags.has(tag.replace(/^!/, '')), `${move.id}: etichetta ${tag}`);
     }
   }
   const q2 = new Set(stages.q2.map(move => move.label[0])), q3 = new Set(stages.q3.map(move => move.label[0]));
   assert.ok(![...q2].some(label => q3.has(label)), `${kind}: il secondo e il terzo momento non hanno mosse in comune`);
+}
+// Whoever sits in the scene finds at least four moves at each moment, with or without an executive office; the moves that need the executive are never shown to those who are not in it, and the other way round.
+for (const [kind, stages] of Object.entries(MOVES)) for (const [stage, list] of Object.entries(stages)) for (const govern of [true, false]) {
+  const shown = list.filter(move => move.when.split(' ').filter(Boolean).filter(tag => !['funds', 'capital', 'promise', 'prior', 'opp', 'party'].includes(tag.replace(/^!/, ''))).every(tag => tag.startsWith('!') ? !govern : govern));
+  assert.ok(shown.length >= 4 && new Set(shown.map(move => move.fn)).size >= 4, `${kind}/${stage}/${govern ? 'esecutivo' : 'non esecutivo'}: almeno quattro mosse e quattro funzioni (${shown.length})`);
 }
 assert.equal(Object.keys(MOVES).length, 7, 'sette cataloghi: cittadini, associazioni, cantiere, sede, commissione, redazione, consiglio');
 assert.ok(GUARANTEE_MOVES.length >= 4 && EXTRA_Q1.length >= 3);
@@ -212,7 +217,7 @@ for (const key of KEYS) {
   assert.equal(outcomeKindOf({ history: [{ fn: 'verify', band: 'mid' }], tally: { tension: 0 } }, 'mid'), 'rinvio');
   assert.equal(outcomeKindOf({ history: [{ fn: 'listen', band: 'bad' }], tally: { tension: 0 } }, 'bad'), 'irrisolto');
   // the verdict scales what the activity gives, all of it: party, organisation, preparation, the institution
-  assert.ok(sceneFactor(6) > 1 && sceneFactor(-6) < 1 && sceneFactor(6) <= 1.8 && sceneFactor(-6) >= 0.2);
+  assert.ok(sceneFactor(6) > 1 && sceneFactor(6) <= 1.8 && sceneFactor(0) > 0 && sceneFactor(0) < 1 && sceneFactor(-3) === 0 && sceneFactor(-6) < 0 && sceneFactor(-6) >= -0.8 && sceneFactor(-1) < sceneFactor(1), 'Verdetto: buono premia, intermedio proporzionale, cattivo toglie.');
 }
 
 // ---------- 5. the three paths ----------
@@ -225,7 +230,7 @@ for (const key of KEYS) {
   const afterPlain = snapshot(plain.store);
   assert.notEqual(afterPlain.society, before.society, 'l’attività normale muove il gruppo di cittadini');
   const cost = WEEKLY_ACTIVITIES.find(item => item.id === 'cittadini').cost;
-  assert.equal(before.funds - afterPlain.funds, cost.funds); assert.equal(before.ap - afterPlain.ap, cost.ap);
+  assert.equal(before.funds - afterPlain.funds, cost.funds ?? 0); assert.equal(before.ap - afterPlain.ap, cost.ap ?? 0);
 
   // 5b. the same activity as a scene played by hand
   const manual = await startCareer({ seed: 'moves-store', level: 'deputato' });
@@ -256,8 +261,8 @@ for (const key of KEYS) {
   const m1 = snapshot(manual.store);
   assert.equal(manual.store.getState().scene, null);
   const spent = m0.funds - m1.funds;
-  assert.equal(spent, cost.funds - (effects.extras?.funds ?? 0), 'il costo si paga una volta: attività più eventuale finanziamento deciso');
-  assert.equal(m0.ap - m1.ap, cost.ap, 'i giorni si pagano una volta');
+  assert.equal(spent, (cost.funds ?? 0) - (effects.extras?.funds ?? 0), 'il costo si paga una volta: attività più eventuale finanziamento deciso');
+  assert.equal(m0.ap - m1.ap, cost.ap ?? 0, 'i giorni si pagano una volta');
   assert.equal(m1.week, m0.week, 'la settimana non avanza');
   assert.notEqual(m1.society, m0.society, 'anche la scena giocata muove il gruppo di cittadini e il territorio');
   assert.equal(m1.pending - m0.pending, effects.commitments.length, 'gli impegni presi restano registrati nella carriera');
@@ -273,7 +278,7 @@ for (const key of KEYS) {
   await quick.store.startActivityScene('cittadini', { target: 'anziani', quick: true });
   const q1 = snapshot(quick.store);
   assert.equal(quick.store.getState().scene, null, 'Simula non apre nessuna scena');
-  assert.equal(q0.ap - q1.ap, cost.ap); assert.equal(q1.week, q0.week);
+  assert.equal(q0.ap - q1.ap, cost.ap ?? 0); assert.equal(q1.week, q0.week);
   assert.notEqual(q1.society, q0.society, 'anche la simulazione muove il gruppo di cittadini e il territorio');
   const replay = JSON.parse(JSON.stringify(quick.store.getState().game.flags.sceneLog.at(-1)));
   assert.ok(replay.picks.length >= 3, 'la simulazione prende almeno tre decisioni');

@@ -1,0 +1,3 @@
+-- In-app purchases, Apple side (StoreKit 2): the transaction ids, the environment and the signing time of the last applied event of an Apple purchase (its row in `purchases` has store = 'apple'). Additive only. Same text as BILLING_SCHEMA in worker-billing.js.
+CREATE TABLE IF NOT EXISTS purchase_apple (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, original_transaction_id TEXT NOT NULL, transaction_id TEXT NOT NULL, environment TEXT NOT NULL, product_id TEXT NOT NULL, last_signed_at INTEGER, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS purchase_apple_user ON purchase_apple (user_id);

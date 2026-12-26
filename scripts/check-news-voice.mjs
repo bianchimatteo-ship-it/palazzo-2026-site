@@ -198,7 +198,7 @@ const socWith = (articles, popup) => ({ ...society, media: { ...normalizeMedia(s
   assert.equal(weeklyPopup(socWith([]), { week: NaN }), null, 'Con una settimana non valida: niente.');
   // the view
   const html = newsPopupHtml({ items: first.articles.map(popupItem) });
-  assert.ok(/role="dialog"/.test(html) && /aria-modal="false"/.test(html) && (html.match(/<li/g) ?? []).length === first.articles.length && /data-news-popup-close/.test(html) && /data-nav="notizie"/.test(html) && /SIMULATA/.test(html), 'Il pop-up è una finestra non bloccante con le notizie, il pulsante per chiuderlo e quello per aprire Informazione.');
+  assert.ok(/role="dialog"/.test(html) && /aria-modal="false"/.test(html) && (html.match(/<li/g) ?? []).length === first.articles.length && /data-news-popup-close/.test(html) && /data-nav="notizie"/.test(html) && /SIMULATE/.test(html), 'Il pop-up è una finestra non bloccante con le notizie, il pulsante per chiuderlo e quello per aprire Informazione.');
   assert.equal(newsPopupHtml({ items: [] }), '', 'Senza notizie nessun pop-up.');
   assert.ok((newsPopupHtml({ items: many.map(popupItem) }).match(/<li/g) ?? []).length <= 3, 'Mai più di tre voci nella vista.');
   assert.equal(SETTINGS_SCHEMA.newsPopup.default, 'on', 'Di default è attivo.');
@@ -270,7 +270,7 @@ if (chromeAvailable) {
     for (const [width, height, mobile] of [[320, 640, true], [360, 800, true], [375, 812, true], [390, 844, true], [430, 932, true], [768, 1024, true], [1024, 768, false], [1280, 800, false]]) {
       await viewport(width, height, mobile); await pause(300);
       await evaluate(`(async () => { document.querySelector('[data-nav="notizie"]')?.click(); await new Promise(r => setTimeout(r, 350)); document.querySelector('[data-news-filter="radio"]')?.click(); await new Promise(r => setTimeout(r, 400)); document.querySelector('.radio-transcript')?.setAttribute('open', ''); return true; })()`);
-      const view = await evaluate(`({ overflow: document.documentElement.scrollWidth - innerWidth, wide: [...document.querySelectorAll('.page-wrap *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed').length, small: [...document.querySelectorAll('.radio-deck *, .radio-transcript *')].filter(el => el.children.length === 0 && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12).length, button: (() => { const b = document.querySelector('[data-radio-speak]'); const r = b?.getBoundingClientRect(); return r ? Math.round(r.height) : 0; })() })`);
+      const view = await evaluate(`({ overflow: document.documentElement.scrollWidth - innerWidth, wide: [...document.querySelectorAll('.page-wrap *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('[data-page-outline]') && getComputedStyle(el).position !== 'fixed').length, small: [...document.querySelectorAll('.radio-deck *, .radio-transcript *')].filter(el => el.children.length === 0 && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12).length, button: (() => { const b = document.querySelector('[data-radio-speak]'); const r = b?.getBoundingClientRect(); return r ? Math.round(r.height) : 0; })() })`);
       assert.ok(view.overflow <= 1 && view.wide === 0, `${width}px: nessuno scroll orizzontale (${view.overflow}, ${view.wide}).`);
       assert.equal(view.small, 0, `${width}px: testi di almeno 12 px.`);
       assert.ok(view.button >= 36, `${width}px: il comando si tocca (${view.button}px).`);

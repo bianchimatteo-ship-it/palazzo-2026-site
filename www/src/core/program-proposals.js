@@ -5,8 +5,8 @@
 // What a proposal does in the game, all deterministic and read from the situation: a published proposal whose cost is covered (by the budget room, by savings, by European funds, by revenue) makes the
 // programme more credible, one that is not covered makes it less; its area enters the rally and the debate (the player can present it, the opponents attack it where it is not covered); and it
 // comes first in the priorities suggested for the Government. A draft does nothing: it is only a draft. Plain data, additive to the save (`game.proposals`, absent in older saves = none).
-import { AREA_BY_ID, INSTRUMENT_KINDS } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { fiscalRoom, promisesOf, promiseQuote } from './program-engine.js?v=20261117-3';
+import { AREA_BY_ID, INSTRUMENT_KINDS } from '../data/simulation/policy-rules.js?v=20261226-3';
+import { fiscalRoom, promisesOf, promiseQuote } from './program-engine.js?v=20261226-3';
 
 export const PROPOSAL_LIMIT = 12;
 export const PROPOSAL_STATES = Object.freeze({ bozza: 'Bozza', pubblicata: 'Pubblicata' });
@@ -101,7 +101,7 @@ export function assessProposal(game, proposal, { society = null } = {}) {
   const covered = proposal.financing === 'bilancio' ? Math.min(1, available / Math.max(0.1, proposal.cost)) : financing.covers;
   const notes = [];
   let level = covered >= 0.85 ? 'solida' : covered >= 0.5 ? 'fragile' : 'scoperta';
-  if (proposal.financing === 'bilancio' && covered < 1) notes.push(`Costa ${round1(proposal.cost)} miliardi: il margine di bilancio libero è ${round1(available)}.`);
+  if (proposal.financing === 'bilancio' && covered < 1) notes.push(`Costa ${String(round1(proposal.cost)).replace('.', ',')} miliardi: il margine di bilancio libero è ${String(round1(available)).replace('.', ',')}.`);
   if (proposal.financing === 'debito') notes.push('È finanziata con nuovo debito: non è una vera copertura.');
   if (proposal.financing === 'europa') notes.push('Dipende dai fondi europei: serve una trattativa riuscita.');
   if (proposal.financing === 'tasse') notes.push('Richiede nuove entrate: ha un costo politico.');

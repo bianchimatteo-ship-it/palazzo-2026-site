@@ -1,6 +1,7 @@
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261117-3';
-import { CONGRESS_CYCLE_WEEKS, FIRST_CONGRESS_WEEKS, MEMBERSHIP, MEMBERSHIP_FEE, ORGANS, PARTY_PRIORITIES, SECTION_WEEKLY_COST, TREASURY_LABELS } from '../data/simulation/organization-rules.js?v=20261117-3';
-import { PARTY_INVESTMENTS } from '../data/simulation/career-rules.js?v=20261117-3';
+import { campaignRates } from './membership-ops.js?v=20261226-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261226-3';
+import { CONGRESS_CYCLE_WEEKS, FIRST_CONGRESS_WEEKS, MEMBERSHIP, MEMBERSHIP_FEE, ORGANS, PARTY_PRIORITIES, SECTION_WEEKLY_COST, TREASURY_LABELS } from '../data/simulation/organization-rules.js?v=20261226-3';
+import { PARTY_INVESTMENTS } from '../data/simulation/career-rules.js?v=20261226-3';
 
 // The party as an organisation: members, sections, bodies, cohesion, conflicts and treasury.
 // Everything is simulated and lives inside the career state (game.party.org).
@@ -244,9 +245,10 @@ export function feeEffects(fee, { members = 0, cohesion = 55, vitality = 50, cli
 export function membershipFactors(org, { climate = 0, vitality = 50 } = {}) {
   const vit = (vitality - 50) / 50, coh = ((org.cohesion ?? 55) - 55) / 45;
   const hotConflict = (org.conflicts ?? []).some(item => item.intensity >= 70) ? 0.3 : 0;
+  const card = org.card?.effects ?? {};   // the design of the membership card (core/party-office.js): people it brings in and people it keeps
   return {
-    joinFactor: clampRange(1 + 0.6 * climate + 0.4 * vit + 0.3 * coh + ((org.priorities?.territorio ?? 1) - 1) * 0.15, 0.2, 2.2),
-    leaveFactor: clampRange(1 - 0.5 * climate - 0.35 * vit - 0.4 * coh + ((org.treasury?.balance ?? 0) < 0 ? 0.5 : 0) + hotConflict, 0.3, 2.5)
+    joinFactor: clampRange(1 + (card.join ?? 0) + 0.6 * climate + 0.4 * vit + 0.3 * coh + ((org.priorities?.territorio ?? 1) - 1) * 0.15, 0.2, 2.2),
+    leaveFactor: clampRange(1 - (card.stay ?? 0) - 0.5 * climate - 0.35 * vit - 0.4 * coh + ((org.treasury?.balance ?? 0) < 0 ? 0.5 : 0) + hotConflict, 0.3, 2.5)
   };
 }
 // The members a year from now if everything stayed as it is today (no shocks, no luck): a guide to compare fees, not a promise.
@@ -378,8 +380,11 @@ export function advanceOrganization(org, { rand, week, date, pollShare = null, p
   const fee = feeEffects(membership.fee, { members: org.members, cohesion: org.cohesion, vitality, climate });
   const { joinFactor, leaveFactor } = membershipFactors(org, { climate, vitality });
   const extra = recentCommunication + digital + programmes.members;
-  const joinRate = MEMBERSHIP.baseJoin * joinFactor * fee.joinMultiplier + membership.boost + Math.max(0, extra);
-  const leaveRate = MEMBERSHIP.baseLeave * leaveFactor * fee.leaveMultiplier + membership.shock + Math.max(0, -extra);
+  // the campaigns of the leadership (core/membership-ops.js): more joins, fewer leaves, more militants, livelier sections while they last
+  const rates = campaignRates(org, week);
+  if (rates.join && org.card?.effects?.known) rates.join *= 1 + org.card.effects.known;   // a card people recognise makes the campaigns bring in more
+  const joinRate = MEMBERSHIP.baseJoin * joinFactor * fee.joinMultiplier + membership.boost + Math.max(0, extra) + rates.join;
+  const leaveRate = Math.max(0, MEMBERSHIP.baseLeave * leaveFactor * fee.leaveMultiplier + membership.shock + Math.max(0, -extra) - rates.retention);
   const noise = (rand() - 0.5) * MEMBERSHIP.noise;
   const before = org.members;
   let joined = 0;
@@ -391,7 +396,7 @@ export function advanceOrganization(org, { rand, week, date, pollShare = null, p
     section.carry = Math.round((exact - delta) * 1000) / 1000;
     joined += section.members * sectionJoin;
     section.members = Math.max(5, section.members + delta);
-    section.vitality = Math.round(clamp(section.vitality + (50 + (org.priorities.territorio - 1) * 8 - section.vitality) * 0.05 + (rand() - 0.5) * 5 - (org.treasury.balance < 0 ? 1.5 : 0)));
+    section.vitality = Math.round(clamp(section.vitality + (50 + (org.priorities.territorio - 1) * 8 - section.vitality) * 0.05 + (rand() - 0.5) * 5 - (org.treasury.balance < 0 ? 1.5 : 0) + rates.vitality));
   }
   const closing = org.sections.filter(item => item.vitality < 12 && org.sections.length > 1);
   if (closing.length) {
@@ -405,7 +410,7 @@ export function advanceOrganization(org, { rand, week, date, pollShare = null, p
   const net = org.members - before, joins = Math.max(Math.round(joined), net, 0), leaves = Math.max(0, joins - net);
   const fade = value => value * MEMBERSHIP.shockDecay < 0.0002 ? 0 : value * MEMBERSHIP.shockDecay;
   org.membership = { ...membership, shock: fade(membership.shock), boost: fade(membership.boost), weekly: { week, joins, leaves, net, fee: membership.fee, payers: 0, income: 0, accepted: Math.round(fee.accepted * 10) / 10, drivers: { climate: Math.round(climate * 100) / 100, sections: Math.round(vit * 100) / 100, unity: Math.round(coh * 100) / 100, treasuryRed: org.treasury.balance < 0, conflict: hotConflict > 0 } } };
-  const targetMilitants = org.members * (0.07 + org.cohesion / 1500 + org.priorities.formazione * 0.01 + (founder ? 0.12 : 0));
+  const targetMilitants = org.members * (0.07 + org.cohesion / 1500 + org.priorities.formazione * 0.01 + (founder ? 0.12 : 0) + rates.engagement * 12);
   org.militants = Math.round(org.militants + (targetMilitants - org.militants) * 0.1);
   // Without money the staff leaves: the cadres shrink while the treasury is in the red, and grow back only when it is not.
   const minimum = org.sections.length * (founder ? 2 : 4) + (founder ? 3 : 14);
@@ -417,10 +422,12 @@ export function advanceOrganization(org, { rand, week, date, pollShare = null, p
   const feeNow = feeEffects(org.membership.fee, { members: org.members, cohesion: org.cohesion, vitality, climate });
   const pollIncome = Math.max(0, (pollShare ?? 2) - 1) * 650;
   const activity = org.members * MEMBERSHIP.reference / 52 + pollIncome;
-  const income = feeNow.weekly + pollIncome;
-  treasuryBook(org, feeNow.weekly, 'quote');
+  // a campaign of reduced fees for the new members gives up a part of the fees (core/membership-ops.js)
+  const feeWeekly = feeNow.weekly * Math.max(0.6, 1 - rates.incomePenalty * org.members / Math.max(1, feeNow.payers) * 25);
+  const income = feeWeekly + pollIncome;
+  treasuryBook(org, feeWeekly, 'quote');
   treasuryBook(org, pollIncome, 'duepermille');
-  org.membership.weekly = { ...org.membership.weekly, payers: feeNow.payers, income: Math.round(feeNow.weekly), collected: Math.round(feeNow.collected * 100) / 100 };
+  org.membership.weekly = { ...org.membership.weekly, payers: feeNow.payers, income: Math.round(feeWeekly), collected: Math.round(feeNow.collected * 100) / 100 };
   treasuryBook(org, -org.sections.length * SECTION_WEEKLY_COST * (1 + 0.5 * org.priorities.territorio), 'sedi');
   treasuryBook(org, -activity * (0.72 + (rand() - 0.5) * 0.06) * (1 + programmes.staff), 'personale');
   for (const priority of PARTY_PRIORITIES) if (priority.id !== 'territorio') treasuryBook(org, -activity * priority.costPerLevel * org.priorities[priority.id], priority.id);
@@ -488,7 +495,7 @@ export function advanceOrganization(org, { rand, week, date, pollShare = null, p
     org.congress = { ...org.congress, lastWeek: week, nextWeek: week + CONGRESS_CYCLE_WEEKS };
     events.push({ type: 'congress' });
   }
-  org.membersHistory = [...(org.membersHistory ?? []), { week, members: org.members }].slice(-HISTORY);
+  org.membersHistory = [...(org.membersHistory ?? []), { week, members: org.members, joins: org.membership.weekly?.joins ?? 0, leaves: org.membership.weekly?.leaves ?? 0, fees: org.membership.weekly?.income ?? 0, payers: org.membership.weekly?.payers ?? 0 }].slice(-HISTORY);
   return { lines, events };
 }
 

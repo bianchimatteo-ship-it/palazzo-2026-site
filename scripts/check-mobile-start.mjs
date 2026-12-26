@@ -111,7 +111,7 @@ try {
     const state = await evaluate('JSON.stringify({ url: location.href, wizard: Boolean(document.querySelector(".career-wizard")), menu: Boolean(document.querySelector(".main-menu")), welcome: document.querySelector("#app")?.innerText.slice(0, 500) })');
     throw new Error(`${error.message} · stato dopo il tocco: ${state}`);
   }
-  for (let i = 0; i < 40 && !(await has('.career-wizard [name="firstName"]')); i++) { await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); true`); await pause(250); }
+  for (let i = 0; i < 40 && !(await has('.career-wizard [name="firstName"]')); i++) { await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await pause(250); }
   ok(!(await tabbarShown()), 'Con il wizard aperto la barra di navigazione mobile non è visibile.');
   // The wizard opens on who you are (step 1); the territory is the second step.
   const fillIdentity = async () => {
@@ -144,7 +144,7 @@ try {
   await pause(600);
   ok(!(await text()).includes('Prima di iniziare: il tuo account'), 'Avvio locale persistente: dopo il ricaricamento non torna il benvenuto account.');
   ok(!(await has('.data-alert')), 'Ricaricando, le collezioni tornate disponibili non sono più segnalate.');
-  await tap('[data-menu="nuova"]:not([disabled])', { scroll: true }); await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); true`); await new Promise(resolve => setTimeout(resolve, 500)); for (let i = 0; i < 40 && !(await has('.career-wizard [name="firstName"]')); i++) { await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); true`); await new Promise(r => setTimeout(r, 250)); }
+  await tap('[data-menu="nuova"]:not([disabled])', { scroll: true }); await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await new Promise(resolve => setTimeout(resolve, 500)); for (let i = 0; i < 40 && !(await has('.career-wizard [name="firstName"]')); i++) { await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await new Promise(r => setTimeout(r, 250)); }
   await waitFor(() => has('.career-wizard'), 10000, 'wizard da “Nuova carriera”');
   ok(!(await text()).includes('Prima di iniziare'), 'Nuova carriera senza passare di nuovo dall’account.');
 
@@ -202,7 +202,7 @@ try {
   ok(!(await tabbarShown()) && await evaluate('!document.querySelector(".mobile-sheet") || getComputedStyle(document.querySelector(".mobile-sheet")).display === "none"'), 'Nuova carriera da telefono: barra e foglio mobile non coprono il wizard.');
   const layering = await evaluate('(() => { const z = selector => { const el = document.querySelector(selector); return el ? Number(getComputedStyle(el).zIndex) || 0 : 0; }; return Number(getComputedStyle(document.querySelector(".wizard-backdrop")).zIndex) > Math.max(z(".mobile-tabbar"), z(".mobile-sheet")); })()');
   ok(layering, 'Il wizard sta sopra barra e foglio mobile anche come livelli (z-index).');
-  for (let i = 0; i < 40 && !(await has('.career-wizard [name="firstName"]')); i++) { await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); true`); await pause(250); }
+  for (let i = 0; i < 40 && !(await has('.career-wizard [name="firstName"]')); i++) { await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await pause(250); }
   await tap('.wizard-footer [data-wizard-action="next"]');
   ok((await text()).includes('Inserisci il nome'), 'Il footer del wizard riceve il tocco anche dentro la partita.');
   await tap('.wizard-footer [data-wizard-action="cancel"]');
@@ -212,6 +212,8 @@ try {
   for (const [id, title] of [['carica', 'Carica partita'], ['account', 'Account e salvataggi online'], ['impostazioni', 'Impostazioni'], ['guida', 'Come giocare'], ['hall', 'Hall of Fame']]) {
     await tap(`[data-menu="${id}"]`, { scroll: true });
     await waitFor(() => has('.menu-popup'), 5000, `popup ${title}`);
+    // the popup comes in with a short scale: it is measured when that is over, however slow the machine
+    await waitFor(() => evaluate(`(() => { const p = document.querySelector('.menu-popup'); return Boolean(p) && [p, p.parentElement].every(e => e.getAnimations().every(a => a.playState === 'finished' || a.effect?.getTiming().iterations === Infinity)); })()`));
     const box = await evaluate(`(() => { const r = document.querySelector('.menu-popup').getBoundingClientRect(); const body = document.querySelector('.menu-popup-body'); const under = document.querySelector('.menu-column [data-menu="nuova"]:not([disabled])'); const c = under.getBoundingClientRect(); const hit = document.elementFromPoint(c.left + c.width / 2, Math.max(2, Math.min(c.top + c.height / 2, innerHeight - 2))); return { w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, sideways: document.documentElement.scrollWidth > innerWidth + 1, scroll: getComputedStyle(body).overflowY, label: document.querySelector('.menu-popup').getAttribute('aria-label'), covered: Boolean(hit?.closest('.menu-popup-backdrop')), hit: hit?.outerHTML.slice(0, 80) ?? null, c: [Math.round(c.left), Math.round(c.top)] }; })()`);
     ok(box.label === title && box.w === box.vw && box.h <= box.vh && !box.sideways && ['auto', 'scroll'].includes(box.scroll), `Su telefono «${title}» è un popup che sta nello schermo, scorre da sé e non allarga la pagina (${JSON.stringify(box)}).`);
     ok(box.covered, `Su telefono sotto il popup di «${title}» la homepage non riceve i tocchi (${JSON.stringify(box)}).`);
@@ -246,7 +248,7 @@ try {
   ok(cache.urls.some(url => url.startsWith('GET /src/')), 'Il service worker conserva i file del gioco (GET).');
   ok(!cache.urls.some(url => url.includes('/api/')), 'Service worker: nessuna richiesta API (POST, PUT, DELETE o GET) in cache.');
   ok(cache.urls.every(url => url.startsWith('GET ')), 'Service worker: in cache solo richieste GET.');
-  ok(cache.names.every(name => name === 'politicando-offline-v2'), 'Le cache della versione precedente sono eliminate.');
+  ok(cache.names.every(name => name === 'politicando-offline-v5'), 'Le cache della versione precedente sono eliminate.');
 } catch (error) {
   exitCode = 1;
   console.error(`Primo avvio su telefono: ${error.message}\nVerificati prima dell’errore:\n- ${checks.join('\n- ')}`);

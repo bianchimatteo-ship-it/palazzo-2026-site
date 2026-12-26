@@ -29,10 +29,13 @@ try {
   const roster = readFileSync(join(root, 'src/core/seat-roster.js'), 'utf8');
   for (const match of roster.matchAll(/const (?:FIRST|LAST|MALE|FEMALE)[A-Z_]*NAMES = Object\.freeze\(\[([^\]]*)\]/g)) for (const name of match[1].matchAll(/'([^']+)'/g)) inventedNames.push(name[1]);
 } catch { /* the lists are optional: a missing one only makes the census stricter */ }
+// The countries of the simulated diplomacy are proper names whole («Paesi Bassi» must not be cut at the surname «Bassi» that the roster also uses).
+try { const diplomacy = await import(`../src/core/diplomacy-engine.js?v=${version}`); for (const country of diplomacy.COUNTRIES ?? []) if (country?.label) inventedNames.push(country.label); } catch { /* optional */ }
 const detector = createDetector({ pairs: bookPairs(), names: realProperNames([...SAMPLE_VALUES, ...inventedNames]) });
 
 const dirs = ['src', 'src/ui', 'src/core', 'src/data', 'src/data/simulation', 'src/data/repositories'];
-const files = dirs.flatMap(dir => readdirSync(join(root, dir)).filter(name => name.endsWith('.js')).map(name => join(dir, name)));
+// (data/assets.js: the descriptions are for the catalogue of the pictures, docs/catalogo-asset.md; every picture drawn from it has alt="" or a drawing with its own label)
+const files = dirs.flatMap(dir => readdirSync(join(root, dir)).filter(name => name.endsWith('.js') && name !== 'assets.js').map(name => join(dir, name)));
 const ITALIAN = /[àèéìòù]|(?:^|[^\p{L}])(?:il|lo|la|le|gli|i|di|del|dello|della|dei|delle|degli|un|una|uno|per|con|che|non|è|sei|sono|hai|ha|ho|in|da|al|alla|alle|ai|nel|nella|nei|nelle|sul|sulla|tra|fra|più|come|dopo|prima|quando|se|ma|anche|ogni|tuo|tua|tuoi|tue|questo|questa|questi|queste|puoi|può|serve|servono|nessun|nessuna|tutti|tutte|molto|poco|già|ancora|solo|oltre|senza|sotto|sopra)(?=$|[^\p{L}])/iu;
 const CODE = /^(?:https?:|\/|\.|#|data-|aria-|--|[a-z]+[-_][a-z-_]+$|[A-Z_]+$)|[{};=<>]{2}|=>|function|\bconst\b|\breturn\b/;
 // A small lexer (comments, strings, template literals with nested ${…}, regular expressions) so that only real string literals are read, never a stretch of code between two quotes.
@@ -44,7 +47,7 @@ function literalsOf(code) {
     let text = ''; i++;
     while (i < code.length && code[i] !== '`') {
       if (code[i] === '\\') { text += code[i + 1] === 'n' ? ' ' : code[i + 1]; i += 2; }
-      else if (code[i] === '$' && code[i + 1] === '{') { i += 2; let depth = 1; const start = i; while (i < code.length && depth) { const ch = code[i]; if (ch === '{') depth++; else if (ch === '}') depth--; else if (ch === "'" || ch === '"') { const q = ch; i++; while (i < code.length && code[i] !== q) { if (code[i] === '\\') i++; i++; } } else if (ch === '`') { template(); continue; } i++; } literalsIn(code.slice(start, i - 1)); text += '{}'; }
+      else if (code[i] === '$' && code[i + 1] === '{') { i += 2; let depth = 1; const start = i; while (i < code.length && depth) { const ch = code[i]; if (ch === '{') depth++; else if (ch === '}') depth--; else if (ch === "'" || ch === '"') { const q = ch; i++; while (i < code.length && code[i] !== q) { if (code[i] === '\\') i++; i++; } } else if (ch === '`') { template(); continue; } else if (ch === '/' && /[(,=:[!&|?{};]\s*$/.test(code.slice(Math.max(start, i - 8), i))) { skipRegex(); continue; } i++; } literalsIn(code.slice(start, i - 1)); text += '{}'; }
       else { text += code[i]; i++; }
     }
     i++; out.push(text); return text;
@@ -66,7 +69,10 @@ const shortLabels = new Map();
 const literals = new Map(); // key (numbers as #, {…} as {}) → { text, files }
 for (const file of files) {
   if (file === 'src/core/invariants.js' || file === 'src/core/i18n-auto.js' || file === 'src/core/i18n.js') continue; // developer diagnostics (never rendered) and the status text of the translator (not shown in any screen)
+  if (file === 'src/boot-guard.js') continue; // the start-up guard runs BEFORE the game and its phrase-book: it carries its own Italian/English table (checked by check-boot-failure in Chrome)
   if (file === 'src/data/release-pairs.js') continue; // the phrase book itself: its Italian side is the key of an entry, not a text of a screen
+  if (file === 'src/core/topic-of-text.js') continue; // the keyword tables that recognise the subject of a headline (fragments of words, never shown)
+  if (file === 'src/data/party-programs.js') continue; // the programmes: their [Italian, English] summaries go to the phrase book from ALL_PAIRS (sync-release-pairs); the metadata of the documents (Italian titles, kinds, states) are shown only in the Italian interface — the English one shows kind, date and address
   if (file === 'src/core/avatar.js') continue; // the role/first-name tables are lookup keys for the gender of a character, never shown (the labels themselves are shown, and translated, by the scene data that owns them)
   for (const whole of literalsOf(readFileSync(join(root, file), 'utf8'))) {
     // a template with markup is several texts (one for each element): they are read one by one, as the page shows them
@@ -186,7 +192,7 @@ if (process.env.CENSUS_RUNTIME !== '0') {
   const { startCareer, playWeek } = await import('./lib/long-run.mjs');
   const generated = new Map(), seen = new Map(); // seen: every distinct generated string with its path (CENSUS_CORPUS_OUT saves it, CENSUS_CORPUS_IN replays it without playing the careers again)
   let raw = 0;
-  const SKIP_KEYS = new Set(['dataset', 'id', 'source', 'type', 'kind', 'status', 'icon', 'tone', 'seed', 'currentDate', 'date', 'since', 'territoryId', 'partyId', 'candidateId']);
+  const SKIP_KEYS = new Set(['dataset', 'id', 'source', 'type', 'kind', 'status', 'icon', 'tone', 'seed', 'currentDate', 'date', 'since', 'territoryId', 'partyId', 'candidateId', 'leaderKey', 'seen' /* ids of the acts a mandate has already counted */]);
   const collect = (value, path = '', depth = 0) => {
     if (depth > 9) return;
     if (typeof value === 'string') {

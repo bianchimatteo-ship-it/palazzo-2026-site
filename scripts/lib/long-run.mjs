@@ -10,11 +10,12 @@
 //   roundtrip: at every checkpoint the save is exported and imported again by another process (the run is not touched) and compared with the state of the run (the result is in the checkpoint).
 import { createHash, webcrypto } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { playNewParts } from './new-parts.mjs';
 
 const root = new URL('../../', import.meta.url);
 const hashText = text => { let h = 2166136261; for (const char of String(text)) { h ^= char.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
@@ -80,6 +81,7 @@ async function prepareStore({ seed, keepStorage = false, fast = false, startDate
   await real.loadRealCollections(['parties', 'politicalMovements', 'coalitions', 'twoPerThousand', 'realPolls', 'parliamentaryGroups', 'politicians', 'government', 'politicalFigures', 'groupMemberships', 'partyMemberships', 'electionParticipations', 'electoralLists', 'territorialUnits', 'municipalities', 'partyLeaderships', 'chambers', 'offices']);
   const db = real.realDatabase;
   const { store } = await module('src/core/store.js');
+  (await module('src/data/mode-access.js')).setModeRights(() => true);   // the two special modes need their right: the runs that play them bring it (without it: check-mode-access.mjs)
   const { governingEntityIds } = await module('src/data/repositories/party-links.js');
   const { referenceGovernmentSpec } = await module('src/data/repositories/government-reference.js');
   store.setRealReference({ twoPerThousand: db.twoPerThousand, parties: db.parties, movements: db.politicalMovements, coalitions: db.coalitions, polls: db.realPolls, governingIds: governingEntityIds(), startDate: startDate ?? db.manifest.scenarioDate ?? db.manifest.snapshotDate });
@@ -136,7 +138,15 @@ const STATE_SCHEMA = 1;
 const CAMPAIGN_ROLE = { politiche: 'deputato', europee: null, regionale: null, comunale: null };
 // One week of play with the same rules for every seed: each open decision takes a choice drawn from the seed; when
 // the candidacies open, the player runs (most of the times) and campaigns until the vote; then the week advances.
-export function playWeek({ store, db, decide }) {
+// The party confirms the candidacy, for fixtures whose subject is the vote and not the internal selection: since the update of 24 November 2026 a candidacy the party does not confirm closes the
+// campaign there and then (no vote, no result), so a fixture that needs a result settles the selection first, as the party would on a favourable decision.
+export function approveNomination(store) {
+  const campaign = store.getState().campaign;
+  if (campaign?.nomination?.status === 'pending') { campaign.nomination.status = 'approved'; if (campaign.candidacy) campaign.candidacy.listPosition = campaign.nomination.listPosition; }
+  store.loadGame(JSON.parse(store.exportSave()));
+  return store.getState().campaign;
+}
+export function playWeek({ store, db, decide, approve = false }) {
   const state = store.getState();
   for (const item of [...(state.game?.inbox ?? [])]) {
     const choices = item.choices ?? [];
@@ -151,6 +161,7 @@ export function playWeek({ store, db, decide }) {
       try { store.startCampaign({ electionType: open.type, ...(CAMPAIGN_ROLE[open.type] ? { role: CAMPAIGN_ROLE[open.type] } : {}), objective: 'seat' }, db.parties, { politicians: db.politicians, groups: db.parliamentaryGroups }); } catch { /* not allowed: the week goes on */ }
     }
   }
+  if (approve && store.getState().campaign?.nomination?.status === 'pending') approveNomination(store);   // for fixtures whose subject is the vote (see approveNomination)
   const campaign = store.getState().campaign;
   if (campaign?.status === 'active') {
     for (const event of [...(campaign.pendingEvents ?? [])]) { try { store.decideCampaignEvent(event.id, event.choices[Math.floor(decide() * event.choices.length)].id); } catch { /* already decided */ } }
@@ -177,6 +188,8 @@ export function health(state) {
     size: JSON.stringify(state).length,
     elections: (game.elections ?? []).filter(item => item.status === 'held').length,
     upcoming: (game.elections ?? []).filter(item => ['upcoming', 'open', 'running'].includes(item.status)).map(item => `${item.type}:${item.electionDate}`),
+    // the votes the country still has to hold, whatever the player does: «missed» is the player's candidacy (window closed without running), not the vote — it is held on its date all the same
+    scheduled: (game.elections ?? []).filter(item => item.status !== 'held' && item.electionDate >= state.clock.currentDate).map(item => `${item.type}:${item.electionDate}`),
     campaigns: (state.career.electionHistory ?? []).length,
     legislature: state.national?.legislature?.number ?? null,
     government: state.parliament?.government ? `${state.parliament.government.status}` : null,
@@ -245,7 +258,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (options.verify) { console.log(JSON.stringify(await verifyRoundtripFile({ file: options.verify, expected: options.expected ?? null, fast: options.fast !== false, seed: options.seed ?? null }))); process.exit(0); }
   const { seed = 'a', level = 'deputato', years = 5, checkpoints = [years], checkEvery = 13, fast = false, outDir = null, saveStates = false, resumeFrom = null, roundtrip = false } = options;
   const { checkInvariants } = await import(new URL('src/core/invariants.js', root));
-  const run = resumeFrom ? await resumeCareer({ seed, file: resumeFrom, fast }) : await startCareer({ seed, level, fast });
+  const run = resumeFrom ? await resumeCareer({ seed, file: resumeFrom, fast }) : await startCareer({ seed, level, fast, draft: options.founder ? { partyMode: 'new', partyId: '', partyName: 'Partito della Prova', partyAbbreviation: 'PDP', partyDescription: 'Partito simulato di prova', partyColor: '#264d82', partyOrientation: 'Centrismo civico', startingRole: null } : {} });
   const started = Date.now();
   const weeks = Math.round(years * 52.18);
   const marks = new Map(checkpoints.map(year => [Math.round(year * 52.18), year]));
@@ -263,7 +276,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     run.env.counter.calls = saved.mathRandom;
   }
   if (outDir) mkdirSync(outDir, { recursive: true });
+  // the newer parts (scripts/lib/new-parts.mjs) are played too; LONG_RUN_PARTS=0 leaves them out, to tell what they change
+  const parts = run.snapshot?.accumulators.parts ?? {}, withParts = process.env.LONG_RUN_PARTS !== '0';
   for (let week = from; week <= weeks; week++) {
+    if (withParts) playNewParts({ ...run, counts: parts });
     playWeek(run);
     const state = run.store.getState();
     // A game that stops moving (the clock or the weeks) is a block.
@@ -277,6 +293,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     // Weeks in a row without a Government in office (fallen, or none): a crisis must end.
     activity.withoutGovernment = !state.parliament?.government || state.parliament.government.status === 'fallen' ? activity.withoutGovernment + 1 : 0;
     activity.longestWithoutGovernment = Math.max(activity.longestWithoutGovernment, activity.withoutGovernment);
+    // Diagnostic only (LONG_RUN_TRACE_GOV=<file>): every week without a Government in office, with the state of the formation, to find out why a vacuum lasts.
+    if (process.env.LONG_RUN_TRACE_GOV && activity.withoutGovernment > 0) { const f = state.national?.formation; appendFileSync(process.env.LONG_RUN_TRACE_GOV, `${seed} sett.${index} ${state.clock?.currentDate ?? ''} vuoto ${activity.withoutGovernment} governo ${state.parliament?.government?.status ?? 'nessuno'} formazione ${f?.phase ?? '-'} scelta ${f?.presidentChoice ?? '-'} esplorativo ${f?.exploratory ?? '-'} tentativi ${f?.attempts ?? '-'} consultazioni-fino ${f?.consultationsEnd ?? '-'} scadenza ${f?.deadline ?? '-'} ultimo-passo ${(f?.steps ?? []).at(-1)?.text?.slice(0, 90) ?? '-'}\n`); }
     const poll = state.world?.polls?.at(-1);
     if (poll && poll.id !== activity.lastPollWeek) { activity.polls++; activity.lastPollWeek = poll.id; }
     if (week % checkEvery === 0 || marks.has(week)) {
@@ -286,10 +304,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     // Progress for whoever watches the run (a stalled career is told from a slow one): one line every quarter of game time.
     if (week % 13 === 0) process.stdout.write(`${JSON.stringify({ type: 'progress', seed, level, week, weeks, date: state.clock?.currentDate ?? null, ms: Date.now() - started })}\n`);
     if (marks.has(week)) {
-      const checkpoint = { type: 'checkpoint', seed, level, years: marks.get(week), week, ms: Date.now() - started, fast: Boolean(fast), fingerprint: fingerprint(state), health: health(state), issues: [...seenIssues.values()].slice(0, 60), issueCount: seenIssues.size, mathRandom: run.env.counter.calls, activity: { lawsClosed: activity.lawsClosed.size, worldEvents: activity.worldEvents.size, governments: activity.governments.size, polls: activity.polls, longestWithoutGovernment: activity.longestWithoutGovernment } };
+      const checkpoint = { type: 'checkpoint', seed, level, years: marks.get(week), week, ms: Date.now() - started, fast: Boolean(fast), fingerprint: fingerprint(state), health: health(state), issues: [...seenIssues.values()].slice(0, 60), issueCount: seenIssues.size, mathRandom: run.env.counter.calls, parts: { ...parts }, partsSize: JSON.stringify([state.game?.social ?? 0, state.game?.talks ?? 0, state.game?.party?.org?.office ?? 0]).length, activity: { lawsClosed: activity.lawsClosed.size, worldEvents: activity.worldEvents.size, governments: activity.governments.size, polls: activity.polls, longestWithoutGovernment: activity.longestWithoutGovernment } };
       // The state file of this checkpoint: for resuming and for the export/import check (which is made by another process, and the run goes on untouched).
       const stateFile = outDir && saveStates ? checkpointFile(outDir, options, checkpoint.years, 'state') : null;
-      const snapshotText = () => JSON.stringify({ schema: STATE_SCHEMA, seed, level, years: checkpoint.years, week, streams: { id: run.env.idRand.getState(), decide: run.decide.getState() }, accumulators: { lawsClosed: [...activity.lawsClosed], worldEvents: [...activity.worldEvents], governments: [...activity.governments], polls: activity.polls, lastPollWeek: activity.lastPollWeek, withoutGovernment: activity.withoutGovernment, longestWithoutGovernment: activity.longestWithoutGovernment, seenIssues: [...seenIssues], lastWeekIndex, frozen, mathRandom: run.env.counter.calls }, save: run.store.exportSave() });
+      const snapshotText = () => JSON.stringify({ schema: STATE_SCHEMA, seed, level, years: checkpoint.years, week, streams: { id: run.env.idRand.getState(), decide: run.decide.getState() }, accumulators: { parts, lawsClosed: [...activity.lawsClosed], worldEvents: [...activity.worldEvents], governments: [...activity.governments], polls: activity.polls, lastPollWeek: activity.lastPollWeek, withoutGovernment: activity.withoutGovernment, longestWithoutGovernment: activity.longestWithoutGovernment, seenIssues: [...seenIssues], lastWeekIndex, frozen, mathRandom: run.env.counter.calls }, save: run.store.exportSave() });
       if (stateFile) writeAtomic(stateFile, snapshotText());
       if (roundtrip) {
         const file = stateFile ?? join(tmpdir(), `long-run-${process.pid}-${checkpoint.years}.state.json`);

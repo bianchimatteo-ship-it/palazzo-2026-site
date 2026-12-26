@@ -1,5 +1,5 @@
-import { OBSERVATORY_RULES as RULES, POLL_EXTENSIONS as EXT, POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261117-3';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261117-3';
+import { OBSERVATORY_RULES as RULES, POLL_EXTENSIONS as EXT, POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261226-3';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261226-3';
 
 // The poll observatory: what each simulated institute measures week after week, the average of the institutes, the segments
 // of the electorate, the flows between the forces and the insights drawn from them.
@@ -335,8 +335,24 @@ export function observatoryView(world, { forces = [], society = null, regional =
   const loyalty = Object.fromEntries(shares.map(force => [force.id, loyaltyOf(force, { trend: trend(force.id) })]));
   const themes = society ? { national: themesOf(society, null, 5), bySegment: Object.fromEntries((society.segments ?? []).map(segment => [segment.id, themesOf(society, segment.id, 3)])) } : null;
   const scenarioForces = shares.map(force => ({ id: force.id, label: force.label, abbreviation: force.abbreviation ?? null, share: force.share, axis: force.axis, isPlayer: force.isPlayer, color: force.color, spread: latestAverage?.spread?.[force.id] ?? 0.4 })).filter(force => force.share > 0);
-  const extras = { approval: obs.approval, regionalHistory: obs.regional, laws: obs.laws, scenarioForces, scenarios: defaultScenarios(world, scenarioForces, ties) };
+  const extras = { approval: obs.approval, regionalHistory: obs.regional.map(openRegional), laws: obs.laws, scenarioForces, scenarios: defaultScenarios(world, scenarioForces, ties) };
   return { ...extras, institutes, average, latestAverage, previousAverage: average.at(-2) ?? null, segments: support, insights, flows: flowRows, secondChoice: second, loyalty, themes, trend: Object.fromEntries(shares.map(force => [force.id, trend(force.id)])), labelOf, weeks: average.length };
+}
+
+// ---------- the potential of a result ----------
+// Where a force could end if things went well or badly, from what the observatory already knows: the FLOOR is the share of those who would confirm their choice (loyalty); the CEILING adds the
+// voters other forces could lose and who would pick this one as second choice, and a part of the undecided in proportion to the force's weight. It is a reading of the simulation, not a poll.
+export function resultPotential(report, { undecided = 0 } = {}) {
+  const forces = report?.forces ?? [];
+  const average = report?.latestAverage?.rows ?? [];
+  const share = id => average.find(row => row.partyId === id)?.share ?? forces.find(force => force.id === id)?.share ?? 0;
+  const total = forces.reduce((sum, force) => sum + share(force.id), 0) || 1;
+  return forces.map(force => {
+    const now = share(force.id), loyal = (report.loyalty?.[force.id] ?? 80) / 100;
+    const inflow = forces.filter(other => other.id !== force.id).reduce((sum, other) => sum + share(other.id) * (1 - (report.loyalty?.[other.id] ?? 80) / 100) * ((report.secondChoice?.[other.id] ?? []).find(row => row.id === force.id)?.share ?? 0) / 100, 0);
+    const pool = Math.max(0, undecided) * 0.5 * now / total;
+    return { id: force.id, share: round1(now), floor: round1(now * loyal), ceiling: round1(now + inflow + pool), gain: round1(inflow + pool), risk: round1(now * (1 - loyal)) };
+  }).sort((a, b) => b.share - a.share);
 }
 
 // ---------- approval, regions, laws, coalitions ----------
@@ -347,16 +363,28 @@ export function recordApproval(input, { week, date, government = null, executive
   obs.approval = [...obs.approval.filter(item => item.week !== week), { week, date, government, executive, leader, margin }].slice(-EXT.approvalKept);
   return obs;
 }
+// In the save a snapshot writes each party once (`ids`) and the rows of the regions point to it: the same numbers in a third of the room (two years of twenty regions repeated the ids thousands of times).
+// `openRegional` gives the rows back with the ids; a snapshot of an older save, without `ids`, is read as it is.
+export function packRegional(item) {
+  if (!item?.rows || item.ids) return item;
+  const ids = [...new Set(Object.values(item.rows).flatMap(list => list.map(([id]) => id)))], at = new Map(ids.map((id, index) => [id, index]));
+  return { ...item, ids, rows: Object.fromEntries(Object.entries(item.rows).map(([region, list]) => [region, list.map(([id, share]) => [at.get(id), share])])) };
+}
+export function openRegional(item) {
+  if (!item?.ids) return item;
+  const { ids, ...rest } = item;
+  return { ...rest, rows: Object.fromEntries(Object.entries(item.rows ?? {}).map(([region, list]) => [region, list.map(([index, share]) => [ids[index], share])])) };
+}
 // The regional picture, one snapshot every few weeks for the largest forces: regional: { region: [{ partyId, share }] }.
 export function recordRegional(input, { week, date, regional, partyIds }) {
   const obs = normalizeObservatory(input);
   if (!regional || week % EXT.regional.every !== 0) return obs;
   const keep = new Set(partyIds);
   const rows = Object.fromEntries(Object.entries(regional).map(([region, list]) => [region, list.filter(row => keep.has(row.partyId)).map(row => [row.partyId, round1(row.share)])]));
-  obs.regional = [...obs.regional.filter(item => item.week !== week), { week, date, rows }].slice(-EXT.regional.kept);
+  obs.regional = [...obs.regional.filter(item => item.week !== week), { week, date, rows }].slice(-EXT.regional.kept).map(packRegional);
   return obs;
 }
-export const regionalSeries = (obs, partyId, region) => normalizeObservatory(obs).regional.map(item => ({ week: item.week, date: item.date, share: item.rows?.[region]?.find(([id]) => id === partyId)?.[1] ?? null })).filter(item => Number.isFinite(item.share));
+export const regionalSeries = (obs, partyId, region) => normalizeObservatory(obs).regional.map(openRegional).map(item => ({ week: item.week, date: item.date, share: item.rows?.[region]?.find(([id]) => id === partyId)?.[1] ?? null })).filter(item => Number.isFinite(item.share));
 
 // What the citizens think of a law that is in force. Read from what the measure does to each segment (its winners and losers) and from who governs, never from the vote:
 // the institutes interview the same population with their own sample and error, the average is declared with its uncertainty (sampling and model), and the reading moves nothing by itself.

@@ -1,20 +1,28 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261117-3';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261117-3';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261117-3';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261117-3';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261117-3';
-import { formatDate } from '../core/time.js?v=20261117-3';
-import { societyMood } from '../core/society-engine.js?v=20261117-3';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261117-3';
-import { politicalPhase } from './game-mode.js?v=20261117-3';
-import { lineChart, SERIES } from './charts.js?v=20261117-3';
-import { glyph } from './visuals.js?v=20261117-3';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261117-3';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261117-3';
-import { renderNationalView } from './national-view.js?v=20261117-3';
-import { renderQuirinale } from './presidency-view.js?v=20261117-3';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261117-3';
+import { renderProgram } from './program-view.js?v=20261226-3';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261226-3';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261226-3';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261226-3';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261226-3';
+import { formatDate } from '../core/time.js?v=20261226-3';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261226-3';
+import { societyMood } from '../core/society-engine.js?v=20261226-3';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261226-3';
+import { rewardOffer } from './funds-ad.js?v=20261226-3';
+import { politicalPhase } from './game-mode.js?v=20261226-3';
+import { lineChart, SERIES } from './charts.js?v=20261226-3';
+import { glyph } from './visuals.js?v=20261226-3';
+import { faceOf, playerOf } from './candidacy-cards.js?v=20261226-3';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261226-3';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261226-3';
+import { renderNationalView } from './national-view.js?v=20261226-3';
+import { renderQuirinale } from './presidency-view.js?v=20261226-3';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261226-3';
+import { renderActionFirst } from './action-first.js?v=20261226-3';
+import { donut } from './chart-kit.js?v=20261226-3';
+import { FORMS, electoralModeOf, formHasPresident, formOf } from '../core/game-modes.js?v=20261226-3';
+import { ballotPanel } from './regime-view.js?v=20261226-3';
+import { ballotStage } from '../core/regime-course.js?v=20261226-3';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -41,7 +49,7 @@ function playerPoll(state) {
   return { party: player, share: row?.share ?? null, delta: row?.delta ?? 0, history };
 }
 
-function hero(state, summary) {
+function hero(state, summary, active = '') {
   const game = state.game;
   const campaign = state.campaign;
   const today = state.clock.currentDate;
@@ -59,7 +67,7 @@ function hero(state, summary) {
         { label: 'Strategia', value: esc(strategy.short ?? 'Libera') },
         { label: 'Fondi', value: euro(campaign.candidates.find(item => item.isPlayer)?.resources.money ?? 0) }
       ],
-      actions: `<button class="primary-button" data-section-tab="elezioni" data-section-tab-value="campagna">Guida la campagna ${arrow}</button>`
+      actions: `<button class="primary-button is-hero" data-section-tab="elezioni" data-section-tab-value="campagna">Guida la campagna ${arrow}</button>`
     });
   }
   const next = upcomingElections(game).find(item => item.status !== 'missed') ?? upcomingElections(game)[0];
@@ -67,17 +75,18 @@ function hero(state, summary) {
   const mood = state.society ? societyMood(state.society) : null;
   const last = state.career.lastElectionReport;
   const open = next?.status === 'open';
-  const actions = next ? (open ? candidateButton(state, next, { label: 'Candidati ora' }) : next.status === 'upcoming' && game.status !== 'ended' ? `<button class="secondary-button" data-game-fastforward="${esc(next.type)}" data-fastforward-label="${esc(next.label)}" data-fastforward-date="${esc(next.windowOpensAt)}" data-fastforward-weeks="${weeksUntil(today, next.windowOpensAt)}">Avanza fino alle candidature ${arrow}</button>` : '') : '';
+  const actions = next ? (open ? candidateButton(state, next, { label: 'Candidati ora', hero: true }) : next.status === 'upcoming' && game.status !== 'ended' ? `<button class="secondary-button" data-game-fastforward="${esc(next.type)}" data-fastforward-label="${esc(next.label)}" data-fastforward-date="${esc(next.windowOpensAt)}" data-fastforward-weeks="${weeksUntil(today, next.windowOpensAt)}">Avanza fino alle candidature ${arrow}</button>` : '') : '';
   return sectionHero({
     kicker: 'CENTRALE ELETTORALE · SIMULAZIONE', icon: next ? TYPE_ICONS[next.type] ?? 'ballot' : 'ballot', tone: open ? 'open' : 'default',
     title: next ? `Prossimo voto: ${next.label}` : 'Nessuna elezione in calendario',
     lead: next ? (open ? `Candidature aperte fino al ${formatDate(next.windowClosesAt)}: il voto è il ${formatDate(next.electionDate)}.` : `Candidature dal ${formatDate(next.windowOpensAt)} (tra ${weeksLabel(weeksUntil(today, next.windowOpensAt))}), voto il ${formatDate(next.electionDate)}.`) : 'Il calendario si aggiornerà con i prossimi turni.',
     actions,
-    kpis: [
+    // «Nazionali» has its own frame with these figures, and «Programma» its own: here they would only be said twice
+    kpis: ['nazionali', 'programma'].includes(active) ? [] : [
       { label: 'Il tuo partito nei sondaggi', value: poll?.share !== null && poll ? pct(poll.share) : '—', note: poll ? `${signed(poll.delta)} nell’ultima rilevazione` : 'nessun partito', tone: poll ? toneOf(poll.delta) : '' },
-      { label: 'Preparazione', value: `${num(game.prep, 0)}%`, bar: game.prep, tone: game.prep >= 40 ? 'good' : '' },
+      { label: 'Preparazione', value: `${num(game.prep, 0)}%`, ring: true, bar: game.prep, tone: game.prep >= 40 ? 'good' : '' },
       { label: 'Fondo elettorale', value: euro(game.finance?.electionFund ?? 0), note: '+15% dai donatori all’avvio' },
-      { label: 'Sostegno nel partito', value: game.party ? `${num(game.party.support, 0)}/100` : 'Indipendente', bar: game.party ? game.party.support : null, tone: game.party && game.party.support < 35 ? 'bad' : '' },
+      { label: 'Sostegno nel partito', value: game.party ? `${num(game.party.support, 0)}/100` : 'Nessun partito', ring: true, bar: game.party ? game.party.support : null, tone: game.party && game.party.support < 35 ? 'bad' : '' },
       { label: 'Clima nel Paese', value: mood === null ? '—' : `${num(mood, 0)}/100`, tone: mood !== null && mood < 45 ? 'bad' : mood !== null && mood >= 58 ? 'good' : '' },
       { label: 'Ultimo risultato', value: last ? pct(last.playerShare) : '—', note: last ? esc(last.outcome?.label ?? '') : 'nessuna elezione ancora' }
     ]
@@ -85,9 +94,10 @@ function hero(state, summary) {
 }
 
 // «Candidati» goes straight to the procedure of that vote (its type already chosen in the campaign setup) when the player can stand, and when not it says exactly why, on the spot.
-function candidateButton(state, entry, { primary = true, label = 'Candidati' } = {}) {
+function candidateButton(state, entry, { primary = true, label = 'Candidati', hero = false } = {}) {
   const access = candidacyAccess(state, entry);
-  const cls = primary ? 'primary-button' : 'secondary-button';
+  // «Candidati ora» of the electoral centre is one of the main actions of the game: the design of «Nuova partita» (theme.css .cta-hero)
+  const cls = primary ? `primary-button${hero ? ' cta-hero' : ''}` : 'secondary-button';
   if (!access.ok) return `<span class="eh-blocked"><button type="button" class="${cls}" disabled aria-disabled="true" title="${esc(access.reason)}">${esc(label)}</button><small class="eh-block-reason" role="status">Non puoi candidarti: ${esc(access.reason)}</small></span>`;
   return `<button type="button" class="${cls}" data-campaign-goto="${esc(entry.type)}" data-campaign-goto-id="${esc(entry.id)}">${esc(label)}</button>${access.partial ? `<small class="eh-block-reason">Ruoli disponibili: ${esc(access.available.map(item => item.label).join(', '))}.</small>` : ''}`;
 }
@@ -107,7 +117,7 @@ function calendar(state) {
   // The yearly round: in a year without a vote of the player's own, the amministrative where the party measures itself.
   const rounds = upcomingRounds(game).slice(0, 2).map(round => ({ date: round.windowOpensAt, html: `<li class="eh-cal-item status-${round.status === 'open' ? 'running' : 'upcoming'}"><span class="eh-cal-icon">${glyph('megaphone', 18)}</span><div class="eh-cal-body"><div class="eh-cal-title"><strong>${esc(round.label)} · tornata nei comuni</strong>${badge(round.status === 'open' ? 'Campagna per il partito' : 'In calendario', round.status === 'open' ? 'warn' : 'neutral')}</div><small>Voto ${esc(formatDate(round.electionDate))}${round.comuni ? ` in ${num(round.comuni, 0)} comuni` : ''} · non sei candidato: ${esc(game.party ? 'il partito' : 'le liste civiche')} ti chiede${game.party ? '' : 'no'} di fare campagna dal ${esc(shortDate(round.windowOpensAt))}</small></div><div class="eh-cal-action">${round.status === 'open' ? `<button class="text-link" data-section-tab="agenda" data-section-tab-value="settimana">Decidi in agenda ${arrow}</button>` : ''}</div></li>` }));
   const items = [...rows, ...rounds].sort((a, b) => a.date.localeCompare(b.date)).map(item => item.html).join('');
-  return `<ol class="eh-calendar">${items || '<li class="sx-empty">Nessuna elezione in calendario.</li>'}</ol><p class="sx-note">Politiche ed europee seguono il calendario reale (fine della legislatura, europee del 2029 e poi ogni cinque anni); comunali e regionali seguono il calendario reale del tuo comune e della tua regione (ultimo voto da Eligendo, cinque anni di mandato), le provinciali (secondo livello: votano sindaci e consiglieri) un ciclo semplificato di quattro anni, e ogni anno qualche regione o comune va al voto. Nessun anno passa senza un voto: quando non ce n’è uno tuo, le amministrative di primavera diventano la tua tornata. Se non ti candidi, un mandato dello stesso tipo si conclude. <button class="text-link" data-section-tab="elezioni" data-section-tab-value="nazionali">Ciclo nazionale ${arrow}</button></p>`;
+  return `<ol class="eh-calendar">${items || '<li class="sx-empty">Nessuna elezione in calendario.</li>'}</ol><details class="eh-how"><summary>Come funziona il calendario</summary><p class="sx-note">Politiche ed europee seguono il calendario reale (fine della legislatura, europee del 2029 e poi ogni cinque anni); comunali e regionali seguono il calendario reale del tuo comune e della tua regione (ultimo voto da Eligendo, cinque anni di mandato), le provinciali (secondo livello: votano sindaci e consiglieri) un ciclo semplificato di quattro anni, e ogni anno qualche regione o comune va al voto. Nessun anno passa senza un voto: quando non ce n’è uno tuo, le amministrative di primavera diventano la tua tornata. Se non ti candidi, un mandato dello stesso tipo si conclude. <button class="text-link" data-section-tab="elezioni" data-section-tab-value="nazionali">Ciclo nazionale ${arrow}</button></p></details>`;
 }
 
 function context(state) {
@@ -139,7 +149,7 @@ function readiness(state) {
   const rows = [
     ['Preparazione accumulata', `${num(game.prep, 0)}%`, game.prep >= 40 ? 'good' : game.prep >= 15 ? 'warn' : 'bad', 'Più preparazione, più risorse e sostegno alla partenza.'],
     ['Fondi personali', euro(game.resources.funds), game.resources.funds >= 3000 ? 'good' : 'warn', 'Il 60% passa alla campagna.'],
-    ['Sostegno interno', party ? `${num(party.support, 0)}/100` : 'Indipendente', !party ? 'neutral' : party.support >= 60 ? 'good' : party.support >= 40 ? 'warn' : 'bad', 'Pesa sulla candidatura e sulla posizione in lista.'],
+    ['Sostegno interno', party ? `${num(party.support, 0)}/100` : 'Nessun partito', !party ? 'neutral' : party.support >= 60 ? 'good' : party.support >= 40 ? 'warn' : 'bad', 'Pesa sulla candidatura e sulla posizione in lista.'],
     ['Posizione in lista attesa', expectedPlace ? `${expectedPlace}ª` : party?.affiliation === 'founder' ? 'Capolista (fondatore)' : 'Lista civica', expectedPlace && expectedPlace <= 2 ? 'good' : 'warn', 'Nelle liste bloccate conta il posto; con le preferenze conta il tuo seguito.'],
     ['Selezione dei candidati', selection ? `${selection.method} · ${signed(selection.bonus, 0)}` : party?.affiliation === 'member' ? 'Non ancora aperta' : '—', selection ? toneOf(selection.bonus) : 'neutral', 'Si apre tre settimane prima delle candidature.']
   ];
@@ -155,13 +165,50 @@ function rules(state) {
 // The leader decides who runs in every regional, provincial and municipal race of the round: a quick choice and a confirmation, with no days and no money. Where he runs himself he
 // plays the campaign; for the others the party runs it week by week and the result comes at the vote.
 const RACE_ICONS = { regionale: 'map', provinciale: 'map', comunale: 'town' };
-const KIND_LABELS = { player: 'Tu', cadre: 'Quadro del partito', politician: 'Politico', simulation: 'Figura simulata' };
+const KIND_LABELS = { player: 'Tu', cadre: 'Quadro del partito', politician: 'Politico', simulation: 'Nuovo candidato' };
 const rootingWord = points => points >= 2.5 ? 'radicato' : points >= 1 ? 'conosciuto' : points > -0.8 ? 'poco noto' : 'estraneo';
 const signedOne = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${String(Math.abs(Math.round(value * 10) / 10)).replace('.', ',')}`;
 function optionRow(option, selected) {
   const hint = `${rootingWord(option.rooting.points)}, radicamento ${signedOne(option.rooting.points)}`;
   const value = option.kind === 'simulation' ? 'simulation' : `${option.kind}:${option.id}`;
   return `<option value="${esc(value)}" ${selected ? 'selected' : ''} ${option.available ? '' : 'disabled'}>${esc(option.label)} · ${esc(hint)}${option.available ? '' : ` — non disponibile: ${esc(option.reason ?? '')}`}</option>`;
+}
+// The roster: every person the leader can field as a card, side by side, with the same figures for all (simulated, deterministic: only name, party and region are data), so that they can be compared. A card is a
+// choice (the select below it, kept for the keyboard and the screen reader, follows the card; «Conferma» is still the one action that decides). The cards keep one size whatever happens: choosing only marks one.
+const CARD_FIELDS = ['experience', 'popularity', 'rooting', 'organisation', 'charisma', 'loyalty'];
+const fitTone = value => value >= 62 ? 'good' : value >= 45 ? 'warn' : 'bad';
+function candidateCard(state, race, option, current) {
+  const value = option.kind === 'simulation' ? 'simulation' : `${option.kind}:${option.id}`;
+  const profile = option.profile; const on = current === value;
+  const stat = field => `<li><span>${esc(PROFILE_LABELS[field])}</span><b>${profile[field]}</b><i style="--v:${profile[field]}" aria-hidden="true"></i></li>`;
+  const tags = [...profile.strengths.map(item => `<span class="eh-tag is-good">${esc(item)}</span>`), ...profile.weaknesses.map(item => `<span class="eh-tag is-warn">${esc(item)}</span>`), profile.controversy ? `<span class="eh-tag is-bad">Controversia: ${esc(profile.controversy)}</span>` : ''].join('');
+  const availability = option.available ? (on ? 'Scelto' : 'Disponibile') : 'Non disponibile';
+  return `<li class="eh-cand-item"><button type="button" class="eh-cand${on ? ' is-on' : ''}${option.available ? '' : ' is-off'}" data-cand-race="${esc(race.id)}" data-cand-value="${esc(value)}" aria-pressed="${on}" ${option.available ? '' : 'aria-disabled="true"'}>
+    <span class="eh-cand-head"><span class="eh-cand-avatar" aria-hidden="true">${option.kind === 'simulation' ? glyph('users', 18) : faceOf(state, option.kind === 'player' ? { player: true } : { id: option.personId ?? option.id, name: option.label }, 38)}</span><span class="eh-cand-name"><strong>${esc(option.label)}</strong><small>${esc(KIND_LABELS[option.kind] ?? '')}${option.region ? ` · ${esc(option.region)}` : ''}</small></span><span class="eh-cand-fit tone-${fitTone(profile.fit)}" title="Idoneità per questa corsa (valore simulato)"><b>${profile.fit}</b><small>idoneità</small></span></span>
+    <ul class="eh-cand-stats">${CARD_FIELDS.map(stat).join('')}</ul>
+    <span class="eh-cand-tags">${tags || '<span class="eh-tag">Nessun punto di forza o debolezza marcato</span>'}</span>
+    ${option.notes?.length ? `<span class="eh-cand-notes">${option.notes.map(note => `<small>${esc(note)}</small>`).join('')}</span>` : ''}<span class="eh-cand-foot"><em class="eh-cand-state is-${option.available ? (on ? 'on' : 'ok') : 'off'}">${esc(availability)}</em><small>${profile.verified.length ? `Dati verificati: ${esc(profile.verified.join(', '))} · valori simulati` : 'Valori simulati'}</small>${option.available ? '' : `<small class="eh-cand-why">${esc(option.reason ?? '')}</small>`}</span></button></li>`;
+}
+// What the party draws to its roster (popularity, organisation, funds, roots here and the type of vote): a short reading above the cards, nothing invented
+function qualityLine(quality) {
+  if (!quality?.known) return '';
+  const label = quality.shift >= 5 ? 'Rosa più forte della media.' : quality.shift <= -5 ? 'Rosa più limitata della media.' : 'Rosa nella media.';
+  const party = quality.party ?? {};
+  const bit = (name, value) => `<span class="eh-q"><span>${name}</span><b>${Math.round(value ?? 0)}</b></span>`;
+  return `<p class="eh-roster-quality" data-roster-quality="${quality.shift >= 5 ? 'alta' : quality.shift <= -5 ? 'bassa' : 'media'}"><strong>${label}</strong> ${bit('Popolarità del partito', party.popularity)} ${bit('Organizzazione', party.organisation)} ${bit('Fondi', party.resources)} ${bit('Radici qui', party.territory)}</p>`;
+}
+function roster(state, race, options, current) {
+  const all = [options.player, ...options.cadres, ...options.politicians, options.simulation].filter(item => item?.profile);
+  if (!all.length) return '';
+  const ranked = [...all].sort((a, b) => Number(b.available) - Number(a.available) || b.profile.fit - a.profile.fit);
+  const value = item => item.kind === 'simulation' ? 'simulation' : `${item.kind}:${item.id}`;
+  // a short list first (the best six and, always, the person already chosen); the rest one tap away
+  const shown = ranked.filter((item, index) => index < 6 || value(item) === current), hidden = ranked.filter(item => !shown.includes(item));
+  const row = (item, field) => `<td>${field === 'fit' ? `<b class="tone-${fitTone(item.profile.fit)}">${item.profile.fit}</b>` : item.profile[field]}</td>`;
+  const table = `<details class="eh-compare"><summary>Confronta in tabella</summary><div class="eh-compare-scroll"><table><thead><tr><th scope="col">Candidato</th>${[...Object.keys(PROFILE_LABELS), 'fit'].map(field => `<th scope="col">${esc(field === 'fit' ? 'Idoneità' : PROFILE_LABELS[field])}</th>`).join('')}</tr></thead><tbody>${ranked.map(item => `<tr${value(item) === current ? ' class="is-on"' : ''}><th scope="row">${esc(item.label)}</th>${[...Object.keys(PROFILE_LABELS), 'fit'].map(field => row(item, field)).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  return `<div class="eh-roster" data-race-roster="${esc(race.id)}"><div class="eh-roster-head"><strong>Rosa dei candidati</strong><small>Confronta i profili e scegli: i valori sono simulati dal gioco (sono gli stessi ogni volta); sono dati verificati solo nome, partito e regione. Il radicamento e il profilo pesano sul risultato.</small>${qualityLine(options.quality)}</div>
+    <ul class="eh-cands">${shown.map(item => candidateCard(state, race, item, current)).join('')}</ul>${hidden.length ? `<details class="eh-more-cands"><summary>Altri ${hidden.length} candidati</summary><ul class="eh-cands">${hidden.map(item => candidateCard(state, race, item, current)).join('')}</ul></details>` : ''}${table}
+    <button type="button" class="ghost-button compact eh-cand-none${current === 'none' ? ' is-on' : ''}" data-cand-race="${esc(race.id)}" data-cand-value="none" aria-pressed="${current === 'none'}">Nessun candidato</button></div>`;
 }
 function raceRow(race, { state, leader, options }) {
   const today = state.clock.currentDate;
@@ -179,13 +226,13 @@ function raceRow(race, { state, leader, options }) {
   const stand = !leader && race.round && ['planned', 'confirmed'].includes(race.status) && today <= race.windowClosesAt && options?.player
     ? (candidacyOf?.kind === 'player'
       ? `<button type="button" class="secondary-button" data-race-action="withdraw" data-race-id="${esc(race.id)}">Ritira la candidatura</button>`
-      : options.player.available ? `<button type="button" class="primary-button" data-race-action="stand" data-race-id="${esc(race.id)}">Mi candido</button>` : `<small class="sx-note">Non puoi candidarti: ${esc(options.player.reason ?? '')}</small>`) : '';
-  const picker = choosing && options ? `<div class="eh-race-pick"><label><span>Candidato</span><select data-race-pick="${esc(race.id)}" aria-label="Candidato per ${esc(race.label)}"><option value="none" ${current === 'none' ? 'selected' : ''}>Nessun candidato</option>${groups}</select></label><button type="button" class="primary-button" data-race-action="confirm" data-race-id="${esc(race.id)}">Conferma</button></div>` : '';
+      : options.player.available ? `<button type="button" class="primary-button is-hero" data-race-action="stand" data-race-id="${esc(race.id)}">Mi candido</button>` : `<small class="sx-note">Non puoi candidarti: ${esc(options.player.reason ?? '')}</small>`) : '';
+  const picker = choosing && options ? `${roster(state, race, options, current)}<div class="eh-race-pick"><label><span>Candidato scelto</span><select data-race-pick="${esc(race.id)}" aria-label="Candidato per ${esc(race.label)}"><option value="none" ${current === 'none' ? 'selected' : ''}>Nessun candidato</option>${groups}</select></label><button type="button" class="primary-button" data-race-action="confirm" data-race-id="${esc(race.id)}">Conferma</button></div>` : '';
   const play = race.status === 'confirmed' && candidacyOf?.kind === 'player' && open && state.campaign?.status !== 'active' ? `<button type="button" class="secondary-button" data-race-action="play" data-race-id="${esc(race.id)}" data-race-level="${esc(race.level)}">Guida la campagna ${arrow}</button>` : '';
   // the candidacy of the player stays valid after the candidacies close: until the vote it is filed, and the party runs the campaign he does not lead
   const filed = race.status === 'confirmed' && candidacyOf?.kind === 'player'
     ? `<p class="sx-note">${today <= race.windowClosesAt ? `Candidatura presentata. Per guidare tu la campagna premi «Guida la campagna» entro il ${esc(formatDate(race.windowClosesAt))}: altrimenti la condurrà il partito per te e il risultato arriverà al voto del ${esc(formatDate(race.electionDate))}.` : `Candidature chiuse: la tua candidatura è presentata e resta valida. La campagna la conduce il partito per te e il risultato arriva al voto del ${esc(formatDate(race.electionDate))}.`}</p>` : '';
-  const who = candidacyOf ? `<span class="eh-race-who"><strong>${esc(candidacyOf.label)}</strong> ${badge(KIND_LABELS[candidacyOf.kind] ?? '', candidacyOf.kind === 'player' ? 'good' : 'neutral')} <small>${esc(rootingWord(candidacyOf.rooting))} · radicamento ${signedOne(candidacyOf.rooting)}</small></span>` : '<span class="eh-race-who"><small>Nessun candidato scelto</small></span>';
+  const who = candidacyOf ? `<span class="eh-race-who"><span class="eh-race-face" aria-hidden="true">${faceOf(state, candidacyOf.kind === 'player' ? { player: true } : { id: candidacyOf.personId, name: candidacyOf.label }, 32)}</span><strong>${esc(candidacyOf.label)}</strong> ${badge(KIND_LABELS[candidacyOf.kind] ?? '', candidacyOf.kind === 'player' ? 'good' : 'neutral')} <small>${esc(rootingWord(candidacyOf.rooting))} · radicamento ${signedOne(candidacyOf.rooting)}</small></span>` : '<span class="eh-race-who"><small>Nessun candidato scelto</small></span>';
   const result = race.result ? `<p class="sx-note">${race.result.won ? 'Vince il candidato del partito' : race.result.mandate ? 'Il candidato del partito entra in consiglio all’opposizione' : 'Il candidato del partito non è eletto'} (${num(race.result.share, 1)}%${race.result.position ? `, ${race.result.position}º` : ''}).${race.result.winner && !race.result.won ? ` Primo: ${esc(race.result.winner.label)} (${num(race.result.winner.percent, 1)}%).` : ''}${race.office ? ` ${esc(race.office.title)}.` : ''}</p>` : '';
   return `<li class="eh-race status-${esc(race.status)}"><div class="eh-race-head"><span class="eh-cal-icon">${glyph(RACE_ICONS[race.level] ?? 'ballot', 18)}</span><div><strong>${esc(race.label)}</strong><small>Voto ${esc(formatDate(race.electionDate))} · candidature ${esc(shortDate(race.windowOpensAt))} – ${esc(shortDate(race.windowClosesAt))}${open ? ' · aperte ora' : ''}</small></div>${badge(statusLabel, tone)}</div>${who}${filed}${picker}${stand || play ? `<div class="sx-actions">${stand}${play}</div>` : ''}${result}</li>`;
 }
@@ -220,7 +267,29 @@ function candidateNow(state) {
   return `<section class="eh-candidate-now" data-candidate-now aria-label="Candidature aperte"><span class="section-kicker">${glyph('target', 14)} CANDIDATURE APERTE ORA</span><ul>${rows}</ul></section>`;
 }
 function candidacy(state, options = {}) {
-  return `${candidateNow(state)}${candidacyCard(state)}${raceSection(state, options.races ?? {})}`;
+  return `${candidateNow(state)}${candidacyCard(state)}${standingCard(state)}${raceSection(state, options.races ?? {})}`;
+}
+// Every vote of the calendar in order: when it is, when the lists close, for which roles the player passes the same checks the start of a campaign makes, and what is missing when they do not.
+function standingCard(state) {
+  if (!state.game || state.campaign?.status === 'active' || state.game.status === 'ended') return '';
+  const today = state.clock.currentDate;
+  const votes = upcomingElections(state.game).filter(entry => ['open', 'upcoming'].includes(entry.status)).slice(0, 6);
+  if (!votes.length) return '';
+  const rows = votes.map(entry => {
+    const access = candidacyAccess(state, entry);
+    const open = entry.status === 'open';
+    const when = open ? `chiudono tra ${weeksLabel(weeksUntil(today, entry.windowClosesAt))}` : `si aprono tra ${weeksLabel(weeksUntil(today, entry.windowOpensAt))}`;
+    const verdict = !access.ok ? ['Non puoi', 'bad'] : access.partial ? ['In parte', 'warn'] : ['Puoi candidarti', 'good'];
+    return `<li class="is-${verdict[1]}"><span class="eh-cal-icon">${glyph(TYPE_ICONS[entry.type] ?? 'ballot', 18)}</span><div><strong>${esc(entry.label)}</strong><small>Voto il ${esc(formatDate(entry.electionDate))} · candidature dal ${esc(shortDate(entry.windowOpensAt))} al ${esc(shortDate(entry.windowClosesAt))}, ${when}</small>${access.ok ? `<small class="eh-roles">Ruoli: ${esc(access.available.map(item => item.label).join(', '))}</small>` : `<small class="eh-why">${esc(access.reason)}</small>`}</div>${badge(verdict[0], verdict[1])}</li>`;
+  }).join('');
+  return foldPanel({ id: 'candidatura-voti', icon: 'ballot', title: 'A quali voti puoi candidarti', summary: `${votes.length} in calendario`, body: `<ul class="eh-standing">${rows}</ul>`, open: 'always' });
+}
+// Who stands: the face of the career, the party with its colour, the next vote and how much the party is on their side.
+function standing(state, support = null, share = 0) {
+  const me = playerOf(state); if (!me) return '';
+  const party = state.game?.party, vote = upcomingElections(state.game ?? {}).find(entry => ['open', 'upcoming'].includes(entry.status));
+  const next = state.campaign?.status === 'active' ? state.campaign.electionLabel : vote ? `${vote.label} · ${shortDate(vote.electionDate)}` : '';
+  return `<div class="eh-poster"><span class="eh-poster-face" aria-hidden="true">${faceOf(state, { player: true }, 104)}</span><div><strong data-no-translate>${esc(me.displayName)}</strong><small>${esc(party ? party.label ?? 'Partito' : 'Indipendente')}</small>${next ? `<em>${glyph('ballot', 14)} ${esc(next)}</em>` : ''}</div>${support ? `<span class="eh-poster-support"><b>${support}</b><small>Sostegno interno</small>${bar(share, share >= 60 ? 'good' : share < 35 ? 'bad' : 'warn')}</span>` : ''}</div>`;
 }
 function candidacyCard(state) {
   const campaign = state.campaign;
@@ -230,8 +299,8 @@ function candidacyCard(state) {
     const strongest = Math.max(0, ...(campaign.internalCandidates ?? []).map(item => item.internalSupport));
     const odds = nomination.decision?.odds ?? Math.max(.01, Math.min(.95, .5 + (nomination.internalSupport - nomination.requiredSupport) * .09 + (nomination.internalSupport - strongest) * .12));
     const status = nomination.status === 'approved' ? ['Candidatura confermata', 'good'] : nomination.status === 'excluded' ? ['Esclusa dalla candidatura', 'bad'] : ['Da conquistare entro il giorno ' + nomination.deadlineDay, 'warn'];
-    const rivals = (campaign.internalCandidates ?? []).map(item => `<li><span><strong>${esc(item.displayName)}</strong><small>${esc(item.lastAction ?? '')}</small></span><b>${num(item.internalSupport, 1)}/10</b>${bar(item.internalSupport * 10, 'bad')}</li>`).join('');
-    const body = `<div class="eh-nomination"><div class="eh-nomination-head">${badge(status[0], status[1])}${nomination.incumbent ? badge('Uscente: ricandidatura da negoziare', 'warn') : ''}</div>
+    const rivals = (campaign.internalCandidates ?? []).map(item => `<li><span class="eh-rival"><i class="eh-rival-face" aria-hidden="true">${faceOf(state, { role: 'rivale', id: item.id, name: item.displayName, gender: item.gender }, 34)}</i><span><strong>${esc(item.displayName)}</strong><small>${esc(item.lastAction ?? '')}</small></span></span><b>${num(item.internalSupport, 1)}/10</b>${bar(item.internalSupport * 10, 'bad')}</li>`).join('');
+    const body = `<div class="eh-nomination">${standing(state, `${num(nomination.internalSupport, 1)}/10`, nomination.internalSupport * 10)}<div class="eh-nomination-head">${badge(status[0], status[1])}${nomination.incumbent ? badge('Uscente: ricandidatura da negoziare', 'warn') : ''}</div>
       <ul class="eh-bars"><li class="is-player"><span><strong>Il tuo sostegno interno</strong><small>soglia richiesta ${nomination.requiredSupport}/10</small></span><b>${num(nomination.internalSupport, 1)}/10</b>${bar(nomination.internalSupport * 10, 'good')}</li>${rivals}</ul>
       <div class="eh-odds">${kpi({ label: nomination.status === 'pending' ? 'Probabilità stimata di candidatura' : 'Probabilità al momento della decisione', value: `${Math.round(odds * 100)}%`, bar: odds * 100, tone: odds >= .6 ? 'good' : odds >= .35 ? 'warn' : 'bad', note: 'Superare la soglia non basta: conta anche il distacco dai concorrenti interni.' })}${campaign.candidacy.role === 'uninominale' ? kpi({ label: 'Collegio uninominale', value: 'Nessuna lista', note: 'si vince il collegio: non c’è un posto in lista' }) : kpi({ label: 'Posizione in lista', value: `${campaign.candidacy.listPosition}ª`, note: nomination.decision?.lowerPlace ? 'più bassa di quella attesa' : 'si migliora con riunioni e costruzione della lista' })}</div>
       ${nomination.memoryNote ? `<p class="sx-note">${esc(nomination.memoryNote)}</p>` : ''}${nomination.incumbencyNote ? `<p class="sx-note">${esc(nomination.incumbencyNote)}</p>` : ''}
@@ -239,9 +308,20 @@ function candidacyCard(state) {
     return card({ kicker: 'CANDIDATURA INTERNA · SIMULAZIONE', title: campaign.electionLabel, body });
   }
   const party = game.party;
-  if (!party) return card({ kicker: 'CANDIDATURA', title: 'Corri da indipendente', body: '<p class="sx-note">Senza partito la candidatura è tua, ma parti senza la struttura, i fondi e i voti di lista di un partito. Puoi aderire a un partito dalla sezione Partito.</p>' });
+  if (!party) return card({ kicker: 'CANDIDATURA', title: 'Corri da indipendente', body: `${standing(state)}<p class="sx-note">Senza partito la candidatura è tua, ma parti senza la struttura, i fondi e i voti di lista di un partito. Puoi aderire a un partito dalla sezione Partito.</p>` });
   const rank = PARTY_RANKS[party.rank]?.title ?? party.rankTitle;
-  return card({ kicker: 'CANDIDATURA · COME FUNZIONA', title: party.affiliation === 'founder' ? 'Da fondatore decidi tu le liste' : 'La candidatura si conquista nel partito', body: `<p class="sx-note">${party.affiliation === 'founder' ? 'Da fondatore sei candidato di diritto, ma il partito ha pochi voti di lista: coalizioni e territorio contano di più.' : `Oggi sei ${esc(rank.toLowerCase())}. All’avvio della campagna il partito valuta il tuo sostegno interno contro quello dei concorrenti: superare la soglia rende la candidatura probabile, non certa, e un margine stretto può costarti posti in lista.`}</p><ul class="eh-checklist"><li class="tone-${party.support >= 60 ? 'good' : 'warn'}"><span><strong>Sostegno interno</strong><small>riunioni, assemblee, lealtà</small></span><b>${num(party.support, 0)}/100</b></li><li class="tone-neutral"><span><strong>La tua area interna</strong><small>se guida il partito, ti sostiene</small></span><b>${esc(party.currents?.find(item => item.id === party.alignedCurrentId)?.label ?? 'nessuna')}</b></li></ul>` });
+  const poll = playerPoll(state);
+  const founder = party.affiliation === 'founder';
+  const area = party.currents?.find(item => item.id === party.alignedCurrentId)?.label ?? 'nessuna';
+  const facts = [
+    kpi({ label: 'Il tuo grado', value: esc(rank), note: founder ? 'decidi tu le liste' : 'più sali, più pesi nelle liste' }),
+    kpi({ label: 'La tua area interna', value: esc(area), note: 'se guida il partito, ti sostiene' }),
+    kpi({ label: 'Il partito nei sondaggi', value: poll && poll.share !== null ? pct(poll.share) : '—', note: 'più voti, più posti in lista' }),
+    kpi({ label: 'Fondo elettorale', value: euro(game.finance?.electionFund ?? 0), note: 'si usa in campagna' }),
+    kpi({ label: 'Capitale politico', value: num(game.resources?.politicalCapital ?? 0, 0), note: 'il 60% passa alla campagna' })
+  ].join('');
+  const how = founder ? 'Da fondatore sei candidato di diritto, ma il partito ha pochi voti di lista: coalizioni e territorio contano di più.' : `Oggi sei ${esc(rank.toLowerCase())}. All’avvio della campagna il partito valuta il tuo sostegno interno contro quello dei concorrenti: superare la soglia rende la candidatura probabile, non certa, e un margine stretto può costarti posti in lista.`;
+  return card({ kicker: 'CANDIDATURA', title: founder ? 'Da fondatore decidi tu le liste' : 'La candidatura si conquista nel partito', body: `${standing(state, `${num(party.support, 0)}/100`, party.support)}<div class="sx-kpis eh-candidacy-kpis">${facts}</div><details class="eh-how" data-remember="candidatura-come"><summary>Come sceglie il partito</summary><p class="sx-note">${how}</p></details>` });
 }
 
 function rivals(state, parties, logoFor) {
@@ -253,9 +333,9 @@ function rivals(state, parties, logoFor) {
       const candidate = campaign.candidates.find(item => item.id === group.leaderCandidateId);
       const party = parties.find(item => item.id === candidate?.partyId);
       const logo = party ? logoFor(party) : null;
-      const name = candidate?.isPlayer ? 'La tua candidatura' : candidate?.realReference?.fullName ?? candidate?.displayName ?? 'Candidato simulato';
+      const name = candidate?.isPlayer ? 'La tua candidatura' : candidate?.realReference?.fullName ?? candidate?.displayName ?? 'Candidato';
       const label = candidate?.isPlayer ? (party?.officialName ?? party?.name ?? 'Indipendente') : candidate?.realReference ? `Deputato in carica${candidate.realReference.groupName ? ` · ${candidate.realReference.groupName}` : ''}` : party?.officialName ?? party?.name ?? 'Lista simulata';
-      return { _class: candidate?.isPlayer ? 'is-player' : '', pos: `${group.position}ª`, name: `<span class="eh-cand">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : `<i>${esc((party?.abbreviation ?? name).slice(0, 2))}</i>`}<span><strong>${esc(name)}</strong><small>${esc(label)}${(group.members?.length ?? 1) > 1 ? ` · coalizione di ${group.members.length}` : ''}</small></span></span>`, share: `<span class="eh-share"><b>${pct(group.share)}</b>${bar(group.share, candidate?.isPlayer ? 'good' : '')}</span>`, action: candidate?.isPlayer ? '' : esc(candidate?.lastAction ?? '') };
+      return { _class: candidate?.isPlayer ? 'is-player' : '', pos: `${group.position}ª`, name: `<span class="eh-rival"><span class="eh-rival-face" aria-hidden="true">${faceOf(state, candidate?.isPlayer ? { player: true } : { role: 'rivale', id: candidate?.id, name, gender: candidate?.gender ?? null }, 38)}${logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : ''}</span><span><strong>${esc(name)}</strong><small>${esc(label)}${(group.members?.length ?? 1) > 1 ? ` · coalizione di ${group.members.length}` : ''}</small></span></span>`, share: `<span class="eh-share"><b>${pct(group.share)}</b>${bar(group.share, candidate?.isPlayer ? 'good' : '')}</span>`, action: candidate?.isPlayer ? '' : esc(candidate?.lastAction ?? '') };
     });
     const trend = campaign.consensusHistory ?? [];
     const chart = trend.length > 1 ? lineChart({ series: [{ label: 'Proiezione', color: SERIES[0], values: trend.map(item => item.value), emphasis: true }, ...(campaign.expectation ? [{ label: 'Attesa iniziale', color: SERIES[3], values: trend.map(() => campaign.expectation.share) }] : [])], labels: trend.map(item => `G${item.day}`), unit: '%', height: 170, ariaLabel: 'Andamento della proiezione della campagna' }) : '';
@@ -277,24 +357,42 @@ function history(state) {
   const entries = [...(state.career.electionHistory ?? [])].reverse();
   const rows = entries.map(item => ({ date: esc(formatDate(item.date)), type: esc(item.electionLabel ?? item.electionType), share: pct(item.percent), position: item.position ? `${item.position}ª` : '—', outcome: `${badge(item.outcomeLabel ?? (item.personalMandate ? 'Mandato' : 'Nessun mandato'), item.personalMandate ? 'good' : 'bad')}`, expectation: item.expectation === 'sopra' ? '<span class="tone-good">sopra</span>' : item.expectation === 'sotto' ? '<span class="tone-bad">sotto</span>' : item.expectation ? 'in linea' : '—', seats: num(item.seats, 0) }));
   const wins = entries.filter(item => item.personalMandate).length;
-  return card({ kicker: 'STORICO ELETTORALE · SIMULAZIONE', title: `${entries.length} ${entries.length === 1 ? 'elezione' : 'elezioni'} · ${wins} con mandato`, body: table([['date', 'Data'], ['type', 'Elezione'], ['share', '%', 'num'], ['position', 'Pos.', 'num'], ['outcome', 'Esito'], ['expectation', 'Attese'], ['seats', 'Seggi lista', 'num']], rows, { empty: 'Nessuna elezione ancora disputata.' }) });
+  const outcomes = [{ label: 'Con mandato', value: wins, color: '#6FAE8A' }, { label: 'Senza mandato', value: entries.length - wins, color: '#B86F52' }];
+  const shares = [...entries].reverse().map(item => Number(item.percent)).filter(Number.isFinite);
+  const trend = shares.length > 1 ? lineChart({ series: [{ label: 'Quota ottenuta', color: SERIES[1], values: shares, emphasis: true }], labels: [...entries].reverse().map(item => String(item.date ?? '').slice(0, 4)), unit: '%', height: 150, ariaLabel: 'Quota ottenuta nelle elezioni' }) : '';
+  const charts = entries.length ? `<div class="pp-cols pp-history-top"><div>${card({ kicker: 'ESITI', title: 'Mandati ottenuti', body: donut(outcomes, { size: 150, thickness: 20, label: 'Elezioni con e senza mandato', center: { value: String(entries.length), label: entries.length === 1 ? 'elezione' : 'elezioni' }, unit: '' }) })}</div><div>${card({ kicker: 'ANDAMENTO · SIMULAZIONE', title: 'La tua quota nel tempo', body: trend || '<p class="quiet-copy">Il grafico compare dalla seconda elezione.</p>' })}</div></div>` : '';
+  return charts + card({ kicker: 'STORICO ELETTORALE · SIMULAZIONE', title: `${entries.length} ${entries.length === 1 ? 'elezione' : 'elezioni'} · ${wins} con mandato`, body: table([['date', 'Data'], ['type', 'Elezione'], ['share', '%', 'num'], ['position', 'Pos.', 'num'], ['outcome', 'Esito'], ['expectation', 'Attese'], ['seats', 'Seggi lista', 'num']], rows, { empty: 'Nessuna elezione ancora disputata.' }) });
 }
 
-export function renderElectionsHub(state, { parties = [], logoFor = () => null, tab = null, national = null, geography = null, nationalView = null, nationalMap = null, campaignPicks = {}, program = null, presidency = null, polls = {}, races = {} } = {}) {
+// Where the State does not hold free elections the page is another page: no calendar, no candidacy and no campaign of the classic game. It says how (and if) the country votes, shows the
+// consultations of the regime and keeps the history of what was annulled when the form changed.
+function regimeVotes(state, mode) {
+  const form = formOf(state), label = FORMS[form]?.label ?? form, regime = state.regime, week = state.game.week.index;
+  const ballot = regime.ballot ? { ...regime.ballot, stage: ballotStage(regime.ballot, week), weeksLeft: Math.max(0, regime.ballot.week - week) } : null;
+  const gone = [...(state.game.suspendedElections ?? [])].reverse().slice(0, 8);
+  const controlled = mode === 'controllate';
+  const last = regime.ballots?.[0] ?? null;
+  return `<div class="elections-hub" data-electoral-mode="${esc(mode)}">${sectionHero({ kicker: `${label.toUpperCase()} · SIMULAZIONE`, icon: 'ballot', title: controlled ? 'Consultazioni del regime' : 'In questo ordinamento non si vota', lead: controlled ? 'Il regime convoca il voto, decide chi può presentarsi e come si contano le schede: non sono elezioni democratiche, ma possono andare storte.' : 'Nessuna candidatura, nessuna campagna: il potere si conquista a corte, nell’apparato, nelle piazze o con una transizione. Le elezioni torneranno se la forma di Stato cambierà.', actions: `<button class="primary-button" data-nav="regime">Vai al Regime ${arrow}</button>`, kpis: controlled ? [{ label: 'Prossima consultazione', value: `${ballot?.weeksLeft ?? 0} settimane` }, { label: 'Ultimo risultato del regime', value: last ? pct(last.regime) : '—', note: last ? `affluenza ${pct(last.turnout)}` : 'nessuna consultazione ancora' }, { label: 'Opposizione', value: ballot?.admitted === true ? 'Ammessa' : ballot?.admitted === false ? 'Esclusa' : 'Da decidere' }] : [] })}
+    <div class="sx-body">${controlled ? card({ kicker: 'CONSULTAZIONE', title: 'A che punto siamo', body: ballotPanel({ ballot, ballots: regime.ballots ?? [], assembly: regime.assembly ?? null }) }) : ''}${gone.length ? card({ kicker: 'STORIA DEL VOTO', title: 'Elezioni annullate', body: `<ul class="rg-log">${gone.map(item => `<li><time>${esc(formatDate(item.electionDate))}</time><span>${esc(item.label)} <em>annullate: ${esc(item.reason)}</em></span></li>`).join('')}</ul>` }) : ''}${(state.career.electionHistory ?? []).length ? history(state) : ''}</div></div>`;
+}
+export function renderElectionsHub(state, { parties = [], logoFor = () => null, tab = null, national = null, geography = null, nationalView = null, nationalMap = null, campaignPicks = {}, program = null, presidency = null, polls = {}, races = {}, filters = {} } = {}) {
   if (!state.game) return empty('Crea prima un politico per entrare nella centrale elettorale.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');
-  const active = ELECTION_TABS.some(([id]) => id === tab) ? tab : defaultElectionTab(state);
+  const mode = electoralModeOf(formOf(state));
+  if (mode !== 'libere') return regimeVotes(state, mode);
+  // no President to elect under a Crown: the tab of the Quirinale is not offered
+  const tabs = ELECTION_TABS.filter(([id]) => id !== 'quirinale' || formHasPresident(formOf(state))), active = tabs.some(([id]) => id === tab) ? tab : defaultElectionTab(state);
   const summary = state.campaign?.status === 'active' ? campaignSummary(state.campaign) : null;
   const formation = state.national?.formation;
   const counts = { quirinale: state.presidency?.election || state.presidency?.incumbent?.kind === 'giocatore' ? '●' : '', campagna: state.campaign?.status === 'active' ? '●' : '', nazionali: state.national?.campaign || (formation && !['completata', 'fallita'].includes(formation.phase)) ? '●' : '', storico: (state.career.electionHistory ?? []).length || '' };
   let body = '';
-  if (active === 'panoramica') body = `<div class="sx-grid two">${card({ kicker: 'CALENDARIO ELETTORALE', title: 'Quando si vota', body: calendar(state) })}${card({ kicker: 'CONTESTO POLITICO', title: 'Il clima del voto', body: context(state) })}</div><div class="sx-grid two">${card({ kicker: 'PREPARAZIONE', title: 'Quanto sei pronto', body: readiness(state) })}${card({ kicker: 'REGOLE DEL GIOCO', title: 'Come si assegnano i seggi', body: rules(state) })}</div>`;
+  if (active === 'panoramica') body = `<div class="sx-grid two eh-overview">${card({ kicker: 'CALENDARIO ELETTORALE', title: 'Quando si vota', body: calendar(state) })}<div class="eh-side">${card({ kicker: 'PREPARAZIONE', title: 'Quanto sei pronto', body: readiness(state) })}${card({ kicker: 'CONTESTO POLITICO', title: 'Il clima del voto', body: context(state) })}</div></div>${foldPanel({ id: 'elezioni-regole', icon: 'scales', title: 'Come si assegnano i seggi', summary: 'Le regole di ogni voto, con le fonti', open: 'closed', className: 'eh-rules-fold', body: rules(state) })}`;
   else if (active === 'candidatura') body = candidacy(state, { races: { races: state.races?.items ?? [], archive: state.races?.archive ?? [], raceOptions: races.raceOptions } });
-  else if (active === 'campagna') body = `<div class="eh-campaign">${renderCampaignPage(state, parties, logoFor, campaignPicks)}</div>`;
-  else if (active === 'programma') body = renderProgram(state, program ?? { promises: [], accord: [], partyAreas: [], credibility: { score: 68, live: 0, kept: 0, broken: 0, cost: 0, room: 20, notes: [] }, suggestion: [], campaign: null });
+  else if (active === 'campagna') body = `<div class="eh-campaign">${rewardOffer('preparazione', 'elezioni', state.game)}${renderCampaignPage(state, parties, logoFor, campaignPicks)}</div>`;
+  else if (active === 'programma') body = renderProgram(state, program ?? { promises: [], accord: [], partyAreas: [], credibility: { score: 68, live: 0, kept: 0, broken: 0, cost: 0, room: 20, notes: [] }, suggestion: [], campaign: null }, filters);
   else if (active === 'avversari') body = renderCampaignObservatory(state, polls);
   else if (active === 'risultati') body = renderElectionReport(state.career.lastElectionReport, { place: mandatePlace(state, state.career.lastElectionReport) });
   else if (active === 'quirinale') body = presidency ? `<p class="sx-note quirinale-pointer">Il Quirinale ha una sezione propria: <button type="button" class="text-link" data-nav="quirinale">Istituzioni → Quirinale</button>. Qui resta la scheda dell’elezione del Presidente, con i suoi passaggi.</p>${renderQuirinale(state, presidency())}` : empty('Il Quirinale si apre con i dati della partita.');
-  else if (active === 'nazionali') body = national ? renderNationalView(state, national(), { geography, view: nationalView, map: nationalMap }) : empty('Il ciclo nazionale si apre con i dati della partita: calendario, coalizioni e proiezione dei seggi.');
+  else if (active === 'nazionali') body = national ? renderNationalView(state, national(), { geography, view: nationalView, map: nationalMap, logoFor, parties }) : empty('Il ciclo nazionale si apre con i dati della partita: calendario, coalizioni e proiezione dei seggi.');
   else body = history(state);
-  return `<div class="elections-hub">${hero(state, summary)}${sectionTabs('elezioni', ELECTION_TABS.map(([id, label]) => [id, label, counts[id]]), active)}<div class="sx-body" role="tabpanel">${body}</div></div>`;
+  return `<div class="elections-hub">${hero(state, summary, active)}${renderActionFirst(state, 'elezioni')}${sectionTabs('elezioni', tabs.map(([id, label]) => [id, label, counts[id]]), active)}<div class="sx-body" role="tabpanel">${body}</div></div>`;
 }

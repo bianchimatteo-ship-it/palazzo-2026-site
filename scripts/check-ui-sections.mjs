@@ -36,6 +36,10 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
 
     // ---- Finanze: balances, two distinct operations, history; the folds
     await go('finanze');
+    // the two pots have a view each (their buttons are at the top of the page): the folds of the personal one, then the operations with the party in the other
+    await evaluate(`document.querySelector('.fin-pot.is-mio').click(), true`); await pause(400);
+    const mine = await evaluate(`[...document.querySelectorAll('.finance-page details.fold-panel')].filter(d => d.getBoundingClientRect().height > 0).map(d => ({ id: d.dataset.remember, open: d.open, summaryShown: d.querySelector('summary').getBoundingClientRect().height > 0 }))`);
+    await evaluate(`document.querySelector('.fin-pot.is-partito').click(), true`); await pause(500);
     const fin = await evaluate(`(() => { const q = s => document.querySelectorAll(s).length; const vis = el => el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0; const folds = [...document.querySelectorAll('.finance-page details.fold-panel')].map(d => ({ id: d.dataset.remember, open: d.open, summaryShown: vis(d.querySelector('summary')) })); const ops = [...document.querySelectorAll('.tr-op')].map(el => { const r = el.getBoundingClientRect(); return { kind: el.classList.contains('is-request') ? 'request' : 'give', l: r.left, r: r.right, over: el.scrollWidth > el.clientWidth + 1 }; }); return { balances: q('.tr-balance'), personal: q('.tr-balance.is-personal'), treasury: q('.tr-balance.is-treasury'), ops, chipsAsk: q('[data-transfer-request]:not([data-transfer-request=custom])'), chipsGive: q('[data-transfer-give]:not([data-transfer-give=custom])'), customAsk: q('[data-transfer-custom=request]'), customGive: q('[data-transfer-custom=give]'), goAsk: q('[data-transfer-request=custom]'), goGive: q('[data-transfer-give=custom]'), history: q('.tr-history'), dir: [...document.querySelectorAll('.tr-dir')].map(e => e.textContent.trim()), folds, over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
     assert.ok(fin.balances === 2 && fin.personal === 1 && fin.treasury === 1, `${width}px: due schede di saldo (personale e tesoreria).`);
     assert.equal(fin.ops.length, 2, `${width}px: due operazioni distinte.`);
@@ -44,9 +48,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     assert.ok(fin.ops.every(op => !op.over), `${width}px: nulla esce dalle schede delle operazioni.`);
     if (width > 760) assert.ok(fin.ops[0].r <= fin.ops[1].l + 2, `${width}px: le due operazioni sono affiancate.`);
     assert.equal(fin.history, 1, `${width}px: lo storico c'è.`);
-    assert.ok(fin.folds.length >= 5 && fin.folds.every(f => f.summaryShown), `${width}px: cinque tendine con titolo e riepilogo visibili (${fin.folds.length}).`);
-    if (phone) assert.ok(fin.folds.every(f => !f.open), `${width}px: sul telefono i contenuti secondari partono chiusi.`);
-    else assert.ok(fin.folds.every(f => f.open), `${width}px: sul computer le tendine partono aperte.`);
+    assert.ok(mine.length >= 5 && mine.every(f => f.summaryShown), `${width}px: cinque tendine con titolo e riepilogo visibili (${JSON.stringify(mine)}).`);
+    if (phone) assert.ok(mine.every(f => f.id === 'fin-panoramica' ? f.open : !f.open), `${width}px: sul telefono i contenuti secondari partono chiusi e solo la panoramica resta aperta (${JSON.stringify(fin.folds.filter(f => f.open).map(f => f.id))}).`);
+    else assert.deepEqual(mine.filter(f => !f.open).map(f => f.id).sort(), ['fin-investimenti', 'fin-raccolte', 'fin-registri'], `${width}px: sul computer sono aperti i conti di adesso, chiusi investimenti, raccolte e registri.`);
     assert.equal(fin.over, false, `${width}px: Finanze senza scorrimento orizzontale.`);
 
     // ---- Vita interna: the folds, the areas with a colour and an icon of their own
@@ -72,7 +76,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
 
   // the state of the folds is kept by the interface: a choice on a phone survives every redraw; a computer is never left with a hidden section
   await viewport(390, 800, true); await pause(400);
-  await go('finanze');
+  await go('finanze'); await evaluate(`document.querySelector('.fin-pot.is-mio').click(), true`); await pause(400);
   const key = 'fin-investimenti';
   await evaluate(`(() => { document.querySelector('details[data-remember="${key}"] > summary').click(); return true; })()`); await pause(400);
   assert.equal(await evaluate(`document.querySelector('details[data-remember="${key}"]').open`), true, 'Un tocco apre la tendina.');

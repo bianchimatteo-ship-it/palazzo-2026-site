@@ -1,9 +1,9 @@
 // The immutable real snapshot is fetched by collection. The 2 MB aggregate is
 // retained for exports and validation, but the browser never downloads it.
-export const REAL_DATA_ASSET_VERSION = '2026-10-22.1-2673331fad';
+export const REAL_DATA_ASSET_VERSION = '2026-10-22.1-c1ab41eb32';
 
-import { applyAdminOverrides } from './admin-store.js?v=20261117-3';
-import { displayCase, withDisplayNames } from './name-case.js?v=20261117-3';
+import { applyAdminOverrides } from './admin-store.js?v=20261226-3';
+import { displayCase, withDisplayNames } from './name-case.js?v=20261226-3';
 
 export let realDatabase = Object.freeze({});
 // Untouched copies of what the files contain, so owner overrides can be re-layered or reverted.
@@ -75,7 +75,11 @@ const dataUrl = file => { const url = new URL(`../real/${file}`, import.meta.url
 export const realDataUrls = () => ['manifest.json', ...Object.values(collectionFiles), ...Object.values(documentFiles), ...Object.values(optionalDocumentFiles)].map(file => dataUrl(file).href);
 // A request that never answers must not leave the screen waiting for ever: every file has a time limit, and a late answer is an error the game shows (with «Riprova»), not a hang.
 export const DATA_FILE_TIMEOUT_MS = 45000;
+// The server of the Multiplayer career reads the same files from its own assets (worker-mp-engine.js): it gives a reader here before it asks for anything.
+let reader = null;
+export const setDataReader = fn => { reader = typeof fn === 'function' ? fn : null; };
 async function fetchJson(file) {
+  if (reader) return reader(file);
   const url = dataUrl(file);
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), DATA_FILE_TIMEOUT_MS) : null;

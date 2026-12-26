@@ -1,10 +1,11 @@
 // Simulated newsroom: headlines tied to what happens in the career, written with different structures
 // (fact, question, number, local angle, quote-like, analysis) and never the same template twice in a row.
 // Headlines speak of the player's own character and of the simulated world: no statement is put in the mouth of real people.
-import { ARTICLE_CATEGORIES, KICKERS, NEWSROOM_OUTLETS, NEWS_RULES as RULES, OUTLET_STYLE, RADIO_PROGRAMMES, RADIO_RULES, STORY_KINDS } from '../data/simulation/news-rules.js?v=20261117-3';
-import { WORLD_EVENTS } from '../data/simulation/polling-rules.js?v=20261117-3';
-import { ACTIVITY_KINDS, ACTIVITY_RESULT, message, topicEnglish } from '../data/news-messages.js?v=20261117-3';
-import { rememberPairs } from './i18n.js?v=20261117-3';
+import { ARTICLE_CATEGORIES, KICKERS, NEWSROOM_OUTLETS, NEWS_RULES as RULES, OUTLET_STYLE, RADIO_PROGRAMMES, RADIO_RULES, STORY_KINDS } from '../data/simulation/news-rules.js?v=20261226-3';
+import { WORLD_EVENTS } from '../data/simulation/polling-rules.js?v=20261226-3';
+import { ACTIVITY_KINDS, ACTIVITY_RESULT, message, topicEnglish } from '../data/news-messages.js?v=20261226-3';
+import { rememberPairs } from './i18n.js?v=20261226-3';
+import { factFitsForm } from './game-modes.js?v=20261226-3';
 const RECENT = 18;
 // A template not used recently; when every template of the kind has been used, the least recently used one.
 const pick = (list, seed, recent) => {
@@ -179,7 +180,7 @@ const BUILDERS = {
   },
   mondo(fact) {
     const d = fact.data;
-    return { headline: { neutral: d.title, critical: d.title, friendly: d.title }, deck: d.body, paragraphs: [d.body, ...(d.lines ?? []), ...(fact.reactions ?? []).map(item => `${item.actor}: ${lower(item.text)}`)].filter(Boolean), facts: (d.lines ?? []).slice(0, 2).map(line => ['Effetto', line]) };
+    return { headline: { neutral: d.title, critical: d.title, friendly: d.title }, deck: d.body, paragraphs: [d.body, ...(d.more ?? []), ...(d.effect ? [d.effect] : []), ...(d.lines ?? []), ...(fact.reactions ?? []).map(item => `${item.actor}: ${lower(item.text)}`)].filter(Boolean), facts: (d.lines ?? []).slice(0, 2).map(line => ['Effetto', line]) };
   },
   opera(fact) {
     const d = fact.data;
@@ -317,7 +318,13 @@ function lawFact(summary, ctx) {
   const contested = (summary.controversy ?? 0) >= 0.6 || (summary.losers ?? []).length >= 2 || summary.covered === false;
   return { key, kind: 'legge', category: summary.area === 'economia' || summary.area === 'fisco' || summary.area === 'finanze' ? 'economia' : 'parlamento', importance: contested ? 4 : 2, tone: (summary.covered === false || (summary.controversy ?? 0) >= 0.8) ? 'bad' : 'neutral', week: summary.week ?? ctx.week, date: summary.date ?? ctx.date, text: `Approvata “${summary.title}”.`, data: summary, story: contested ? { kind: 'riforma', op: 'open', key: `legge:${summary.lawId ?? summary.title}`, title: summary.title, stage: 'approvazione', text: `Approvata: costo ${num(summary.cost)} punti, controversia ${num(summary.controversy ?? 0, 2)}.`, heat: 40 + Math.round(clamp(summary.controversy ?? 0, 0, 1.6) * 30), reactions: ctx.reactionsFor?.(summary) ?? [] } : { kind: 'riforma', op: 'add', key: `legge:${summary.lawId ?? summary.title}`, title: summary.title, stage: 'approvazione', text: 'Approvata.', reactions: [] } };
 }
-const WORLD_CATEGORY = { scandal: 'inchieste', chart: 'economia', energy: 'economia', globe: 'economia', megaphone: 'politica', shield: 'politica', scales: 'politica', users: 'partito', flag: 'partito', link: 'partito', route: 'partito', dome: 'governo', alert: 'partito', storm: 'territorio', cross: 'territorio', factory: 'territorio', star: 'territorio', leaf: 'territorio' };
+const WORLD_CATEGORY = { scandal: 'inchieste', chart: 'economia', energy: 'economia', globe: 'economia', megaphone: 'politica', shield: 'politica', scales: 'politica', users: 'partito', flag: 'partito', link: 'partito', route: 'partito', dome: 'governo', ministry: 'governo', alert: 'partito', storm: 'territorio', cross: 'territorio', factory: 'territorio', star: 'territorio', leaf: 'territorio' };
+// What an event of the chronicle does to the polls, in words: the same numbers and the same weeks the polls use (polling-rules.js).
+function pollEffect(rule) {
+  if (!rule?.duration || !(rule.executive || rule.challengers)) return '';
+  const governing = rule.executive ? `${rule.executive > 0 ? 'favorisce' : 'penalizza'} chi sostiene il Governo` : '', against = rule.challengers ? `${rule.challengers > 0 ? 'favorisce' : 'penalizza'} chi lo contrasta` : '';
+  return `Nei sondaggi l’effetto dura circa ${rule.duration} settimane: ${[governing, against].filter(Boolean).join(' e ')}.`;
+}
 function worldFact(event, ctx) {
   // The laws have their own article (from the law applied or the record of the Chambers): the chronicle of the world does not tell them twice.
   if (event.week < ctx.week - 1 || event.kind === 'carriera' || event.kind === 'legge') return null;
@@ -334,7 +341,7 @@ function worldFact(event, ctx) {
   if (rule?.executive > 0 && rule?.challengers < 0) reactions.push({ key: event.id, actor: 'Maggioranza', side: 'maggioranza', stance: 'rivendica', text: 'Rivendica il risultato come frutto dell’azione di governo.' });
   const kind = scandal ? 'scandalo' : category === 'economia' ? 'economia' : category === 'territorio' ? 'territorio' : event.icon === 'scales' ? 'riforma' : 'vicenda';
   const lines = (event.lines ?? []).filter(line => !/^Effetti su chi/.test(line));
-  return { key: `mondo:${event.id}`, kind: 'mondo', category, importance: scandal ? 4 : chain ? 3 : 2, tone: event.tone ?? 'neutral', week: event.week, date: event.date, text: event.body, local: event.scope === 'regionale' || event.scope === 'locale', data: { title: event.title, body: event.body, lines },
+  return { key: `mondo:${event.id}`, kind: 'mondo', category, importance: scandal ? 4 : chain ? 3 : 2, tone: event.tone ?? 'neutral', week: event.week, date: event.date, text: event.body, local: event.scope === 'regionale' || event.scope === 'locale', data: { title: event.title, body: event.body, lines, effect: pollEffect(rule) },
     reactions, story: scandal || chain ? { kind, op: !chain || (chain.step ?? 0) === 0 ? 'open' : 'add', key: rootKey, title: chain?.rootTitle ?? event.title, stage: scandal && (!chain || !chain.step) ? 'indiscrezione' : 'sviluppi', text: event.title, heat: scandal ? 60 : 45, reactions } : null };
 }
 const STAGE_LABELS = { progettazione: 'progettazione', gara: 'gara d’appalto', cantiere: 'cantiere', collaudo: 'collaudo', completato: 'completata', sospeso: 'sospesa' };
@@ -452,6 +459,7 @@ function headlineFor(headline, outlet, region) {
   if (style.form === 'diretta') return text.replace(/[«»]/g, '').replace(/\s*\?$/, '');
   return text;
 }
+export const titleKey = text => String(text ?? '').replace(/[«»]/g, '').trim().toLowerCase(), printedKey = headline => titleKey(String(headline).replace(/^[^·«]{3,24} · /, ''));
 export function publishFact(mediaIn, fact, ctx) {
   const media = mediaIn;
   if (media.seen.includes(fact.key)) return media;
@@ -465,7 +473,17 @@ export function publishFact(mediaIn, fact, ctx) {
   // Breaking news is rare: only a fact that weighs enough, and one a week.
   const breaking = (fact.importance ?? 0) >= RULES.breakingMin && !media.articles.some(item => item.breaking && item.week === fact.week);
   const region = fact.data?.region ?? fact.region ?? null;
-  const article = { id: `articolo-${fact.week}-${media.seq}`, key: fact.key, week: fact.week, date: fact.date, outletId: outlet.id, outlet: outlet.name, category: fact.category, headline: headlineFor(pickVariant(built.headline, edge), outlet, region), tags: outlet.id === 'social' ? [`#${categoryLabel(fact.category).replace(/\s+/g, '')}`] : [], kicker: shaped.kicker, form: shaped.form, deck: shaped.deck, body: shaped.body, facts: built.facts.map(([label, value]) => ({ label, value: String(value) })), tone: fact.tone, importance: fact.importance, edge, storyId: story?.id ?? null, kind: fact.kind, region: fact.data?.region ?? fact.region ?? null, breaking, source: RULES.source };
+  const headline = headlineFor(pickVariant(built.headline, edge), outlet, region);
+  // Two facts of the same week that would carry the same headline (two laws held up in committee, a decree and its survey) are one article: the second adds its lines to the first, the story keeps both steps.
+  const twin = media.articles.find(item => item.week === fact.week && printedKey(item.headline) === printedKey(headline));
+  if (twin) {
+    const line = shaped.deck && shaped.deck !== twin.deck && !twin.body.includes(shaped.deck) ? [shaped.deck] : shaped.body.filter(text => !twin.body.includes(text)).slice(0, 1);
+    media.articles = media.articles.map(item => item === twin ? { ...item, body: [...item.body, ...line].slice(0, 8), importance: Math.max(item.importance ?? 0, fact.importance ?? 0) } : item);
+    media.seen = [...media.seen, fact.key].slice(-RULES.seenKept);
+    if (story) { if (!story.timeline.some(item => item.key === fact.key)) story.timeline = [...story.timeline, { key: fact.key, week: fact.week, date: fact.date, text: fact.story.text ?? twin.headline, tone: fact.tone, articleId: twin.id, stage: story.stage }].slice(-RULES.timelineKept); if (fact.story.op === 'close') { closeStory(story, fact.week, fact.story.resolution ?? 'Chiusa.'); if (fact.story.resolution) story.resolution = { week: fact.week, text: fact.story.resolution }; } }
+    return media;
+  }
+  const article = { id: `articolo-${fact.week}-${media.seq}`, key: fact.key, week: fact.week, date: fact.date, outletId: outlet.id, outlet: outlet.name, category: fact.category, headline, tags: outlet.id === 'social' ? [`#${categoryLabel(fact.category).replace(/\s+/g, '')}`] : [], kicker: shaped.kicker, form: shaped.form, deck: shaped.deck, body: shaped.body, facts: built.facts.map(([label, value]) => ({ label, value: String(value) })), tone: fact.tone, importance: fact.importance, edge, storyId: story?.id ?? null, kind: fact.kind, region: fact.data?.region ?? fact.region ?? null, breaking, source: RULES.source };
   // the English of what the engine writes from a template with parameters, kept next to the Italian (see data/news-messages.js)
   const builtEn = fact.kind === 'attivita' ? BUILDERS.attivita(fact, ctx, 'en') : null;
   if (builtEn) { const shapedEn = shapeArticle(builtEn, { fact, outlet, story, ctx }); article.en = { headline: headlineFor(pickVariant(builtEn.headline, edge), outlet, region), deck: shapedEn.deck, body: shapedEn.body }; }
@@ -481,6 +499,26 @@ export function publishFact(mediaIn, fact, ctx) {
 }
 
 // ---------- the week of the newsroom ----------
+// The chronicle of the world says some things more than once (two commitments kept in the same week, the same kind of event a month later): the same headline in the same week is one article that tells them all, and a
+// headline already printed in the last weeks is not printed again (the fact stays in the chronicle), unless it is a new step of a story.
+const REPEAT_WEEKS = 6;
+function oneTelling(media, facts, week) {
+  const out = [], first = new Map(), printed = new Set(media.articles.filter(item => item.week >= week - REPEAT_WEEKS).map(item => titleKey(item.headline.replace(/^[^·«]{3,24} · /, ''))));
+  for (const fact of facts) {
+    if (fact.kind !== 'mondo') { out.push(fact); continue; }
+    const key = titleKey(fact.data?.title);
+    if (first.has(key)) {
+      const lead = first.get(key);
+      if (fact.data.body && fact.data.body !== lead.data.body && !lead.data.more?.includes(fact.data.body)) lead.data.more = [...(lead.data.more ?? []), fact.data.body].slice(0, 3);
+      media.seen = [...media.seen, fact.key].slice(-RULES.seenKept);
+      continue;
+    }
+    if (printed.has(key) && !fact.story) continue;
+    const own = { ...fact, data: { ...fact.data } };
+    first.set(key, own); out.push(own);
+  }
+  return out;
+}
 // ctx: { week, date, year, parliament, govAxis, gov: { name, stability, margin, groups, external }, lawsApplied, worldEvents, projects, euCalls, finance, reactionsFor(summary) }.
 const compareText = (a, b) => { const x = String(a ?? ''), y = String(b ?? ''); return x < y ? -1 : x > y ? 1 : 0; };
 export function newsroomWeek(societyIn, ctx) {
@@ -491,9 +529,11 @@ export function newsroomWeek(societyIn, ctx) {
   const fresh = collectFacts(media, ctx).filter(item => !media.seen.includes(item.key)), waiting = media.pending.filter(item => item?.key && (item.week ?? 0) >= ctx.week - RULES.backlogWeeks && !media.seen.includes(item.key) && !fresh.some(other => other.key === item.key));
   // A total order, also for facts with the same key (the same week, the same importance): what is written first never depends on the order they were collected in.
   const order = (a, b) => b.importance - a.importance || (a.week ?? 0) - (b.week ?? 0) || compareText(a.key, b.key) || compareText(a.kind, b.kind) || compareText(a.text, b.text) || compareText(JSON.stringify(a.data ?? null), JSON.stringify(b.data ?? null));
-  const ranked = [...fresh, ...waiting].sort(order).filter((item, index, list) => list.findIndex(other => other.key === item.key) === index);
-  for (const fact of ranked.slice(0, 6)) publishFact(media, fact, ctx);
-  media.pending = ranked.slice(6, 6 + RULES.backlogKept);
+  const ranked = [...fresh, ...waiting].sort(order).filter((item, index, list) => list.findIndex(other => other.key === item.key) === index && factFitsForm(item, ctx.regimeForm ?? null));
+  // (factFitsForm: under a form without Parliament, Government, free parties or competitive elections those facts are not told, game-modes.js)
+  const told = oneTelling(media, ranked, ctx.week);
+  for (const fact of told.slice(0, 6)) publishFact(media, fact, ctx);
+  media.pending = told.slice(6, 6 + RULES.backlogKept);
   const history = ctx.parliament?.history ?? [];
   if (history.length) media.cursor.historyId = history.at(-1).id;
   media.cursor.lawWeek = Math.max(media.cursor.lawWeek, ctx.week);
@@ -603,7 +643,7 @@ export function relevantArticles(media, { week, region = null, seat = false, lim
     if (seat && ['parlamento', 'governo'].includes(article.category)) value += 1;
     return value;
   };
-  return media.articles.filter(item => !item.homeSeen && item.week >= week - 2).map(item => ({ item, value: score(item) })).filter(entry => entry.value >= 4).sort((a, b) => b.value - a.value || b.item.week - a.item.week || compareText(a.item.id, b.item.id)).slice(0, limit).map(entry => entry.item);
+  return media.articles.filter(item => !item.homeSeen && !Number.isFinite(item.readWeek) && item.week >= week - 2).map(item => ({ item, value: score(item) })).filter(entry => entry.value >= 4).sort((a, b) => b.value - a.value || b.item.week - a.item.week || compareText(a.item.id, b.item.id)).slice(0, limit).map(entry => entry.item);
 }
 // The weekly pop-up of the newsroom: at most one a week (media.popup.week remembers the week already looked at, whether or not there was anything to say), at most three articles, only recent news
 // about the career that were never in a pop-up before and that do not repeat each other (one per story, one per headline). Returns { week, articles } and the media to keep, or null when the week was
@@ -633,4 +673,36 @@ export function markHomeSeen(societyIn, ids) {
   media.coverage = societyIn.media.coverage;
   media.articles = media.articles.map(item => wanted.has(item.id) ? { ...item, homeSeen: true } : item);
   return { ...societyIn, media };
+}
+
+// ---------- what the reader makes of an article ----------
+// New (of this week or the last, not opened), read, to read, archived (older than a month): said the same way on every card and in the filters.
+export const ARCHIVE_WEEKS = 4;
+export function readingState(article, week) {
+  if (Number.isFinite(article?.readWeek)) return 'letta';
+  const age = week - (article?.week ?? week);
+  return age <= 1 ? 'nuova' : age > ARCHIVE_WEEKS ? 'archivio' : 'da-leggere';
+}
+// Why an article concerns this career, from facts of the save only: at most two reasons, the closest first. ctx: { name, partyNames, region, seat, inGovernment }.
+export function whyRelevant(article, ctx = {}) {
+  const text = [article.headline, article.deck, ...(article.body ?? [])].join(' ').toLowerCase(), says = name => Boolean(name) && String(name).length > 2 && text.includes(String(name).toLowerCase());
+  const reasons = [];
+  if (article.kind === 'attivita' || says(ctx.name)) reasons.push(['tu', 'Parla di te']);
+  if ((ctx.partyNames ?? []).some(says)) reasons.push(['partito', 'Il tuo partito']);
+  if (ctx.region && (article.region === ctx.region || says(ctx.region))) reasons.push(['territorio', 'La tua regione']);
+  if (ctx.inGovernment && ['governo', 'economia'].includes(article.category)) reasons.push(['governo', 'Sei al Governo']);
+  if (ctx.seat && article.category === 'parlamento') reasons.push(['aula', 'Voti in Aula']);
+  if (article.category === 'elezioni') reasons.push(['elezioni', 'Elezioni']);
+  return reasons.slice(0, 2).map(([id, label]) => ({ id, label }));
+}
+// The page of the career an article leads to.
+const KIND_PAGES = { legge: ['leggi', 'Vai alle leggi'], respinta: ['leggi', 'Vai alle leggi'], governo: ['governo', 'Vai al Governo'], dossier: ['governo', 'Vai al Governo'], elezione: ['elezioni', 'Vai alle elezioni'], opera: ['paese', 'Vai ai territori'], conti: ['paese', 'Vai ai dati del Paese'], sondaggio: ['attuazione', 'Vai agli effetti delle leggi'], attivita: ['carriera', 'Vai alla carriera'] };
+const CATEGORY_PAGES = { politica: ['paese', 'Vai ai dati del Paese'], regime: ['regime', 'Vai al regime'], governo: ['governo', 'Vai al Governo'], parlamento: ['parlamento', 'Vai al Parlamento'], economia: ['paese', 'Vai ai dati del Paese'], territorio: ['paese', 'Vai ai territori'], opere: ['paese', 'Vai ai territori'], partito: ['partito', 'Vai al partito'], sondaggi: ['sondaggi', 'Vai ai sondaggi'], elezioni: ['elezioni', 'Vai alle elezioni'], inchieste: ['governo', 'Vai al Governo'] };
+export const articlePage = article => { const found = KIND_PAGES[article?.kind] ?? CATEGORY_PAGES[article?.category]; return found ? { page: found[0], label: found[1] } : null; };
+// The articles opened by the player: remembered in the career with the week (the archive keeps them). `ids: null` marks everything.
+export function markRead(societyIn, ids, week) {
+  if (!societyIn?.media) return societyIn;
+  const wanted = ids ? new Set(ids) : null, articles = (societyIn.media.articles ?? []);
+  if (!articles.some(item => !Number.isFinite(item.readWeek) && (!wanted || wanted.has(item.id)))) return societyIn;
+  return { ...societyIn, media: { ...societyIn.media, articles: articles.map(item => !Number.isFinite(item.readWeek) && (!wanted || wanted.has(item.id)) ? { ...item, readWeek: week } : item) } };
 }

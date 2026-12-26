@@ -1,11 +1,12 @@
 // The Quirinale in the electoral centre (tab "Quirinale"): the election of the President of the Republic (the assembly
 // of the grand electors, the field of candidates, the negotiations, the secret ballots and their quorum) and, when the
 // player is the President, the powers of the office. Everything is simulation: the candidates are figures of the game.
-import { formatDate } from '../core/time.js?v=20261117-3';
-import { CAMP_LABELS, CANDIDATE_TYPES, LEDGER_RULES, PRESIDENCY_RULES, PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261117-3';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261117-3';
-import { termEndOf, electionPhaseLabel, lineText, politicalCrisis } from '../core/presidency-engine.js?v=20261117-3';
-import { arrow, badge, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261117-3';
+import { formatDate } from '../core/time.js?v=20261226-3';
+import { CAMP_LABELS, CANDIDATE_TYPES, LEDGER_RULES, PRESIDENCY_RULES, PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261226-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261226-3';
+import { termEndOf, electionPhaseLabel, lineText, politicalCrisis } from '../core/presidency-engine.js?v=20261226-3';
+import { faceOf } from './candidacy-cards.js?v=20261226-3';
+import { arrow, badge, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261226-3';
 
 const day = date => date ? formatDate(date) : '—';
 const shortName = label => String(label ?? '').replace(/\s*\(figura simulata\)$/, '');
@@ -31,11 +32,19 @@ function summary(state, view) {
   const incumbent = presidency.incumbent;
   const waiting = presidency.postponed ? `<p class="sx-note">${esc(presidency.postponed.reason)} Resta in carica il Presidente (prorogatio).</p>` : '';
   return `<div class="sx-kpis">${[
-    kpi({ label: 'Il Presidente in carica', value: esc(incumbent.kind === 'giocatore' ? 'Sei tu' : shortName(incumbent.label)), note: `dal ${day(incumbent.since)}` }),
-    kpi({ label: 'Il mandato scade', value: esc(day(termEndOf(incumbent))), note: `${PRESIDENCY_RULES.termYears} anni dal giuramento` }),
+    Number.isFinite(incumbent.credit) ? kpi({ label: 'Credito istituzionale', value: `${num(incumbent.credit, 0)}/100`, bar: incumbent.credit, tone: incumbent.credit >= 60 ? 'good' : incumbent.credit < 35 ? 'bad' : '', note: 'con le Camere e con il Paese' }) : '',
     kpi({ label: 'Si apre la corsa', value: esc(day(schedule.opensAt)), note: `tra ${weeksUntil(today, schedule.opensAt)} settimane`, tone: weeksUntil(today, schedule.opensAt) <= 12 ? 'warn' : '' }),
     kpi({ label: 'Tu al Quirinale', value: eligibility.eligible ? 'Eleggibile' : 'Non ancora', note: eligibility.eligible ? `${eligibility.age} anni` : esc(eligibility.problems[0] ?? ''), tone: eligibility.eligible ? 'good' : '' })
   ].join('')}</div>${waiting}`;
+}
+
+// Who sits on the Hill (the face the game gives that person everywhere) and how far the seven years have run, with the point where the race for the next one opens.
+function colle(state, { presidency, schedule, isPlayer }) {
+  const incumbent = presidency.incumbent, today = state.clock.currentDate, from = Date.parse(incumbent.since), to = Date.parse(termEndOf(incumbent));
+  const at = value => Math.round(Math.max(0, Math.min(1, (Date.parse(value) - from) / Math.max(1, to - from))) * 100), done = at(today);
+  const year = Math.min(PRESIDENCY_RULES.termYears, Math.max(1, Math.floor((Date.parse(today) - from) / 31557600000) + 1));
+  return `<div class="qr-colle"><span class="qr-face" aria-hidden="true">${faceOf(state, isPlayer ? { player: true } : { id: incumbent.id ?? incumbent.label, name: incumbent.label, gender: incumbent.gender }, 92)}</span><div><strong data-no-translate>${esc(shortName(incumbent.label).replace(/, Presidente della Repubblica$/, ''))}</strong><small>Anno ${year} di ${PRESIDENCY_RULES.termYears}</small>
+    <div class="qr-term" role="img" aria-label="${done}%"><i style="width:${done}%"></i><b style="left:${at(schedule.opensAt)}%"></b></div><span class="qr-term-ends"><small>${esc(day(incumbent.since))}</small><small>${esc(day(termEndOf(incumbent)))}</small></span></div></div>`;
 }
 
 // ---------- the assembly ----------
@@ -102,7 +111,7 @@ function movesCard(state, view) {
   const roleText = role?.leader ? `Guidi ${esc(election.blocs.find(item => item.id === election.player.blocId)?.label ?? 'il tuo gruppo')}: decidi la linea dei suoi grandi elettori.` : role?.delegate ? 'Sei delegato della tua Regione: il tuo voto è segreto.' : role?.elector ? 'Sei un grande elettore (deputato o senatore): il tuo voto è segreto.' : 'Non sei un grande elettore: puoi solo seguire la corsa (o candidarti, se hai i requisiti).';
   const candidacy = mine
     ? `<div class="qr-move"><span><strong>Sei in corsa</strong><small>${esc(shortName(mine.label))} · prestigio ${num(mine.prestige, 0)}, ampiezza ${num(mine.breadth, 0)}${mine.sponsors.length ? '' : ' · nessuno sponsor'}</small></span><button class="secondary-button" data-presidency-action="withdraw">Ritira la candidatura</button></div>`
-    : `<div class="qr-move"><span><strong>Candidarti</strong><small>${eligibility.eligible ? `Hai ${eligibility.age} anni. Il tuo profilo: prestigio ${num(standing?.prestige, 0)}, ampiezza ${num(standing?.breadth, 0)}, ${Math.round((standing?.partisan ?? 0) * 100)}% di parte. Se sei eletto lasci ogni altra carica.` : esc(eligibility.problems[0] ?? '')}</small></span><button class="primary-button" data-presidency-action="declare" ${eligibility.eligible ? '' : 'disabled'}>Candidati al Quirinale</button></div>`;
+    : `<div class="qr-move"><span><strong>Candidarti</strong><small>${eligibility.eligible ? `Hai ${eligibility.age} anni. Il tuo profilo: prestigio ${num(standing?.prestige, 0)}, ampiezza ${num(standing?.breadth, 0)}, ${Math.round((standing?.partisan ?? 0) * 100)}% di parte. Se sei eletto lasci ogni altra carica.` : esc(eligibility.problems[0] ?? '')}</small></span><button class="primary-button cta-hero" data-presidency-action="declare" ${eligibility.eligible ? '' : 'disabled'}>Candidati al Quirinale</button></div>`;
   const options = candidates.map(item => option(item.id, shortName(item.label))).join('');
   const blocOptions = election.blocs.filter(item => item.id !== election.player.blocId && !item.free).map(item => option(item.id, `${item.label} (${item.electors})`)).join('');
   const lineMoves = role?.leader ? `<div class="qr-move"><span><strong>Linea del tuo gruppo</strong><small>Sostieni un nome (2 capitale, 1 giorno): gli alleati dello stesso campo possono seguirti. Un veto (3 capitale) lo blocca.</small></span><span class="qr-fields"><select data-presidency-field="candidate" aria-label="Candidato">${options}</select><button class="secondary-button" data-presidency-action="sponsor">Sostieni</button><button class="secondary-button" data-presidency-action="veto">Veto</button><button class="text-link" data-presidency-action="line-blank">Scheda bianca</button></span></div>` : '';
@@ -168,12 +177,12 @@ export function renderQuirinale(state, view) {
   if (!state.game || !view) return empty('Crea un politico per seguire il Quirinale.');
   const { election, isPlayer } = view;
   const blocks = [];
-  blocks.push(card({ kicker: isPlayer ? 'IL TUO MANDATO' : 'IL QUIRINALE · SIMULAZIONE', title: isPlayer ? 'Sei il Presidente della Repubblica' : election ? 'Si elegge il Presidente della Repubblica' : 'Il Presidente della Repubblica', body: summary(state, view) }));
+  blocks.push(card({ kicker: isPlayer ? 'IL TUO MANDATO' : 'IL QUIRINALE · SIMULAZIONE', title: isPlayer ? 'Sei il Presidente della Repubblica' : election ? 'Si elegge il Presidente della Repubblica' : 'Il Presidente della Repubblica', body: `${colle(state, view)}${summary(state, view)}` }));
   if (isPlayer) blocks.push(`<div class="sx-grid two">${powersCard(state, view)}${creditCard(view)}</div>`, ledgerCard(state, view));
   if (election) {
     blocks.push(`<div class="sx-grid two">${movesCard(state, view)}${projectionCard(view)}</div>`, fieldCard(view), assemblyCard(election), ballotsCard(view));
   }
   blocks.push(`<div class="sx-grid two">${chronicleCard(view.presidency)}${historyCard(view.presidency)}</div>`);
   blocks.push(rulesCard());
-  return blocks.join('');
+  return `<div class="qr-page">${blocks.join('')}</div>`;
 }

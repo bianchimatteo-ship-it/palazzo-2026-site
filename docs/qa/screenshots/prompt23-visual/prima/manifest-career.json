@@ -1,0 +1,58 @@
+{
+ "carriera-panoramica-1280": {
+  "route": "#panoramica",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ },
+ "carriera-panoramica-390": {
+  "route": "#panoramica",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ },
+ "carriera-agenda-1280": {
+  "route": "#agenda",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ },
+ "carriera-agenda-390": {
+  "route": "#agenda",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ },
+ "carriera-partito-1280": {
+  "route": "#partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ },
+ "carriera-partito-390": {
+  "route": "#partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ },
+ "carriera-elezioni-1280": {
+  "route": "#elezioni",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ },
+ "carriera-elezioni-390": {
+  "route": "#elezioni",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-21"
+ }
+}

@@ -29,11 +29,10 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, errors, v
   assert.ok(await has('[data-nav="ricompense"]'), 'La sezione Carriera ha la pagina Ricompense.');
   await click('[data-nav="ricompense"]'); await must(() => has('[data-rewards-page]'), 'la pagina Ricompense');
   const page = await text('[data-rewards-page]');
-  for (const part of ['Ricompensa giornaliera', '+500 €', 'Tempo di gioco', 'Ricompense pubblicitarie', 'Che cosa hai ricevuto', 'Guarda il video', 'Prossimo capitale politico', 'Prossima preparazione elettorale']) assert.ok(page.includes(part), `La pagina mostra «${part}».`);
-  assert.equal(await evaluate(`document.querySelector('[data-reward-video]').disabled`), true, 'Il pulsante del video è disabilitato finché AdMob non è disponibile.');
-  assert.match(await text('[data-reward-video-note]'), /AdMob/, 'E dice perché.');
-  assert.ok(!/donator|scadenza|scade|durata|settimane/i.test(page.replace(/Il giorno cambia[^\n]*/, '')), 'Nessuna indicazione di durata o donatori.');
-  await click('[data-reward-video]'); await pause(200);
+  for (const part of ['Ricompensa giornaliera', '+500 €', 'Tempo di gioco', 'Che cosa hai ricevuto', 'Prossimo capitale politico', 'Prossima preparazione elettorale']) assert.ok(page.includes(part), `La pagina mostra «${part}».`);
+  assert.equal(await evaluate(`Boolean(document.querySelector('[data-reward-video]'))`), false, 'Senza un provider pubblicitario (web, iOS) non c’è nessun pulsante «Guarda il video».');
+  assert.ok(!page.includes('Ricompense pubblicitarie') && !page.includes('Guarda il video'), 'Né la scheda dei video premiati.');
+  assert.ok(!/donator|redistribu/i.test(page.replace(/Il giorno cambia[^\n]*/, '')), 'Nessuna indicazione dei donatori.');
   assert.equal(await inPage(`return (store.getState().world?.adTransfers ?? []).length;`), 0, 'Un clic sul pulsante spento non dà nulla.');
 
   // ---------- the clock counts in the foreground, not otherwise ----------
@@ -79,34 +78,16 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, errors, v
   assert.ok(await evaluate(`document.querySelectorAll('.reward-history-row').length >= 1`), 'Lo storico ha la riga.');
   await pause(2500); assert.equal(await funds(), before + 500, 'Una sola volta.');
 
-  // ---------- the Instagram community card: visible, no logo, the whole path page → service → credit ----------
-  await evaluate(`document.addEventListener('click', event => { if (event.target.closest('[data-community-follow]')) event.preventDefault(); }, true); true`);   // (the test does not leave the game)
-  await click('[data-nav="panoramica"]'); await pause(150); await click('[data-nav="carriera"]'); await pause(200); await click('[data-nav="ricompense"]'); await must(() => has('[data-reward-community="instagram"]'), 'la carta Community Instagram');
+  // ---------- the community cards: the link to the profile, and no prize for a follow (the rules of the platforms forbid it; the path of a claim is in check-rewards-sync) ----------
+  await must(() => has('[data-reward-community="instagram"]'), 'la carta Community Instagram');
   const card = await text('[data-reward-community="instagram"]');
-  for (const part of ['Community Instagram', 'Segui su Instagram', 'Ho seguito, riscuoti', '+1.500 €', '+5', 'capitale politico', 'Da riscuotere']) assert.ok(card.includes(part), `La carta mostra «${part}».`);
+  assert.match(card, /Il profilo ufficiale del gioco su Instagram/); assert.ok(!/€|capitale|riscuoti|ricompensa/i.test(card), `La carta non promette premi (${card}).`);
+  assert.equal(await has('[data-community-claim]'), false, 'Nessun pulsante di riscossione.');
   assert.equal(await evaluate(`document.querySelectorAll('[data-reward-community] img, [data-reward-community] svg, [data-reward-community] picture, [data-reward-community] canvas, [data-reward-community] [style*="url("]').length`), 0, 'Nessun logo, icona o immagine nella carta.');
-  assert.equal(await evaluate(`document.querySelectorAll('[data-rewards-page] img').length`), 0, 'E nessuna immagine nelle altre carte.');
-  const link = await evaluate(`(() => { const a = document.querySelector('[data-community-follow]'); return [a.href, a.target, a.rel]; })()`);
+  // the other cards may have a picture of the game's own registry (the wheel, the daily reward): never one from elsewhere
+  assert.equal(await evaluate(`[...document.querySelectorAll('[data-rewards-page] img')].filter(i => !new URL(i.src).pathname.includes('/src/art/')).length`), 0, 'Le altre carte hanno solo immagini del registro del gioco.');
+  const link = await evaluate(`(() => { const a = document.querySelector('[data-community-profile="instagram"]'); return [a.href, a.target, a.rel]; })()`);
   assert.equal(link[0], 'https://www.instagram.com/politicandoitalia2026/'); assert.equal(link[1], '_blank'); assert.match(link[2], /noopener/);
-  assert.equal(await evaluate(`document.querySelector('[data-community-claim]').disabled`), true, 'Prima di aver aperto il profilo non si riscuote.');
-  const igFunds = await funds(), igCapital = await inPage(`return store.getState().game.resources.politicalCapital;`);
-  await click('[data-community-follow]'); await must(async () => (await evaluate(`document.querySelector('[data-reward-community]')?.dataset.communityState`)) === 'visited', 'lo stato «pronta da riscuotere»');
-  assert.equal(await evaluate(`document.querySelector('[data-community-claim]').disabled`), false, 'Dopo il profilo «Ho seguito, riscuoti» è attivo.');
-  await click('[data-community-claim]');
-  await must(() => hasNotice('[data-reward-notice][data-reward-kind="community"]'), 'il popup della ricompensa Community');
-  assert.equal(await funds(), igFunds + 1500, '+1.500 € ai fondi personali.');
-  const igAfter = await inPage(`return store.getState().game.resources.politicalCapital;`);
-  assert.equal(igAfter, Math.min(100, igCapital + 5), 'Capitale +5 entro il tetto 100.');
-  assert.equal(await inPage(`return store.getState().game.finance.ledger[0].label;`), 'Community Instagram', 'Nel registro finanziario.');
-  const ig1 = await text('[data-reward-notice]'); assert.match(ig1, /Premio 1 di 2/);
-  const seenIg = [];
-  for (let i = 0; i < 2; i++) { seenIg.push(await text('[data-reward-title]')); await click('[data-reward-notice-dismiss]'); await pause(150); }
-  assert.ok(seenIg.some(item => /\+1\.500 €/.test(item)) && seenIg.some(item => /Capitale politico/.test(item)), `Due avvisi: fondi e capitale (${seenIg.join(' | ')}).`);
-  await must(async () => (await evaluate(`document.querySelector('[data-reward-community]')?.dataset.communityState`)) === 'claimed', 'lo stato «Riscossa»');
-  assert.equal(await has('[data-community-claim]'), false, 'Riscossa: i pulsanti non ci sono più.');
-  assert.match(await text('[data-reward-community]'), /Riscossa/);
-  assert.equal(await evaluate(`document.querySelectorAll('.reward-history-row.is-rose').length`), 2, 'Nello storico le due righe.');
-  assert.equal(await funds(), igFunds + 1500, 'Una volta sola.');
 
   // ---------- on a phone ----------
   await viewport(390, 800, true); await pause(400);
@@ -136,7 +117,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
   assert.match(zero, /Political capital already at maximum/); assert.match(zero, /no points added, the limit is 100/); assert.ok(!/\+\d/.test(zero.split('\n').slice(0, 3).join(' ')), 'A zero credit announces no gain.');
   await click('[data-reward-notice-dismiss]'); await pause(200);
   const page = await text('[data-rewards-page]');
-  for (const part of ['Daily reward', 'Play time', 'Next political capital', 'Next electoral preparation', 'Rewarded', 'What you have received', 'Instagram community', 'Follow on Instagram', 'I followed, claim', 'To claim', 'Watch the video', 'Rewards earned']) assert.ok(new RegExp(part, 'i').test(page), `In English the page says «${part}».`);
+  for (const part of ['Daily reward', 'Play time', 'Next political capital', 'Next electoral preparation', 'What you have received', 'Instagram community', 'Open the profile on Instagram', 'Rewards earned']) assert.ok(new RegExp(part, 'i').test(page), `In English the page says «${part}».`);
   const italian = page.match(/Ricompens|Tempo di gioco|Prossim|Storico|riscuot|Guarda|Segui|Ho seguito|Da riscuotere|Premi ottenuti|Giocare|Che cosa|Fondi personali|Capitale politico|Hai /gi);
   assert.equal(italian, null, `Nothing of the page is left in Italian (${italian}).`);
 }, { language: 'en' });

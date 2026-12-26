@@ -26,12 +26,12 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   // the controls keep working: open Fondi e partito and pay 50 € to the party; the two registers show it once
   await viewport(390, 800, true); await pause(300);
   await evaluate(`document.querySelector('details[data-remember="fin-fondi-partito"] > summary').click(); true`); await pause(300);
-  const before = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const g = store.getState().game; return { funds: g.resources.funds, treasury: g.party.org.treasury.balance, rows: g.finance.transfers.length }; })()`);
+  const before = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const g = store.getState().game; return { funds: g.resources.funds, treasury: g.party.org.treasury.balance, rows: (g.finance.transfers ?? []).length }; })()`);
   assert.equal(await evaluate(`document.querySelector('details[data-remember="fin-fondi-partito"]').open`), true, 'Un tocco apre «Fondi e partito».');
   const clicked = await evaluate(`(() => { const b = [...document.querySelectorAll('[data-transfer-give]')].find(x => !x.disabled && x.dataset.transferGive !== 'custom'); if (!b) return null; b.click(); return b.dataset.transferGive; })()`);
   assert.ok(clicked, 'Un versamento preimpostato è disponibile.');
   await pause(700);
-  const after = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const g = store.getState().game; return { funds: g.resources.funds, treasury: g.party.org.treasury.balance, rows: g.finance.transfers.length }; })()`);
+  const after = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const g = store.getState().game; return { funds: g.resources.funds, treasury: g.party.org.treasury.balance, rows: (g.finance.transfers ?? []).length }; })()`);
   assert.equal(after.rows, before.rows + 1, 'Il trasferimento è registrato una volta sola.');
   assert.equal(before.funds - after.funds, Number(clicked), 'I fondi personali calano dell’importo versato.');
   assert.equal(after.treasury - before.treasury, Number(clicked), 'La tesoreria cresce dello stesso importo.');

@@ -13,30 +13,37 @@ const proposerBlock = vote => `<dl class="floor-proposers">${partsOf(vote).map(i
 const LINE_LABELS = Object.freeze({ favorevole: 'a favore', contrario: 'contro', astenuto: 'per l’astensione' });
 
 // The notice of an open vote, with the two ways to attend it: on Home, in the bill's card, in the act's card. It names the measure and the assembly; it never tells a result (there is none yet).
-export function floorOffer(vote, { mode = null, compact = false } = {}) {
+export function floorOffer(vote, { mode = null, compact = false, row = false } = {}) {
   const resume = mode ? `<small data-floor-resume>${mode === 'diretta' ? 'Avevi scelto la diretta: la seduta riprende dal tuo voto.' : 'Avevi scelto la simulazione: manca solo il tuo voto.'}</small>` : '';
   const text = compact ? '' : `<small>${esc(vote.summary)}</small>`;
-  return `<section class="floor-offer${compact ? ' is-compact' : ''}" data-floor-offer="${esc(vote.id)}" data-floor-scope="${esc(vote.scope)}" aria-label="Votazione aperta">
-    <div><span class="section-kicker"><span>Votazione aperta</span> · <span>${esc(vote.reading)}</span></span><b class="floor-where"><span>${esc(vote.assemblyName)}</span>${vote.place ? ` · <span>${esc(vote.place)}</span>` : ''}</b><strong>${esc(vote.title)}</strong>${text}<small class="floor-meta"><span>${esc(vote.kindLabel)}</span> · ${proposerLine(vote)}</small><small>L’Aula attende il tuo voto: Favorevole, Contrario o Astenuto. La settimana non si chiude finché non hai votato.</small>${resume}</div>
+  const about = `<small class="floor-meta"><span>${esc(vote.kindLabel)}</span> · ${proposerLine(vote)}</small>`;
+  const lead = row ? `<details class="floor-more" data-remember="floor-${esc(vote.id)}"><summary>Di che cosa si tratta</summary>${text}${about}</details>` : `${text}${about}<small>L’Aula attende il tuo voto: Favorevole, Contrario o Astenuto. La settimana non si chiude finché non hai votato.</small>`;
+  return `<section class="floor-offer${compact ? ' is-compact' : ''}${row ? ' is-row' : ''}" data-floor-offer="${esc(vote.id)}" data-floor-scope="${esc(vote.scope)}" aria-label="Votazione aperta">
+    <div><span class="section-kicker"><span>Votazione aperta</span> · <span>${esc(vote.reading)}</span></span><b class="floor-where"><span>${esc(vote.assemblyName)}</span>${vote.place ? ` · <span>${esc(vote.place)}</span>` : ''}</b><strong>${esc(vote.title)}</strong>${lead}${resume}</div>
     <div class="floor-offer-actions">${vote.deferred ? '' : `<button type="button" class="primary-button floor-live" data-floor-open="${esc(vote.id)}" data-floor-mode="diretta">SEGUI IN DIRETTA</button>`}<button type="button" class="${vote.deferred ? 'primary-button floor-live' : 'secondary-button'}" data-floor-open="${esc(vote.id)}" data-floor-mode="simulata">${vote.deferred ? 'ESPRIMI IL TUO VOTO' : 'SIMULA VOTAZIONE'}</button></div>
   </section>`;
 }
-// All the open votes, as a band (Home).
+// All the open votes, as a band (Home): the first one in full, the others as short rows (the measure, the assembly, the two ways to vote; what it is about opens with a touch), so several votes in a week do not push the rest of Home away.
 export function floorBand(votes, modeOf = () => null) {
   if (!votes.length) return '';
-  return `<div class="floor-band" data-floor-band data-floor-count="${votes.length}">${votes.map(vote => floorOffer(vote, { mode: modeOf(vote.id) })).join('')}</div>`;
+  return `<div class="floor-band" data-floor-band data-floor-count="${votes.length}">${votes.map((vote, index) => floorOffer(vote, { mode: modeOf(vote.id), row: index > 0 })).join('')}</div>`;
 }
 
+import { trapFocus } from './focus-trap.js?v=20261226-3';
 let current = null, previousFocus = null;
+// Whether the floor-vote overlay is on screen right now (app.js: the ad banner is never shown while it is).
+export function isFloorOpen() { return current !== null; }
 export function closeFloor() {
   if (!current) return;
   for (const id of current.timers) clearTimeout(id);
+  const release = current.release;
   current.root.remove();
-  document.removeEventListener('keydown', onKey, true);
   current = null;
-  try { previousFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ }
+  // the page behind is reachable again and the focus returns to the control that opened the sitting (the fallback is the one saved at the opening)
+  if (release) release(); else { try { previousFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ } }
 }
-function onKey(event) { if (event.key === 'Escape' && current && current.root.dataset.floorPhase !== 'conteggio') { event.stopPropagation(); const done = current.onClose; closeFloor(); done?.(); } }
+// Escape closes the sitting except while the vote is being counted (the vote is already cast): the shared trap calls this
+function onEscape() { if (current && current.root.dataset.floorPhase !== 'conteggio') { const done = current.onClose; closeFloor(); done?.(); } }
 
 // «presentato dal governo», «dalla commissione», «da Tu…»: the article joins the preposition (a name of the data keeps its own capital).
 const presentedBy = name => /^Il /.test(name) ? `dal ${name.slice(3)}` : /^La /.test(name) ? `dalla ${name.slice(3)}` : /^Governo /.test(name) ? `dal ${name}` : /^Tu\b/.test(name) ? 'da te, primo firmatario' : `da ${name}`;
@@ -76,11 +83,11 @@ export function openFloor(vote, { mode = 'simulata', motion = 'full', cast, aula
   root.innerHTML = `<div class="aula-window floor-window"><header><div><span class="section-kicker"><span>${live ? 'In diretta' : vote.deferred ? 'Voto di fiducia' : 'Votazione simulata'}</span> · <span>${esc(vote.reading)}</span></span><p class="floor-assembly" data-floor-assembly-name>${esc(vote.assemblyName)}</p><small>${esc(vote.hall)}${vote.place ? ` · ${esc(vote.place)}` : ''}</small></div><button type="button" class="ghost-button" data-floor-close>Chiudi</button></header>
     <section class="floor-text"><span class="floor-kind">${esc(vote.kindLabel)}</span><h2 id="floor-title">${esc(vote.title)}</h2><p class="floor-summary">${esc(vote.summary)}</p>${content}${proposerBlock(vote)}</section>
     <ol class="aula-said floor-said" aria-live="polite"></ol>
-    <section class="floor-ballot" data-floor-ballot hidden><h3>IL TUO VOTO</h3><p>Voti di persona: scegli e conferma. L’astensione è un voto espresso, non un’assenza.</p><div class="floor-choices" role="group" aria-label="Il tuo voto">${choices}</div><p class="floor-hint" data-floor-hint>Il tuo gruppo è orientato a votare ${esc(LINE_LABELS[vote.line] ?? vote.line)}: la scelta resta tua.</p><div class="floor-confirm"><button type="button" class="primary-button" data-floor-confirm disabled>CONFERMA IL VOTO</button><small data-floor-picked>Nessun voto scelto.</small></div></section>
+    <section class="floor-ballot" data-floor-ballot hidden><h3>IL TUO VOTO</h3><p>Voti di persona: scegli e conferma. L’astensione è un voto espresso, non un’assenza.</p><div class="floor-choices" role="group" aria-label="Il tuo voto">${choices}</div><p class="floor-hint" data-floor-hint>Il tuo gruppo è orientato a votare ${esc(LINE_LABELS[vote.line] ?? vote.line)}: la scelta resta tua.</p><div class="floor-confirm"><button type="button" class="primary-button cta-hero" data-floor-confirm disabled>CONFERMA IL VOTO</button><small data-floor-picked>Nessun voto scelto.</small></div></section>
     <section class="floor-result" data-floor-result hidden></section></div>`;
   document.body.appendChild(root);
-  document.addEventListener('keydown', onKey, true);
   current = { root, timers: [], onClose };
+  current.release = trapFocus(root, { onEscape });   // Tab stays in the window, the page behind is inert; the ballot takes the focus below when it opens
   const said = root.querySelector('.floor-said'), ballot = root.querySelector('[data-floor-ballot]'), confirm = root.querySelector('[data-floor-confirm]'), picked = root.querySelector('[data-floor-picked]');
   const lines = presidentLines(vote);
   const openBallot = () => { ballot.hidden = false; root.dataset.floorPhase = 'voto'; if (vote.intention) pick(vote.intention, true); (root.querySelector('.floor-choice[aria-pressed="true"]') ?? root.querySelector('.floor-choice'))?.focus?.({ preventScroll: true }); };

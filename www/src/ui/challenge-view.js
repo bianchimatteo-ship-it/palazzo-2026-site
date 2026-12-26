@@ -1,5 +1,5 @@
 // Special challenges (challenge-engine.js): the one open, the ones that can be taken and the verdicts. Every button calls the store (startChallenge, abandonChallenge): nothing is decorative.
-import { badge, bar, card, esc } from './sections-kit.js?v=20261117-3';
+import { badge, bar, card, esc } from './sections-kit.js?v=20261226-3';
 
 function rewardText(spec) {
   const parts = [];
@@ -29,7 +29,7 @@ export function renderChallenges(view) {
   const list = view.available.map(spec => {
     const verdict = spec.done?.status === 'riuscita' ? badge('Superata', 'good') : spec.done ? badge('Tentata', 'warning') : '';
     const blocked = spec.problem && !(busy && spec.problem.startsWith('Hai già'));
-    const button = spec.done?.status === 'riuscita' ? '' : `<button type="button" class="primary-button" data-challenge-start="${esc(spec.id)}"${spec.problem ? ' disabled' : ''}>Accetta la sfida</button>`;
+    const button = spec.done?.status === 'riuscita' ? '' : `<button type="button" class="primary-button is-hero" data-challenge-start="${esc(spec.id)}"${spec.problem ? ' disabled' : ''}>Accetta la sfida</button>`;
     return `<article class="ch-item" data-challenge="${esc(spec.id)}"><header><div><strong>${esc(spec.label)}</strong><small>${esc(spec.kicker)} · ${spec.weeks} settimane</small></div>${verdict}</header>
       <p>${esc(spec.summary)}</p><p class="sx-note">${esc(spec.setup.text)}</p>
       <ul class="ch-rows">${spec.goals.map(goal => `<li><span>${esc(goal.label)}</span><b>${esc(String(goal.target))}</b></li>`).join('')}</ul>

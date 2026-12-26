@@ -169,7 +169,8 @@ console.log(`  Maggioranze possibili nella XIX: ${found.size} esiti diversi (${[
   assert.ok(formed || dissolved, 'Le consultazioni finiscono con un nuovo governo o con lo scioglimento.');
   if (formed) {
     assert.ok(['active', 'crisis'].includes(s.parliament.government.status) && s.parliament.government.id !== 'governo-riferimento' && (s.parliament.pastGovernments ?? []).some(item => item.formedBy === 'reference'), 'Nasce un nuovo governo; quello di partenza entra nella storia.');
-    assert.ok(/Presidente del Consiglio \(simulato\)|tecnico \(simulato\)/.test(s.parliament.government.premierLabel ?? ''), 'Il nuovo Presidente del Consiglio è una figura simulata.');
+    // since the parties have their own simulated politicians the label carries a generated name («<nome> · Presidente del Consiglio …»): the figure is simulated (primeMinister) and never a real person of the dataset
+    assert.ok(s.parliament.government.primeMinister === 'simulato' && /· Presidente del Consiglio( tecnico)?( ·|$)/.test(s.parliament.government.premierLabel ?? '') && !(s.dataset?.politicians ?? []).some(item => item.source !== 'simulation' && item.name && (s.parliament.government.premierLabel ?? '').startsWith(`${item.name} ·`)), `Il nuovo Presidente del Consiglio è una figura simulata: ${s.parliament.government.premierLabel}`);
   }
   html = renderParliamentPage('governo', s, { secretary: false, national: s.national });
   clean(html, 'Governo dopo la crisi');

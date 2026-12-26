@@ -1,8 +1,9 @@
-import { DATA_SOURCES } from '../data/schema.js?v=20261117-3';
-import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261117-3';
-import { evaluateAdvancement } from './progression-engine.js?v=20261117-3';
-import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261117-3';
+import { DATA_SOURCES } from '../data/schema.js?v=20261226-3';
+import { formatDate } from './time.js?v=20261226-3';
+import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261226-3';
+import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261226-3';
+import { evaluateAdvancement } from './progression-engine.js?v=20261226-3';
+import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261226-3';
 
 export const CHAMBERS = Object.freeze({
   camera: { label: 'Camera dei deputati', shortLabel: 'Camera', source: DATA_SOURCES.REAL },
@@ -143,7 +144,15 @@ export function record(parliament, date, type, text, details = {}) {
   const entry = { id: newId('attivita-parlamentare'), date, type, text, details, source: DATA_SOURCES.SIMULATION };
   // the chronicle keeps the last HISTORY_LIMIT entries (a career of thirty years would otherwise carry thousands: the archives of laws, governments and votes keep what matters)
   const history = [...(parliament.history ?? []), entry];
+  for (let i = Math.max(0, history.length - HISTORY_FRESH - 20); i < history.length - HISTORY_FRESH; i++) history[i] = settledEntry(history[i]);
   return { ...parliament, history: history.length > HISTORY_LIMIT ? history.slice(-HISTORY_LIMIT) : history };
+}
+// What an entry that is no longer news leaves behind: the text, the date and what it is about. The origin is written once (it is on the entry itself), and the inner codes of a closed dossier and of its minister, which no page reads, go.
+function settledEntry(entry) {
+  const details = entry?.details;
+  if (!details || (details.source === undefined && details.dossierId === undefined && details.ministerId === undefined)) return entry;
+  const { source, dossierId, ministerId, ...kept } = details;
+  return { ...entry, details: source !== undefined && source !== entry.source ? { ...kept, source } : kept };
 }
 function setRelation(parliament, groupId, delta) {
   const current = parliament.relations?.[groupId] ?? { value: 50, source: DATA_SOURCES.SIMULATION };
@@ -218,10 +227,29 @@ export function createParliamentState({ career, player, groups = [], currentDate
 export const isReferenceGovernment = government => Boolean(government) && government.formedBy === 'reference';
 // A Government that has ended goes to the record of the career with its offices and the outcome of its confidence
 // votes (not the seat-by-seat detail): saves stay light, the last twelve are kept.
+export const STATUTE_BLOCK_WEEKS = 104;
+const titleKey = title => String(title ?? '').toLowerCase().replace(/[^a-zà-ù0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+export const statutesOf = parliament => parliament?.statutes ?? [];
+// The content of a text as a set of word stems (short words and the usual connectives left out): two texts with different titles but the same substance share most of them.
+const STOP = new Set(['della', 'delle', 'degli', 'dello', 'dell', 'alla', 'alle', 'agli', 'allo', 'nell', 'nella', 'nelle', 'negli', 'per', 'con', 'tra', 'fra', 'che', 'non', 'una', 'uno', 'sul', 'sulla', 'sulle', 'sugli', 'del', 'dei', 'dal', 'dal', 'dalle', 'dalla', 'legge', 'misure', 'norme', 'nuove', 'nuovo', 'disposizioni', 'materia']);
+export const contentStems = text => new Set(titleKey(text).split(' ').filter(word => word.length > 3 && !STOP.has(word)).map(word => word.slice(0, 5)));
+export const contentOverlap = (a, b) => { const x = contentStems(a), y = contentStems(b); if (x.size < 3 || y.size < 3) return 0; let common = 0; for (const word of x) if (y.has(word)) common++; return common / Math.min(x.size, y.size); };
+export const EQUIVALENT_OVERLAP = 0.6;
+// A proposal is blocked when it is the SAME law: the same title, a text that says substantially the same (word-stem overlap ≥ EQUIVALENT_OVERLAP, whatever the title), or — only when nothing but the area and the
+// instrument is known — the same area and instrument; `family: true` (the bills the Chambers generate by themselves, which are variants of one policy per area and instrument) keeps that rule always. Sharing area and instrument with a title and a content that are different is a different problem: it is NOT blocked (no false positives).
+export function statuteBlock(parliament, { area = null, instrument = null, title = null, summary = null, amends = null, repeals = null, family = false } = {}, date) {
+  if (amends || repeals) return null;
+  const legislature = parliament?.legislature?.number ?? null;
+  return statutesOf(parliament).find(item => item.status === 'vigente' && item.blockable !== false
+    && ((area && instrument && item.area === area && item.instrument === instrument && (family || (!title && !summary))) || (title && titleKey(item.title) === titleKey(title)) || (area && item.area === area && (title || summary) && contentOverlap(`${item.title} ${item.summary ?? ''}`, `${title ?? ''} ${summary ?? ''}`) >= EQUIVALENT_OVERLAP))
+    && ((legislature !== null && item.legislature === legislature) || weeksBetweenDates(item.approvedAt, date) < STATUTE_BLOCK_WEEKS)) ?? null;
+}
+const weeksBetweenDates = (from, to) => Math.floor((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 604800000);
 export const PAST_GOVERNMENTS_LIMIT = 12;
-const HISTORY_LIMIT = 700;
+const HISTORY_LIMIT = 500, HISTORY_FRESH = 150;
 // A Government that has ended is kept small: the evaluations of the ministers shrink to the last one, the dossiers to what they came to, the life of the cabinet (requests, clashes, Councils) to the last few: they are told by the history, and the state of a career of thirty years must stay within what the browser can store.
-const compactMinister = minister => ({ ...minister, ...(minister.traits ? { traits: { ...minister.traits, evaluations: (minister.traits.evaluations ?? []).slice(-1) } } : {}) });
+// A minister of a Government that has ended keeps who they were, how they were judged and why they left; what only served the weeks in office (the mood towards the player, the pressure, the next dossier) goes.
+const compactMinister = ({ nextDossierWeek, pressure, traits, ...minister }) => ({ ...minister, ...(traits?.evaluations?.length ? { traits: { evaluations: traits.evaluations.slice(-1) } } : {}) });
 const compactDossiers = list => (list ?? []).slice(-8).map(item => ({ id: item.id, kind: item.kind, area: item.area, title: item.title, portfolio: item.portfolio, openedDate: item.openedDate, due: item.due, status: item.status === 'aperto' ? 'decaduto' : item.status, progress: item.progress, source: item.source }));
 const pastGovernment = government => ({ ...government, ...(government.accord ? { accord: compactAccord(government.accord) } : {}), ...(Array.isArray(government.ministers) ? { ministers: government.ministers.map(compactMinister) } : {}), ...(Array.isArray(government.dossiers) ? { dossiers: compactDossiers(government.dossiers) } : {}), ...(government.life ? { life: { ...government.life, requests: [], conflicts: (government.life.conflicts ?? []).slice(-3), meetings: (government.life.meetings ?? []).slice(-3) } } : {}), confidenceVotes: (government.confidenceVotes ?? []).map(entry => ({ date: entry.date, result: entry.result, votes: (entry.votes ?? []).map(vote => ({ chamber: vote.chamber, yes: vote.yes, needed: vote.needed, total: vote.total, passed: vote.passed })), source: DATA_SOURCES.SIMULATION })) });
 export function archiveGovernment(parliament, patch = {}) {
@@ -291,7 +319,7 @@ export function normalizeParliamentState(parliament) {
     chambers, relations, player, government, laws, careerStanding: standing,
     ...(Array.isArray(parliament.pastGovernments) ? { pastGovernments: archiveGovernment({ pastGovernments: parliament.pastGovernments }) } : {}),
     resources: { source: DATA_SOURCES.SIMULATION, ...(parliament.resources ?? {}), politicalCapital: clamp(numberOr(parliament.resources?.politicalCapital, 50), 0, 100) },
-    history: Array.isArray(parliament.history) ? parliament.history : [],
+    history: Array.isArray(parliament.history) ? parliament.history.map((entry, index, all) => (index < all.length - HISTORY_FRESH - 50 ? settledEntry(entry) : entry)) : [],
     pastMandates: Array.isArray(parliament.pastMandates) ? parliament.pastMandates : []
   };
 }
@@ -364,6 +392,9 @@ export function proposeLaw(parliament, { title, category, summary, currentDate, 
   if (cleanTitle.length < 5) throw new Error('Il titolo deve contenere almeno 5 caratteri.');
   if (kind !== 'manovra' && !area) throw new Error('Scegli un tema valido.');
   if (cleanSummary.length < 12) throw new Error('Descrivi la proposta con almeno 12 caratteri.');
+  // a law already in force with the same effects cannot be proposed again: it can be amended or repealed with a procedure of its own
+  const inForce = kind === 'ddl' ? statuteBlock(parliament, { area: area?.id, instrument: policy?.instrument ?? null, title: cleanTitle, summary: cleanSummary, amends: policy?.amends ?? null, repeals: policy?.repeals ?? null }, currentDate) : null;
+  if (inForce) throw new Error(`Esiste già una legge in vigore con questi effetti: «${inForce.title}» (approvata il ${inForce.approvedAt}). Non può essere ripresentata: proponi di modificarla o di abrogarla.`);
   const law = {
     id: newId(kind === 'decreto' ? 'decreto' : kind === 'manovra' ? 'manovra' : 'legge'), title: cleanTitle, category: kind === 'manovra' ? 'Finanze pubbliche' : area.label, summary: cleanSummary,
     status: 'proposal', stage: 'proposal', introducedAt: currentDate, updatedAt: currentDate, stageSince: currentDate,
@@ -533,7 +564,8 @@ export const DIRECTIVE_CHOICES = Object.freeze(['favorevole', 'contrario', 'aste
 export const directiveKey = (kind, targetId) => `${kind}:${targetId}`;
 export const directiveOf = (parliament, kind, targetId) => {
   const item = parliament?.directives?.[directiveKey(kind, targetId)];
-  return item && item.groupId === parliament?.player?.groupId && DIRECTIVE_CHOICES.includes(item.choice) && item.choice !== 'nessuna' ? item : null;
+  // only the leader of the player's group counts: a directive left in a save by someone who no longer leads (or never did) is ignored
+  return item && parliament?.player?.leadsGroup && item.groupId === parliament?.player?.groupId && DIRECTIVE_CHOICES.includes(item.choice) && item.choice !== 'nessuna' ? item : null;
 };
 export function groupDirectiveEffect({ yes, no, abstain, directive, cohesion = 62, discipline = 50, relation = 50 }) {
   const seats = yes + no + abstain;
@@ -556,6 +588,7 @@ export function setGroupDirective(parliament, { kind, targetId, choice }) {
   if (!['law', 'confidence'].includes(kind)) throw new Error('La direttiva riguarda una legge o un voto di fiducia.');
   if (!DIRECTIVE_CHOICES.includes(choice)) throw new Error('Direttiva non valida.');
   if (!parliament?.player?.groupId) throw new Error('Serve un seggio con un gruppo parlamentare.');
+  if (!parliament.player.leadsGroup) throw new Error('Solo il capogruppo può dare una direttiva di voto al gruppo parlamentare.');
   if (kind === 'confidence' && (!parliament.government || parliament.government.id !== targetId)) throw new Error('Questa direttiva riguarda un altro governo o è scaduta.');
   const directives = { ...(parliament.directives ?? {}) };
   if (choice === 'nessuna') delete directives[directiveKey(kind, targetId)];
@@ -787,7 +820,7 @@ export function governmentPostProblems(parliament, stats = {}, currentDate = nul
     if (activeMinisters(government).some(item => item.playerAppointed)) problems.push('Hai già un incarico di governo.');
     if (government.lastPostRequestAt && currentDate && weeksBetween(government.lastPostRequestAt, currentDate) < needs.cooldownWeeks) problems.push(`Hai chiesto un incarico da poco: riprova dal ${addDaysTo(government.lastPostRequestAt, needs.cooldownWeeks * 7)}.`);
   }
-  if (parliament?.player?.mandateStartedAt && currentDate && weeksBetween(parliament.player.mandateStartedAt, currentDate) < needs.mandateWeeks) problems.push(`Almeno ${needs.mandateWeeks} settimane di mandato (dal ${addDaysTo(parliament.player.mandateStartedAt, needs.mandateWeeks * 7)}).`);
+  if (parliament?.player?.mandateStartedAt && currentDate && weeksBetween(parliament.player.mandateStartedAt, currentDate) < needs.mandateWeeks) problems.push(`Almeno ${needs.mandateWeeks} settimane di mandato (dal ${formatDate(addDaysTo(parliament.player.mandateStartedAt, needs.mandateWeeks * 7))}).`);
   if ((stats.influence ?? 0) < needs.influence) problems.push(`Influenza almeno ${needs.influence} (ora ${Math.round(stats.influence ?? 0)}).`);
   if ((stats.reputation ?? 0) < needs.reputation) problems.push(`Reputazione almeno ${needs.reputation} (ora ${Math.round(stats.reputation ?? 0)}).`);
   if ((stats.experience ?? 0) < needs.experience) problems.push(`Esperienza almeno ${needs.experience} (ora ${Math.round(stats.experience ?? 0)}).`);

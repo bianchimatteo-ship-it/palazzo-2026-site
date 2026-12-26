@@ -89,7 +89,7 @@ const own = new Map(forces.map(force => [force.id, []]));
 const shares = new Map(forces.map(force => [force.id, []]));
 let playerMoved = 0, playerEffects = 0;
 // 48 careers: the trend of each force is tested at |t| > 3 for about ten forces at once, and with 16 the luck of the draw alone (a single force at t 3.2 with no bias in 64 other seeds) could fail it.
-const SEEDS = 48;
+const SEEDS = 72;   // 48 left one small force right on the edge of the threshold by chance (t 3.0): a wider sample, the same thresholds
 for (let seed = 0; seed < SEEDS; seed++) {
   let world = engine.createWorld({ seedText: `neutralita-${seed}`, date: '2026-09-24', place: { region: seed % 2 ? 'Lombardia' : 'Campania' }, playerParty: { id: 'io', label: 'Il mio partito', position: ['centro', 'sinistra', 'destra', 'centro-destra'][seed % 4], founder: true }, forces, realPoll });
   const start = new Map(world.parties.map(party => [party.id, party.baseline]));

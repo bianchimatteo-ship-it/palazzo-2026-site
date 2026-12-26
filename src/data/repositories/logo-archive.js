@@ -7,7 +7,7 @@
 //   - Import, step 2 `applyLogoImport`: the player's policy for the conflicts (keep the existing, replace, skip), each decision can be changed per party. A logo replaced goes first into a
 //     recovery copy (`#recupero`) that can be restored; an error on one logo never stops or spoils the others; the failed ones are reported and can be retried; repeating the same import
 //     changes nothing (what is already there is `same`).
-import { CONFLICT_SUFFIX, MAX_INPUT_BYTES, MAX_SIDE, OUTPUT_BYTES, logoStore, prepareLogo, scopeNow, sha256OfBlob, sniffImage } from './personal-logos.js?v=20261117-3';
+import { CONFLICT_SUFFIX, MAX_INPUT_BYTES, MAX_SIDE, OUTPUT_BYTES, logoStore, prepareLogo, scopeNow, sha256OfBlob, sniffImage } from './personal-logos.js?v=20261226-3';
 
 export const ARCHIVE_FORMAT = 'politicando-logos';
 export const ARCHIVE_VERSION = 1;
@@ -147,8 +147,9 @@ const liveRecords = async scope => (await logoStore.all(scope).catch(() => [])).
 
 // ---------- export ----------
 // Every logo of the catalog in use, in one zip. Returns { blob, fileName, count, skipped }. Nothing is changed.
-export async function exportLogosZip({ scope = scopeNow(), now = new Date() } = {}) {
-  const records = (await liveRecords(scope)).sort((a, b) => String(a.partyId).localeCompare(String(b.partyId)));
+// `only` (a Set of party ids): the logos of those parties alone (the complete archive of a career carries the logos its parties use, core of career-archive.js).
+export async function exportLogosZip({ scope = scopeNow(), now = new Date(), only = null } = {}) {
+  const records = (await liveRecords(scope)).filter(record => !only || only.has(String(record.partyId))).sort((a, b) => String(a.partyId).localeCompare(String(b.partyId)));
   if (!records.length) throw fail('Non ci sono loghi da esportare: aggiungine almeno uno al catalogo.', 'empty');
   const files = [], logos = [], skipped = [];
   for (const [index, record] of records.entries()) {

@@ -1,0 +1,114 @@
+{
+ "carriera-wizard-identita-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "carriera-wizard-partito-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "carriera-wizard-partito-intero-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "carriera-wizard-nuovo-partito-intero-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "carriera-wizard-identita-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "carriera-wizard-partito-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "carriera-wizard-partito-intero-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "carriera-wizard-nuovo-partito-intero-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-21"
+ },
+ "mp-hub-1280": {
+  "route": "menu › Multiplayer",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ },
+ "mp-hub-390": {
+  "route": "menu › Multiplayer",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ },
+ "mp-hub-1280-en": {
+  "route": "menu › Multiplayer",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ },
+ "mp-hub-390-en": {
+  "route": "menu › Multiplayer",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ },
+ "mp-hub-320": {
+  "route": "menu › Multiplayer",
+  "viewport": "320×700",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ },
+ "mp-hub-430": {
+  "route": "menu › Multiplayer",
+  "viewport": "430×932",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ },
+ "mp-hub-768": {
+  "route": "menu › Multiplayer",
+  "viewport": "768×1024",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ },
+ "mp-hub-1440": {
+  "route": "menu › Multiplayer",
+  "viewport": "1440×900",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-21"
+ }
+}

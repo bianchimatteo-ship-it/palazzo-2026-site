@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Scegli dove fondare il comitato.",
+  "en": "Choose where to found the committee."
+ },
+ {
+  "it": "Scegli il comune.",
+  "en": "Choose the municipality."
+ },
+ {
+  "it": "Scegli la provincia.",
+  "en": "Choose the province."
+ },
+ {
+  "it": "Scegli un gruppo di cittadini.",
+  "en": "Choose a group of citizens."
+ },
+ {
+  "it": "Scegli un gruppo parlamentare.",
+  "en": "Choose a parliamentary group."
+ },
+ {
+  "it": "Scegli un parlamentare tra i tuoi contatti.",
+  "en": "Choose an MP among your contacts."
+ },
+ {
+  "it": "Scegli una corrente del partito.",
+  "en": "Choose a party faction."
+ },
+ {
+  "it": "Scegli una regione diversa dalla tua.",
+  "en": "Choose a region different from yours."
+ },
+ {
+  "it": "Scegli una regione dove il partito ha una federazione.",
+  "en": "Choose a region where the party has a federation."
+ },
+ {
+  "it": "Scegli una regione.",
+  "en": "Choose a region."
+ },
+ {
+  "it": "Scelta della segreteria",
+  "en": "Secretariat choice"
+ },
+ {
+  "it": "Scelta non disponibile ora.",
+  "en": "Choice not available now."
+ },
+ {
+  "it": "Scelta non valida.",
+  "en": "Invalid choice."
+ },
+ {
+  "it": "Se tutte le aree ti seguono non è una nuova fondazione: resta con almeno un’area.",
+  "en": "If all the areas follow you it is not a new founding: stay with at least one area."
+ },
+ {
+  "it": "Segreteria unitaria: il congresso ti conferma con tutte le aree.",
+  "en": "Unitary secretariat: the congress confirms you with all the areas."
+ },
+ {
+  "it": "Segue {} nella scissione",
+  "en": "Follows {} in the split"
+ },
+ {
+  "it": "Sei già schierato con questa corrente.",
+  "en": "You are already aligned with this faction."
+ },
+ {
+  "it": "Sei il nuovo capogruppo.",
+  "en": "You are the new group leader."
+ },
+ {
+  "it": "Serve un incarico di governo.",
+  "en": "A government post is needed."
+ },
+ {
+  "it": "Serve un partito con una tesoreria.",
+  "en": "A party with a treasury is needed."
+ },
+ {
+  "it": "Serve un partito.",
+  "en": "A party is needed."
+ },
+ {
+  "it": "Serve un posto in direzione nazionale.",
+  "en": "A seat on the national executive is needed."
+ },
+ {
+  "it": "Serve un seggio con un gruppo parlamentare.",
+  "en": "A seat with a parliamentary group is needed."
+ },
+ {
+  "it": "Servono {} punti di capitale politico.",
+  "en": "{} points of political capital are needed."
+ },
+ {
+  "it": "Sezione nella regione scelta",
+  "en": "Branch in the chosen region"
+ },
+ {
+  "it": "Sfiduciato dalla direzione del partito",
+  "en": "Ousted by the party leadership"
+ },
+ {
+  "it": "Si apre il congresso ordinario del partito.",
+  "en": "The ordinary party congress opens."
+ },
+ {
+  "it": "Si apre il congresso: la tua segreteria è in discussione.",
+  "en": "The congress opens: your secretariat is in question."
+ },
+ {
+  "it": "Si apre la finestra delle candidature: {} (fino al {}).",
+  "en": "The window for candidacies opens: {} (until {})."
+ },
+ {
+  "it": "Si dimette da segretario",
+  "en": "Resigns as secretary"
+ },
+ {
+  "it": "Si vota: si apre la {}.",
+  "en": "Voting is under way: the {} opens."
+ },
+ {
+  "it": "Solo chi guida il partito può commissariare un comitato.",
+  "en": "Only the party leader can place a committee under administration."
+ },
+ {
+  "it": "Solo chi guida il partito può prendere questa decisione.",
+  "en": "Only the party leader can take this decision."
+ },
+ {
+  "it": "Solo il Presidente del Consiglio può farlo.",
+  "en": "Only the Prime Minister can do this."
+ },
+ {
+  "it": "Solo il segretario del partito può farlo.",
+  "en": "Only the party secretary can do this."
+ },
+ {
+  "it": "Solo il segretario del partito può prendere questa decisione.",
+  "en": "Only the party secretary can take this decision."
+ },
+ {
+  "it": "Sondaggi del partito +{}",
+  "en": "Party polls +{}"
+ },
+ {
+  "it": "Sostegno nel gruppo {}",
+  "en": "Support in the {} group"
+ },
+ {
+  "it": "Sostegno nel partito {}",
+  "en": "Support in the {} party"
+ },
+ {
+  "it": "Sottosegretario (esecutivo di scenario)",
+  "en": "Undersecretary (scenario executive)"
+ },
+ {
+  "it": "Sposta i sondaggi del partito",
+  "en": "Shift the party's polls"
+ },
+ {
+  "it": "Stabilità del governo {}",
+  "en": "Stability of the {} government"
+ },
+ {
+  "it": "Stile di comunicazione non riconosciuto.",
+  "en": "Communication style not recognised."
+ },
+ {
+  "it": "Testo condiviso per la tua proposta",
+  "en": "Shared text for your proposal"
+ },
+ {
+  "it": "Ti schieri con {}",
+  "en": "You side with {}"
+ },
+ {
+  "it": "Tra due settimane la tua segreteria sarà messa al voto.",
+  "en": "In two weeks your secretariat will be put to the vote."
+ },
+ {
+  "it": "Traversata nel deserto",
+  "en": "Crossing the desert"
+ },
+ {
+  "it": "Travolto dalla crisi di reputazione",
+  "en": "Overwhelmed by the reputation crisis"
+ },
+ {
+  "it": "Vinci le primarie: la candidatura è tua di diritto.",
+  "en": "You win the primaries: the candidacy is yours by right."
+ },
+ {
+  "it": "centinaia di comuni",
+  "en": "hundreds of municipalities"
+ },
+ {
+  "it": "esito incerto tra {} settimane",
+  "en": "uncertain outcome in {} weeks"
+ },
+ {
+  "it": "il livello superiore",
+  "en": "the higher level"
+ },
+ {
+  "it": "il tuo rivale interno",
+  "en": "your internal rival"
+ },
+ {
+  "it": "la sua circoscrizione",
+  "en": "its constituency"
+ },
+ {
+  "it": "la tua segreteria",
+  "en": "your secretariat"
+ },
+ {
+  "it": "le liste civiche a te vicine",
+  "en": "the civic lists close to you"
+ },
+ {
+  "it": "{} impone un proprio nome: la tua candidatura interna perde.",
+  "en": "{} imposes its own name: your internal candidacy loses."
+ },
+ {
+  "it": "{} iscritti lasciano il partito",
+  "en": "{} members leave the party"
+ },
+ {
+  "it": "{} non si lascia trattenere",
+  "en": "{} will not be held back"
+ },
+ {
+  "it": "{} resta nel partito: una tregua di quattro mesi",
+  "en": "{} stays in the party: a four-month truce"
+ },
+ {
+  "it": "{} sottoscrive la proposta (simulazione).",
+  "en": "{} signs the proposal (simulation)."
+ },
+ {
+  "it": "{} vince il congresso: non ti sei schierato, nessuno ti deve niente.",
+  "en": "{} wins the congress: you did not take sides, nobody owes you anything."
+ },
+ {
+  "it": "{} vince il congresso: sei dalla parte giusta (sostegno +8).",
+  "en": "{} wins the congress: you are on the right side (support +8)."
+ },
+ {
+  "it": "{}: gli prometti un posto nelle liste di {}",
+  "en": "{}: you promise them a place on the lists of {}"
+ },
+ {
+  "it": "{}: il {} si vota nei comuni, decidi quanto impegnarti.",
+  "en": "{}: the {} is voted on in the municipalities, you decide how much to commit."
+ },
+ {
+  "it": "È già la linea del partito.",
+  "en": "It is already the party line."
+ },
+ {
+  "it": "È già lo stile del partito.",
+  "en": "It is already the party style."
+ },
+ {
+  "it": "Aderire a un partito",
+  "en": "Join a party"
+ },
+ {
+  "it": "Alla scadenza: nuova elezione o rielezione",
+  "en": "At expiry: new election or re-election"
+ },
+ {
+  "it": "Chiedi un incarico",
+  "en": "Ask for a post"
+ },
+ {
+  "it": "Da fondatore guidi il partito: la sfida è farlo crescere e tenerlo unito.",
+  "en": "As founder you lead the party: the challenge is to make it grow and keep it united."
+ },
+ {
+  "it": "Guidare il governo",
+  "en": "Lead the government"
+ },
+ {
+  "it": "I poteri del Quirinale",
+  "en": "The powers of the Quirinale"
+ },
+ {
+  "it": "Il gruppo ti riconosce il ruolo più alto previsto.",
+  "en": "The group recognises you in the highest role provided."
+ },
+ {
+  "it": "Incarico di governo",
+  "en": "Government post"
+ },
+ {
+  "it": "La guida del governo passa dal Parlamento: serve una maggioranza.",
+  "en": "The leadership of the government passes through Parliament: a majority is needed."
+ },
+ {
+  "it": "La segreteria si conquista solo al congresso.",
+  "en": "The secretariat is won only at the congress."
+ },
+ {
+  "it": "Nuovo tentativo tra {} giorni.",
+  "en": "New attempt in {} days."
+ },
+ {
+  "it": "Presidente della Repubblica fino al {}",
+  "en": "President of the Republic until {}"
+ },
+ {
+  "it": "Proposto un posto da sottosegretario",
+  "en": "Offered a place as undersecretary"
+ },
+ {
+  "it": "Scegli il gruppo",
+  "en": "Choose the group"
+ },
+ {
+  "it": "Scegli un gruppo.",
+  "en": "Choose a group."
+ },
+ {
+  "it": "Scegli un partito",
+  "en": "Choose a party"
+ },
+ {
+  "it": "Scegliere un gruppo parlamentare",
+  "en": "Choose a parliamentary group"
+ },
+ {
+  "it": "Sei al vertice del partito.",
+  "en": "You are at the top of the party."
+ },
+ {
+  "it": "Sei in campagna: ogni giorno conta per il risultato.",
+  "en": "You are in a campaign: every day counts for the result."
+ },
+ {
+  "it": "Senza gruppo non si ottengono incarichi né si votano le leggi.",
+  "en": "Without a group you get no posts and do not vote on laws."
+ },
+ {
+  "it": "Serve un seggio con un gruppo di riferimento.",
+  "en": "A seat with a reference group is needed."
+ },
+ {
+  "it": "Serve un seggio.",
+  "en": "A seat is needed."
+ },
+ {
+  "it": "Soglia {}: contano influenza, reputazione, esperienza e sostegno nel gruppo.",
+  "en": "Threshold {}: influence, reputation, experience and support in the group count."
+ },
+ {
+  "it": "Soglia {}: superarla rende la nomina probabile, non certa.",
+  "en": "Threshold {}: exceeding it makes the appointment likely, not certain."
+ },
+ {
+  "it": "Un partito apre liste, incarichi interni e correnti, ma lega a una leadership.",
+  "en": "A party opens lists, internal posts and factions, but ties you to a leadership."
+ },
+ {
+  "it": "Vince chi porta la propria area alla guida del partito.",
+  "en": "Whoever brings their own area to the party leadership wins."
+ },
+ {
+  "it": "campagna in corso, voto il {}",
+  "en": "campaign under way, vote on {}"
+ },
+ {
+  "it": "competizione nel gruppo ({} capitale)",
+  "en": "competition in the group ({} capital)"
+ },
+ {
+  "it": "consigliere regionale o presidente di Regione",
+  "en": "regional councillor or President of the Region"
+ },
+ {
+  "it": "da segretario, quando si forma un nuovo governo",
+  "en": "as secretary, when a new government is formed"
+ },
+ {
+  "it": "elezione dal {} (il mandato scade il {})",
+  "en": "election from {} (the term expires on {})"
+ },
+ {
+  "it": "il mandato scade il {}{}",
+  "en": "the term expires on {}{}"
+ },
+ {
+  "it": "politiche: voto il {}",
+  "en": "general election: vote on {}"
+ },
+ {
+  "it": "primo scrutinio il {}",
+  "en": "first ballot on {}"
+ },
+ {
+  "it": "un seggio al Parlamento europeo",
+  "en": "a seat in the European Parliament"
+ },
+ {
+  "it": "Chi fonda un partito assume la guida tramite il ruolo di fondatore.",
+  "en": "Whoever founds a party takes the lead through the role of founder."
+ },
+ {
+  "it": "Il Presidente del Consiglio esterno non ha un gruppo parlamentare personale.",
+  "en": "The external Prime Minister has no personal parliamentary group."
+ },
+ {
+  "it": "Il comune scelto non si trova in questa regione.",
+  "en": "The chosen municipality is not in this region."
+ },
+ {
+  "it": "Il programma ha al massimo quattro priorità.",
+  "en": "The programme has at most four priorities."
+ },
+ {
+  "it": "Imposta la posizione su {} da 1 a 5.",
+  "en": "Set the position on {} from 1 to 5."
+ },
+ {
+  "it": "Incolla un indirizzo del logo che inizi con https://, oppure scegli un altro tipo di logo.",
+  "en": "Paste a logo address that starts with https://, or choose another type of logo."
+ },
+ {
+  "it": "Inserisci il nome del partito.",
+  "en": "Enter the party name."
+ },
+ {
+  "it": "Inserisci la professione precedente.",
+  "en": "Enter the previous profession."
+ },
+ {
+  "it": "Inserisci una descrizione.",
+  "en": "Enter a description."
+ },
+ {
+  "it": "La partenza da Presidente della Repubblica non prevede seggio o gruppo parlamentare personale.",
+  "en": "Starting as President of the Republic does not include a seat or a personal parliamentary group."
+ },
+ {
+  "it": "La partenza da Presidente della Repubblica è indipendente e senza incarichi di partito.",
+  "en": "Starting as President of the Republic is independent and without party posts."
+ },
+ {
+  "it": "L’elenco ISTAT dei comuni non è ancora disponibile: attendi il caricamento o premi «Riprova».",
+  "en": "The ISTAT list of municipalities is not yet available: wait for loading or press “Retry”."
+ },
+ {
+  "it": "Per iniziare da Presidente del Consiglio scegli Camera, Senato o un contesto esterno al Parlamento.",
+  "en": "To start as Prime Minister choose the Chamber, the Senate or a context outside Parliament."
+ },
+ {
+  "it": "Per iniziare da Presidente del Consiglio servono i gruppi di entrambe le Camere.",
+  "en": "To start as Prime Minister the groups of both Chambers are needed."
+ },
+ {
+  "it": "Scegli come iniziare il percorso di partito.",
+  "en": "Choose how to begin the party path."
+ },
+ {
+  "it": "Scegli il comune in cui iniziare.",
+  "en": "Choose the municipality to start in."
+ },
+ {
+  "it": "Scegli il contesto parlamentare reale per questo percorso.",
+  "en": "Choose the real parliamentary context for this path."
+ },
+ {
+  "it": "Scegli la regione in cui iniziare.",
+  "en": "Choose the region to start in."
+ }
+]

@@ -1,0 +1,482 @@
+[
+ {
+  "it": "{} guida il comitato di {} e ha un seguito: propone {} nuove iscrizioni in blocco e, in cambio, {}. Il comitato crescerebbe subito e lui si sentirebbe in credito; ma le iscrizioni in blocco sono il genere di cosa che le altre aree contestano e che i giornali raccontano.",
+  "en": "{} heads the committee of {} and has a following: proposes {} new block memberships and, in return, {}. The committee would grow at once and they would feel owed; but block memberships are the kind of thing the other areas object to and the papers report."
+ },
+ {
+  "it": "{} ha già un’intesa con un’altra area.",
+  "en": "{} already has an understanding with another area."
+ },
+ {
+  "it": "{} lascia il partito",
+  "en": "{} leaves the party"
+ },
+ {
+  "it": "{} medita la rottura",
+  "en": "{} contemplates the break"
+ },
+ {
+  "it": "{} non cede: la trattativa è chiusa",
+  "en": "{} does not give way: the negotiation is closed"
+ },
+ {
+  "it": "{} non gradisce",
+  "en": "{} dislikes it"
+ },
+ {
+  "it": "{} offre una tregua",
+  "en": "{} offers a truce"
+ },
+ {
+  "it": "{} presenta una mozione solida.",
+  "en": "{} files a solid motion."
+ },
+ {
+  "it": "{} propone di chiudere lo scontro «{}» (intensità {}): in cambio chiede di non essere attaccata né colpita da espulsioni.",
+  "en": "{} proposes to end the clash «{}» (intensity {}): in return it asks not to be attacked or hit by expulsions."
+ },
+ {
+  "it": "{} propone una fusione",
+  "en": "{} proposes a merger"
+ },
+ {
+  "it": "{} propone una mozione comune con {}",
+  "en": "{} proposes a joint motion with {}"
+ },
+ {
+  "it": "{} può pesare sulle liste: in cambio vuole che tu ti schieri con l’area (oggi pesa il {}%).",
+  "en": "{} can weigh on the lists: in return it wants you to side with the area (today it weighs {}%)."
+ },
+ {
+  "it": "{} rifiuta: il rapporto si raffredda",
+  "en": "{} refuses: the relationship cools"
+ },
+ {
+  "it": "{} ripiega: per ora resta nel partito",
+  "en": "{} backs down: for now it stays in the party"
+ },
+ {
+  "it": "{} risponde con una controfferta: {}",
+  "en": "{} answers with a counter-offer: {}"
+ },
+ {
+  "it": "{} si offre di spingere la tua candidatura",
+  "en": "{} offers to push your candidacy"
+ },
+ {
+  "it": "{} ti chiede di sostenere la sua mozione",
+  "en": "{} asks you to back its motion"
+ },
+ {
+  "it": "{} valuta la rottura",
+  "en": "{} weighs the break"
+ },
+ {
+  "it": "{} vuole «{}» tra le priorità: oggi il programma ne conta {} e nessuna è dell’area.",
+  "en": "{} wants «{}» among the priorities: today the programme has {} and none belongs to the area."
+ },
+ {
+  "it": "{}% dei posti sicuri",
+  "en": "{}% of the safe seats"
+ },
+ {
+  "it": "{}: dirigente promosso, fedeltà {}; gli altri quadri si sentono scavalcati",
+  "en": "{}: official promoted, loyalty {}; the other cadres feel bypassed"
+ },
+ {
+  "it": "{}: il colloquio non basta",
+  "en": "{}: the talk is not enough"
+ },
+ {
+  "it": "{}: il colloquio ricuce, malcontento {}",
+  "en": "{}: the talk mends things, discontent {}"
+ },
+ {
+  "it": "{}: il dirigente non la prende bene",
+  "en": "{}: the official does not take it well"
+ },
+ {
+  "it": "{}: il dirigente resta con un incarico",
+  "en": "{}: the official stays with a post"
+ },
+ {
+  "it": "{}: il dirigente resta, ma gli altri quadri notano il favore",
+  "en": "{}: the official stays, but the other cadres notice the favour"
+ },
+ {
+  "it": "{}: il responsabile non la prende bene, ma le tessere restano in sezione",
+  "en": "{}: the head does not take it well, but the memberships stay in the branch"
+ },
+ {
+  "it": "{}: il responsabile è nelle liste, come promesso",
+  "en": "{}: the head is on the lists, as promised"
+ },
+ {
+  "it": "{}: la candidatura promessa non è arrivata",
+  "en": "{}: the promised candidacy did not arrive"
+ },
+ {
+  "it": "{}: la candidatura promessa non è arrivata, il responsabile se la lega al dito",
+  "en": "{}: the promised candidacy did not arrive, the head holds a grudge"
+ },
+ {
+  "it": "{}: non gradisce il cambio",
+  "en": "{}: does not like the change"
+ },
+ {
+  "it": "{}: quota nelle liste per {}",
+  "en": "{}: share on the lists for {}"
+ },
+ {
+  "it": "{}: una sede migliore",
+  "en": "{}: a better office"
+ },
+ {
+  "it": "{}: {} chiede una candidatura",
+  "en": "{}: {} asks for a candidacy"
+ },
+ {
+  "it": "{}: {} minaccia di andarsene",
+  "en": "{}: {} threatens to leave"
+ },
+ {
+  "it": "{}: {} ti porta un pacchetto di tessere",
+  "en": "{}: {} brings you a package of membership cards"
+ },
+ {
+  "it": "{}: {} è il nuovo dirigente, fedeltà 72",
+  "en": "{}: {} is the new official, loyalty 72"
+ },
+ {
+  "it": "{}: «{}». {} Se non arriva una risposta entro quattro settimane l’area valuta di lasciare il partito (malcontento {}/100, fedeltà {}/100).",
+  "en": "{}: «{}». {} If no answer arrives within four weeks the area considers leaving the party (discontent {}/100, loyalty {}/100)."
+ },
+ {
+  "it": "Cambio di nome: {}",
+  "en": "Change of name: {}"
+ },
+ {
+  "it": "Di nuovo dalla settimana {}.",
+  "en": "Again from week {}."
+ },
+ {
+  "it": "Divisione della cassa dopo la scissione",
+  "en": "Split of the cash after the secession"
+ },
+ {
+  "it": "Fusione con {}: +{} iscritti",
+  "en": "Merger with {}: +{} members"
+ },
+ {
+  "it": "Il nome deve avere da 3 a 60 caratteri.",
+  "en": "The name must be between 3 and 60 characters."
+ },
+ {
+  "it": "Il partito cambia nome: da {} a {}",
+  "en": "The party changes its name: from {} to {}"
+ },
+ {
+  "it": "Nessuna forza abbastanza vicina per una fusione.",
+  "en": "No force close enough for a merger."
+ },
+ {
+  "it": "Scissione: {} lascia il partito",
+  "en": "Secession: {} leaves the party"
+ },
+ {
+  "it": "Scissione: {} lascia il partito ({}% delle aree)",
+  "en": "Secession: {} leaves the party ({}% of the areas)"
+ },
+ {
+  "it": "Tipo di cambio di nome non riconosciuto.",
+  "en": "Type of name change not recognised."
+ },
+ {
+  "it": "{} (figura simulata, passato con te)",
+  "en": "{} (simulated figure, formerly with you)"
+ },
+ {
+  "it": "{}: nasce il partito",
+  "en": "{}: the party is born"
+ },
+ {
+  "it": "È già il nome del partito.",
+  "en": "It is already the party's name."
+ },
+ {
+  "it": "in crescita tra {}",
+  "en": "rising among {}"
+ },
+ {
+  "it": "{}% di indecisi, la forza è al {}%",
+  "en": "{}% undecided, the force is at {}%"
+ },
+ {
+  "it": "Nessun partito può superare il {}%.",
+  "en": "No party can exceed {}%."
+ },
+ {
+  "it": "Parti dalla Supermedia reale più recente: partiti, percentuali e variazioni sono quelli della fonte.",
+  "en": "You start from the latest real Supermedia: parties, percentages and changes are those of the source."
+ },
+ {
+  "it": "Scrivi tu la percentuale di ogni partito: quello che resta è «Altri». Il totale deve fare 100.",
+  "en": "You write each party's percentage yourself: what is left is «Others». The total must be 100."
+ },
+ {
+  "it": "Un quadro politico inventato ma verosimile, estratto da un seme: i partiti reali cambiano peso, l’ordine può cambiare, «Altri» si ridimensiona. Lo stesso seme dà sempre lo stesso quadro.",
+  "en": "An invented but plausible political picture, drawn from a seed: the real parties change weight, the order may change, «Others» shrinks. The same seed always gives the same picture."
+ },
+ {
+  "it": "{}: non è un numero.",
+  "en": "{}: is not a number."
+ },
+ {
+  "it": "Finiscono gli scrutini a maggioranza dei due terzi: da ora basta la maggioranza assoluta.",
+  "en": "The two-thirds-majority ballots end: from now an absolute majority is enough."
+ },
+ {
+  "it": "Il Presidente del Senato, supplente (figura simulata)",
+  "en": "The President of the Senate, deputising (simulated figure)"
+ },
+ {
+  "it": "Il Presidente della Repubblica in carica (figura simulata)",
+  "en": "The President of the Republic in office (simulated figure)"
+ },
+ {
+  "it": "Il Presidente della Repubblica si dimette: il Presidente del Senato lo sostituisce e il Parlamento è convocato per eleggere il successore.",
+  "en": "The President of the Republic resigns: the President of the Senate takes their place and Parliament is convened to elect the successor."
+ },
+ {
+  "it": "Il Presidente uscente (figura simulata)",
+  "en": "The outgoing President (simulated figure)"
+ },
+ {
+  "it": "Il tuo nome è già in corsa.",
+  "en": "Your name is already in the race."
+ },
+ {
+  "it": "Intesa finale di tutti i gruppi.",
+  "en": "Final agreement of all the groups."
+ },
+ {
+  "it": "La coalizione che sostiene {} cerca i voti che mancano (ne servono {}): {} si dice disponibile.",
+  "en": "The coalition backing {} looks for the missing votes ({} needed): {} says it is available."
+ },
+ {
+  "it": "Non c’è un’elezione del Presidente in corso.",
+  "en": "There is no election of the President under way."
+ },
+ {
+  "it": "Non guidi nessuna forza in questa elezione.",
+  "en": "You do not lead any force in this election."
+ },
+ {
+  "it": "Non sei candidato.",
+  "en": "You are not a candidate."
+ },
+ {
+  "it": "Ritiri la tua candidatura al Quirinale.",
+  "en": "You withdraw your candidacy for the Quirinale."
+ },
+ {
+  "it": "Scegli un altro gruppo e un candidato in corsa.",
+  "en": "Choose another group and a candidate in the race."
+ },
+ {
+  "it": "Scegli un candidato in corsa e una forza che guidi.",
+  "en": "Choose a candidate in the race and a force you lead."
+ },
+ {
+  "it": "Serve una data di nascita valida.",
+  "en": "A valid date of birth is needed."
+ },
+ {
+  "it": "Servono {} anni compiuti (art. 84 della Costituzione): li compirai il {}.",
+  "en": "{} years of age are needed (art. 84 of the Constitution): you will reach it on {}."
+ },
+ {
+  "it": "Si può ripetere dalla settimana {}.",
+  "en": "It can be repeated from week {}."
+ },
+ {
+  "it": "Toto-Quirinale: in testa tra i nomi che circolano c’è {}, accettabile per circa {}% dell’assemblea.",
+  "en": "Toto-Quirinale: leading among the names circulating is {}, acceptable to about {}% of the assembly."
+ },
+ {
+  "it": "lascia libertà di voto",
+  "en": "leaves freedom of vote"
+ },
+ {
+  "it": "{} esce dalla corsa: non ha i voti.",
+  "en": "{} drops out of the race: lacks the votes."
+ },
+ {
+  "it": "{} non {} più {}: i voti non bastano.",
+  "en": "{} does not {} {} any more: the votes are not enough."
+ },
+ {
+  "it": "{} pone il veto su {}.",
+  "en": "{} vetoes {}."
+ },
+ {
+  "it": "{} si dice pronta a sostenere {}: in cambio vorrà qualcosa.",
+  "en": "{} says it is ready to back {}: in return it will want something."
+ },
+ {
+  "it": "{} è eletto Presidente della Repubblica al {}º scrutinio con {} voti su {} ({}, soglia {}).",
+  "en": "{} is elected President of the Republic at the {}th ballot with {} votes out of {} ({}, threshold {})."
+ },
+ {
+  "it": "Congresso alle porte: gli organi sono congelati",
+  "en": "Congress at the door: the bodies are frozen"
+ },
+ {
+  "it": "Scontro aperto tra le aree",
+  "en": "Open clash between the areas"
+ },
+ {
+  "it": "Ci sono già {} opere in corso.",
+  "en": "There are already {} works under way."
+ },
+ {
+  "it": "Con la procedura per deficit eccessivo aperta Bruxelles non accoglie nuove candidature.",
+  "en": "With the excessive deficit procedure open Brussels accepts no new applications."
+ },
+ {
+  "it": "Il bando europeo non ha più fondi sufficienti: riduci il budget o scegli il bilancio.",
+  "en": "The European call no longer has sufficient funds: reduce the budget or choose the balance."
+ },
+ {
+  "it": "Il bando non è più aperto.",
+  "en": "The call is no longer open."
+ },
+ {
+  "it": "Il budget è già a questo livello.",
+  "en": "The budget is already at this level."
+ },
+ {
+  "it": "Il rendiconto è stato presentato da poco: la prossima scadenza è più avanti.",
+  "en": "The report was presented recently: the next deadline is further ahead."
+ },
+ {
+  "it": "Manca la riforma richiesta: serve un provvedimento approvato su {} negli ultimi due anni.",
+  "en": "The required reform is missing: a measure approved on {} in the last two years is needed."
+ },
+ {
+  "it": "Nessun bando europeo assegnato per questo tipo di opera.",
+  "en": "No European call awarded for this type of work."
+ },
+ {
+  "it": "Non ci sono spese da rendicontare per questo bando.",
+  "en": "There are no expenses to report for this call."
+ },
+ {
+  "it": "Scegli la regione in cui si costruisce.",
+  "en": "Choose the region where it is built."
+ },
+ {
+  "it": "Già candidato a {}: le due campagne si sovrappongono.",
+  "en": "Already a candidate in {}: the two campaigns overlap."
+ },
+ {
+  "it": "Le candidature per questa corsa sono chiuse.",
+  "en": "Candidacies for this race are closed."
+ },
+ {
+  "it": "Presidente della Provincia di {}",
+  "en": "President of the Province of {}"
+ },
+ {
+  "it": "Presidente della Regione {}",
+  "en": "President of the Region {}"
+ },
+ {
+  "it": "Questa corsa non è più in calendario.",
+  "en": "This race is no longer on the calendar."
+ },
+ {
+  "it": "Questa corsa è già in svolgimento o conclusa: il candidato non si cambia.",
+  "en": "This race is already under way or over: the candidate cannot be changed."
+ },
+ {
+  "it": "Questa persona non è disponibile.",
+  "en": "This person is not available."
+ },
+ {
+  "it": "Questo dirigente non è disponibile.",
+  "en": "This official is not available."
+ },
+ {
+  "it": "Scelta non riconosciuta.",
+  "en": "Choice not recognised."
+ },
+ {
+  "it": "Serve un politico per candidarsi.",
+  "en": "A politician is needed to run."
+ },
+ {
+  "it": "Si sovrappone a {} (voto del {}): la campagna è una alla volta.",
+  "en": "It overlaps with {} (vote on {}): the campaign is one at a time."
+ },
+ {
+  "it": "Solo chi guida il partito decide i candidati.",
+  "en": "Only the party leader decides the candidates."
+ },
+ {
+  "it": "Candidarsi al Quirinale ({} anni compiuti e il consenso dei grandi elettori)",
+  "en": "Run for the Quirinale ({} years of age and the consent of the grand electors)"
+ },
+ {
+  "it": "Capogruppo del tuo gruppo parlamentare",
+  "en": "Leader of your parliamentary group"
+ },
+ {
+  "it": "Consultazioni, incarico di governo e scioglimento delle Camere{}",
+  "en": "Consultations, government appointment and dissolution of the Chambers{}"
+ },
+ {
+  "it": "Ex Presidente della Repubblica · senatore a vita di diritto",
+  "en": "Former President of the Republic · senator for life by right"
+ },
+ {
+  "it": "Guidi tu il governo",
+  "en": "You lead the government"
+ },
+ {
+  "it": "Non eleggibile",
+  "en": "Not eligible"
+ },
+ {
+  "it": "Presidente della Provincia di Siena",
+  "en": "President of the Province of Siena"
+ },
+ {
+  "it": "Presidente della Regione Toscana",
+  "en": "President of the Region of Tuscany"
+ },
+ {
+  "it": "Presidente della {}",
+  "en": "President of the {}"
+ },
+ {
+  "it": "Riferimento della tua area interna",
+  "en": "Reference of your internal area"
+ },
+ {
+  "it": "Sei già il Presidente della Repubblica",
+  "en": "You are already the President of the Republic"
+ },
+ {
+  "it": "Serve essere segretario con un seggio",
+  "en": "You need to be secretary with a seat"
+ },
+ {
+  "it": "Serve un partito",
+  "en": "A party is needed"
+ },
+ {
+  "it": "Serve un seggio in Parlamento",
+  "en": "A seat in Parliament is needed"
+ }
+]

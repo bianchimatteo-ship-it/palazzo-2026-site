@@ -1,11 +1,12 @@
 // HALL OF FAME, retirement and legacy: the careers concluded and what they leave. The Hall belongs to the player and
 // outlives every career; a new career can start from the legacy of one of them (a bounded set of starting conditions,
 // never a change to the world of the game). Also the card of the Career page where a career is concluded.
-import { LEVER_BY_ID, START_PROFILES } from '../data/simulation/start-rules.js?v=20261117-3';
-import { END_KINDS, LEGACY_TIERS, RETIREMENT, boonLines, careerFacts, legacyBoon, legacyScore, legacyTags, retirementProblem, tierOf } from '../core/legacy-engine.js?v=20261117-3';
-import { formatDate } from '../core/time.js?v=20261117-3';
-import { resignationPosts } from '../core/resignations.js?v=20261117-3';
-import { identityMark, partyIdentity } from './party-identity.js?v=20261117-3';
+import { isScenarioStart } from '../core/game-modes.js?v=20261226-3';
+import { LEVER_BY_ID, START_PROFILES } from '../data/simulation/start-rules.js?v=20261226-3';
+import { END_KINDS, LEGACY_TIERS, RETIREMENT, boonLines, careerFacts, legacyBoon, legacyScore, legacyTags, retirementProblem, tierOf } from '../core/legacy-engine.js?v=20261226-3';
+import { formatDate } from '../core/time.js?v=20261226-3';
+import { resignationPosts } from '../core/resignations.js?v=20261226-3';
+import { identityMark, partyIdentity } from './party-identity.js?v=20261226-3';
 
 const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const leverLabel = id => LEVER_BY_ID[id]?.label ?? id;
@@ -57,7 +58,7 @@ export function resignationsPanel(state) {
   const posts = resignationPosts(state);
   const body = posts.length
     ? `<ul class="resign-list">${posts.map(post => `<li class="resign-post" data-resign-post="${esc(post.id)}"><div><strong>${esc(post.label)}</strong><small>${esc(post.where)}</small></div><details><summary>Cosa succede se ti dimetti</summary><ul>${post.lines.map(line => `<li>${esc(line)}</li>`).join('')}</ul></details><div class="hall-retire-action"><button class="secondary-button danger" data-resign="${esc(post.id)}" ${post.blocked ? `disabled title="${esc(post.blocked)}"` : ''}>Dimettiti</button>${post.blocked ? `<em class="decision-block">${esc(post.blocked)}</em>` : ''}</div></li>`).join('')}</ul>`
-    : '<p class="sx-note" data-resign-none>Non hai incarichi: sei un semplice iscritto. Puoi ripartire dall’attività sul territorio, dal partito e dalle candidature quando ci sono.</p>';
+    : `<p class="sx-note" data-resign-none>${isScenarioStart(state.career) ? 'La carica nello scenario non è un incarico da cui ci si dimette: cambia con le decisioni e le svolte del regime.' : 'Non hai incarichi: sei un semplice iscritto. Puoi ripartire dall’attività sul territorio, dal partito e dalle candidature quando ci sono.'}</p>`;
   return `<section class="hall-resign" data-resign-panel><h4>Dimissioni da un incarico</h4><p class="sx-note">Puoi lasciare un incarico alla volta senza chiudere la carriera. Prima di confermare vedi che cosa perdi e che cosa resta: le dimissioni non si annullano.</p>${body}</section>`;
 }
 

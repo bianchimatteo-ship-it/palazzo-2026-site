@@ -163,6 +163,24 @@ for (let week = 1; week <= 6 && !dissolved; week++) {
   formation = out.formation; chambers = out.parliament; dissolved = Boolean(out.dissolve);
 }
 assert.ok(dissolved, 'Senza alcuna maggioranza le Camere vengono sciolte.');
+// Regression (4/12/2026, long run beta/comunale: 32 weeks without a Government in office): the forces that left a fallen Government are kept out of an ordinary majority, but when the President cannot dissolve the Chambers (the
+// calendar gives no vote soon) and goes for a Government of the President, they can back it. Before, a whole majority that had left left no majority at all: the attempt started again every week until the vote could be called.
+{
+  const left = [ids.FDI, ids.LEGA, ids.FI, ids.NM];
+  const stepWith = extra => {
+    const result = { ...vote22, winner: null };
+    const crisis = { ...L.startFormation(result, { date: '2022-09-25', number: 20 }), phase: 'consultazioni', crisis: true, exploratory: true, presidentChoice: 'tech', consultationsEnd: '2022-09-25', excluded: left, ...extra };
+    const open = L.openLegislature(base, { result, number: 20, date: '2022-09-25', groups, world: world22 });
+    return L.formationStep({ formation: crisis, parliament: open, result, world: world22, date: '2022-10-02', labelOf: id => id });
+  };
+  const without = stepWith({});
+  assert.ok(without.dissolve, 'Controllo: con tutta la vecchia maggioranza ancora esclusa non esiste alcun governo (come prima).');
+  const lifted = stepWith({ departed: left });
+  assert.ok(!lifted.dissolve && lifted.formation.majority?.kind === 'governo-del-presidente', 'Governo del Presidente: i partiti usciti dal governo caduto possono sostenerlo, il vuoto non si ripete ogni settimana.');
+  assert.ok(left.some(id => lifted.formation.majority.partyIds.includes(id)), 'Nel Governo del Presidente rientra almeno una forza della vecchia maggioranza.');
+  const ordinary = stepWith({ departed: left, presidentChoice: null });
+  assert.ok(ordinary.dissolve, 'Fuori dal Governo del Presidente (scelta ordinaria) i partiti usciti restano esclusi.');
+}
 // European elections: 76 seats, 4% threshold, five circoscrizioni.
 const eu = L.runEuropeanVote({ geography, world: world26, date: '2029-06-10', noise: false });
 assert.equal(eu.national.reduce((sum, row) => sum + row.seats, 0), 76);

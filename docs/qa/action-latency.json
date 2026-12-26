@@ -1,0 +1,192 @@
+{
+ "Tab Home": {
+  "categoria": "navigazione",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 32,
+   "frame_mediana": 59,
+   "frame_p95": 68,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 64
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 137,
+   "frame_mediana": 160,
+   "frame_p95": 249,
+   "attivitaLunghe_mediana": 126,
+   "clicFrame_p95": 152
+  }
+ },
+ "Tab Elezioni": {
+  "categoria": "navigazione",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 49,
+   "frame_mediana": 78,
+   "frame_p95": 149,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 64
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 204,
+   "frame_mediana": 256,
+   "frame_p95": 292,
+   "attivitaLunghe_mediana": 195,
+   "clicFrame_p95": 248
+  }
+ },
+ "Tab Sondaggi": {
+  "categoria": "navigazione",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 51,
+   "frame_mediana": 78,
+   "frame_p95": 105,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 80
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 228,
+   "frame_mediana": 256,
+   "frame_p95": 265,
+   "attivitaLunghe_mediana": 217,
+   "clicFrame_p95": 248
+  }
+ },
+ "Tab Istituzioni": {
+  "categoria": "navigazione",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 69,
+   "frame_mediana": 96,
+   "frame_p95": 115,
+   "attivitaLunghe_mediana": 61,
+   "clicFrame_p95": 96
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 301,
+   "frame_mediana": 371,
+   "frame_p95": 424,
+   "attivitaLunghe_mediana": 274,
+   "clicFrame_p95": 352
+  }
+ },
+ "Menu": {
+  "categoria": "pannelli",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 13,
+   "frame_mediana": 42,
+   "frame_p95": 49,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 48
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 35,
+   "frame_mediana": 57,
+   "frame_p95": 81,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 64
+  }
+ },
+ "Calendario (data in alto)": {
+  "categoria": "pannelli",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 12,
+   "frame_mediana": 44,
+   "frame_p95": 47,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 48
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 8,
+   "frame_mediana": 37,
+   "frame_p95": 40,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 40
+  }
+ },
+ "Elezioni → Nazionali": {
+  "categoria": "navigazione",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 47,
+   "frame_mediana": 74,
+   "frame_p95": 722,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 736
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 186,
+   "frame_mediana": 230,
+   "frame_p95": 249,
+   "attivitaLunghe_mediana": 178,
+   "clicFrame_p95": 216
+  }
+ },
+ "Nazionali: vincitori 2022": {
+  "categoria": "filtri",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 8,
+   "frame_mediana": 41,
+   "frame_p95": 46,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 48
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 2,
+   "frame_mediana": 36,
+   "frame_p95": 46,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 48
+  }
+ },
+ "Nazionali: proiezione": {
+  "categoria": "filtri",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 8,
+   "frame_mediana": 40,
+   "frame_p95": 47,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 48
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 10,
+   "frame_mediana": 43,
+   "frame_p95": 46,
+   "attivitaLunghe_mediana": 0,
+   "clicFrame_p95": 48
+  }
+ },
+ "Salva": {
+  "categoria": "gioco",
+  "1x": {
+   "prove": 5,
+   "threadLibero_mediana": 58,
+   "frame_mediana": 83,
+   "frame_p95": 128,
+   "attivitaLunghe_mediana": 55,
+   "clicFrame_p95": 128
+  },
+  "4x": {
+   "prove": 5,
+   "threadLibero_mediana": 208,
+   "frame_mediana": 244,
+   "frame_p95": 674,
+   "attivitaLunghe_mediana": 198,
+   "clicFrame_p95": 640
+  }
+ }
+}

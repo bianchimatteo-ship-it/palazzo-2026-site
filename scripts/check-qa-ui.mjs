@@ -3,7 +3,7 @@
 //   · the polls page: the barometer is CLOSED at first (one line: «Partito al 12,3% (+0,1%)»), opens and closes by click and by keyboard, keeps its state through a redraw and a change of page, the kicker and the
 //     logo appear once when open; the same in English;
 //   · the sitting of an open vote: the President's three lines and the ballot are there the instant the window opens, the result is not there before the confirmation, the proposer is named by its role;
-//   · the rewards page: nothing overflows, the Instagram claim is off until the profile has been opened from the game, and says that the follow is a self-declaration.
+//   · the rewards page: nothing overflows, the Instagram card has the link and no prize for a follow.
 import assert from 'node:assert/strict';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
 import { createIndependentDetector } from './lib/i18n-independent.mjs';
@@ -120,9 +120,8 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, viewport,
   // ---------- the rewards page ----------
   await S(`store.setHeadlessVoter(true); return true;`);
   await evaluate(`location.hash = '#ricompense'; true`); await wait(() => has('[data-rewards-page]'), 15000);
-  assert.equal(await evaluate(`document.querySelector('[data-community-claim]')?.disabled`), true, 'Prima di aprire il profilo il riscatto Instagram è spento.');
-  assert.match(await evaluate(`document.querySelector('[data-community-note]').innerText`), /Apri il profilo, poi torna qui/, 'E spiega il passaggio.');
-  assert.match(await evaluate(`document.querySelector('[data-reward-community="instagram"]').innerText`), /una volta sola|Una volta sola/, 'Dice che vale una volta sola.');
+  assert.equal(await evaluate(`Boolean(document.querySelector('[data-community-claim]'))`), false, 'Nessun premio in cambio di un follow.');
+  assert.match(await evaluate(`document.querySelector('[data-reward-community="instagram"]').innerText`), /profilo ufficiale del gioco su Instagram/i, 'Resta il collegamento al profilo.');
   for (const [width, height, mobile] of SIZES) {
     await viewport(width, height, mobile); await pause(400); await noSideScroll(`ricompense ${width}×${height}`);
     const small = await evaluate(`[...document.querySelectorAll('[data-rewards-page] button, [data-rewards-page] a.secondary-button')].filter(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height < ${mobile ? 36 : 30}).map(el => el.textContent.trim().slice(0, 24))`);

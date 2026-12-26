@@ -1,5 +1,10 @@
-// Inline SVG visuals: every glyph is drawn here, no external image is loaded.
+// The icons. Every glyph is drawn here; the four resources of the game (`res:funds`, `res:capital`, `res:prep`, `res:treasury`) are the small Blender pictures of the registry (data/assets.js), the same on every page.
+import { ASSETS, RESOURCE_ASSET, assetUrl, resourceOfText } from '../data/assets.js?v=20261226-3';
 const PATHS = Object.freeze({
+  calendar: 'M5 5h14v15H5z M5 10h14 M9 3v4 M15 3v4 M9 14h.01 M12 14h.01 M15 14h.01 M9 17h.01 M12 17h.01',
+  check: 'M4.5 12.5l5 5 10-11', duel: 'M5 4l9.5 9.5 M19 4L9.5 13.5 M12 16l3 3 M9 13l-3 3 M4 18l2 2 M20 18l-2 2', spark: 'M12 3v5 M12 16v5 M3 12h5 M16 12h5 M6 6l3 3 M15 15l3 3 M18 6l-3 3 M9 15l-3 3',
+  building: 'M5 21V5l7-2v18 M12 8l7 2v11 M3 21h18 M8 8v.01 M8 12v.01 M8 16v.01 M15.5 13v.01 M15.5 17v.01', scroll: 'M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 0 2-2V6a2 2 0 1 0-4 0v2h4 M11 9h4 M11 13h4', comitato: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M2.5 19a5.5 5.5 0 0 1 11 0 M16 11a2.5 2.5 0 1 0 0-5 M16 14a5 5 0 0 1 5.5 5',
+  // the megaphone stands for a public word: a rally, a protest, a post
   megaphone: 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z M15 9a3 3 0 0 1 0 6 M18 6a7 7 0 0 1 0 12',
   storm: 'M7 16a4 4 0 1 1 .6-7.95A5 5 0 0 1 17 9a3.5 3.5 0 0 1 0 7 M12 13l-2 4h3l-2 4',
   scandal: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z M20 20l-4-4 M11 8v4 M11 14.5h.01',
@@ -13,7 +18,9 @@ const PATHS = Object.freeze({
   dome: 'M3 21h18 M5 21v-8 M19 21v-8 M9 21v-8 M15 21v-8 M4 13h16 M6 13a6 6 0 0 1 12 0 M12 4v3',
   ministry: 'M3 21h18 M4 10h16 M12 3 3 8h18z M6 10v9 M10 10v9 M14 10v9 M18 10v9',
   crown: 'M3 18h18 M4 18 3 7l5 4 4-6 4 6 5-4-1 11',
+  bag: 'M5 8h14l-1 12H6z M9 8V6a3 3 0 0 1 6 0v2',
   star: 'm12 3 2.6 5.6 6 .7-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.4 9.3l6-.7z',
+  layers: 'm12 3 9 4.6-9 4.6-9-4.6z M3 12.200l9 4.600 9-4.600 M3 16.600l9 4.600 9-4.600',
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   chart: 'M4 19V5 M4 19h17 M8 15l4-4 3 2 5-6',
   leaf: 'M5 19c0-8 5-14 15-14 0 10-6 15-14 15 M5 19l7-7',
@@ -42,13 +49,32 @@ const PATHS = Object.freeze({
   map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14',
   news: 'M4 5h13v14H6a2 2 0 0 1-2-2z M17 9h3v8a2 2 0 0 1-2 2 M7 9h7 M7 13h7 M7 16h4',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M12 12h.01',
+  lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3 M12 14.5v2',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 7v5l3 2',
+  like: 'M7 11v9H4v-9h3Z M7 11l4-7a2.2 2.2 0 0 1 2 2.6l-.6 3.4H18a2 2 0 0 1 2 2.4l-1.2 6a2 2 0 0 1-2 1.6H7',
+  dislike: 'M17 13V4h3v9h-3Z M17 13l-4 7a2.2 2.2 0 0 1-2-2.6l.6-3.4H6a2 2 0 0 1-2-2.4l1.2-6a2 2 0 0 1 2-1.6H17',
+  share: 'M4 13v7h16v-7 M12 15V4 M8 8l4-4 4 4',
+  eye: 'M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  play: 'M8 5v14l11-7L8 5Z',
+  comment: 'M4 5h16v11H11l-5 4v-4H4V5Z',
   sections: 'M3 21h18 M5 21V11l4-3 4 3v10 M13 21v-7l3-2 3 2v7 M8 14h2 M8 17h2'
 });
 
 export function glyph(name, size = 20, stroke = 1.7) {
+  const res = typeof name === 'string' && name.startsWith('res:') ? RESOURCE_ASSET[name.slice(4)] : null;
+  if (res) { const px = Math.max(16, Math.round(size * 1.2)); return `<img class="glyph res-ico" data-asset="${res}" src="${assetUrl(res)}" width="${px}" height="${px}" alt="" decoding="async">`; }
   return `<svg class="glyph" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name] ?? PATHS.star}"/></svg>`;
 }
+
+// A written price or a label with the picture of the resource it speaks of («3 capitale politico», «1.500 € dal partito»): text in, safe HTML out. Without a resource in the words it is only the text.
+export const resText = (text, size = 13) => { const kind = resourceOfText(text); return `${kind ? glyph(`res:${kind}`, size) : ''}${esc(text)}`; };
+// A picture that does not arrive (offline, an old copy) leaves its place to what was drawn before it: an icon to its glyph, a layer of a drawing to the drawing itself, a chest to its own (ui/prize-art.js listens to `photo-missing`).
+globalThis.document?.addEventListener?.('error', event => {
+  const at = event.target, item = ASSETS[at?.dataset?.asset]; if (!item) return;
+  if (at.tagName === 'IMG' && item.fallback && item.fallback !== 'drawn') { const box = at.ownerDocument.createElement('span'); box.innerHTML = glyph(item.fallback, at.width || 18); return at.replaceWith(box.firstElementChild); }
+  if (at.tagName !== 'image') return;
+  const holder = at.closest('[data-photo]'), drawn = holder?.querySelector(':scope > .ph-or'); if (drawn) drawn.removeAttribute('display'); else if (holder?.dataset.photo === 'nascondi') holder.hidden = true; else holder?.dispatchEvent(new CustomEvent('photo-missing', { bubbles: true })); at.remove();
+}, true);
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

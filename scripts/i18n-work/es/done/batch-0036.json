@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Decidi come votare prima della chiusura della settimana; senza una scelta il tuo seggio segue la linea del gruppo.",
+  "en": "Decide how to vote before the end of the week; without a choice your seat follows the group line."
+ },
+ {
+  "it": "Deposito delle liste per le politiche",
+  "en": "Filing of the lists for the general election"
+ },
+ {
+  "it": "Due candidati: conta chi convince gli elettori degli esclusi.",
+  "en": "Two candidates: what counts is who convinces the voters of the excluded ones."
+ },
+ {
+  "it": "Entro questa data chiedi la fiducia (sezione Governo).",
+  "en": "By this date you ask for confidence (Government section)."
+ },
+ {
+  "it": "Già rinviato una volta: se non viene mantenuto è un tradimento.",
+  "en": "Already postponed once: if it is not kept it is a betrayal."
+ },
+ {
+  "it": "Il governo chiede la fiducia alle Camere: puoi decidere come vota il tuo seggio.",
+  "en": "The government asks the Chambers for confidence: you can decide how your seat votes."
+ },
+ {
+  "it": "Il mandato del Presidente scade il {}: il Parlamento in seduta comune elegge il successore a scrutinio segreto.",
+  "en": "The President's term expires on {}: Parliament in joint session elects the successor by secret ballot."
+ },
+ {
+  "it": "Il partito non ha un candidato.",
+  "en": "The party has no candidate."
+ },
+ {
+  "it": "Il partito sceglie i candidati: {}",
+  "en": "The party chooses the candidates: {}"
+ },
+ {
+  "it": "Il tuo governo davanti alle Camere",
+  "en": "Your government before the Chambers"
+ },
+ {
+  "it": "Inizia il semestre bianco",
+  "en": "The white semester begins"
+ },
+ {
+  "it": "La tua area si gioca la guida del partito: sostegno e rapporti contano al voto degli iscritti.",
+  "en": "Your faction is competing for the party leadership: support and relationships count in the members' vote."
+ },
+ {
+  "it": "Negli ultimi sei mesi del mandato il Presidente non può sciogliere le Camere.",
+  "en": "In the last six months of the term the President cannot dissolve the Chambers."
+ },
+ {
+  "it": "Poi si aprono le consultazioni.",
+  "en": "Then the consultations open."
+ },
+ {
+  "it": "Prima seduta delle nuove Camere",
+  "en": "First sitting of the new Chambers"
+ },
+ {
+  "it": "Primo scrutinio per il Presidente della Repubblica",
+  "en": "First ballot for the President of the Republic"
+ },
+ {
+  "it": "Scade il tuo mandato da Presidente della Repubblica",
+  "en": "Your term as President of the Republic expires"
+ },
+ {
+  "it": "Scadenza della {}",
+  "en": "Deadline of the {}"
+ },
+ {
+  "it": "Scegli il candidato del partito: {}",
+  "en": "Choose the party candidate: {}"
+ },
+ {
+  "it": "Se il Parlamento non lo converte entro 60 giorni, decade.",
+  "en": "If Parliament does not convert it within 60 days, it lapses."
+ },
+ {
+  "it": "Se la richiesta resta senza risposta, il sostegno al governo vacilla.",
+  "en": "If the request goes unanswered, support for the government wavers."
+ },
+ {
+  "it": "Se non ti candidi, un mandato dello stesso tipo si conclude.",
+  "en": "If you do not run, a term of the same kind ends."
+ },
+ {
+  "it": "Senza una maggioranza le Camere vengono sciolte.",
+  "en": "Without a majority the Chambers are dissolved."
+ },
+ {
+  "it": "Si apre la corsa al tuo successore (o alla tua rielezione)",
+  "en": "The race to your successor (or to your re-election) opens"
+ },
+ {
+  "it": "Si aprono le candidature: {}",
+  "en": "Candidacies open: {}"
+ },
+ {
+  "it": "Si chiudono le candidature: {}",
+  "en": "Candidacies close: {}"
+ },
+ {
+  "it": "Si chiudono le consultazioni",
+  "en": "The consultations close"
+ },
+ {
+  "it": "Sostegno interno {}/10 su una soglia di {}: superarla non basta, contano anche i rivali interni.",
+  "en": "Internal support {}/10 against a threshold of {}: exceeding it is not enough, the internal rivals count too."
+ },
+ {
+  "it": "Termine per formare il governo",
+  "en": "Deadline to form the government"
+ },
+ {
+  "it": "Tesoreria del partito.",
+  "en": "Party treasury."
+ },
+ {
+  "it": "Ultimo giorno per candidarti: {}",
+  "en": "Last day to run: {}"
+ },
+ {
+  "it": "Ultimo giorno per indicare chi corre a {} ({}). Senza una scelta il partito non presenta il suo candidato.",
+  "en": "Last day to name who runs in {} ({}). Without a choice the party does not present its candidate."
+ },
+ {
+  "it": "Verifica della promessa: {} in {}",
+  "en": "Check on the promise: {} in {}"
+ },
+ {
+  "it": "Voto di fiducia al nuovo governo",
+  "en": "Confidence vote on the new government"
+ },
+ {
+  "it": "Voto di fiducia: {}",
+  "en": "Confidence vote: {}"
+ },
+ {
+  "it": "{}: {} il tuo impegno",
+  "en": "{}: {} your commitment"
+ },
+ {
+  "it": "Dimissioni del governo",
+  "en": "Resignation of the government"
+ },
+ {
+  "it": "Il governo si dimette.",
+  "en": "The government resigns."
+ },
+ {
+  "it": "Il governo {} il suo programma: {}.",
+  "en": "The government {} its programme: {}."
+ },
+ {
+  "it": "Rimpasto: il ministero {} passa a {}.",
+  "en": "Reshuffle: the ministry of {} passes to {}."
+ },
+ {
+  "it": "Senza più una maggioranza, il Presidente del Consiglio (simulato) si dimette: {} resta per gli affari correnti, si aprono le consultazioni.",
+  "en": "Without a majority any more, the (simulated) Prime Minister resigns: {} stays on for ordinary business, the consultations open."
+ },
+ {
+  "it": "Si dimette il ministro {} ({}): giura un nuovo ministro dello stesso gruppo (figura simulata).",
+  "en": "Minister {} ({}) resigns: a new minister of the same group is sworn in (simulated figure)."
+ },
+ {
+  "it": "Verifica di maggioranza prima del voto di fiducia.",
+  "en": "Majority check before the confidence vote."
+ },
+ {
+  "it": "Verifica di maggioranza: il Presidente del Consiglio (simulato) rilancia il programma e ascolta gli alleati prima di tornare alle Camere.",
+  "en": "Majority check: the (simulated) Prime Minister relaunches the programme and listens to the allies before going back to the Chambers."
+ },
+ {
+  "it": "rompe con il governo ed esce dalla maggioranza",
+  "en": "breaks with the government and leaves the majority"
+ },
+ {
+  "it": "{} garantisce un sostegno esterno al governo, senza ministri.",
+  "en": "{} guarantees external support to the government, without ministers."
+ },
+ {
+  "it": "{} garantisce un sostegno esterno al governo.",
+  "en": "{} guarantees external support to the government."
+ },
+ {
+  "it": "{} respinge la richiesta di sostegno del governo.",
+  "en": "{} rejects the government's request for support."
+ },
+ {
+  "it": "Coincide con un altro voto fissato dalla legge: nessuna altra data rispetta i 180 giorni",
+  "en": "It coincides with another vote fixed by law: no other date respects the 180 days"
+ },
+ {
+  "it": "Le Camere si sciolgono in anticipo: le politiche non cadono mai lo stesso giorno delle europee né a meno di 180 giorni da un altro voto",
+  "en": "The Chambers are dissolved early: general elections never fall on the same day as the European ones or within 180 days of another vote"
+ },
+ {
+  "it": "Rinviata oltre la finestra ordinaria: due elezioni non cadono mai lo stesso giorno e devono distare almeno 180 giorni",
+  "en": "Postponed beyond the ordinary window: two elections never fall on the same day and must be at least 180 days apart"
+ },
+ {
+  "it": "Rinviata per le elezioni politiche anticipate",
+  "en": "Postponed for the early general election"
+ },
+ {
+  "it": "Accetta la visita",
+  "en": "Accept the visit"
+ },
+ {
+  "it": "Accetta, ma senza impegni (vale meno)",
+  "en": "Accept, but without commitments (worth less)"
+ },
+ {
+  "it": "Accordo attivo non trovato.",
+  "en": "Active agreement not found."
+ },
+ {
+  "it": "Al centro del dibattito ora c’è: {}.",
+  "en": "At the centre of the debate now is: {}."
+ },
+ {
+  "it": "Apertura della campagna",
+  "en": "Opening of the campaign"
+ },
+ {
+  "it": "Apparentamento con {}: i suoi elettori ti seguono in larga parte e le sue liste entrano nella tua maggioranza; in cambio, posti in giunta e impegni.",
+  "en": "Alliance with {}: its voters largely follow you and its lists join your majority; in return, seats on the council and commitments."
+ },
+ {
+  "it": "Apparentamento con {}: posti in giunta e impegni sul programma.",
+  "en": "Alliance with {}: seats on the council and commitments on the programme."
+ },
+ {
+  "it": "Apre un fronte contro la candidatura del giocatore.",
+  "en": "Opens a front against the player's candidacy."
+ },
+ {
+  "it": "Attacca la candidatura in testa e guadagna terreno.",
+  "en": "Attacks the leading candidacy and gains ground."
+ },
+ {
+  "it": "Attività di campagna non riconosciuta.",
+  "en": "Campaign activity not recognised."
+ },
+ {
+  "it": "Cambiare strategia costa 2 punti di capitale politico.",
+  "en": "Changing strategy costs 2 points of political capital."
+ },
+ {
+  "it": "Candidato di lista {}",
+  "en": "List candidate {}"
+ },
+ {
+  "it": "Candidato scovato sul territorio {}",
+  "en": "Candidate found in the area {}"
+ },
+ {
+  "it": "Candidatura approvata, ma in una posizione peggiore di quella attesa: numero {}.",
+  "en": "Candidacy approved, but in a worse position than expected: number {}."
+ },
+ {
+  "it": "Cerca visibilità per allargare il proprio elettorato.",
+  "en": "Seeks visibility to widen its electorate."
+ },
+ {
+  "it": "Corri con {}: l’intesa tra i due partiti era già in vigore.",
+  "en": "Run with {}: the understanding between the two parties was already in force."
+ },
+ {
+  "it": "Crea prima un politico per iniziare la campagna.",
+  "en": "First create a politician to start the campaign."
+ },
+ {
+  "it": "Declina con garbo",
+  "en": "Gracefully decline"
+ },
+ {
+  "it": "Difende il vantaggio nelle aree più solide.",
+  "en": "Defends its lead in the most solid areas."
+ },
+ {
+  "it": "Dopo il primo turno",
+  "en": "After the first round"
+ },
+ {
+  "it": "Due candidature simulate hanno annunciato un accordo.",
+  "en": "Two simulated candidacies announced an agreement."
+ },
+ {
+  "it": "Evento non più disponibile.",
+  "en": "Event no longer available."
+ },
+ {
+  "it": "Giornata di riposo: la fatica delle squadre scende da {} a {}.",
+  "en": "Day of rest: the teams' fatigue falls from {} to {}."
+ },
+ {
+  "it": "Ha ridotto il ritmo per proteggere le risorse.",
+  "en": "Has slowed down to protect resources."
+ },
+ {
+  "it": "Ha sondato possibili alleanze senza chiudere un accordo.",
+  "en": "Sounded out possible alliances without closing an agreement."
+ },
+ {
+  "it": "Hai fatto parte della maggioranza in passato.",
+  "en": "You were part of the majority in the past."
+ },
+ {
+  "it": "Hai indicato di votare {}: in cambio, un posto per la tua lista e impegni sul programma.",
+  "en": "You told your voters to vote {}: in return, a place for your list and commitments on the programme."
+ },
+ {
+  "it": "Hai interrotto un accordo; il rapporto politico ne risente.",
+  "en": "You broke off an agreement; the political relationship suffers."
+ },
+ {
+  "it": "Hai ottenuto un posto migliore in lista: chi ha ceduto ({}) si aspetta qualcosa in cambio.",
+  "en": "You obtained a better place on the list: the one who gave way ({}) expects something in return."
+ },
+ {
+  "it": "I coordinamenti chiedono tempo e persone. Se non intervieni, alcuni appuntamenti potrebbero perdere efficacia.",
+  "en": "The coordinators ask for time and people. If you do not step in, some appointments could lose effectiveness."
+ },
+ {
+  "it": "Il ballottaggio di questa campagna non prevede apparentamenti.",
+  "en": "The runoff of this campaign does not provide for alliances."
+ },
+ {
+  "it": "Il bilancio del mandato ti aiuta.",
+  "en": "The record of the term helps you."
+ },
+ {
+  "it": "Il bilancio del mandato ti si ritorce contro.",
+  "en": "The record of the term turns against you."
+ },
+ {
+  "it": "Il capitale politico non basta per aprire questa trattativa.",
+  "en": "Political capital is not enough to open this negotiation."
+ },
+ {
+  "it": "Il collegio uninominale non ha una lista da costruire.",
+  "en": "The single-member constituency has no list to build."
+ },
+ {
+  "it": "Il confronto con {} sposta voti dalla sua parte alla tua.",
+  "en": "The confrontation with {} moves votes from their side to yours."
+ },
+ {
+  "it": "Il confronto su “{}” è terminato senza un vantaggio netto nello scenario simulato.",
+  "en": "The confrontation on “{}” ended without a clear advantage in the simulated scenario."
+ },
+ {
+  "it": "Il confronto televisivo finisce in parità.",
+  "en": "The television debate ends in a draw."
+ },
+ {
+  "it": "Il confronto televisivo va bene: ne esci rafforzato.",
+  "en": "The television debate goes well: you come out stronger."
+ },
+ {
+  "it": "Il dossier non regge: il mandato uscente ha dato buoni risultati.",
+  "en": "The dossier does not hold up: the outgoing term gave good results."
+ },
+ {
+  "it": "Il dossier non sposta molto.",
+  "en": "The dossier does not move much."
+ },
+ {
+  "it": "Il mandato è andato bene: la ricandidatura è più facile.",
+  "en": "The term went well: re-running is easier."
+ },
+ {
+  "it": "Il mandato è andato male: la ricandidatura è in discussione.",
+  "en": "The term went badly: re-running is in question."
+ },
+ {
+  "it": "Il mandato è stato difficile: parti con uno svantaggio.",
+  "en": "The term was difficult: you start at a disadvantage."
+ },
+ {
+  "it": "Il mandato è stato giudicato bene: parti con un vantaggio.",
+  "en": "The term was judged well: you start with an advantage."
+ },
+ {
+  "it": "Il messaggio non convince: il clima del Paese lo ribalta contro di te.",
+  "en": "The message does not convince: the mood of the country turns it against you."
+ },
+ {
+  "it": "Il nome trovato ({}) non migliora la lista: la ricerca non porta nulla.",
+  "en": "The name found ({}) does not improve the list: the search yields nothing."
+ },
+ {
+  "it": "Il partito ha approvato la candidatura e la posizione in lista.",
+  "en": "The party approved the candidacy and the position on the list."
+ },
+ {
+  "it": "Il partito ha approvato la candidatura nel collegio uninominale.",
+  "en": "The party approved the candidacy in the single-member constituency."
+ },
+ {
+  "it": "Il partito è in calo: la tappa del leader ti costa voti.",
+  "en": "The party is falling: the leader's stop costs you votes."
+ },
+ {
+  "it": "Il rifiuto raffredda i rapporti con chi ti aveva offerto il sostegno.",
+  "en": "The refusal cools relations with those who had offered you support."
+ },
+ {
+  "it": "Il ruolo selezionato non è compatibile con il tipo di elezione.",
+  "en": "The selected role is not compatible with the type of election."
+ },
+ {
+  "it": "Il suo attacco alla candidatura in testa si è ritorto contro.",
+  "en": "Their attack on the leading candidacy backfired."
+ },
+ {
+  "it": "Indichi ai tuoi elettori di votare {}: in cambio ti aspetti un posto per la tua lista e impegni sul programma.",
+  "en": "You tell your voters to vote {}: in return you expect a place for your list and commitments on the programme."
+ },
+ {
+  "it": "Intesa già in vigore tra i due partiti",
+  "en": "Understanding already in force between the two parties"
+ },
+ {
+  "it": "La campagna è conclusa.",
+  "en": "The campaign is over."
+ },
+ {
+  "it": "La candidatura non ha ottenuto sostegno interno sufficiente entro la scadenza.",
+  "en": "The candidacy did not obtain enough internal support by the deadline."
+ },
+ {
+  "it": "La coalizione è già completa (due accordi).",
+  "en": "The coalition is already complete (two agreements)."
+ },
+ {
+  "it": "La coalizione è già completa: un terzo alleato non entra nell’accordo.",
+  "en": "The coalition is already complete: a third ally does not enter the agreement."
+ },
+ {
+  "it": "La composizione della lista ({} {} più di te) sposta il tuo posto: dal {} al {}.",
+  "en": "The make-up of the list ({} {} more than you) shifts your place: from {} to {}."
+ },
+ {
+  "it": "La lista degli invitati finisce sui giornali: domande imbarazzanti sui finanziatori.",
+  "en": "The guest list ends up in the papers: embarrassing questions about the funders."
+ },
+ {
+  "it": "La macchina organizzativa è sotto pressione",
+  "en": "The campaign machine is under pressure"
+ },
+ {
+  "it": "La polemica rischia di trascinarsi.",
+  "en": "The controversy risks dragging on."
+ },
+ {
+  "it": "La riunione ha lasciato una frizione nel coordinamento.",
+  "en": "The meeting left friction in the coordination."
+ },
+ {
+  "it": "La spiegazione attenua la polemica, ma non la chiude.",
+  "en": "The explanation eases the controversy, but does not close it."
+ },
+ {
+  "it": "La trattativa con {} è fallita; il costo politico resta.",
+  "en": "The negotiation with {1} failed; the political cost remains."
+ },
+ {
+  "it": "La trattativa ha migliorato la tua posizione in lista: numero {}.",
+  "en": "The negotiation improved your position on the list: number {}."
+ },
+ {
+  "it": "La trattativa sulla lista si arena: nessuno vuole fare un passo indietro e il rapporto con chi hai provato a spostare si raffredda.",
+  "en": "The negotiation on the list stalls: nobody wants to step back and the relationship with those you tried to move cools."
+ }
+]

@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Nomi, candidati e voti sono simulati: nessuna persona reale è candidata nella partita.",
+  "en": "Names, candidates and votes are simulated: no real person is a candidate in the game."
+ },
+ {
+  "it": "Nominare senatori a vita (fino a cinque) e presiedere CSM e Consiglio supremo di difesa",
+  "en": "Appoint senators for life (up to five) and chair the CSM and the Supreme Defence Council"
+ },
+ {
+  "it": "Non ancora",
+  "en": "Not yet"
+ },
+ {
+  "it": "NON ANCORA A PORTATA",
+  "en": "NOT YET WITHIN REACH"
+ },
+ {
+  "it": "Non ancora aperta",
+  "en": "Not yet open"
+ },
+ {
+  "it": "Non ancora eleggibile",
+  "en": "Not yet eligible"
+ },
+ {
+  "it": "Non attivo",
+  "en": "Not active"
+ },
+ {
+  "it": "Non avevi una linea di riferimento: segui il congresso da fuori.",
+  "en": "You had no reference line: you follow the congress from the outside."
+ },
+ {
+  "it": "Non binario",
+  "en": "Non-binary"
+ },
+ {
+  "it": "Non classificata",
+  "en": "Unranked"
+ },
+ {
+  "it": "Non commentare",
+  "en": "Do not comment"
+ },
+ {
+  "it": "Non disponibile",
+  "en": "Not available"
+ },
+ {
+  "it": "Non disponibili ora (#)",
+  "en": "Not available now (#)"
+ },
+ {
+  "it": "Non documentata",
+  "en": "Not documented"
+ },
+ {
+  "it": "Non documentati nel dataset",
+  "en": "Not documented in the dataset"
+ },
+ {
+  "it": "Non documentato",
+  "en": "Not documented"
+ },
+ {
+  "it": "Non firmi",
+  "en": "You do not sign"
+ },
+ {
+  "it": "non garantito",
+  "en": "not guaranteed"
+ },
+ {
+  "it": "Non hai ancora presentato una proposta.",
+  "en": "You have not yet submitted a proposal."
+ },
+ {
+  "it": "Non hai un’area di riferimento: schierati per pesare al congresso.",
+  "en": "You have no reference area: take sides to weigh in at the congress."
+ },
+ {
+  "it": "Non mostrare",
+  "en": "Do not show"
+ },
+ {
+  "it": "Non mostrare più i popup delle notizie settimanali",
+  "en": "Do not show weekly news pop-ups any more"
+ },
+ {
+  "it": "Non partecipare",
+  "en": "Do not attend"
+ },
+ {
+  "it": "Non partecipare al voto",
+  "en": "Do not take part in the vote"
+ },
+ {
+  "it": "Non partecipi al voto",
+  "en": "You do not take part in the vote"
+ },
+ {
+  "it": "Non presente",
+  "en": "Not present"
+ },
+ {
+  "it": "Non rilevati · #",
+  "en": "Not detected · #"
+ },
+ {
+  "it": "Non sei al ballottaggio: puoi indicare ai tuoi elettori per chi votare e trattare un posto per la tua lista e impegni sul programma.",
+  "en": "You are not in the runoff: you can tell your voters whom to vote for and negotiate a place for your list and commitments on the programme."
+ },
+ {
+  "it": "Non sei schierato: al congresso e nelle nomine chi resta neutrale conta meno.",
+  "en": "You are not aligned: at the congress and in appointments those who stay neutral count for less."
+ },
+ {
+  "it": "Non sposta voti oggi: più volontari e organizzazione per le settimane decisive.",
+  "en": "It does not move votes today: more volunteers and organisation for the decisive weeks."
+ },
+ {
+  "it": "Non è compatibile con l’indennità della tua carica attuale (oltre # € a settimana).",
+  "en": "Not compatible with the allowance of your current office (over # € a week)."
+ },
+ {
+  "it": "Nord",
+  "en": "North"
+ },
+ {
+  "it": "Nord-est",
+  "en": "North-East"
+ },
+ {
+  "it": "Nord-ovest",
+  "en": "North-West"
+ },
+ {
+  "it": "Normale",
+  "en": "Normal"
+ },
+ {
+  "it": "Notifiche",
+  "en": "Notifications"
+ },
+ {
+  "it": "Notizie",
+  "en": "News"
+ },
+ {
+  "it": "Notizie della settimana",
+  "en": "News of the week"
+ },
+ {
+  "it": "Notizie · Archivio · Politici",
+  "en": "News · Archive · Politicians"
+ },
+ {
+  "it": "Notorietà",
+  "en": "Name recognition"
+ },
+ {
+  "it": "Notorietà +# a settimana; # volontari in più all’avvio di ogni campagna. Costa # € a settimana tra server e assistenza.",
+  "en": "Name recognition +# a week; # extra volunteers at the start of every campaign. It costs # € a week for servers and support."
+ },
+ {
+  "it": "Notorietà +# · Esito incerto",
+  "en": "Name recognition +# · Uncertain outcome"
+ },
+ {
+  "it": "Notorietà +# · Funds +€# · Categorie produttive +#",
+  "en": "Name recognition +# · Funds +€# · Productive categories +#"
+ },
+ {
+  "it": "Notorietà +# · Influenza +# · Reputazione +# · Leadership del partito -# · Coesione -# · Disciplina -# · Sostegno nel partito -#",
+  "en": "Name recognition +# · Influence +# · Reputation +# · Party leadership -# · Cohesion -# · Discipline -# · Support in the party -#"
+ },
+ {
+  "it": "Notorietà +# · Popolarità +#",
+  "en": "Name recognition +# · Popularity +#"
+ },
+ {
+  "it": "Notorietà +# · Popolarità +# · Associazioni e comitati +# · Redazioni locali +#",
+  "en": "Name recognition +# · Popularity +# · Associations and committees +# · Local newsrooms +#"
+ },
+ {
+  "it": "Notorietà +# · Popolarità +# · Consenso +# · Sondaggi del partito +# · Reputazione sul territorio +#",
+  "en": "Name recognition +# · Popularity +# · Support +# · Party polls +# · Reputation in the territory +#"
+ },
+ {
+  "it": "Notorietà +# · Popolarità +# · Influenza +# · Redazioni locali +#",
+  "en": "Name recognition +# · Popularity +# · Influence +# · Local newsrooms +#"
+ },
+ {
+  "it": "Notorietà +# · Popolarità +# · Redazioni locali +#",
+  "en": "Name recognition +# · Popularity +# · Local newsrooms +#"
+ },
+ {
+  "it": "Notorietà +# · Redazioni locali +#",
+  "en": "Name recognition +# · Local newsrooms +#"
+ },
+ {
+  "it": "Notorietà +# · Reputazione +# · Esperienza +# · Sondaggi del partito +# · Sostegno nel gruppo +# · Stabilità governo -#",
+  "en": "Name recognition +# · Reputation +# · Experience +# · Party polls +# · Support in the group +# · Government stability -#"
+ },
+ {
+  "it": "Notorietà +# · Reputazione +# · Redazioni locali +#",
+  "en": "Name recognition +# · Reputation +# · Local newsrooms +#"
+ },
+ {
+  "it": "Notorietà +# · Reputazione +# · Sposta i sondaggi del partito",
+  "en": "Name recognition +# · Reputation +# · Moves the party's polls"
+ },
+ {
+  "it": "Notorietà +# · Reputazione -# · Redazioni locali +# · Sposta i sondaggi del partito",
+  "en": "Name recognition +# · Reputation -# · Local newsrooms +# · Moves the party's polls"
+ },
+ {
+  "it": "Notorietà +# · Sondaggi del partito +#",
+  "en": "Name recognition +# · Party polls +#"
+ },
+ {
+  "it": "Notorietà -#",
+  "en": "Name recognition -#"
+ },
+ {
+  "it": "Notorietà a # e almeno # uscite sui media.",
+  "en": "Name recognition at # and at least # media appearances."
+ },
+ {
+  "it": "Notorietà, polemiche, scandali, interviste e il ricordo di quello che hai detto o fatto.",
+  "en": "Name recognition, controversies, scandals, interviews and the memory of what you said or did."
+ },
+ {
+  "it": "nov",
+  "en": "Nov"
+ },
+ {
+  "it": "novembre #",
+  "en": "November #"
+ },
+ {
+  "it": "Nuova carriera",
+  "en": "New career"
+ },
+ {
+  "it": "Nuova decisione: Bollette: la rabbia dei cittadini",
+  "en": "New decision: Energy bills: citizens' anger"
+ },
+ {
+  "it": "Nuova decisione: Dibattito su una TV locale",
+  "en": "New decision: Debate on a local TV channel"
+ },
+ {
+  "it": "Nuova decisione: Gli auguri di fine anno",
+  "en": "New decision: End-of-year greetings"
+ },
+ {
+  "it": "Nuova decisione: Lettera dei sindaci del territorio",
+  "en": "New decision: Letter from the mayors of the territory"
+ },
+ {
+  "it": "Nuova decisione: Un premio a una startup del territorio",
+  "en": "New decision: A prize for a local start-up"
+ },
+ {
+  "it": "Nuova decisione: Una vecchia frase torna a galla",
+  "en": "New decision: An old remark resurfaces"
+ },
+ {
+  "it": "NUOVA INIZIATIVA · SIMULAZIONE",
+  "en": "NEW INITIATIVE · SIMULATION"
+ },
+ {
+  "it": "Nuova partita",
+  "en": "New game"
+ },
+ {
+  "it": "NUOVA PARTITA",
+  "en": "NEW GAME"
+ },
+ {
+  "it": "Nuove regole per gli accreditamenti privati",
+  "en": "New rules for private accreditations"
+ },
+ {
+  "it": "Nuovi equilibri: partito Liberaldemocratico entra nella coalizione di Partito Democratico",
+  "en": "New balances: Partito Liberaldemocratico joins the coalition of Partito Democratico"
+ },
+ {
+  "it": "Nuovi iscritti e iniziative: il comitato si fa conoscere.",
+  "en": "New members and initiatives: the committee makes itself known."
+ },
+ {
+  "it": "Nuovi iscritti · Sostegno nel partito +#",
+  "en": "New members · Support in the party +#"
+ },
+ {
+  "it": "Nuovo incarico: Coordinatore locale (scenario)",
+  "en": "New post: Local coordinator (scenario)"
+ },
+ {
+  "it": "Obiettivi",
+  "en": "Goals"
+ },
+ {
+  "it": "Obiettivi della carriera",
+  "en": "Career goals"
+ },
+ {
+  "it": "obiettivi raggiunti",
+  "en": "goals achieved"
+ },
+ {
+  "it": "Obiettivi raggiunti",
+  "en": "Goals achieved"
+ },
+ {
+  "it": "Obiettivi, forza, lealtà e memoria",
+  "en": "Goals, strength, loyalty and memory"
+ },
+ {
+  "it": "Obiettivi, Hall of Fame ed eredità",
+  "en": "Goals, Hall of Fame and legacy"
+ },
+ {
+  "it": "Obiettivo",
+  "en": "Goal"
+ },
+ {
+  "it": "Obiettivo (punti di notorietà)",
+  "en": "Goal (name-recognition points)"
+ },
+ {
+  "it": "Obiettivo (punti di popolarità)",
+  "en": "Goal (popularity points)"
+ },
+ {
+  "it": "Obiettivo (punti di preparazione)",
+  "en": "Goal (preparation points)"
+ },
+ {
+  "it": "Obiettivo, tempo, decisioni, elezioni",
+  "en": "Goal, time, decisions, elections"
+ },
+ {
+  "it": "Occasionale",
+  "en": "Occasional"
+ },
+ {
+  "it": "Occupazione",
+  "en": "Employment"
+ },
+ {
+  "it": "Occupazione +# in # settimane · Riforma degli incentivi alle imprese",
+  "en": "Employment +# in # weeks · Reform of business incentives"
+ },
+ {
+  "it": "Occupazione · Economia · Istruzione",
+  "en": "Employment · Economy · Education"
+ },
+ {
+  "it": "Offerta culturale",
+  "en": "Cultural offering"
+ },
+ {
+  "it": "Offri il tuo voto favorevole in cambio (probabilità #%): se poi non lo rispetti, il proponente non lo dimentica",
+  "en": "Offer your vote in favour in exchange (probability #%): if you then fail to honour it, the proposer does not forget"
+ },
+ {
+  "it": "Oggi sei coordinatore locale. All’avvio della campagna il partito valuta il tuo sostegno interno contro quello dei concorrenti: superare la soglia rende la candidatura probabile, non certa, e un margine stretto può costarti posti in lista.",
+  "en": "Today you are a local coordinator. When the campaign starts the party weighs your internal support against that of the competitors: exceeding the threshold makes the candidacy likely, not certain, and a narrow margin may cost you places on the list."
+ },
+ {
+  "it": "Oggi:",
+  "en": "Today:"
+ },
+ {
+  "it": "Ogni area agisce sullo stato reale della partita: chiede ciò che le manca (seggi, linea, liste, fondi), si scontenta se ignorata e può arrivare a lasciare il partito. I capi sono ruoli simulati, non persone.",
+  "en": "Each area acts on the real state of the game: it asks for what it lacks (seats, line, lists, funds), gets unhappy if ignored and may end up leaving the party. The leaders are simulated roles, not people."
+ },
+ {
+  "it": "Ogni attività dell’agenda dice quanti giorni richiede.",
+  "en": "Every activity in the agenda says how many days it requires."
+ },
+ {
+  "it": "ogni attività o decisione ne usa",
+  "en": "every activity or decision uses some"
+ },
+ {
+  "it": "Ogni azione in Aula usa # giorno della settimana: ne restano",
+  "en": "Every action on the floor uses # day of the week: left are"
+ },
+ {
+  "it": "Ogni cella è la quota di consenso (%) della forza nella regione; il colore è lo scarto in punti dal dato nazionale della stessa forza (colonna «Italia»). Un trattino (—) è un dato non disponibile, uno zero è uno zero.",
+  "en": "Each cell is the force's share of support (%) in the region; the colour is the gap in points from the national figure of the same force (“Italy” column). A dash (—) is a missing figure, a zero is a zero."
+ },
+ {
+  "it": "Ogni giorno di campagna conta: attività, alleanze ed eventi si decidono nella centrale elettorale.",
+  "en": "Every day of campaigning counts: activities, alliances and events are decided in the electoral hub."
+ },
+ {
+  "it": "Ogni incarico dà poteri diversi: un consigliere vota in aula, un sindaco guida la giunta, un parlamentare presenta leggi, il Presidente del Consiglio guida il Governo. Camere, Governo, Quirinale e Leggi stanno in Istituzioni.",
+  "en": "Each post gives different powers: a councillor votes in the chamber, a mayor leads the executive, a parliamentarian tables laws, the Prime Minister leads the Government. Chambers, Government, Quirinale and Laws are in Institutions."
+ },
+ {
+  "it": "Ogni ministro prende in carico un obiettivo nel suo settore, con una scadenza: una riforma si chiude quando una legge della maggioranza è approvata, un settore in difficoltà quando il suo livello nel Paese raggiunge l’obiettivo. Il risultato pesa su ministro, governo e gruppo di provenienza.",
+  "en": "Each minister takes charge of a goal in their sector, with a deadline: a reform closes when a law of the majority is passed, a sector in difficulty when its level in the country reaches the goal. The result weighs on the minister, the government and the group of origin."
+ },
+ {
+  "it": "Ogni operazione dice da quale fondo esce.",
+  "en": "Every operation says which fund it comes out of."
+ },
+ {
+  "it": "Ogni passaggio costa un giorno: trattative e compromessi cambiano il voto.",
+  "en": "Every step costs a day: negotiations and compromises change the vote."
+ },
+ {
+  "it": "Ogni potere sbloccato dai tuoi incarichi e cosa serve per gli altri.",
+  "en": "Every power unlocked by your posts and what is needed for the others."
+ },
+ {
+  "it": "Ogni profilo collega alla scheda istituzionale d’origine. I dati anagrafici mancanti restano vuoti.",
+  "en": "Every profile links to the original institutional card. Missing personal data stay empty."
+ },
+ {
+  "it": "Ogni punto è un seggio: parlamentari reali in carica (dati verificati) e il tuo seggio nella partita. La disposizione è grafica, non la posizione fisica in Aula; i gruppi vanno da sinistra a destra secondo la collocazione dei loro componenti.",
+  "en": "Each dot is a seat: real parliamentarians in office (verified data) and your seat in the game. The layout is graphic, not the physical position in the chamber; groups run from left to right according to the positioning of their members."
+ },
+ {
+  "it": "Ogni quadrato è un collegio uninominale reale del #, nell’ordine ufficiale per regione (non è una carta geografica). Passa il puntatore per il nome del collegio. Vincitori simulati dal gioco.",
+  "en": "Each square is a real single-member constituency of #, in the official order by region (it is not a geographic map). Hover for the constituency name. Winners simulated by the game."
+ },
+ {
+  "it": "Ogni scelta cambia consenso, rapporti e opportunità nelle settimane dopo.",
+  "en": "Every choice changes support, relations and opportunities in the following weeks."
+ },
+ {
+  "it": "Ogni scelta ha costi ed effetti diversi; senza scelta vale quella indicata sotto ciascuna.",
+  "en": "Each choice has different costs and effects; without a choice the one indicated under each applies."
+ },
+ {
+  "it": "Ogni scelta mostra costo ed effetti; entro fine settimana, senza scelta, si applica quella indicata.",
+  "en": "Each choice shows cost and effects; by the end of the week, without a choice, the one indicated applies."
+ },
+ {
+  "it": "Ogni settimana compare un riepilogo delle notizie principali.",
+  "en": "Every week a summary of the main news appears."
+ },
+ {
+  "it": "Ogni settimana compare un riepilogo delle notizie principali. Vale per questo browser.",
+  "en": "Every week a summary of the main news appears. Applies to this browser."
+ },
+ {
+  "it": "Ogni settimana il governo, i gruppi di maggioranza e di opposizione e le commissioni presentano e portano avanti le loro proposte. Puoi intervenire, presentare emendamenti e decidere il tuo voto: votare contro la linea del gruppo si nota.",
+  "en": "Every week the government, the majority and opposition groups and the committees present and carry forward their proposals. You can step in, table amendments and decide your vote: voting against the group line is noticed."
+ },
+ {
+  "it": "Ogni tema ha un indicatore, un problema tipico, un ministero responsabile e strumenti di intervento (investimenti, riforme, sostegni, regole) nella sezione Leggi e, per il Presidente del Consiglio, nella sezione Governo.",
+  "en": "Each topic has an indicator, a typical problem, a responsible ministry and tools of intervention (investments, reforms, support, rules) in the Laws section and, for the Prime Minister, in the Government section."
+ },
+ {
+  "it": "Ogni turno è una settimana con # giorni da spendere. Quando hai finito premi «Chiudi la settimana»: il mondo va avanti anche senza di te. Nelle impostazioni puoi avanzare di # o # settimane per volta (ti viene chiesta conferma); la simulazione si ferma prima se arriva una decisione urgente.",
+  "en": "Each turn is a week with # days to spend. When you have finished press “Close the week”: the world moves on without you. In the settings you can advance # or # weeks at a time (you are asked to confirm); the simulation stops earlier if an urgent decision arrives."
+ },
+ {
+  "it": "oltre il #%: rischio richiamo europeo",
+  "en": "over #%: risk of a European warning"
+ },
+ {
+  "it": "Oltre il limite di # € per volta.",
+  "en": "Above the limit of # € at a time."
+ },
+ {
+  "it": "onData — copia dei dati ufficiali Eligendo (licenza CC BY) ↗",
+  "en": "onData — copy of the official Eligendo data (CC BY licence) ↗"
+ },
+ {
+  "it": "Open Pene più severe e nuovi reati",
+  "en": "Open Harsher penalties and new offences"
+ }
+]

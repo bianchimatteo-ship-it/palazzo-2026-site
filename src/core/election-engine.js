@@ -1,5 +1,5 @@
-import { countBallots, distributeVotes, withVotes } from './electorate.js?v=20261117-3';
-import { ELECTION_MODELS, EUROPEAN_CONSTITUENCIES, EUROPEAN_THRESHOLD, OUTCOME_LABELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261117-3';
+import { countBallots, distributeVotes, withVotes } from './electorate.js?v=20261226-3';
+import { ELECTION_MODELS, EUROPEAN_CONSTITUENCIES, EUROPEAN_THRESHOLD, OUTCOME_LABELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261226-3';
 
 const SCALE_FALLBACK = 100000;
 // every candidate of a local or regional race is a row: the shares add up to 100 (up to rounding), so no «other lists» row is made
@@ -94,7 +94,7 @@ export function aggregateShares(campaign) {
 // The lists of a general or European campaign as the vote counts them: the share of each list on the whole vote (the same base as the polls and the projection) and what the race leaves
 // to the lists it does not field. The count of the nation reads this, so that the vote is the one the campaign was about.
 export function nationalListShares(campaign) {
-  if (!listVote(campaign)) return null;
+  if (!listVote(campaign) || campaign.solo) return null;   // who stands alone in one district has no list in the country
   const shares = {};
   for (const group of aggregateShares(campaign)) for (const id of group.partyIds ?? []) shares[id] = rounded((shares[id] ?? 0) + group.share);
   const own = Object.values(shares).reduce((sum,value)=>sum+value,0);
@@ -212,6 +212,11 @@ function normalizedTwoRound(campaign,qualifiers) {
   return retained.map(group=>({...group,share:rounded(group.share*100/total)})).sort(byShare(campaign));
 }
 
+// The council a local vote would elect with these shares (the polls page projects its readings with the very rule of the count): groups = [{ id, share }].
+export function localCouncil(campaign, groups, winnerId = null) {
+  const rows = [...groups].sort((a,b)=>b.share-a.share||a.id.localeCompare(b.id));
+  return campaign.electionType==='comunale'?municipalSeats(campaign,rows,winnerId):campaign.electionType==='provinciale'?provincialSeats(campaign,rows):allocateRegional(campaign,rows);
+}
 export function runFirstRound(campaign) {
   const groups=aggregateShares(campaign);
   const leader=groups[0];
@@ -268,7 +273,8 @@ export function runFinalElection(campaign,firstRound=null) {
     seatRows=allocateRegional(campaign,aggregate);
     rows=withVotesOf(aggregate.map(group=>resultRow(group,group.share,totalBallots,seatRows.find(row=>row.id===group.id)?.seats??0)),totalBallots);
   } else if(campaign.electionType==='politiche') {
-    seatRows=nationalSeats(campaign,aggregate);
+    // who stands alone runs in one district only: one seat, to whoever comes first there
+    seatRows=campaign.solo?aggregate.map((group,index)=>({id:group.id,seats:index===0?1:0,districtSeats:index===0?1:0,proportionalSeats:0,districtsWon:[]})):nationalSeats(campaign,aggregate);
     rows=withVotesOf(aggregate.map(group=>{const seat=seatRows.find(row=>row.id===group.id);return resultRow(group,group.share,totalBallots,seat?.seats??0,{districtSeats:seat?.districtSeats??0,proportionalSeats:seat?.proportionalSeats??0,districtsWon:seat?.districtsWon??[]});}),totalBallots);
   } else {
     seatRows=europeanSeats(campaign,aggregate);
@@ -339,6 +345,16 @@ function ownListRatio(campaign, playerRow) {
   const own = territories(campaign).reduce((sum, area) => sum + Number(area.supportByCandidate?.[campaign.playerCandidateId] ?? 0) * area.weight, 0) / weight;
   return clamp(own / Math.max(.5, playerRow.percent), .05, 1);
 }
+// the player's list seats inside a coalition: D'Hondt among its lists (it used to round a ratio)
+function ownListSeats(campaign, playerRow, groupSeats) {
+  const members = playerRow?.memberCandidateIds ?? [];
+  if (members.length <= 1 || !(groupSeats > 0)) return groupSeats;
+  const areas = territories(campaign);
+  const weight = areas.reduce((sum, area) => sum + area.weight, 0) || 1;
+  const lists = members.map(id => ({ id, share: areas.reduce((sum, area) => sum + Number(area.supportByCandidate?.[id] ?? 0) * area.weight, 0) / weight }));
+  if (lists.filter(list => list.share > 0).length < 2) return Math.round(groupSeats * ownListRatio(campaign, playerRow));
+  return allocateDHondt(lists, groupSeats).find(list => list.id === campaign.playerCandidateId)?.seats ?? 0;
+}
 // Seats of the player's list in the player's own constituency (closed lists: the place on the list decides).
 function constituencySeats(campaign, playerRow) {
   const areas = territories(campaign);
@@ -378,9 +394,10 @@ function personalResult(campaign,playerRow,winner,rows) {
   if (base.belowThreshold && role !== 'uninominale') return { ...base, code:'sotto-soglia' };
   if(role==='consigliere'||role==='eurodeputato') {
     const groupSeats = role==='eurodeputato' ? europeanHomeSeats(campaign, playerRow).seats : playerRow.seats;
-    const listSeats = Math.round(groupSeats * ownListRatio(campaign, playerRow));
+    const listSeats = ownListSeats(campaign, playerRow, groupSeats);
     const preference = preferenceStanding(campaign, listSeats);
     const coalition = (playerRow.memberCandidateIds?.length ?? 1) > 1;
+    base.listSeats = listSeats;
     if (listSeats > 0 && preference.rank <= listSeats) return { ...base, mandate:true, via:coalition?'coalizione':'lista', side:campaign.electionType==='europee'?null:won?'maggioranza':'opposizione', code:coalition?'eletto-coalizione':'eletto-lista', preference };
     return { ...base, code:listSeats > 0 && preference.rank === listSeats + 1 ? 'primo-non-eletto' : listSeats > 0 ? 'non-eletto' : 'sconfitta', preference };
   }
@@ -399,9 +416,9 @@ function personalResult(campaign,playerRow,winner,rows) {
     if (districtPosition === 1) return { ...base, mandate:true, via:'collegio', code:'vittoria', district:districtInfo };
     // Candidates in a single-member district also head a proportional list: losing the district is not the end.
     // Losing the district is not the end only for who also heads (first place, closed list) a proportional list: a single-member candidate has no other place on a list.
-    const constituency = base.belowThreshold ? { seats:0 } : constituencySeats(campaign, playerRow);
+    const constituency = base.belowThreshold || campaign.solo ? { seats:0 } : constituencySeats(campaign, playerRow);
     if (constituency.seats >= 1) return { ...base, mandate:true, via:'proporzionale', code:'eletto-proporzionale', district:districtInfo, constituency:{ seats:constituency.seats, name:constituency.area?.name ?? null } };
-    return { ...base, code:base.belowThreshold ? 'sotto-soglia' : 'sconfitta', district:districtInfo };
+    return { ...base, code:base.belowThreshold && !campaign.solo ? 'sotto-soglia' : 'sconfitta', district:districtInfo };
   }
   return { ...base, mandate:playerRow.percent>0, code:'eletto' };
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { WEEKLY_ACTIVITIES } from '../src/data/simulation/career-rules.js';
 
 const KEY = 'palazzo-2026.career.v1';
 const localStore = new Map();
@@ -56,7 +57,7 @@ const popularity = stat(state, 'popularity');
 store.performWeeklyActivity('ascolto');
 state = store.getState();
 assert.equal(state.game.week.ap, 5);
-assert.equal(state.game.resources.funds, funds - 150);
+assert.equal(state.game.resources.funds, funds - (WEEKLY_ACTIVITIES.find(item => item.id === 'ascolto').cost.funds ?? 0), 'l’ascolto costa i fondi dichiarati (revisione dei costi)');
 assert.ok(stat(state, 'popularity') !== popularity);
 assert.ok(state.game.log[0].title.includes('Giro di ascolto'));
 store.performWeeklyActivity('riunione');
@@ -140,7 +141,11 @@ store.clearCampaign();
 
 // 7. Elezione saltata: se non ti ricandidi, il mandato si chiude.
 store.fastForwardToElection('comunale');
+// (the term in office lasts until the day of the vote, never less: the candidacies close weeks before it)
+const missedVote = store.getState().game.elections.find(item => item.type === 'comunale' && item.status !== 'held').electionDate;
 for (let week = 0; week < 3; week++) store.advance(7);
+assert.equal(store.getState().dataset.offices.find(item => item.title === 'Sindaco').endDate ?? null, null, 'Fino al voto il sindaco resta in carica.');
+for (let week = 0; week < 40 && store.getState().game.elections.some(item => item.type === 'comunale' && item.electionDate === missedVote && item.status !== 'held'); week++) store.advance(7);
 state = store.getState();
 assert.ok(state.dataset.offices.find(item => item.title === 'Sindaco').endDate, 'Il sindaco che non si ricandida lascia l’incarico.');
 

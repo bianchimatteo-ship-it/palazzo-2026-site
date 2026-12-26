@@ -28,7 +28,7 @@ await withBrowser(async browser => {
     const root = document.querySelector('.page-wrap');
     return {
       overflow: document.documentElement.scrollWidth - innerWidth,
-      wide: [...root.querySelectorAll('*')].filter(el => (el.checkVisibility ? el.checkVisibility() : true)).filter(el => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed' && !el.closest('.table-scroll, .sx-table-wrap, [data-scroll-x], pre, [class*="subnav"]'); }).length,
+      wide: [...root.querySelectorAll('*')].filter(el => (el.checkVisibility ? el.checkVisibility() : true)).filter(el => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed' && !el.closest('.table-scroll, .sx-table-wrap, [data-scroll-x], pre, [class*="subnav"]') && !(() => { for (let node = el.parentElement; node; node = node.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(node).overflowX) && node.scrollWidth > node.clientWidth + 1) return true; } return false; })(); }).length,   // the strip of the page index scrolls sideways on purpose (its own check: check-page-outline)
       small: [...root.querySelectorAll('*')].filter(el => (el.checkVisibility ? el.checkVisibility() : true)).filter(el => el.children.length === 0 && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12 && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0).length,
       height: document.documentElement.scrollHeight,
       bad: /undefined|NaN|\\[object Object\\]/.test(root.textContent)

@@ -1,0 +1,1046 @@
+{
+ "generated": "scripts/sim-pass.mjs",
+ "seeds": 30,
+ "assumptions": {
+  "minutesPerGameWeek": 4,
+  "players": {
+   "occasionale": {
+    "label": "Occasionale",
+    "days": [
+     8,
+     10
+    ],
+    "minutes": [
+     20,
+     30
+    ],
+    "roles": 0.5,
+    "target": [
+     10,
+     15
+    ]
+   },
+   "regolare": {
+    "label": "Regolare",
+    "days": [
+     16,
+     20
+    ],
+    "minutes": [
+     20,
+     35
+    ],
+    "roles": 0.8,
+    "target": [
+     24,
+     30
+    ]
+   },
+   "attivo": {
+    "label": "Attivo",
+    "days": [
+     20,
+     24
+    ],
+    "minutes": [
+     35,
+     50
+    ],
+    "roles": 0.9,
+    "target": [
+     30,
+     30
+    ]
+   },
+   "moltoattivo": {
+    "label": "Molto attivo",
+    "days": [
+     26,
+     31
+    ],
+    "minutes": [
+     50,
+     90
+    ],
+    "roles": 0.95,
+    "target": [
+     30,
+     30
+    ]
+   },
+   "ognigiorno": {
+    "label": "Ogni giorno",
+    "days": [
+     31,
+     31
+    ],
+    "minutes": [
+     20,
+     35
+    ],
+    "roles": 0.8,
+    "target": [
+     30,
+     30
+    ]
+   },
+   "tardivo": {
+    "label": "Regolare che comincia il giorno 16",
+    "days": [
+     10,
+     12
+    ],
+    "minutes": [
+     20,
+     35
+    ],
+    "roles": 0.8,
+    "from": 15
+   }
+  },
+  "note": "ipotesi sul comportamento, non dati reali di gioco"
+ },
+ "rules": {
+  "levelFirst": 60,
+  "levelStep": 3,
+  "minutesPerXp": 1,
+  "playCapDay": 45,
+  "daily": 20,
+  "dailyMax": 3,
+  "weekly": 45,
+  "weeklyMax": 5,
+  "goal": 100,
+  "video": 15,
+  "videoMaxDay": 3,
+  "tier": 10,
+  "tierMax": 50,
+  "events": {
+   "winLocal": 40,
+   "winMid": 50,
+   "winNational": 60,
+   "majority": 25,
+   "law": 10,
+   "term": 30
+  },
+  "eventsMax": 500,
+  "bonusEvery": 250,
+  "bonus": {
+   "type": "funds",
+   "amount": 1000
+  }
+ },
+ "seasons": {
+  "occasionale": {
+   "xpMedio": 1547,
+   "xpMin": 1172,
+   "xpMax": 2040,
+   "livelloMedio": 17.5,
+   "livelloMinimo": 14,
+   "arrivaAl30": "0/30",
+   "giornoDel30": null,
+   "giornoDel15": 25,
+   "sessioni": 9,
+   "settimaneDiGioco": 55,
+   "premiBonus": 0,
+   "xpPerFonte": {
+    "gioco": 208,
+    "giornaliera": 509,
+    "risultati": 80,
+    "settimanale": 660,
+    "stagionale": 83,
+    "traguardi": 7
+   },
+   "p10": 1214
+  },
+  "regolare": {
+   "xpMedio": 3078,
+   "xpMin": 2622,
+   "xpMax": 3372,
+   "livelloMedio": 29.1,
+   "livelloMinimo": 26,
+   "arrivaAl30": "14/30",
+   "giornoDel30": 29,
+   "giornoDel15": 14,
+   "sessioni": 18,
+   "settimaneDiGioco": 125,
+   "premiBonus": 0,
+   "xpPerFonte": {
+    "gioco": 478,
+    "giornaliera": 1079,
+    "risultati": 182,
+    "settimanale": 923,
+    "stagionale": 397,
+    "traguardi": 19
+   },
+   "p10": 2831
+  },
+  "attivo": {
+   "xpMedio": 4030,
+   "xpMin": 3572,
+   "xpMax": 4355,
+   "livelloMedio": 30,
+   "livelloMinimo": 30,
+   "arrivaAl30": "30/30",
+   "giornoDel30": 24,
+   "giornoDel15": 11,
+   "sessioni": 22,
+   "settimaneDiGioco": 236,
+   "premiBonus": 3.2,
+   "xpPerFonte": {
+    "gioco": 887,
+    "giornaliera": 1307,
+    "risultati": 362,
+    "settimanale": 1056,
+    "stagionale": 400,
+    "traguardi": 20
+   },
+   "p10": 3719
+  },
+  "moltoattivo": {
+   "xpMedio": 5029,
+   "xpMin": 4665,
+   "xpMax": 5245,
+   "livelloMedio": 30,
+   "livelloMinimo": 30,
+   "arrivaAl30": "30/30",
+   "giornoDel30": 17,
+   "giornoDel15": 6,
+   "sessioni": 29,
+   "settimaneDiGioco": 513,
+   "premiBonus": 7.3,
+   "xpPerFonte": {
+    "gioco": 1263,
+    "giornaliera": 1721,
+    "risultati": 500,
+    "settimanale": 1118,
+    "stagionale": 400,
+    "traguardi": 27
+   },
+   "p10": 4720
+  },
+  "ognigiorno": {
+   "xpMedio": 4428,
+   "xpMin": 4280,
+   "xpMax": 4597,
+   "livelloMedio": 30,
+   "livelloMinimo": 30,
+   "arrivaAl30": "30/30",
+   "giornoDel30": 21,
+   "giornoDel15": 10,
+   "sessioni": 31,
+   "settimaneDiGioco": 218,
+   "premiBonus": 4.8,
+   "xpPerFonte": {
+    "gioco": 829,
+    "giornaliera": 1835,
+    "risultati": 322,
+    "settimanale": 1013,
+    "stagionale": 400,
+    "traguardi": 30
+   },
+   "p10": 4344
+  },
+  "tardivo": {
+   "xpMedio": 2148,
+   "xpMin": 1963,
+   "xpMax": 2560,
+   "livelloMedio": 22.6,
+   "livelloMinimo": 21,
+   "arrivaAl30": "0/30",
+   "giornoDel30": null,
+   "giornoDel15": 24,
+   "sessioni": 11,
+   "settimaneDiGioco": 79,
+   "premiBonus": 0,
+   "xpPerFonte": {
+    "gioco": 290,
+    "giornaliera": 659,
+    "risultati": 104,
+    "settimanale": 962,
+    "stagionale": 127,
+    "traguardi": 7
+   },
+   "p10": 1988
+  },
+  "occasionale-con-video": {
+   "xpMedio": 1936,
+   "xpMin": 1532,
+   "xpMax": 2490,
+   "livelloMedio": 20.8,
+   "livelloMinimo": 17,
+   "arrivaAl30": "0/30",
+   "giornoDel30": null,
+   "giornoDel15": 20,
+   "sessioni": 9,
+   "settimaneDiGioco": 55,
+   "premiBonus": 0,
+   "xpPerFonte": {
+    "gioco": 208,
+    "giornaliera": 509,
+    "risultati": 80,
+    "settimanale": 660,
+    "stagionale": 83,
+    "video": 389,
+    "traguardi": 7
+   },
+   "p10": 1574
+  },
+  "regolare-con-video": {
+   "xpMedio": 3897,
+   "xpMin": 3342,
+   "xpMax": 4272,
+   "livelloMedio": 30,
+   "livelloMinimo": 30,
+   "arrivaAl30": "30/30",
+   "giornoDel30": 24,
+   "giornoDel15": 11,
+   "sessioni": 18,
+   "settimaneDiGioco": 125,
+   "premiBonus": 2.8,
+   "xpPerFonte": {
+    "gioco": 478,
+    "giornaliera": 1079,
+    "risultati": 182,
+    "settimanale": 923,
+    "stagionale": 397,
+    "traguardi": 19,
+    "video": 819
+   },
+   "p10": 3596
+  },
+  "attivo-con-video": {
+   "xpMedio": 5020,
+   "xpMin": 4472,
+   "xpMax": 5435,
+   "livelloMedio": 30,
+   "livelloMinimo": 30,
+   "arrivaAl30": "30/30",
+   "giornoDel30": 18,
+   "giornoDel15": 9,
+   "sessioni": 22,
+   "settimaneDiGioco": 236,
+   "premiBonus": 7.2,
+   "xpPerFonte": {
+    "gioco": 887,
+    "giornaliera": 1307,
+    "risultati": 362,
+    "settimanale": 1056,
+    "stagionale": 400,
+    "traguardi": 20,
+    "video": 990
+   },
+   "p10": 4638
+  },
+  "moltoattivo-con-video": {
+   "xpMedio": 6334,
+   "xpMin": 5835,
+   "xpMax": 6640,
+   "livelloMedio": 30,
+   "livelloMinimo": 30,
+   "arrivaAl30": "30/30",
+   "giornoDel30": 15,
+   "giornoDel15": 6,
+   "sessioni": 29,
+   "settimaneDiGioco": 513,
+   "premiBonus": 12.5,
+   "xpPerFonte": {
+    "gioco": 1263,
+    "giornaliera": 1721,
+    "risultati": 500,
+    "settimanale": 1118,
+    "stagionale": 400,
+    "traguardi": 27,
+    "video": 1305
+   },
+   "p10": 5890
+  },
+  "ognigiorno-con-video": {
+   "xpMedio": 5823,
+   "xpMin": 5675,
+   "xpMax": 5992,
+   "livelloMedio": 30,
+   "livelloMinimo": 30,
+   "arrivaAl30": "30/30",
+   "giornoDel30": 16,
+   "giornoDel15": 8,
+   "sessioni": 31,
+   "settimaneDiGioco": 218,
+   "premiBonus": 10.3,
+   "xpPerFonte": {
+    "gioco": 829,
+    "giornaliera": 1835,
+    "risultati": 322,
+    "settimanale": 1013,
+    "stagionale": 400,
+    "traguardi": 30,
+    "video": 1395
+   },
+   "p10": 5739
+  },
+  "tardivo-con-video": {
+   "xpMedio": 2654,
+   "xpMin": 2413,
+   "xpMax": 3100,
+   "livelloMedio": 26.4,
+   "livelloMinimo": 25,
+   "arrivaAl30": "0/30",
+   "giornoDel30": null,
+   "giornoDel15": 23,
+   "sessioni": 11,
+   "settimaneDiGioco": 79,
+   "premiBonus": 0,
+   "xpPerFonte": {
+    "gioco": 290,
+    "giornaliera": 659,
+    "risultati": 104,
+    "settimanale": 962,
+    "stagionale": 127,
+    "traguardi": 7,
+    "video": 506
+   },
+   "p10": 2444
+  }
+ },
+ "economy": {
+  "prizes": {
+   "settimanaDiAccessi": {
+    "funds": 1500,
+    "capital": 4,
+    "prep": 8,
+    "treasury": 500
+   },
+   "passGratuito": {
+    "funds": 9500,
+    "capital": 10,
+    "prep": 18,
+    "treasury": 2750
+   },
+   "passPremium": {
+    "funds": 29500,
+    "capital": 37,
+    "prep": 30,
+    "treasury": 9500
+   }
+  },
+  "casse": {
+   "argento": {
+    "minimo": 5000,
+    "atteso": 6200,
+    "conTuttiGliOggetti": 10500,
+    "massimo": 14000
+   },
+   "tricolore": {
+    "minimo": 12000,
+    "atteso": 15000,
+    "conTuttiGliOggetti": 20000,
+    "massimo": 23000
+   },
+   "estrazione": [
+    28,
+    28,
+    24,
+    20
+   ],
+   "intervalliTricolore": [
+    {
+     "kind": "buono",
+     "type": "capital",
+     "min": 20,
+     "max": 30,
+     "step": 1,
+     "rarity": "prestigioso"
+    },
+    {
+     "kind": "buono",
+     "type": "prep",
+     "min": 15,
+     "max": 25,
+     "step": 1,
+     "rarity": "prestigioso"
+    },
+    {
+     "kind": "buono",
+     "type": "funds",
+     "min": 12000,
+     "max": 18000,
+     "step": 500,
+     "rarity": "prestigioso"
+    }
+   ]
+  },
+  "comunale": {
+   "fondiIniziali": 1500,
+   "fondiDopo26Settimane": 15113,
+   "entrateLordePerSettimana": 524,
+   "capitale": [
+    14,
+    67
+   ],
+   "preparazione": [
+    0,
+    0
+   ],
+   "tesoreria": [
+    245070,
+    300691
+   ],
+   "occasionale": {
+    "entrateDellaCarriera": 28797,
+    "premiDellaSettimana": 1929,
+    "passGratuito": 6500,
+    "passPremium": 9500,
+    "quotaGratis": "29%",
+    "quotaConPremium": "62%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    }
+   },
+   "regolare": {
+    "entrateDellaCarriera": 65447,
+    "premiDellaSettimana": 3857,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "20%",
+    "quotaConPremium": "65%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 2.8,
+     "fondi": 2800,
+     "quota": "4.3%"
+    }
+   },
+   "attivo": {
+    "entrateDellaCarriera": 123564,
+    "premiDellaSettimana": 4714,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "12%",
+    "quotaConPremium": "35%",
+    "oltreIl30": {
+     "cicli": 3.2,
+     "fondi": 3200,
+     "quota": "2.6%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 7.2,
+     "fondi": 7200,
+     "quota": "5.8%"
+    }
+   },
+   "moltoattivo": {
+    "entrateDellaCarriera": 268595,
+    "premiDellaSettimana": 6214,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "6%",
+    "quotaConPremium": "17%",
+    "oltreIl30": {
+     "cicli": 7.3,
+     "fondi": 7300,
+     "quota": "2.7%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 12.5,
+     "fondi": 12500,
+     "quota": "4.7%"
+    }
+   },
+   "ognigiorno": {
+    "entrateDellaCarriera": 114140,
+    "premiDellaSettimana": 6643,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "14%",
+    "quotaConPremium": "40%",
+    "oltreIl30": {
+     "cicli": 4.8,
+     "fondi": 4800,
+     "quota": "4.2%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 10.3,
+     "fondi": 10300,
+     "quota": "9%"
+    }
+   },
+   "tardivo": {
+    "entrateDellaCarriera": 41363,
+    "premiDellaSettimana": 2357,
+    "passGratuito": 9500,
+    "passPremium": 9500,
+    "quotaGratis": "29%",
+    "quotaConPremium": "52%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    }
+   },
+   "premiStagione": [
+    {
+     "posti": "1",
+     "buono": 10000,
+     "casse": "3 tricolore",
+     "minimo": 46000,
+     "atteso": 55000,
+     "conTuttiGliOggetti": 70000,
+     "massimo": 79000,
+     "settimaneDiEntrate": 105,
+     "settimaneDiEntrateMassimo": 150.9,
+     "suiFondiIniziali": "3667%"
+    },
+    {
+     "posti": "2",
+     "buono": 9250,
+     "casse": "2 tricolore",
+     "minimo": 33250,
+     "atteso": 39250,
+     "conTuttiGliOggetti": 49250,
+     "massimo": 55250,
+     "settimaneDiEntrate": 75,
+     "settimaneDiEntrateMassimo": 105.5,
+     "suiFondiIniziali": "2617%"
+    },
+    {
+     "posti": "3",
+     "buono": 8500,
+     "casse": "1 tricolore",
+     "minimo": 20500,
+     "atteso": 23500,
+     "conTuttiGliOggetti": 28500,
+     "massimo": 31500,
+     "settimaneDiEntrate": 44.9,
+     "settimaneDiEntrateMassimo": 60.2,
+     "suiFondiIniziali": "1567%"
+    },
+    {
+     "posti": "4-7",
+     "buono": 5000,
+     "casse": "2 argento",
+     "minimo": 15000,
+     "atteso": 17400,
+     "conTuttiGliOggetti": 26000,
+     "massimo": 33000,
+     "settimaneDiEntrate": 33.2,
+     "settimaneDiEntrateMassimo": 63,
+     "suiFondiIniziali": "1160%"
+    },
+    {
+     "posti": "8-10",
+     "buono": 3500,
+     "casse": "1 argento",
+     "minimo": 8500,
+     "atteso": 9700,
+     "conTuttiGliOggetti": 14000,
+     "massimo": 17500,
+     "settimaneDiEntrate": 18.5,
+     "settimaneDiEntrateMassimo": 33.4,
+     "suiFondiIniziali": "647%"
+    }
+   ],
+   "cassaSettimanale": {
+    "settimaneDiEntrate": 11.8,
+    "massimo": 26.7
+   }
+  },
+  "regionale": {
+   "fondiIniziali": 2750,
+   "fondiDopo26Settimane": 21203,
+   "entrateLordePerSettimana": 710,
+   "capitale": [
+    38,
+    100
+   ],
+   "preparazione": [
+    0,
+    4
+   ],
+   "tesoreria": [
+    273456,
+    340169
+   ],
+   "occasionale": {
+    "entrateDellaCarriera": 39035,
+    "premiDellaSettimana": 1929,
+    "passGratuito": 6500,
+    "passPremium": 9500,
+    "quotaGratis": "22%",
+    "quotaConPremium": "46%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    }
+   },
+   "regolare": {
+    "entrateDellaCarriera": 88716,
+    "premiDellaSettimana": 3857,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "15%",
+    "quotaConPremium": "48%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 2.8,
+     "fondi": 2800,
+     "quota": "3.2%"
+    }
+   },
+   "attivo": {
+    "entrateDellaCarriera": 167496,
+    "premiDellaSettimana": 4714,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "8%",
+    "quotaConPremium": "26%",
+    "oltreIl30": {
+     "cicli": 3.2,
+     "fondi": 3200,
+     "quota": "1.9%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 7.2,
+     "fondi": 7200,
+     "quota": "4.3%"
+    }
+   },
+   "moltoattivo": {
+    "entrateDellaCarriera": 364092,
+    "premiDellaSettimana": 6214,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "4%",
+    "quotaConPremium": "12%",
+    "oltreIl30": {
+     "cicli": 7.3,
+     "fondi": 7300,
+     "quota": "2%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 12.5,
+     "fondi": 12500,
+     "quota": "3.4%"
+    }
+   },
+   "ognigiorno": {
+    "entrateDellaCarriera": 154721,
+    "premiDellaSettimana": 6643,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "10%",
+    "quotaConPremium": "30%",
+    "oltreIl30": {
+     "cicli": 4.8,
+     "fondi": 4800,
+     "quota": "3.1%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 10.3,
+     "fondi": 10300,
+     "quota": "6.7%"
+    }
+   },
+   "tardivo": {
+    "entrateDellaCarriera": 56069,
+    "premiDellaSettimana": 2357,
+    "passGratuito": 9500,
+    "passPremium": 9500,
+    "quotaGratis": "21%",
+    "quotaConPremium": "38%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    }
+   },
+   "premiStagione": [
+    {
+     "posti": "1",
+     "buono": 10000,
+     "casse": "3 tricolore",
+     "minimo": 46000,
+     "atteso": 55000,
+     "conTuttiGliOggetti": 70000,
+     "massimo": 79000,
+     "settimaneDiEntrate": 77.5,
+     "settimaneDiEntrateMassimo": 111.3,
+     "suiFondiIniziali": "2000%"
+    },
+    {
+     "posti": "2",
+     "buono": 9250,
+     "casse": "2 tricolore",
+     "minimo": 33250,
+     "atteso": 39250,
+     "conTuttiGliOggetti": 49250,
+     "massimo": 55250,
+     "settimaneDiEntrate": 55.3,
+     "settimaneDiEntrateMassimo": 77.8,
+     "suiFondiIniziali": "1427%"
+    },
+    {
+     "posti": "3",
+     "buono": 8500,
+     "casse": "1 tricolore",
+     "minimo": 20500,
+     "atteso": 23500,
+     "conTuttiGliOggetti": 28500,
+     "massimo": 31500,
+     "settimaneDiEntrate": 33.1,
+     "settimaneDiEntrateMassimo": 44.4,
+     "suiFondiIniziali": "855%"
+    },
+    {
+     "posti": "4-7",
+     "buono": 5000,
+     "casse": "2 argento",
+     "minimo": 15000,
+     "atteso": 17400,
+     "conTuttiGliOggetti": 26000,
+     "massimo": 33000,
+     "settimaneDiEntrate": 24.5,
+     "settimaneDiEntrateMassimo": 46.5,
+     "suiFondiIniziali": "633%"
+    },
+    {
+     "posti": "8-10",
+     "buono": 3500,
+     "casse": "1 argento",
+     "minimo": 8500,
+     "atteso": 9700,
+     "conTuttiGliOggetti": 14000,
+     "massimo": 17500,
+     "settimaneDiEntrate": 13.7,
+     "settimaneDiEntrateMassimo": 24.7,
+     "suiFondiIniziali": "353%"
+    }
+   ],
+   "cassaSettimanale": {
+    "settimaneDiEntrate": 8.7,
+    "massimo": 19.7
+   }
+  },
+  "deputato": {
+   "fondiIniziali": 4000,
+   "fondiDopo26Settimane": 33165,
+   "entrateLordePerSettimana": 1122,
+   "capitale": [
+    62,
+    100
+   ],
+   "preparazione": [
+    0,
+    0
+   ],
+   "tesoreria": [
+    189891,
+    224883
+   ],
+   "occasionale": {
+    "entrateDellaCarriera": 61695,
+    "premiDellaSettimana": 1929,
+    "passGratuito": 6500,
+    "passPremium": 9500,
+    "quotaGratis": "14%",
+    "quotaConPremium": "29%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    }
+   },
+   "regolare": {
+    "entrateDellaCarriera": 140216,
+    "premiDellaSettimana": 3857,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "10%",
+    "quotaConPremium": "31%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 2.8,
+     "fondi": 2800,
+     "quota": "2%"
+    }
+   },
+   "attivo": {
+    "entrateDellaCarriera": 264728,
+    "premiDellaSettimana": 4714,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "5%",
+    "quotaConPremium": "17%",
+    "oltreIl30": {
+     "cicli": 3.2,
+     "fondi": 3200,
+     "quota": "1.2%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 7.2,
+     "fondi": 7200,
+     "quota": "2.7%"
+    }
+   },
+   "moltoattivo": {
+    "entrateDellaCarriera": 575448,
+    "premiDellaSettimana": 6214,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "3%",
+    "quotaConPremium": "8%",
+    "oltreIl30": {
+     "cicli": 7.3,
+     "fondi": 7300,
+     "quota": "1.3%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 12.5,
+     "fondi": 12500,
+     "quota": "2.2%"
+    }
+   },
+   "ognigiorno": {
+    "entrateDellaCarriera": 244537,
+    "premiDellaSettimana": 6643,
+    "passGratuito": 9500,
+    "passPremium": 29500,
+    "quotaGratis": "7%",
+    "quotaConPremium": "19%",
+    "oltreIl30": {
+     "cicli": 4.8,
+     "fondi": 4800,
+     "quota": "2%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 10.3,
+     "fondi": 10300,
+     "quota": "4.2%"
+    }
+   },
+   "tardivo": {
+    "entrateDellaCarriera": 88617,
+    "premiDellaSettimana": 2357,
+    "passGratuito": 9500,
+    "passPremium": 9500,
+    "quotaGratis": "13%",
+    "quotaConPremium": "24%",
+    "oltreIl30": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    },
+    "oltreIl30ConVideo": {
+     "cicli": 0,
+     "fondi": 0,
+     "quota": "0%"
+    }
+   },
+   "premiStagione": [
+    {
+     "posti": "1",
+     "buono": 10000,
+     "casse": "3 tricolore",
+     "minimo": 46000,
+     "atteso": 55000,
+     "conTuttiGliOggetti": 70000,
+     "massimo": 79000,
+     "settimaneDiEntrate": 49,
+     "settimaneDiEntrateMassimo": 70.4,
+     "suiFondiIniziali": "1375%"
+    },
+    {
+     "posti": "2",
+     "buono": 9250,
+     "casse": "2 tricolore",
+     "minimo": 33250,
+     "atteso": 39250,
+     "conTuttiGliOggetti": 49250,
+     "massimo": 55250,
+     "settimaneDiEntrate": 35,
+     "settimaneDiEntrateMassimo": 49.3,
+     "suiFondiIniziali": "981%"
+    },
+    {
+     "posti": "3",
+     "buono": 8500,
+     "casse": "1 tricolore",
+     "minimo": 20500,
+     "atteso": 23500,
+     "conTuttiGliOggetti": 28500,
+     "massimo": 31500,
+     "settimaneDiEntrate": 20.9,
+     "settimaneDiEntrateMassimo": 28.1,
+     "suiFondiIniziali": "588%"
+    },
+    {
+     "posti": "4-7",
+     "buono": 5000,
+     "casse": "2 argento",
+     "minimo": 15000,
+     "atteso": 17400,
+     "conTuttiGliOggetti": 26000,
+     "massimo": 33000,
+     "settimaneDiEntrate": 15.5,
+     "settimaneDiEntrateMassimo": 29.4,
+     "suiFondiIniziali": "435%"
+    },
+    {
+     "posti": "8-10",
+     "buono": 3500,
+     "casse": "1 argento",
+     "minimo": 8500,
+     "atteso": 9700,
+     "conTuttiGliOggetti": 14000,
+     "massimo": 17500,
+     "settimaneDiEntrate": 8.6,
+     "settimaneDiEntrateMassimo": 15.6,
+     "suiFondiIniziali": "242%"
+    }
+   ],
+   "cassaSettimanale": {
+    "settimaneDiEntrate": 5.5,
+    "massimo": 12.5
+   }
+  }
+ },
+ "seconds": 28
+}

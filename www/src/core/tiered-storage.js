@@ -10,7 +10,7 @@
 //   - at start copies what localStorage holds into IndexedDB (idempotent: what is already there and equal is skipped), reads it back to check it, and takes back into memory what only
 //     IndexedDB has. Nothing is ever deleted from localStorage by this code: the old copies stay where they were.
 // The small keys (lock, slot index, Hall of Fame, settings, sync queue) never leave localStorage.
-import { LZ_MARK, compress, decompress } from './lz.js?v=20261117-3';
+import { LZ_MARK, compress, decompress } from './lz.js?v=20261226-3';
 const DB_NAME = 'politicando-vault';
 const STORE = 'entries';
 const META_KEY = '__meta__';
@@ -190,7 +190,8 @@ export function createTier({ real = () => globalThis.localStorage, isBulk = () =
       }
       // Last resort for localStorage: the same save, compressed (it often fits where the plain text does not). It is as safe as any write to localStorage.
       if (!lsOk && ls && text.length > 4096) {
-        try { const packed = compress(text); ls.setItem(key, packed); lsOk = true; sizes.set(key, packed.length); } catch (error) { failure = failure ?? error; }
+        // (the text it stands for is remembered beside it: the next save reads every copy, and unpacking the one just written took up to 300 ms on a slow phone)
+        try { const packed = compress(text); ls.setItem(key, packed); lsOk = true; sizes.set(key, packed.length); decoded.set(key, { raw: packed, text }); } catch (error) { failure = failure ?? error; }
       }
       if (lsOk) { ahead.delete(key); memory.delete(key); }
       else if (status.available || (backend && !exhausted)) {

@@ -50,11 +50,14 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.notEqual(cam1, cam2, 'La telecamera segue il personaggio.');
   // pause freezes, resume restarts
   await click('[data-stage-pause]'); const p1 = await rect(player); await pause(500); const p2 = await rect(player);
+  const stats = () => evaluate(`import('/src/ui/stage-player.js?v=${version}').then(m => m.stageStats())`);
+  { const paused = await stats(); assert.equal(paused.paused, true, 'In pausa lo stato della scena lo dice.'); assert.equal(paused.ambientRunning, 0, 'In pausa anche le animazioni di sfondo (telecamera) sono ferme.'); assert.equal(await evaluate(`document.querySelector('.scene')?.classList.contains('is-stage-paused')`), true, 'In pausa la scena ferma anche le animazioni CSS (respiro, luci, folla).'); }
   assert.ok(Math.abs(p1.x - p2.x) < 1.5 && Math.abs(p1.y - p2.y) < 1.5, 'In pausa il personaggio sta fermo.');
   await click('[data-stage-pause]'); await pause(500); const p3 = await rect(player);
   assert.ok(Math.abs(p3.x - p2.x) > 1 || Math.abs(p3.y - p2.y) > 1, 'Alla ripresa riprende a camminare.');
   // skip → the final pose at once, no running transition left
   await click('[data-stage-skip]'); await pause(300);
+  { const done = await stats(); assert.equal(done.paused, false, 'Salta: la scena non resta in pausa.'); assert.equal(done.timers, 0, 'Salta: nessun timer della scena resta in sospeso.'); assert.equal(done.ambientRunning, 0, 'Salta: le animazioni di sfondo finite non girano più.'); assert.equal(await evaluate(`document.querySelector('.scene')?.classList.contains('is-stage-paused')`), false, 'Salta: la pausa CSS è tolta.'); }
   assert.equal(await anims(), 0, 'Salta: nessuna animazione di passaggio rimane.');
   const final = await rect(player);
   assert.ok(final.y < a.y, 'Il giocatore è salito verso il palco (più lontano e più in alto).');
@@ -67,7 +70,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(await sceneNode(), 'saluto');
   const at = await rect(player);
   await click('[data-scene-choice="caloroso"]'); assert.equal(await sceneNode(), 'tema1');
-  assert.match(await evaluate(`document.querySelector('.scene-dialogue').innerText`), /Hai detto/, 'Si vede la battuta pronunciata.');
+  assert.match(await evaluate(`document.querySelector('.sb-beat.is-now').innerText`), /Hai detto/, 'Si vede la battuta pronunciata.');
   const before = await evaluate(`document.querySelector('.st-crowd').className.baseVal ?? document.querySelector('.st-crowd').getAttribute('class')`);
   assert.match(before, /is-(applause|cheer|mixed|boo|quiet)/);
   // the gestures of the characters have a beginning and an end (no loop for ever), none is duplicated or orphaned, and when they are over nothing of the actors still moves
@@ -81,15 +84,18 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   // motion off: nothing moves, the final pose stays
   await click('[data-scene-motion-set="off"]');
   assert.equal(await evaluate(`document.documentElement.dataset.sceneMotion`), 'off');
+  await evaluate(`document.documentElement.dataset.uiMotion = 'off'; true`); await pause(300);   // the interface motion is a separate preference (complete by default for a new player): this check is about the scenes
   assert.equal(await evaluate(`document.getAnimations().length`), 0, 'Animazioni disattivate: nessuna animazione in corso.');
   const offA = await rect(player); await pause(500); const offB = await rect(player);
   assert.deepEqual(offA, offB, 'Con le animazioni spente la scena è ferma.');
   await click('[data-scene-motion-set="reduced"]');
+  await evaluate(`document.documentElement.dataset.uiMotion = 'off'; true`); await pause(300);
   assert.equal(await evaluate(`document.getAnimations().length`), 0, 'Animazioni ridotte: niente movimento.');
 
   // layout at every width: the stage is entirely visible, nothing scrolls sideways
   for (const [name, w, h, mobile] of [['320', 320, 700, true], ['390', 390, 800, true], ['768', 768, 1000, true], ['1024', 1024, 768, false], ['1440', 1440, 900, false]]) {
     await viewport(w, h, mobile); await pause(500);
+    await evaluate(`document.querySelector('[data-beat="all"]:not([hidden])')?.click(), document.querySelector('.scene-motion') && (document.querySelector('.scene-motion').open = true), true`); await pause(100);   // (the choices come after the lines, the motion menu is open)
     const m = await evaluate(`(() => { const d = document.documentElement; const stage = document.querySelector('.scene-stage').getBoundingClientRect(); const svg = document.querySelector('.st-svg').getBoundingClientRect(); return { over: d.scrollWidth - innerWidth, inside: svg.left >= stage.left - 1 && svg.right <= stage.right + 1 && svg.top >= stage.top - 1 && svg.bottom <= stage.bottom + 1, ratio: svg.width / svg.height, controls: Math.min(...[...document.querySelectorAll('.scene-choice, .scene-controls button')].map(b => b.getBoundingClientRect().height)) }; })()`);
     assert.ok(m.over <= 1, `${name}px: nessuno scorrimento orizzontale (${m.over}).`);
     assert.ok(m.inside, `${name}px: il palco è interamente visibile.`);
@@ -116,8 +122,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     assert.ok(await evaluate(`document.querySelectorAll('.st-desk').length`) >= 1, 'Scrivania o leggio.');
     assert.equal(await evaluate(`document.querySelectorAll('.st-plate').length`), expect.plates, 'I nomi stanno nelle didascalie, non su targhette che li ripetono.');
     assert.equal(await evaluate(`document.querySelectorAll('.st-crowd .cm').length > 20`), expect.audience, expect.audience ? 'Il pubblico in studio.' : 'Nello studio del notiziario non c’è pubblico.');
-    assert.equal(await evaluate(`document.querySelectorAll('.st-strap').length`) >= 2, true, 'Le didascalie con i nomi.');
-    assert.equal(await evaluate(`document.querySelectorAll('.st-strap').length`) + (await evaluate(`document.querySelector('.st-strap.is-speaking') ? 0 : 0`)), expect.straps, 'Le didascalie dei tre protagonisti (o dei due candidati).');
+    // every name stands under its own character, and only for who is really in the frame of the shot (where he stands once he has walked in: the pose, seen through the camera of the beat)
+    const named = await evaluate(`(() => { const box = document.querySelector('.st-svg').getBoundingClientRect(), k = box.width / 640, cam = document.querySelector('.st-cam').style.transform.match(/translate\\((-?[\\d.]+)px, *(-?[\\d.]+)px\\) scale\\(([\\d.]+)\\)/).slice(1).map(Number); return [...document.querySelectorAll('.st-strap')].map(g => { const r = g.querySelector('rect').getBoundingClientRect(), x = Number(document.querySelector('.st-actor[data-actor="' + g.dataset.strap + '"]').dataset.x) * cam[2] + cam[0], left = (r.left - box.left) / k, right = (r.right - box.left) / k; return { who: g.dataset.strap, x: Math.round(x), left: Math.round(left), right: Math.round(right) }; }); })()`);
+    assert.ok(named.length >= 1 && named.length <= 3 && named.every(item => item.x > 0 && item.x < 640 && item.left >= -1 && item.right <= 641 && item.x > item.left - 20 && item.x < item.right + 20), `Ogni nome sta sotto la sua persona, solo per chi è inquadrato: ${JSON.stringify(named)}`);
     assert.equal(await evaluate(`Boolean(document.querySelector('.st-ticker text'))`), true, 'La striscia delle notizie.');
     looks.add(await evaluate(`document.querySelector('.st-svg').innerHTML.length`));
     await click('[data-scene-choice="dati"]');          // preparazione → ingresso: the guests walk in and sit

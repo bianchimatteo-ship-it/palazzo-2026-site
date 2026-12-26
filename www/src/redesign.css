@@ -146,15 +146,6 @@
 .profile-page-lead h2,.roadmap-lead h2 { margin:5px 0; color:#dbd8cd; font:700 27px Manrope,sans-serif; letter-spacing:-.045em; }
 .profile-page-lead p,.roadmap-lead p { margin:0; color:var(--ink-3); font-size:12px; }
 .profile-page-lead .hero-avatar { flex:none; background:var(--panel-3); color:#b7ddc7; border-color:var(--line-strong); }
-.profile-page-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; padding:19px 0; border-bottom:1px solid var(--line); }
-.profile-page-facts>div { display:flex; flex-direction:column; gap:5px; }
-.profile-page-facts span { color:#bca87e; font-size:12px; font-weight:750; letter-spacing:.09em; }
-.profile-page-facts strong { color:var(--ink-2); font-size:13px; }
-.profile-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 20px; margin:20px 0; }
-.profile-metrics h3 { grid-column:1/-1; margin:0 0 9px; color:var(--ink-2); font:700 17px Manrope,sans-serif; }
-.profile-metrics>div { display:flex; justify-content:space-between; align-items:center; min-height:45px; border-bottom:1px solid var(--line); color:var(--sage); font-size:12px; }
-.profile-metrics strong { color:#bddcca; font:700 14px Manrope,sans-serif; }
-.profile-metrics strong small { color:#979b88; font:500 12px 'DM Sans',sans-serif; }
 .roadmap-lead { padding-bottom:22px; border-bottom:1px solid var(--line); }
 .roadmap-stage { display:flex; align-items:flex-start; gap:15px; padding:20px 0; border-bottom:1px solid var(--line); }
 .roadmap-number { color:#b2924d; font:700 14px Manrope,sans-serif; }
@@ -252,9 +243,6 @@
   .profile-page,.career-roadmap { padding:18px; }
   .profile-page-lead { flex-wrap:wrap; gap:12px; }
   .profile-page-lead h2,.roadmap-lead h2 { font-size:22px; }
-  .profile-page-facts { grid-template-columns:1fr; gap:12px; }
-  .profile-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
-  .profile-metrics h3 { grid-column:1/-1; }
 
   .career-layout,.coming-grid { grid-template-columns:1fr; }
   .settings-grid { grid-template-columns:1fr; }
@@ -265,7 +253,7 @@
 
 }
 @media (prefers-reduced-motion: reduce) {
-  *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
+  :where(*:not(.pv-live *),*::before,*::after) { animation:none!important; } *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; }
 }
 
 /* Verified political reference catalogs */
@@ -308,7 +296,7 @@
 
 /* Progressive real-data archives and local logo administration. */
 .catalog-body { min-width:0; }
-.catalog-toolbar { grid-template-columns:minmax(230px,1.3fr) repeat(3,minmax(145px,1fr)); }
+.catalog-toolbar { grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr)); }
 .catalog-search input:focus,.catalog-filter select:focus,.logo-admin-field input:focus { outline:2px solid rgba(59,90,64,0.22); outline-offset:1px; border-color:#595e51; }
 .catalog-state { min-height:160px; display:grid; justify-items:center; align-content:center; gap:10px; padding:28px; border:1px solid var(--line-strong); background:var(--panel-2); color:var(--ink-3); text-align:center; }
 .catalog-state strong { color:var(--ink-2); font:700 15px Manrope,sans-serif; }
@@ -389,7 +377,8 @@
 .logo-admin-note { display:grid; gap:4px; margin:14px 0; padding:11px 13px; border-left:3px solid #78612f; background:var(--panel-3); color:var(--sage); font-size:12px; line-height:1.5; }
 .logo-admin-note strong { color:var(--ink-2); }
 .logo-admin-upload,.logo-admin-field { display:grid; gap:6px; margin:13px 0; color:var(--sage); font-size:12px; font-weight:600; }
-.logo-admin-upload input { max-width:100%; padding:8px; border:1px dashed var(--line-strong); background:var(--panel-2); color:#c2c4b8; font:10px 'DM Sans',sans-serif; }
+.logo-admin-upload input::file-selector-button { min-height:28px; margin-right:12px; padding:4px 14px; border:1px solid var(--line-strong); border-radius:8px; background:var(--gold, #c4a66a); color:#15201b; font:600 13px 'DM Sans',sans-serif; cursor:pointer; }
+.logo-admin-upload input { width:100%; max-width:100%; height:auto; min-height:44px; padding:8px; cursor:pointer; border:1px dashed var(--line-strong); background:var(--panel-2); color:#c2c4b8; font:10px 'DM Sans',sans-serif; }
 .logo-admin-field input { width:100%; height:36px; padding:0 10px; border:1px solid var(--line); border-radius:3px; background:var(--panel); color:var(--ink-2); font:11px 'DM Sans',sans-serif; }
 .logo-admin-check { display:flex; align-items:center; gap:8px; margin:13px 0; color:var(--sage); font-size:12px; }
 .logo-admin-check input { accent-color:#5a5f51; }
@@ -494,3 +483,4 @@
 .party-clear { background:transparent; border-style:dashed; }
 .wizard-party-facets { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-top:0; }
 @media (max-width:640px) { .party-chip,.party-criterion { min-height:40px; } .party-chip-row { gap:7px; } }
+.career-wizard .logo-admin-upload input[type="file"] { padding: 8px; line-height: 28px; }

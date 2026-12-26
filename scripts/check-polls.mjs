@@ -52,7 +52,8 @@ assert.ok(Number.isFinite(poll.local) && Number.isFinite(poll.regionalHome));
 assert.ok(Number.isFinite(poll.personal.approval), 'Il gradimento personale è separato dal consenso del partito.');
 assert.ok(simulatedOnly(world.parties) && simulatedOnly(world.figures) && simulatedOnly(world.polls) && simulatedOnly(world.alliances));
 assert.ok(world.figures.every(figure => /simulat/i.test(figure.name)), 'Le figure simulate hanno etichette esplicite, non nomi realistici.');
-assert.ok(state.game.relations.find(item => item.id === 'rival').label.includes('simulata'));
+// the rival is a simulated person with a generated name (humanLabel of SIMULATED_RIVAL_LABEL in career-engine, «<nome> · Rivale interno»): declared simulated by its kind and source, never a placeholder
+{ const rival = state.game.relations.find(item => item.id === 'rival'); assert.ok(rival.kind === 'Personaggio simulato' && rival.source === 'simulation' && /· Rivale interno$/.test(rival.label), `Il rivale è un personaggio simulato dichiarato (${JSON.stringify(rival)}).`); }
 
 // 2. Trend, volatilità, eventi e reazioni nel corso delle settimane.
 let reaction = null;

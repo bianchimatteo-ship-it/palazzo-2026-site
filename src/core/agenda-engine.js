@@ -1,10 +1,11 @@
 // The political agenda: every dated commitment of the career in one calendar — votes and candidacy windows,
 // candidate selection, congresses, promises to verify, pending consequences, decrees to convert, allies' demands,
 // investments that expire and decisions held until a date. Read-only: it derives everything from the state.
-import { advanceDays, formatDate } from './time.js?v=20261117-3';
-import { isSecretary, upcomingElections, upcomingRounds } from './career-engine.js?v=20261117-3';
-import { SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261117-3';
-import { presidencySchedule, termEndOf, whiteSemester } from './presidency-engine.js?v=20261117-3';
+import { advanceDays, formatDate } from './time.js?v=20261226-3';
+import { crownText, formAllows, formHasPresident, formOf } from './game-modes.js?v=20261226-3';
+import { isSecretary, upcomingElections, upcomingRounds } from './career-engine.js?v=20261226-3';
+import { SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261226-3';
+import { presidencySchedule, termEndOf, whiteSemester } from './presidency-engine.js?v=20261226-3';
 
 export const AGENDA_KINDS = Object.freeze({
   elezione: { label: 'Elezioni', icon: 'ballot' },
@@ -44,6 +45,13 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   };
   const campaign = state.campaign;
   const party = game.party;
+  // the consultation a «regime autoritario» calls: the day of the vote and the deposit of the lists, from the same clock the regime reads
+  const ballot = state.regime && !state.regime.ended ? state.regime.ballot : null;
+  if (ballot) {
+    const left = ballot.week - game.week.index, filing = left - 12;
+    if (filing > 0) add({ id: `consultazione-${ballot.week}-liste`, date: advanceDays(today, filing * 7), kind: 'candidature', title: 'Si apre il deposito delle liste della consultazione', detail: 'Il consiglio di vigilanza decide chi è ammesso.' });
+    if (left > 0) add({ id: `consultazione-${ballot.week}`, date: advanceDays(today, left * 7), kind: 'elezione', title: 'Consultazione del regime', detail: ballot.admitted === false ? 'La lista dell’opposizione è esclusa.' : ballot.admitted ? 'La lista dell’opposizione è ammessa.' : 'Il voto è fissato e sorvegliato dal regime.' });
+  }
   // Votes: when the candidacy window opens and closes, and the day of the vote.
   for (const entry of upcomingElections(game)) {
     if (entry.status === 'upcoming') {
@@ -103,7 +111,8 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   // Consequences of past choices, due in the coming weeks.
   for (const item of game.pending ?? []) add({ id: item.id, date: weekDate(game, item.dueWeek), kind: 'conseguenza', title: item.hint, detail: `Da “${item.origin}”${item.chance < 1 ? ` · probabilità ${Math.round(item.chance * 100)}%` : ''}.` });
   // Parliament and government: decrees to convert and allies' demands with a deadline.
-  const parliament = state.parliament;
+  // under a form without a Parliament or a Government that answers to a majority (absolute monarchy, dictatorship, junta) there are no decrees to convert nor allies' accords
+  const parliament = formAllows(formOf(state), 'parliament') && formAllows(formOf(state), 'government') ? state.parliament : null;
   for (const law of (parliament?.laws ?? []).filter(item => item.kind === 'decreto' && item.deadline && !CLOSED.includes(item.stage))) add({ id: `decreto-${law.id}`, date: law.deadline, kind: 'decreto', title: `Conversione del decreto “${law.title}”`, detail: 'Se il Parlamento non lo converte entro 60 giorni, decade.', tone: 'bad', urgent: daysBetween(today, law.deadline) <= 14, action: { type: 'nav', page: 'leggi' } });
   const partners = parliament?.government?.partners ?? {};
   for (const [groupId, partner] of Object.entries(partners)) {
@@ -122,8 +131,8 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   if (national?.campaign && !national.campaign.fixed) add({ id: `liste-${national.campaign.electionId}`, date: national.campaign.filingDate, kind: 'legislatura', title: 'Deposito delle liste per le politiche', detail: 'Da quel giorno le coalizioni sono fissate fino al voto.', tone: 'warn', action: { type: 'tab', section: 'elezioni', tab: 'nazionali' } });
   const formation = national?.formation;
   if (formation && !['completata', 'fallita'].includes(formation.phase)) {
-    const step = formation.phase === 'insediamento' ? [formation.firstSitting, formation.crisis ? 'Consultazioni al Quirinale' : 'Prima seduta delle nuove Camere', 'Poi si aprono le consultazioni.']
-      : formation.phase === 'consultazioni' ? [formation.consultationsEnd, 'Si chiudono le consultazioni', 'Il Presidente della Repubblica affida l’incarico.']
+    const step = formation.phase === 'insediamento' ? [formation.firstSitting, formation.crisis ? crownText('Consultazioni al Quirinale', formOf(state)) : 'Prima seduta delle nuove Camere', 'Poi si aprono le consultazioni.']
+      : formation.phase === 'consultazioni' ? [formation.consultationsEnd, 'Si chiudono le consultazioni', crownText('Il Presidente della Repubblica affida l’incarico.', formOf(state))]
       : formation.phase === 'incarico' ? [formation.playerAccepted ? formation.confidenceAt : formation.mandateEnd, formation.playerAccepted ? 'Il tuo governo davanti alle Camere' : 'Scade l’incarico', formation.playerAccepted ? 'Entro questa data chiedi la fiducia (sezione Governo).' : 'Accetta o rinuncia all’incarico.']
       : [formation.confidenceAt, 'Voto di fiducia al nuovo governo', 'Camera e Senato votano la fiducia.'];
     add({ id: `formazione-${formation.resultId}-${formation.phase}`, date: step[0], kind: 'legislatura', title: step[1], detail: step[2], tone: formation.phase === 'incarico' ? 'warn' : 'neutral', action: { type: 'tab', section: 'elezioni', tab: 'nazionali' } });
@@ -132,7 +141,7 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   if (national?.legislature?.naturalEnd) add({ id: `fine-legislatura-${national.legislature.number}`, date: national.legislature.naturalEnd, kind: 'legislatura', title: `Scadenza della ${national.legislature.label}`, detail: 'Le Camere scadono cinque anni dopo la prima seduta.' });
   // The Quirinale: the election of the President (negotiations, first ballot, end of the term), the white semester.
   const presidency = state.presidency;
-  if (presidency?.incumbent) {
+  if (presidency?.incumbent && formHasPresident(formOf(state))) {
     const schedule = presidencySchedule(presidency.incumbent);
     const mine = presidency.incumbent.kind === 'giocatore';
     if (presidency.election && presidency.election.phase !== 'conclusa') {
@@ -149,6 +158,18 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   // Decisions on the desk: the ones held until a date (after a vote) and the ones due at the end of the week.
   const weekEnd = advanceDays(game.week.startedAt ?? today, 6);
   for (const item of game.inbox ?? []) add({ id: `decisione-${item.id}`, date: item.holdUntilDate && item.holdUntilDate > weekEnd ? item.holdUntilDate : Number.isInteger(item.day) ? (advanceDays(game.week.startedAt ?? today, item.day) > today ? advanceDays(game.week.startedAt ?? today, item.day) : today) : weekEnd > today ? weekEnd : today, kind: 'decisione', title: item.title, detail: item.holdUntilDate && item.holdUntilDate > weekEnd ? 'In attesa: la decisione si chiude dopo questa data.' : `Entro fine settimana, altrimenti: “${item.choices?.find(choice => choice.id === item.defaultChoice)?.label ?? 'scelta predefinita'}”.`, tone: ['urgente', 'situazione'].includes(item.kind) ? 'bad' : 'neutral', urgent: ['urgente', 'situazione'].includes(item.kind), action: { type: 'tab', section: 'agenda', tab: 'settimana' } });
+  // Referendums (referendum-engine.js): the dates the Constitution and the procedure set.
+  for (const ref of game.referendums ?? []) {
+    if (ref.status !== 'in-corso') continue;
+    const name = ref.kind === 'abrogativo' ? ref.target?.title : ref.title;
+    const go = { type: 'nav', page: 'referendum' };
+    if (ref.voteDate && ref.phase === 'campagna') add({ id: `${ref.id}-voto`, date: ref.voteDate, kind: 'referendum', title: `Si vota il referendum ${ref.kind === 'abrogativo' ? 'abrogativo' : 'costituzionale'}: ${name}`, detail: ref.kind === 'abrogativo' ? 'Serve più del 50% degli aventi diritto e la maggioranza dei SÌ.' : 'Nessun quorum: vince la maggioranza dei voti validi.', tone: 'warn', action: go });
+    if (ref.phase === 'cassazione' && ref.cassationAt) add({ id: `${ref.id}-cassazione`, date: ref.cassationAt, kind: 'referendum', title: `Cassazione: verifica del referendum su ${name}`, detail: 'L’Ufficio centrale controlla firme e quesito.', action: go });
+    if (ref.phase === 'corte' && ref.courtAt) add({ id: `${ref.id}-corte`, date: ref.courtAt, kind: 'referendum', title: `Corte costituzionale: ammissibilità del referendum su ${name}`, detail: 'Il giudizio sul quesito.', action: go });
+    if (ref.phase === 'prima' && ref.firstAt) add({ id: `${ref.id}-prima`, date: ref.firstAt, kind: 'referendum', title: `Prima deliberazione della riforma costituzionale: ${name}`, detail: 'Camera e Senato votano a maggioranza assoluta.', action: go });
+    if (ref.phase === 'pausa' && ref.secondAt) add({ id: `${ref.id}-seconda`, date: ref.secondAt, kind: 'referendum', title: `Seconda deliberazione della riforma costituzionale: ${name}`, detail: 'Con i due terzi non c’è referendum.', action: go });
+    if (ref.phase === 'richiesta' && ref.requestUntil && !ref.request) add({ id: `${ref.id}-richiesta`, date: ref.requestUntil, kind: 'referendum', title: `Ultimo giorno per chiedere il referendum: ${name}`, detail: 'Un quinto dei membri di una Camera, 500.000 elettori o cinque Consigli regionali; oltre la scadenza la riforma entra in vigore.', tone: 'warn', urgent: true, action: go });
+  }
   return items.sort((a, b) => a.date.localeCompare(b.date) || Number(b.urgent) - Number(a.urgent) || a.title.localeCompare(b.title));
 }
 

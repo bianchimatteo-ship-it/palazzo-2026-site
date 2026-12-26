@@ -98,7 +98,7 @@ assert.ok(kinds.filter(kind => kind === 'player').length === 1 && kinds.filter(k
 const persons = state.dataset.politicians;
 const fresh = race => store.races().find(item => item.id === race.id);
 const personOf = race => persons.find(item => item.id === fresh(race).candidacy.personId);
-assert.ok(personOf(campania).source === 'simulation' && personOf(campania).partyId === state.world.playerPartyId && /Candidato simulato/.test(personOf(campania).displayName), 'La figura nuova è una persona della simulazione, del partito.');
+assert.ok(personOf(campania).source === 'simulation' && personOf(campania).partyId === state.world.playerPartyId && /^\S+(\s+\S+)+$/.test(personOf(campania).displayName) && !/simulat/i.test(personOf(campania).displayName), 'La figura nuova è una persona della simulazione, del partito.');
 assert.ok(personOf(lombardia).source === 'simulation' && fresh(lombardia).candidacy.cadreId === staff.id, 'Il quadro candidato diventa una persona del gioco.');
 assert.ok(!persons.some(item => item.id === politician.id) && fresh(veneto).candidacy.personRef.source === 'real' && fresh(veneto).candidacy.personId === politician.id, 'Il politico reale resta reale: nessuna copia tra le persone della simulazione.');
 assert.equal(fresh(piemonte).candidacy.personId, state.career.playerId, 'Nella corsa del Piemonte il candidato sei tu.');

@@ -1,0 +1,27 @@
+// Who may start «Monarchia assoluta» and «Crisi di regime» (src/data/mode-access.js): a NEW career asks for its right, always, also while the sale is not authorised (closed, never free, never a button that promises a purchase); every way of
+// creating a career passes from store.createCareer; a career already started is always opened; the other modes stay free; no price, no store id, no discount worked out here.   node scripts/check-mode-access.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { startCareer } from './lib/long-run.mjs';
+const stamp = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/main\.js\?v=([^"']+)/)[1];
+const A = await import(`../src/data/mode-access.js?v=${stamp}`), { MODE_BUNDLE, MODE_PRODUCTS, MODES_SALE_AUTHORIZED, canStartMode, modeAccess, modeOffer, setModeRights } = A;
+let checks = 0; const eq = (a, b, label) => { assert.deepEqual(a, b, label); checks++; };
+eq(MODES_SALE_AUTHORIZED, false, 'La vendita non è autorizzata.'); eq([...MODE_PRODUCTS.map(item => item.sku), MODE_BUNDLE.sku], [null, null, null], 'Nessun codice dello store.');
+for (const mode of ['monarchia', 'crisi', 'monarchia-assoluta', 'crisi-di-regime']) { const access = modeAccess(mode); eq([access.ok, access.reason], [false, 'non-in-vendita'], `Senza diritto resta chiusa: ${mode}`); eq(/non è ancora in vendita/.test(access.message) && !/acquista|compra/i.test(access.message), true, 'Il messaggio non promette un acquisto.'); eq(modeAccess(mode, { authorized: true }).ok, false, 'Anche a vendita autorizzata serve il diritto.'); }
+for (const mode of ['monarchia-costituzionale', 'dittatura', 'regime-autoritario', 'semipresidenziale', null, undefined]) eq(modeAccess(mode), { ok: true }, `Resta libera: ${mode}`);
+eq(modeAccess('monarchia-assoluta', { legacy: true }).ok, true, 'Una carriera già iniziata si apre sempre.');
+eq(modeAccess('monarchia-assoluta', { entitlements: { mode_monarchia: true } }).ok, true, 'Con il diritto si gioca.'); eq(modeAccess('crisi-di-regime', { entitlements: { mode_monarchia: true } }).ok, false, 'Un diritto non ne porta un altro.'); eq(modeAccess('monarchia', { entitlements: { mode_monarchia: { active: false } } }).ok, false, 'Un diritto non più valido non basta.');
+eq(modeOffer(), { onSale: false, owned: [], single: ['monarchia', 'crisi'], bundle: false }, 'Oggi niente è in vendita, nemmeno il pacchetto.'); eq(modeOffer({ entitlements: { mode_crisi: { active: true } } }).owned, ['crisi'], 'Chi ne ha una la vede posseduta.');
+// ---- the door of every creation: the store itself
+const run = await startCareer({ seed: 'accesso', level: 'comunale', fast: true }), { store } = run, before = store.getState().career.id;
+const draft = (scenario, regimeRole) => ({ firstName: 'Prova', lastName: 'Accesso', birthDate: '1980-05-05', gender: 'donna', region: 'Toscana', municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia', previousProfession: 'Insegnante', partyMode: 'independent', partyId: '', difficulty: 'normale', policyPositions: { economia: 3, welfare: 3, immigrazione: 3, ambiente: 3, europa: 3, diritti: 3 }, gameMode: 'sandbox', modeFamily: 'alternativa', scenario, regimeRole });
+setModeRights(null);
+for (const [scenario, role] of [['monarchia-assoluta', 'sovrano'], ['crisi-di-regime', 'capo-stato']]) { eq(canStartMode(scenario).ok, false, 'Senza diritti: chiusa.'); assert.throws(() => store.createCareer(draft(scenario, role), run.db.parties, run.db.parliamentaryGroups), error => error.code === 'modalita-bloccata', `${scenario}: la creazione diretta è rifiutata.`); checks++; eq(store.getState().career.id, before, 'La carriera in corso non è toccata.'); }
+setModeRights(key => key === 'mode_monarchia'); eq([canStartMode('monarchia-assoluta').ok, canStartMode('crisi-di-regime').ok], [true, false], 'Si apre solo quella posseduta.');
+store.createCareer(draft('monarchia-assoluta', 'sovrano'), run.db.parties, run.db.parliamentaryGroups); eq(store.getState().career.scenario, 'monarchia-assoluta', 'Con il diritto la carriera parte.');
+// ---- a career already started: opened, played and imported without any right
+const saved = store.exportSave(), id = store.getState().career.id; setModeRights(null); store.importSave ? store.importSave(saved) : store.loadGame(JSON.parse(saved)); eq([store.getState().career.id, store.getState().career.scenario], [id, 'monarchia-assoluta'], 'Senza più il diritto la carriera già iniziata si apre.'); store.advanceTurn(1); eq(store.getState().career.scenario, 'monarchia-assoluta', 'E continua.');
+setModeRights(() => false); store.createCareer(draft('monarchia-costituzionale', 'sovrano'), run.db.parties, run.db.parliamentaryGroups); eq(store.getState().career.scenario, 'monarchia-costituzionale', 'La monarchia costituzionale resta libera.');
+const app = readFileSync(new URL('../src/ui/app.js', import.meta.url), 'utf8'), shop = readFileSync(new URL('../src/ui/shop-view.js', import.meta.url), 'utf8');
+eq(/setModeRights\(key => Boolean\(MATCH\) \|\| entitlements\.has\(key\)\)/.test(app), true, 'I diritti sono quelli dell’account, dal Worker.'); eq(/\d+ ?%|sconto/i.test(shop.slice(shop.indexOf('modalita'))), false, 'Nessuno sconto scritto a mano.'); eq(/data-shop-buy="(monarchia|crisi|modalita)/.test(shop), false, 'Nessun pulsante di acquisto inesistente.');
+console.log(`Accesso alle modalità alternative: ${checks} controlli superati.`); process.exit(0);

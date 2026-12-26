@@ -1,5 +1,6 @@
 // The open vote in English, in Chrome: Home with the notice, the sitting (assembly, measure, content, the President, the ballot), the result of a simulated vote, the Aula followed live, and a council vote.
 // In English not a word of Italian is left (the names of people, parties, places and the titles of the bills of the game's data are not counted).
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
 import { COLLECT } from './lib/i18n-tour.mjs';
@@ -8,7 +9,8 @@ import { createIndependentDetector } from './lib/i18n-independent.mjs';
 if (!chromeAvailable) { console.log('Votazione aperta in inglese saltata: Chrome non trovato.'); process.exit(0); }
 const detector = createIndependentDetector();
 const found = [];
-const known = [];
+// the official names of the real groups are proper names: they stay as they are in every language
+const known = JSON.parse(readFileSync(new URL('../src/data/real/parliamentary-groups.json', import.meta.url), 'utf8')).flatMap(item => [item.officialName]).filter(Boolean).sort((a, b) => b.length - a.length);
 const scan = async (name, evaluate, selector = 'body') => {
   const texts = await evaluate(`(() => { const root = document.querySelector(${JSON.stringify(selector)}) ?? document.body; const out = []; const walk = node => { if (node.nodeType === 3) { const t = node.nodeValue.replace(/\\s+/g, ' ').trim(); if (t) out.push(t); return; } if (node.nodeType !== 1 || ['SCRIPT','STYLE','svg'].includes(node.tagName) || node.hasAttribute('data-no-translate')) return; for (const a of ['title','aria-label','placeholder']) { const v = node.getAttribute(a); if (v && v.trim()) out.push(v.trim()); } for (const c of node.childNodes) walk(c); }; walk(root); return out; })()`);
   for (const text of [...new Set(texts)]) { const clean = known.reduce((acc, item) => acc.split(item).join(''), text); const reason = clean.trim() ? detector.reasonOf(clean) : null; if (reason) found.push(`${name}: ${text.slice(0, 170)}`); }

@@ -3,22 +3,24 @@
 // Chambers and their groups, the formation of the Government. Everything that happens is simulation: the real data are
 // the geography, the seats and the 2022 results the vote starts from; parties, coalitions, votes and seats of the game
 // are estimates of the game and never presented as real results.
-import { isElectoral } from './alliance-rules.js?v=20261117-3';
-import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261117-3';
-import { actualTurnout } from './electorate.js?v=20261117-3';
-import { uniqueId } from './ids.js?v=20261117-3';
-import { advanceDays, formatDate } from './time.js?v=20261117-3';
-import { axisOf, nationalShares } from './world-engine.js?v=20261117-3';
-import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261117-3';
-import { seededRandom } from './vote-engine.js?v=20261117-3';
-import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261117-3';
+import { jsonClone } from './json-clone.js?v=20261226-3';
+import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261226-3';
+import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261226-3';
+import { actualTurnout } from './electorate.js?v=20261226-3';
+import { uniqueId } from './ids.js?v=20261226-3';
+import { identityOf } from './identity.js?v=20261226-3';
+import { advanceDays, formatDate } from './time.js?v=20261226-3';
+import { axisOf, nationalShares } from './world-engine.js?v=20261226-3';
+import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261226-3';
+import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261226-3';
+import { seededRandom } from './vote-engine.js?v=20261226-3';
+import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261226-3';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 const round2 = value => Math.round(value * 100) / 100;
-const copy = value => value == null ? value : JSON.parse(JSON.stringify(value));
+const copy = value => value == null ? value : jsonClone(value);
 const hash = value => [...String(value)].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, 2166136261) || 1;
 const slug = text => String(text ?? '').normalize('NFD').replace(/\p{M}+/gu, '').toLocaleLowerCase('it-IT').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV', 'XXVI', 'XXVII', 'XXVIII', 'XXIX', 'XXX'];
@@ -139,15 +141,17 @@ export const COALITION_LABELS = Object.freeze({ destra: 'Centrodestra', sinistra
 // Which forces run together: around the largest force of the governing camp and of the opposite camp, the forces that
 // are close (collocazione), on good terms (relations, alliances, no recent rupture) and not set on running alone.
 // playerChoice: 'alone' or the id of the coalition the player's party joined (decided by its secretary).
-export function buildCoalitions(world, { playerChoice = null } = {}) {
+export function buildCoalitions(world, { playerChoice = null, election = null } = {}) {
   const { forces } = voteForces(world);
   if (!forces.length) return [];
+  // Registered for THIS vote when the vote is known (alliance-rules.js: isElectoralFor), else for the kind of vote (the older reading).
+  const electoral = alliance => election ? isElectoralFor(alliance, election) : isElectoral(alliance, 'politiche');
   // An alliance of the player's kind that is NOT registered as a coalition for this vote (alliance-rules.js: isElectoral) does not run as one: unless the player chose a coalition by hand, the party runs
   // on its own list. The alliances of old saves and the poles built for a vote have no list of coalitions and keep running as they did.
   const own = forces.find(force => force.isPlayer);
   const standing = own ? (world.alliances ?? []).find(item => item.status === 'active' && item.partyIds.includes(own.id)) : null;
-  if (!playerChoice && standing && Array.isArray(standing.coalitions) && !isElectoral(standing, 'politiche')) playerChoice = 'alone';
-  const allianceWith = id => (world.alliances ?? []).filter(item => isElectoral(item, 'politiche') && item.partyIds.includes(id)).flatMap(item => item.partyIds).filter(other => other !== id);
+  if (!playerChoice && standing && Array.isArray(standing.coalitions) && !electoral(standing)) playerChoice = 'alone';
+  const allianceWith = id => (world.alliances ?? []).filter(item => electoral(item) && item.partyIds.includes(id)).flatMap(item => item.partyIds).filter(other => other !== id);
   // The largest force of each camp leads its coalition, whoever governs.
   // A force that runs alone (the player who chose «Corri da solo», a party with an autonomous strategy) leads no coalition and joins none: it competes under its own ID, never as the only member of a made-up coalition.
   const runsAlone = force => (force.isPlayer && playerChoice === 'alone') || (!force.isPlayer && force.strategy === 'autonoma');
@@ -160,9 +164,10 @@ export function buildCoalitions(world, { playerChoice = null } = {}) {
   // The coalitions negotiated in the world run as they are: around an anchor they are its coalition, otherwise a pole
   // of their own (the player's party follows its secretary's choice).
   const inPlay = new Set(forces.map(force => force.id));
-  const worldCoalitions = (world.alliances ?? []).filter(item => isElectoral(item, 'politiche') && item.partyIds.filter(id => inPlay.has(id)).length >= 2).map(item => item.partyIds.filter(id => inPlay.has(id) && !(forces.find(force => force.id === id)?.isPlayer && playerChoice)));
+  const worldCoalitions = (world.alliances ?? []).filter(item => electoral(item) && item.partyIds.filter(id => inPlay.has(id)).length >= 2).map(item => item.partyIds.filter(id => inPlay.has(id) && !(forces.find(force => force.id === id)?.isPlayer && playerChoice)));
   // What the allies granted the player's party entering a coalition counts at the vote: the leadership it was given, a larger share of the candidacies.
-  const grants = (world.alliances ?? []).filter(item => isElectoral(item, 'politiche')).flatMap(item => (item.terms ?? []).filter(term => term.status === 'aperto'));
+  // (only the commitments of THIS vote, when it is known: a share of candidacies agreed for a municipal vote does not move the districts of the general election)
+  const grants = (world.alliances ?? []).filter(item => electoral(item)).flatMap(item => (item.terms ?? []).filter(term => term.status === 'aperto' && (!election || !term.electionId || term.electionId === election.id)));
   const grantedLead = members => grants.find(term => term.kind === 'guida' && members.includes(term.partyId) && inPlay.has(term.partyId))?.partyId ?? null;
   for (const members of worldCoalitions) {
     const lead = grantedLead(members);
@@ -204,6 +209,31 @@ export function buildCoalitions(world, { playerChoice = null } = {}) {
     const leader = forces.find(item => item.id === members[0]);
     coalitions.push({ id: `coalizione-${slug(leader.id)}`, label: `Intesa ${members.map(id => forces.find(item => item.id === id)?.abbreviation || forces.find(item => item.id === id)?.label).join(' – ')}`, leaderId: leader.id, camp: campOf(leader.axis), partyIds: members, simulated: true, source: SIM });
     members.forEach(id => placed.add(id));
+  }
+  // The coalition the player's party registered for THIS vote runs as one (alliance-rules.js: isElectoralFor): every member that stands is in the same coalition, never split between two, and none of
+  // them stays in another coalition. It joins the coalition of its largest member that already leads or sits in one, else it is a coalition of its own. An approval for another vote, a refused or
+  // expired one, or one granted to other members, does nothing here.
+  const registered = election && standing && Array.isArray(standing.coalitions) && playerChoice !== 'alone' && isElectoralFor(standing, election) ? coalitionMembersFor(standing, election).filter(id => inPlay.has(id)) : [];   // (the members composed for THIS election, else those of the alliance)
+  if (registered.length >= 2) {
+    const shareOf = id => forces.find(force => force.id === id)?.share ?? 0;
+    const hosts = coalitions.filter(coalition => coalition.partyIds.some(id => registered.includes(id))).sort((a, b) => shareOf(b.leaderId) - shareOf(a.leaderId));
+    let target = hosts.find(coalition => registered.includes(coalition.leaderId)) ?? hosts[0] ?? null;
+    if (!target) {
+      const leader = forces.find(force => force.id === [...registered].sort((a, b) => shareOf(b) - shareOf(a))[0]);
+      target = { id: `coalizione-${slug(leader.id)}`, label: `Coalizione ${leader.abbreviation || leader.label}`, leaderId: leader.id, camp: campOf(leader.axis), partyIds: [], negotiated: true, simulated: true, source: SIM };
+      coalitions.push(target);
+    }
+    for (const coalition of coalitions) {
+      if (coalition === target) continue;
+      const leaving = coalition.partyIds.filter(id => registered.includes(id));
+      if (!leaving.length) continue;
+      coalition.partyIds = coalition.partyIds.filter(id => !registered.includes(id));
+      if (registered.includes(coalition.leaderId)) coalition.leaderId = [...coalition.partyIds].sort((a, b) => shareOf(b) - shareOf(a))[0] ?? coalition.leaderId;
+    }
+    for (const id of registered) if (!target.partyIds.includes(id)) target.partyIds.push(id);
+    target.registered = true;
+    target.registrationElectionId = election.id;
+    for (let index = coalitions.length - 1; index >= 0; index--) if (!coalitions[index].partyIds.length) coalitions.splice(index, 1);
   }
   // A camp label shared by two coalitions takes the name of its leader.
   for (const coalition of coalitions) if (coalitions.filter(item => item.label === coalition.label).length > 1) coalition.label = `${coalition.label} (${forces.find(item => item.id === coalition.leaderId)?.label ?? ''})`;
@@ -545,7 +575,7 @@ export function runNationalVote({ geography = null, world, coalitions = [], date
     id: `politiche-${date}`, type: 'politiche', date, model: geography ? 'geografia-2022' : 'semplificato', turnout, electorate: nationalElectorate(geography, turnout),
     national: forces.map(force => ({ id: force.id, label: force.label, share: chambers.camera.shares[force.id] ?? force.share, coalitionId: coalitionIdOf.get(force.id) ?? null, isPlayer: force.isPlayer, color: force.color })).sort((a, b) => b.share - a.share),
     others: round2(chambers.camera.shares.altri ?? others),
-    coalitions: coalitions.map(coalition => ({ id: coalition.id, label: coalition.label, leaderId: coalition.leaderId, camp: coalition.camp, partyIds: coalition.partyIds.filter(id => labels.has(id)), share: chambers.camera.coalitions.find(row => row.id === coalition.id)?.share ?? 0 })),
+    coalitions: coalitions.map(coalition => ({ id: coalition.id, label: coalition.label, leaderId: coalition.leaderId, camp: coalition.camp, partyIds: [...coalition.partyIds], ranIds: coalition.partyIds.filter(id => labels.has(id)), share: chambers.camera.coalitions.find(row => row.id === coalition.id)?.share ?? 0 })),
     camera: chambers.camera, senato: chambers.senato, winner, largest, hung: !winner, source: SIM
   };
 }
@@ -558,6 +588,27 @@ export function nationalProjection(options) {
 // Districts in the balance: margin under 4 points, with the two forces in contention.
 export function contestedDistricts(result, chamber, limit = 4, geography = null) {
   return districtRows(result, chamber, geography).filter(item => item.m < limit).sort((a, b) => a.m - b.m);
+}
+// A seat (or a few) won by who stands outside every list of the vote: the independent who came first in a single-member district (`districtId`), the movement of the player over the threshold. The total of
+// the chamber does not change: the seats leave the force that would have had them (the winner of that district, or the lists in proportion). The new row is a local list of the Misto.
+export function seatOutsider(result, { chamber = 'camera', label, seats = 1, share = 0, districtId = null, geography = null }) {
+  const data = result?.[chamber];
+  if (!data?.parties?.length || seats < 1) return null;
+  const id = 'lista:giocatore', row = { id, label, seats: 0, uni: 0, prop: 0, estero: 0, coalitionId: null };
+  const take = (from, kind) => {
+    if (!from) return false;
+    from.seats -= 1; if (Number.isFinite(from[kind])) from[kind] -= 1; row.seats += 1; row[kind] += 1;
+    const coalition = data.coalitions?.find(item => item.id === from.coalitionId); if (coalition) { coalition.seats -= 1; if (Number.isFinite(coalition[kind])) coalition[kind] -= 1; }
+    return true;
+  };
+  if (districtId) {
+    const race = districtRows(result, chamber, geography).find(item => item.id === districtId);
+    take(data.parties.find(item => item.id === race?.p && item.uni > 0) ?? [...data.parties].sort((a, b) => (b.uni ?? 0) - (a.uni ?? 0))[0], 'uni');
+    if (race) { race.w = id; race.p = id; race.t = [[id, share], ...(race.t ?? []).filter(([key]) => key !== id)].slice(0, 3); race.m = round2(Math.max(0, share - (race.t[1]?.[1] ?? 0) * (1 - share / 100))); }
+  } else for (let i = 0; i < seats; i++) if (!take([...data.parties].filter(item => (item.prop ?? 0) > 1).sort((a, b) => b.prop - a.prop)[i % 4] ?? data.parties.find(item => (item.prop ?? 0) > 1), 'prop')) break;
+  data.parties.push(row);
+  data.shares = { ...data.shares, [id]: share };
+  return row;
 }
 // The compact record kept in the save: no matrices, and the districts as short rows (in the order of the map of
 // electoral-geography.json) with the ids of coalitions and forces through a legend. districtRows reads them back.
@@ -709,7 +760,8 @@ export function legislatureGroups(result, { number, date, world = null }) {
     for (const row of data.parties.filter(item => item.seats > 0)) {
       const passed = (data.shares?.[row.id] ?? 0) >= LEGISLATURE_RULES.thresholds.list;
       const own = chamber === 'camera' ? row.seats >= rules.camera || (row.seats >= rules.cameraWaiver && passed) : row.seats >= rules.senato;
-      if (String(row.id).startsWith('lista:')) { misto.members += row.seats; misto.components.push({ partyId: null, listId: row.id, label: row.label, seats: row.seats }); }
+      if (row.id === 'lista:giocatore') groups.push({ groupId: `leg${number}-${chamber}-misto-indipendenti`, officialName: 'Misto – indipendenti', chamber, simulatedSeats: row.seats, partyId: null, independent: true, outsider: true, component: true, position: null, axis: 0, color: null, legislature: number, ...reference(row.seats) });
+      else if (String(row.id).startsWith('lista:')) { misto.members += row.seats; misto.components.push({ partyId: null, listId: row.id, label: row.label, seats: row.seats }); }
       else groups.push(groupOf(chamber, row, !own));
     }
     if (misto.members) groups.push({ groupId: `leg${number}-${chamber}-misto`, officialName: 'Misto – liste territoriali', chamber, simulatedSeats: misto.members, partyId: null, component: true, components: misto.components, position: null, axis: 0, color: null, legislature: number, simulated: true, reference: reference(misto.members), source: SIM });
@@ -832,10 +884,13 @@ export function majorityAfterVote(parliament, result, world = null, { exclude = 
     const partners = blocs.filter(bloc => bloc !== lead && !bloc.partyIds.some(id => blockedParty(id) && !lead.partyIds.includes(id) && !winnerMembers.has(id))).map(bloc => ({ bloc, value: affinity(lead, bloc) })).filter(item => item.value > -1.2).sort((a, b) => b.value - a.value || weightOf(b.bloc) - weightOf(a.bloc));
     const partyIds = [...lead.partyIds];
     const support = [];
-    for (const { bloc } of partners) {
+    for (const { bloc, value } of partners) {
       if (marginOf([...partyIds, ...support]) >= 0) break;
-      // A force far from the leader gives its votes from outside, without ministers.
-      (Math.abs(axis(bloc.leaderId) - axis(lead.leaderId)) >= 2 ? support : partyIds).push(...bloc.partyIds.filter(id => !partyIds.includes(id) && !support.includes(id)));
+      const far = Math.abs(axis(bloc.leaderId) - axis(lead.leaderId)) >= 2;
+      // A force far from the leader gives its votes from outside, without ministers, ONLY if the relations compensate the distance (a positive affinity: ties and no grudges):
+      // without an agreement or exceptional conditions the distant force stays in opposition (or abstains), and the majority simply fails.
+      if (far && value < 0) continue;
+      (far ? support : partyIds).push(...bloc.partyIds.filter(id => !partyIds.includes(id) && !support.includes(id)));
     }
     if (marginOf([...partyIds, ...support]) < 0) return;
     const widened = widen(partyIds, axis(lead.leaderId), byCloseness(axis(lead.leaderId), bloc => [...partyIds, ...support].some(id => bloc.partyIds.includes(id))));
@@ -846,7 +901,7 @@ export function majorityAfterVote(parliament, result, world = null, { exclude = 
   const [first, second] = ranked;
   if (first && second && ![...first.partyIds, ...second.partyIds].some(id => blockedParty(id) && !winnerMembers.has(id)) && Math.abs(axis(first.leaderId) - axis(second.leaderId)) <= 3 && marginOf([...first.partyIds, ...second.partyIds]) >= 0) candidates.push({ ...majority('grande-coalizione', first.leaderId, [...first.partyIds, ...second.partyIds], 'Grande coalizione'), weight: 0.35 * (crisis ? 1.4 : 1) });
   // The last resort: a technical Prime Minister backed by every force but the far ends.
-  const broad = blocs.filter(bloc => Math.abs(axis(bloc.leaderId)) < 3).flatMap(bloc => bloc.partyIds).filter(id => !blockedParty(id) || winnerMembers.has(id));
+  const broad = [...new Set(blocs.filter(bloc => Math.abs(axis(bloc.leaderId)) < 3).flatMap(bloc => bloc.partyIds).filter(id => !blockedParty(id) || winnerMembers.has(id)))];
   if (broad.length && marginOf(broad) >= 0) candidates.push({ ...majority('governo-del-presidente', null, broad, 'Governo del Presidente'), weight: candidates.length ? 0.25 * (crisis ? 1.5 : 1) : 1 });
   if (!candidates.length) return null;
   const total = candidates.reduce((sum, item) => sum + item.weight, 0);
@@ -866,7 +921,17 @@ export function majorityAfterVote(parliament, result, world = null, { exclude = 
     picked.supportPartyIds = [...new Set([...(picked.supportPartyIds ?? []), ...outside])];
     picked.groupIds = groupsOfParties(parliament, [...picked.partyIds, ...picked.supportPartyIds]);
   }
-  return { ...picked, alternatives: candidates.length, chance: Math.round(weight / total * 100) / 100, options };
+  // The stance of every force towards this majority, said explicitly (and the same on every run with the same state and seed): in the coalition with ministers, outside support without ministers,
+  // or opposition. A vote for one law, the first confidence and a lasting support are different things: none of them is deduced from another.
+  const inside = new Set(picked.partyIds), outsideSet = new Set(picked.supportPartyIds ?? []);
+  const leaderAxis = axis(picked.leaderId ?? picked.partyIds[0]);
+  const declarations = [...new Set(blocs.flatMap(bloc => bloc.partyIds))].map(id => {
+    if (inside.has(id)) return { partyId: id, stance: 'coalizione', reason: 'Fa parte della maggioranza e ha ministri.' };
+    if (outsideSet.has(id)) return { partyId: id, stance: 'sostegno-esterno', reason: 'Vota la fiducia senza ministri: rapporti e affinità compensano la distanza.' };
+    const gap = Math.abs(axis(id) - leaderAxis);
+    return { partyId: id, stance: 'opposizione', reason: gap >= 2 ? 'Distante dal programma della maggioranza e senza accordi: resta all’opposizione.' : 'Non è stata chiamata a far parte della maggioranza: resta all’opposizione.' };
+  });
+  return { ...picked, declarations, alternatives: candidates.length, chance: Math.round(weight / total * 100) / 100, options };
 }
 // The Chambers as they are now, read as the result of a vote (seats of every force in each Chamber): the consultations
 // of a crisis in a legislature not born from a vote of the game start from here.
@@ -898,7 +963,7 @@ export function electedGovernment(parliament, { majority, number, date, formedBy
   const again = (next.pastGovernments ?? []).filter(item => item.legislature === number && String(item.name ?? '').startsWith(base)).length;
   const name = `${base}${['', ' bis', ' ter', ' quater'][again] ?? ` (${again + 1}º)`} · ${legislatureLabel(number)}`;
   next.government = {
-    id: `governo-leg${number}-${date}`, name, status: 'awaiting-confidence', formedBy, primeMinister: formedBy === 'player' ? null : 'simulato', premierLabel: premierLabel ?? (majority.kind === 'governo-del-presidente' ? 'Presidente del Consiglio tecnico (simulato)' : `Presidente del Consiglio (simulato) di ${leaderLabel ?? 'area di maggioranza'}`),
+    id: `governo-leg${number}-${date}`, name, status: 'awaiting-confidence', formedBy, primeMinister: formedBy === 'player' ? null : 'simulato', premierLabel: premierLabel ?? (majority.kind === 'governo-del-presidente' ? `${identityOf(`premier|${number}|${date}|tecnico`).displayName} · Presidente del Consiglio tecnico` : `${identityOf(`premier|${number}|${date}|${leaderLabel ?? ''}`).displayName} · Presidente del Consiglio · ${leaderLabel ?? 'area di maggioranza'}`),
     premierGroupId, coalitionGroupIds: groupIds, supportingGroupIds: supportIds, ministers, partners, confidenceVotes: [], crisisSeverity: 0, program: null, agenda: [],
     stability: 55, proposedAt: date, legislature: number, majorityKind: majority.kind, majorityPartyIds: majority.partyIds, source: SIM
   };
@@ -971,9 +1036,19 @@ export function formationStep({ formation, parliament, result, world = null, dat
   // After a failed confidence vote the second round looks for a broader majority (no coalition wins by right). In a
   // crisis, or with no winner, the consultations can settle on different majorities (drawn with the formation's own
   // sequence: the same answers of the parties give the same outcome).
-  const find = () => majorityAfterVote(chambers, next.attempts ? { ...result, winner: null } : result, world, { exclude: next.excluded ?? [], include: next.included ?? [], consent: { granted: next.consentedParties ?? [], external: next.externalSupport ?? [] }, crisis: Boolean(next.crisis || next.attempts), previous: next.previous ?? null, prefer: ['main', 'alt', 'tech'].includes(next.presidentChoice) ? next.presidentChoice : null, rand: seededRandom(`${next.resultId}|${next.firstSitting}|${next.attempts ?? 0}|${(next.excluded ?? []).join(',')}|${(next.included ?? []).join(',')}`) });
+  // The forces that left the fallen Government are kept out of an ordinary majority (the same one would form again). Once the President goes for a Government of the President (the Chambers cannot be dissolved now: the
+  // calendar gives no vote soon), they are not: such a Government is backed by nearly everyone, and without them a whole majority that has left leaves no majority at all, the attempt starts again every week and the
+  // country stays without a Government until the calendar allows the vote (observed: 32 weeks without a Government in a thirty-year run, 16 of them in this weekly loop). The player's own party is never lifted here: it answers for itself.
+  const excludedNow = () => next.presidentChoice === 'tech' ? (next.excluded ?? []).filter(id => !(next.departed ?? []).includes(id) || (world?.parties ?? []).some(party => party.id === id && party.isPlayer)) : next.excluded ?? [];
+  const find = () => majorityAfterVote(chambers, next.attempts ? { ...result, winner: null } : result, world, { exclude: excludedNow(), include: next.included ?? [], consent: { granted: next.consentedParties ?? [], external: next.externalSupport ?? [] }, crisis: Boolean(next.crisis || next.attempts), previous: next.previous ?? null, prefer: ['main', 'alt', 'tech'].includes(next.presidentChoice) ? next.presidentChoice : null, rand: seededRandom(`${next.resultId}|${next.firstSitting}|${next.attempts ?? 0}|${(next.excluded ?? []).join(',')}|${(next.included ?? []).join(',')}`) });
   // When the player is the President of the Republic the consultations end with the player's decision on the mandate.
   const askPresident = majority => {
+    // no political majority at all: the President who is the player still decides (a Government of the President, or the dissolution), never the simulation in the player's place
+    if (presidential?.player && !majority?.options?.length && next.presidentAsked !== `nessuna-${next.attempts ?? 0}`) {
+      next.presidentAsked = `nessuna-${next.attempts ?? 0}`;
+      events.push({ id: 'quirinale-nessuna-maggioranza', params: { situation: next.crisis ? 'Il governo è caduto e le Camere restano le stesse.' : 'Le nuove Camere sono insediate.', whiteSemester: presidential.canDissolve ? '' : ' (non puoi: sei nel semestre bianco)', holdUntil: next.consultationsEnd ?? advanceDays(date, LEGISLATURE_RULES.consultationDays) } });
+      return;
+    }
     if (!presidential?.player || !majority?.options?.length || next.presidentAsked === `${next.attempts ?? 0}`) return;
     next.presidentAsked = `${next.attempts ?? 0}`;
     const labels = majority.options.map(item => item.label ?? (item.kind === 'governo-del-presidente' ? 'Governo del Presidente' : 'una maggioranza'));
@@ -1013,6 +1088,8 @@ export function formationStep({ formation, parliament, result, world = null, dat
     // The player's answer at the consultations (support or opposition) is part of the count.
     if (next.presidentChoice === 'dissolve') { step('fallita', 'Hai deciso di sciogliere le Camere: si torna al voto.'); return done({ dissolve: true }); }
     const majority = find();
+    // the President is the player and has not decided yet: no exploratory mandate and no dissolution in the player's place — the decision is asked (and taken by default when it falls due)
+    if (!majority && presidential?.player && !next.presidentChoice) { askPresident(null); next.consultationsEnd = advanceDays(date, 7); return done(); }
     if (!majority && !next.exploratory) {
       // before dissolving, an exploratory mandate: the President of a Chamber (a simulated figure) checks for a week whether a majority exists
       next.exploratory = true;

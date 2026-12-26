@@ -1,0 +1,170 @@
+{
+ "mp-amici-vuoto-1280": {
+  "route": "Multiplayer › Amici",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "nessun amico",
+  "date": "2026-12-22"
+ },
+ "mp-amici-vuoto-390": {
+  "route": "Multiplayer › Amici",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "nessun amico",
+  "date": "2026-12-22"
+ },
+ "mp-amici-1280": {
+  "route": "Multiplayer › Amici",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-amici-390": {
+  "route": "Multiplayer › Amici",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-amici-1280-en": {
+  "route": "Multiplayer › Amici",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-amici-390-en": {
+  "route": "Multiplayer › Amici",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-amici-320": {
+  "route": "Multiplayer › Amici",
+  "viewport": "320×700",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-amici-430": {
+  "route": "Multiplayer › Amici",
+  "viewport": "430×932",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-amici-768": {
+  "route": "Multiplayer › Amici",
+  "viewport": "768×1024",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-amici-1440": {
+  "route": "Multiplayer › Amici",
+  "viewport": "1440×900",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-inviti-1280": {
+  "route": "Multiplayer › inviti",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-inviti-390": {
+  "route": "Multiplayer › inviti",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-inviti-1280-en": {
+  "route": "Multiplayer › inviti",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-inviti-390-en": {
+  "route": "Multiplayer › inviti",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-classifiche-1280": {
+  "route": "Multiplayer › classifiche",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-classifiche-390": {
+  "route": "Multiplayer › classifiche",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-classifiche-1280-en": {
+  "route": "Multiplayer › classifiche",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-classifiche-390-en": {
+  "route": "Multiplayer › classifiche",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-tornei-1280": {
+  "route": "Multiplayer › tornei",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-tornei-390": {
+  "route": "Multiplayer › tornei",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-privacy-1280": {
+  "route": "Multiplayer › privacy",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-privacy-390": {
+  "route": "Multiplayer › privacy",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "due amici, una richiesta ricevuta",
+  "date": "2026-12-22"
+ },
+ "mp-torneo-tabellone-1280": {
+  "route": "Multiplayer › privacy",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "torneo a 4, tabellone completo",
+  "date": "2026-12-22"
+ },
+ "mp-torneo-tabellone-390": {
+  "route": "Multiplayer › privacy",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "torneo a 4, tabellone completo",
+  "date": "2026-12-22"
+ }
+}

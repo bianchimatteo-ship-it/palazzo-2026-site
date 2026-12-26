@@ -4,28 +4,31 @@
 // of the campaign (renderCampaignObservatory): what `campaignObservatory()` reads from a valid campaign, and nothing when there is none.
 // Everything here is read from what the game has saved (the world, its observatory, the campaign) and measures the simulation: no number on these
 // pages gives a bonus, and the real parties stay real (their candidates, voters and readings are simulated, source: simulation).
-import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261117-3';
-import { campaignObservatory } from '../core/campaign-engine.js?v=20261117-3';
-import { coalitionScenario } from '../core/poll-observatory.js?v=20261117-3';
-import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261117-3';
-import { observatorySociety } from '../core/society-engine.js?v=20261117-3';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261117-3';
-import { formatDate } from '../core/time.js?v=20261117-3';
-import { lineChart, SERIES } from './charts.js?v=20261117-3';
-import { emblem, glyph, partyMarkText } from './visuals.js?v=20261117-3';
-import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261117-3';
-import { alliancesList, barometer, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261117-3';
-import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261117-3';
-import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261117-3';
+import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261226-3';
+import { campaignObservatory } from '../core/campaign-engine.js?v=20261226-3';
+import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261226-3';
+import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261226-3';
+import { observatorySociety } from '../core/society-engine.js?v=20261226-3';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261226-3';
+import { formatDate } from '../core/time.js?v=20261226-3';
+import { breakdown, lineChart, SERIES } from './charts.js?v=20261226-3';
+import { emblem, glyph, partyMarkText } from './visuals.js?v=20261226-3';
+import { arrow, bar, card, empty, esc, foldPanel, kpi, num, table } from './sections-kit.js?v=20261226-3';
+import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261226-3';
+import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261226-3';
+import { renderVoteTypes } from './vote-types-view.js?v=20261226-3';
+import { donut, rangeChart, stackedBar, pairLabel } from './chart-kit.js?v=20261226-3';
+import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261226-3';
+import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261226-3'; void PROGRAM_STATUS;
+import { provenance as programProvenance } from './program-provenance.js?v=20261226-3'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
+// On a phone the secondary panels of the barometer are folded until the player opens them (a computer shows them open): one screen less of scrolling, nothing removed.
+const pollFold = (id, title, body, summary = '') => foldPanel({ id: `sondaggi-${id}`, title, summary, body, open: 'desktop', className: 'poll-panel' });
 
-export const OBSERVATORY_VIEWS = Object.freeze([['quadro', 'Quadro'], ['istituti', 'Istituti'], ['segmenti', 'Segmenti e temi'], ['territori', 'Territori'], ['forze', 'Forze e alleanze'], ['candidati', 'Candidati e rivali'], ['flussi', 'Indecisi e flussi'], ['gradimento', 'Gradimento e leggi'], ['scenari', 'Scenari e coalizioni']]);
-// The page has five areas; the nine views of the observatory are gathered in them (an area with several views shows them as a second row of tabs).
+export const OBSERVATORY_VIEWS = Object.freeze([['quadro', 'Quadro'], ['tipi', 'Per tipo di voto'], ['istituti', 'Istituti'], ['segmenti', 'Segmenti e temi'], ['territori', 'Territori'], ['forze', 'Partiti e trattative'], ['candidati', 'Candidati e rivali'], ['flussi', 'Indecisi e flussi'], ['potenziale', 'Potenziale di risultato'], ['gradimento', 'Gradimento e leggi'], ['scenari', 'Scenari e coalizioni'], ['alleanze', 'Quadro delle alleanze']]);
+// The page has two areas, told apart at the first sight: the surveys of the parties and the alliances and coalitions; their ten views are gathered in them (as a second row of tabs).
 export const OBSERVATORY_AREAS = Object.freeze([
-  ['quadro', 'Quadro elettorale', ['quadro']],
-  ['istituti', 'Istituti e rilevazioni', ['istituti']],
-  ['territori', 'Territori', ['territori']],
-  ['forze', 'Partiti, alleanze e flussi', ['forze', 'scenari', 'flussi', 'segmenti', 'candidati']],
-  ['gradimento', 'Opinione pubblica', ['gradimento']]
+  ['partiti', 'Sondaggi dei partiti', ['quadro', 'tipi', 'istituti', 'territori', 'segmenti', 'candidati', 'flussi', 'potenziale', 'gradimento']],
+  ['alleanze', 'Alleanze e coalizioni', ['alleanze', 'forze', 'scenari']]
 ]);
 const VIEW_LABELS = Object.freeze(Object.fromEntries(OBSERVATORY_VIEWS));
 const toneOf = value => value > 0 ? 'good' : value < 0 ? 'bad' : 'neutral';
@@ -37,7 +40,9 @@ const INSIGHT_LABELS = Object.freeze({ 'forte-tra': 'Forte tra', 'debole-tra': '
 // Short names for the headings of the tables (the full names of the segments are in their own table).
 const SHORT_SEGMENTS = Object.freeze({ giovani: 'Giovani', famiglie: 'Famiglie', anziani: 'Pensionati', imprese: 'Autonomi', fragili: 'Redditi bassi' });
 const segmentLabel = segment => SHORT_SEGMENTS[segment.id] ?? segment.label;
-const shortOf = force => force.isPlayer ? 'Il tuo partito' : force.abbreviation || (String(force.label).length > 18 ? `${String(force.label).slice(0, 17)}…` : force.label);
+// A long name is cut before an article or a preposition, never in the middle of one («Lega Nord…», not «Lega Nord per l'I…»).
+const cutName = name => `${name.slice(0, 17).replace(/ (?:per|di|del|della|dei|degli|delle|e|a|in)(?: (?:l['’]|il |la |i |gli |le )?\p{L}{0,2})?$/iu, '').trimEnd()}…`;
+const shortOf = force => force.isPlayer ? 'Il tuo partito' : force.abbreviation || pairLabel(force.label) || (String(force.label).length > 18 ? cutName(String(force.label)) : force.label);
 // Shares under 1% need the second decimal to say anything.
 const digitsFor = share => Number(share) < 1 ? 2 : 1;
 const twoLines = (title, note) => `<span class="obs-two"><strong>${title}</strong>${note ? `<small>${note}</small>` : ''}</span>`;
@@ -72,6 +77,14 @@ const readingOf = (institute, partyId) => institute.latest?.rows.find(row => row
 const readList = rows => `<div class="obs-reads-wrap"><ul class="obs-reads">${rows.map(row => `<li class="obs-read ${row.player ? 'is-player' : ''}">${row.cell}<span class="obs-read-value"><b>${row.value}</b>${row.bar === undefined ? '' : bar(row.bar, row.tone ?? (row.player ? 'good' : ''), row.max ?? 100)}</span><span class="obs-read-meta">${(row.meta ?? []).map(([label, text]) => `<span><small>${esc(label)}</small>${text}</span>`).join('')}</span></li>`).join('')}</ul></div>`;
 
 // ---------- the average of the institutes ----------
+// The national average as one bar: how the whole electorate splits among the first forces (the colour of each party, the rest together).
+function averageStack(ctx) {
+  const rows = (ctx.report?.latestAverage?.rows ?? []).filter(row => ctx.byId[row.partyId]).sort((a, b) => b.share - a.share);
+  if (rows.length < 3) return '';
+  const top = rows.slice(0, 8).map(row => ({ label: ctx.byId[row.partyId].label ?? ctx.byId[row.partyId].name ?? row.partyId, value: row.share, color: ctx.byId[row.partyId].color ?? undefined }));
+  const rest = rows.slice(8).reduce((sum, row) => sum + row.share, 0);
+  return stackedBar(rest > 0.05 ? [...top, { label: 'Altre forze', value: rest, color: '#5A5C52' }] : top, { label: 'Come si divide l’elettorato nella media dei sondaggi', unit: '%', height: 22 });
+}
 function averageBlock(ctx, { limit = Infinity } = {}) {
   const { report } = ctx;
   const average = report?.latestAverage;
@@ -177,13 +190,35 @@ function links(state) {
 function quadro(ctx) {
   const { state, world, poll, report, index, logo, options } = ctx;
   const media = options.media ? pollPanel('MEDIA · SIMULATI', 'Come ti raccontano', options.media()) : '';
-  return `${barometer(state, world, poll, { logo })}
+  return `${barometer(state, world, poll, { logo })}${pollAdOffer(options.pollAd, options.pollAdPoints)}
     ${pollPanel('INTENZIONI DI VOTO · SIMULAZIONE', 'La media degli istituti e le loro rilevazioni', instituteBars(ctx), `<span class="hq-count">${report.latestAverage?.institutes ? `${report.latestAverage.institutes} istituti` : 'dato reale'}</span>`)}
     ${coalitionBlock(ctx)}
     ${pollPanel('TREND', 'Come cambiano i consensi', `${periodChips(ctx)}${averageTrend(ctx)}`)}
-    ${pollPanel('PRINCIPALI MOVIMENTI', 'Chi sale e chi scende', moversBlock(ctx))}
-    ${pollPanel('IN EVIDENZA', 'Dove si muovono i consensi', highlights(ctx))}
-    ${pollPanel('CRONACA POLITICA', 'Cosa muove i sondaggi', chronicle(world, 6))}${media}${dataTable(world, index)}`;
+    ${pollFold('movimenti', 'Chi sale e chi scende', moversBlock(ctx))}
+    ${pollFold('risultati', 'Che cosa dicevano i sondaggi, che cosa è uscito dalle urne', intentionsVsResults(ctx), 'Simulazione')}
+    ${pollFold('evidenza', 'Dove si muovono i consensi', highlights(ctx))}
+    ${pollFold('cronaca', 'Cosa muove i sondaggi', chronicle(world, 6))}${media}${dataTable(world, index)}`;
+}
+
+// ---------- intentions and results ----------
+// The elections the player's party really ran in this career (career.electionHistory, simulated results) set against the last published national poll before each vote:
+// two bars per election (intention, result), the gap written beside. Nothing is invented: an election without a percentage or a poll before it is left out.
+const monthYear = date => formatDate(date, { month: 'short', year: 'numeric' });
+function intentionsVsResults(ctx) {
+  const { state, world, player } = ctx;
+  const history = (state.career?.electionHistory ?? []).filter(item => Number.isFinite(item.percent) && !item.excluded && item.date);
+  const partyId = world?.playerPartyId ?? player?.id ?? null;
+  const rows = partyId ? history.map(item => {
+    const before = [...(world.polls ?? [])].filter(poll => poll.date && poll.date <= item.date && !poll.internal).at(-1);
+    const intention = before?.results?.find(row => row.partyId === partyId)?.share;
+    return Number.isFinite(intention) ? { label: item.electionLabel ?? item.electionType, date: item.date, intention, result: item.percent } : null;
+  }).filter(Boolean).slice(-6) : [];
+  if (!rows.length) return '<p class="quiet-copy">Il confronto compare dopo il primo voto della carriera con un risultato del tuo partito: l’ultima intenzione di voto nazionale prima del voto accanto al risultato ottenuto.</p>';
+  const max = Math.max(5, ...rows.flatMap(row => [row.intention, row.result])) * 1.1;
+  return `<figure class="ivr-chart"><figcaption><b>Ultimo sondaggio nazionale prima del voto e risultato del tuo partito</b><small>${rows.length} ${rows.length === 1 ? 'elezione' : 'elezioni'} · ${esc(rows.length === 1 ? monthYear(rows[0].date) : `${monthYear(rows[0].date)} – ${monthYear(rows.at(-1).date)}`)} · valori in %</small></figcaption>
+    <ul class="ivr-legend"><li><i class="is-poll"></i>Intenzione di voto (ultimo sondaggio)</li><li><i class="is-result"></i>Risultato</li></ul>
+    <ol>${rows.map(row => `<li><span><b>${esc(row.label)}</b><small>${esc(monthYear(row.date))}</small></span><div class="ivr-bars"><i class="is-poll" style="--w:${(row.intention / max * 100).toFixed(1)}%"><em>${pct(row.intention)}</em></i><i class="is-result" style="--w:${(row.result / max * 100).toFixed(1)}%"><em>${pct(row.result)}</em></i></div><b class="${row.result >= row.intention ? 'is-up' : 'is-down'}">${signed(Math.round((row.result - row.intention) * 10) / 10)}</b></li>`).join('')}</ol>
+    <p class="poll-footnote">Il sondaggio nazionale misura il partito in tutto il Paese; il risultato è quello della tua corsa (comunale, regionale, politica…): la differenza dice anche quanto conta il territorio.</p></figure>`;
 }
 
 // ---------- the institutes ----------
@@ -272,7 +307,10 @@ function segmentsView(ctx) {
   const { themeList, bySegment } = themeBlocks(ctx);
   const list = report.insights[force?.id] ?? [];
   const insights = force ? `<ul class="obs-list">${list.map(item => `<li class="obs-insight obs-${esc(item.kind)}"><span><strong>${esc(INSIGHT_LABELS[item.kind] ?? item.kind)}</strong> · ${esc(item.text.replace(/^(forte tra|debole tra|in crescita tra|forte in|bacino contendibile:|area da recuperare:)\s*/i, ''))}<small>${esc(item.detail)}</small></span></li>`).join('') || '<li class="obs-muted">Nessun segnale netto: la forza è vicina alla sua media in tutti i segmenti.</li>'}</ul>` : '';
-  return `${pollPanel('SEGMENTI · SIMULAZIONE', 'Chi sono gli elettori', `${table([['name', 'Segmento'], ['share', 'Quota', 'num'], ['satisfaction', 'Soddisfazione', 'num'], ['participation', 'Partecipazione', 'num'], ['trust', 'Fiducia', 'num'], ['undecided', 'Indecisi', 'num']], segmentRows)}<p class="poll-footnote">Sono i segmenti aggregati della società simulata (età e condizione), mai persone reali. La partecipazione è la quota che dice di andare a votare. Genere, titolo di studio, dimensione del comune e nuovi elettori non sono simulati: l’osservatorio non li inventa.</p>`)}
+  const segDonut = donut(seg.segments.map(item => ({ label: item.label, value: item.share })), { size: 160, thickness: 22, label: 'Quota di ogni segmento nell’elettorato simulato', center: { value: String(seg.segments.length), label: 'segmenti' }, unit: '%' });
+  const segUndecided = breakdown(seg.segments.map(item => ({ label: item.label, value: item.undecided, color: '#D2BC85' })), { max: Math.max(40, ...seg.segments.map(item => item.undecided)), format: value => `${num(value, 0)}%` });
+  const segCharts = `<div class="obs-seg-charts"><figure>${segDonut}<figcaption>Quota dei segmenti</figcaption></figure><figure class="obs-seg-bars">${segUndecided}<figcaption>Indecisi in ogni segmento</figcaption></figure></div>`;
+  return `${pollPanel('SEGMENTI · SIMULAZIONE', 'Chi sono gli elettori', `${segCharts}${table([['name', 'Segmento'], ['share', 'Quota', 'num'], ['satisfaction', 'Soddisfazione', 'num'], ['participation', 'Partecipazione', 'num'], ['trust', 'Fiducia', 'num'], ['undecided', 'Indecisi', 'num']], segmentRows)}<p class="poll-footnote">Sono i segmenti aggregati della società simulata (età e condizione), mai persone reali. La partecipazione è la quota che dice di andare a votare. Genere, titolo di studio, dimensione del comune e nuovi elettori non sono simulati: l’osservatorio non li inventa.</p>`)}
     ${pollPanel('SOSTEGNO PER SEGMENTO', 'Dove ogni forza è più forte', `${table(columns, heatRows, { className: 'obs-heat-table' })}<p class="poll-footnote">Verde: sopra la media della forza; rosso: sotto. Un segmento pesa quanto la sua quota: la media dei segmenti è il dato nazionale.</p>`)}
     <div class="poll-grid">${pollPanel('LETTURE', force ? `${esc(force.label)}: punti di forza e di debolezza` : 'Letture', `${forceChips(ctx)}${insights}`)}${pollPanel('TEMI', 'Che cosa conta ora', `${themeList}${bySegment}<p class="poll-footnote">Un tema pesa di più dove l’area è in difficoltà e dove interessa a più segmenti. Le priorità dei segmenti cambiano con lo stato del Paese.</p>`)}</div>`;
 }
@@ -412,13 +450,23 @@ function territories(ctx) {
 }
 
 // ---------- the forces and the alliances ----------
+// The alliances and coalitions: the pact of the player first (accordions: composition, cohesion, programme, talks, activities, registration, breaks), then all the alliances of the world, from their own readings.
+function alliances(ctx) {
+  const { state, world, poll, options, index } = ctx;
+  const win = options.window?.() ?? { open: true };
+  const notice = win.open === false ? card({ kicker: 'ALLEANZE · SIMULAZIONE', title: 'Intese ferme fino al voto', tone: 'warn', body: `<p class="sx-note">${esc(win.reason)}</p>` }) : '';
+  const player = world.parties.find(item => item.isPlayer);
+  const mine = player ? myCoalitionPanel(state, world, index, poll, { logo: options.logoFor, realLeader: options.realLeader, previewTerm: options.previewTerm, allianceNegotiations: options.allianceNegotiations, secretary: Boolean(options.secretary), windowClosed: win.open === false, allyKinds: options.allyKinds, allyActivities: options.allyActivities, allyOdds: options.allyOdds, funds: options.funds, capital: options.capital, inviteOdds: options.inviteOdds, programAnalysis: options.programAnalysis, allianceTalkOptions: options.allianceTalkOptions, allianceRequests: options.allianceRequests, coalitionElections: options.coalitionElections, coalitionCandidates: options.coalitionCandidates, refusedUntil: options.refusedUntil, inviteBlock: options.inviteBlock, inviteImpact: options.inviteImpact }) : '';
+  return `${notice}${mine}${pollPanel('ALLEANZE E COALIZIONI · SIMULAZIONE', 'Tutte le alleanze', alliancesOverview(state, world, index, poll, options))}`;
+}
+
 function forces(ctx) {
   const { state, world, poll, options, index, logo } = ctx;
   const win = options.window?.() ?? { open: true };
   const notice = win.open === false
     ? card({ kicker: 'ALLEANZE · SIMULAZIONE', title: 'Intese ferme fino al voto', tone: 'warn', body: `<p class="sx-note">${esc(win.reason)}</p>` })
     : '';
-  const grid = forcesGrid(state, world, poll, index, logo, options.realLeader, options.secretary, { allianceOdds: options.allianceOdds, inviteOdds: options.inviteOdds, programAnalysis: options.programAnalysis, allianceTalkOptions: options.allianceTalkOptions, allianceRequests: options.allianceRequests, coalitionElections: options.coalitionElections, refusedUntil: options.refusedUntil, inviteBlock: options.inviteBlock, allianceBlock: options.allianceBlock, kindOf: options.kindOf, windowClosed: win.open === false });
+  const grid = forcesGrid(state, world, poll, index, logo, options.realLeader, options.secretary, { allianceOdds: options.allianceOdds, inviteOdds: options.inviteOdds, programAnalysis: options.programAnalysis, allianceTalkOptions: options.allianceTalkOptions, allianceRequests: options.allianceRequests, coalitionElections: options.coalitionElections, coalitionCandidates: options.coalitionCandidates, refusedUntil: options.refusedUntil, inviteBlock: options.inviteBlock, inviteImpact: options.inviteImpact, allianceBlock: options.allianceBlock, allyKinds: options.allyKinds, allyActivities: options.allyActivities, allyOdds: options.allyOdds, funds: options.funds, capital: options.capital, kindOf: options.kindOf, windowClosed: win.open === false, withoutCoalition: true });
   return `${notice}${pollPanel('PARTITI, MOVIMENTI E COALIZIONI · COMPORTAMENTI SIMULATI', 'Le forze in campo', grid)}
     ${pollPanel('PRESENZA NEI SONDAGGI · SIMULAZIONE', 'Chi entra e chi esce', presencePanel(world))}
     <div class="poll-grid">${pollPanel('ALLEANZE · SIMULATE', 'Intese, coalizioni e rotture', alliancesList(world, index))}${pollPanel('STRATEGIE · SIMULATE', 'Chi sta dove', strategyList(world))}</div>
@@ -458,7 +506,7 @@ function candidates(ctx) {
   const race = campaign && campaign.status !== 'idle' ? ctx.race() : null;
   if (!race || !race.rows.length) {
     return `${card({ kicker: 'CORSA · SIMULAZIONE', title: 'Nessuna campagna in corso', body: '<p class="sx-note">Gli avversari diretti si conoscono all’avvio della campagna: in un voto politico o europeo sono le forze che davvero si presentano, in uno locale cambiano da territorio a territorio. Intanto, le forze nazionali:</p>' })}
-      ${pollPanel('FORZE NAZIONALI', 'La media dei sondaggi', averageBlock(ctx))}`;
+      ${pollPanel('FORZE NAZIONALI', 'La media dei sondaggi', averageStack(ctx) + averageBlock(ctx))}`;
   }
   const phase = campaign.status === 'active' ? (campaign.stage === 'ballottaggio' ? 'Ballottaggio in corso: i sondaggi chiedono il testa a testa' : 'Campagna in corso') : 'Corsa conclusa';
   const trendPoints = race.average;
@@ -495,6 +543,21 @@ function flussi(ctx) {
     ${pollPanel('INDECISI · SIMULAZIONE', 'Quanti non hanno ancora scelto', `${undecidedChart}<p class="poll-footnote">Gli indecisi sono fuori dal totale dei voti validi; si concentrano dove la fiducia nelle istituzioni è più bassa.</p>`)}
     <div class="poll-grid">${pollPanel('INDECISI PER SEGMENTO', 'Dove si nascondono', bySegment || '<p class="quiet-copy">I segmenti compaiono con la prima settimana.</p>')}${pollPanel('TRAVASI', 'Chi guadagna da chi', `${flows}<p class="poll-footnote">I punti persi dalle forze che calano raggiungono quelle che crescono, in proporzione alla vicinanza: è una lettura delle variazioni, non un dato di sondaggio.</p>`)}</div>
     <div class="poll-grid">${pollPanel('SECONDA SCELTA', force ? `Dove andrebbero gli elettori di ${esc(shortOf(force))}` : 'Seconda scelta', `${forceChips(ctx)}${secondList}`)}${pollPanel('FEDELTÀ DEL VOTO', 'Quanto sono solidi i consensi', loyalty)}</div>`;
+}
+
+// The potential of a result: for each force the range between the votes it would keep and the votes it could reach, with the reasons (the loyalty of its voters, those who would arrive from the others, the undecided).
+function potenziale(ctx) {
+  const { report, world, force } = ctx;
+  const rows = resultPotential(report, { undecided: world.polls.at(-1)?.undecided ?? 0 }).slice(0, 10);
+  const byId = new Map(report.forces.map(item => [item.id, item]));
+  const top = Math.max(...rows.map(row => row.ceiling), 1);
+  const list = rows.map(row => { const f = byId.get(row.id); return `<li class="obs-potential${force?.id === row.id ? ' is-player' : ''}" data-potential="${esc(row.id)}"><span class="obs-pot-name">${forceCell(f, ctx.logo, f.isPlayer ? 'Il tuo partito' : '')}</span>
+    <span class="obs-range" role="img" aria-label="${esc(`${shortOf(f)}: oggi ${num(row.share, 1)}%, da ${num(row.floor, 1)}% a ${num(row.ceiling, 1)}%`)}"><i class="obs-range-band" style="left:${(row.floor / top * 100).toFixed(1)}%;width:${(Math.max(0.2, row.ceiling - row.floor) / top * 100).toFixed(1)}%"></i><i class="obs-range-now" style="left:${(row.share / top * 100).toFixed(1)}%"></i></span>
+    <span class="obs-pot-nums"><b>${num(row.share, 1)}%</b><small>da ${num(row.floor, 1)}% a ${num(row.ceiling, 1)}%</small></span></li>`; }).join('');
+  const mine = force ? rows.find(row => row.id === force.id) : null;
+  const kpis = mine ? [kpi({ label: 'Voti che conservi', value: pct(mine.floor, 1), note: `${num(mine.risk, 1)} punti a rischio se la fiducia cala` }), kpi({ label: 'Potenziale di crescita', value: `+${num(mine.gain, 1)}`, note: 'da seconda scelta e indecisi', tone: 'good' }), kpi({ label: 'Tetto realistico', value: pct(mine.ceiling, 1), note: 'non è una previsione' })].join('') : '';
+  return `${kpis ? card({ body: `<div class="sx-kpis obs-kpis">${kpis}</div>` }) : ''}
+    ${pollPanel('POTENZIALE · SIMULAZIONE', 'Fin dove può arrivare ciascuno', `<ul class="obs-potentials">${list}</ul><p class="poll-footnote">La banda va dai voti che conserverebbe (la lealtà dei suoi elettori) a quelli che potrebbe raggiungere (chi lascerebbe gli altri e sceglierebbe questa forza come seconda scelta, più una parte degli indecisi). È una stima del simulatore, non un sondaggio e non una previsione.</p>`)}`;
 }
 
 // ---------- approval and laws ----------
@@ -541,32 +604,60 @@ function gradimento(ctx) {
 }
 
 // ---------- scenarios: running alone against coalitions ----------
-function scenarioCard(scenario, solo) {
+const campOfAxis = axis => !Number.isFinite(axis) ? 'n.d.' : axis <= -1 ? 'sinistra' : axis >= 1 ? 'destra' : 'centro';
+const scKpi = (label, value, note = '') => `<div class="al-kpi"><span>${esc(label)}</span><strong>${esc(value)}</strong>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
+const CAMP_LABEL = { sinistra: 'Sinistra e centrosinistra', centro: 'Centro', destra: 'Destra e centrodestra', 'n.d.': 'Collocazione non indicata' };
+// One hypothetical scenario as a comparative card: every force with its mark and colour, the share it starts from and the share it keeps (two bars), the lead, the dispersion, the expected total
+// with its interval, and the gain or loss against the lead running alone. Simulation only: nothing is registered, no candidacy changes.
+function scenarioCard(scenario, solo, ctx = null) {
   const width = value => Math.max(0, Math.min(100, value * 2.2));
   const gain = scenario.gain;
-  return `<article class="obs-scenario"><header><strong>${esc(scenario.label)}</strong><small>${scenario.rows.length > 1 ? `${scenario.rows.length} forze · guida ${esc(scenario.rows.find(row => row.id === scenario.leaderId)?.label ?? '')}` : 'corsa solitaria'}</small></header>
+  const byId = Object.fromEntries((ctx?.report?.scenarioForces ?? []).map(item => [item.id, item]));
+  const max = Math.max(1, ...scenario.rows.map(row => row.share));
+  const lead = scenario.rows.find(row => row.id === scenario.leaderId);
+  const rows = scenario.rows.slice().sort((x, y) => y.share - x.share).map(row => {
+    const force = byId[row.id] ?? row;
+    const mark = emblem({ label: row.label, abbreviation: row.abbreviation, color: force.color, logo: ctx?.logo?.(row.id) }, 'sm');
+    return `<li style="--force:${esc(force.color ?? '#7f8c86')}">${mark}<span class="sc-name"><b>${esc(row.abbreviation || row.label)}</b><small>${esc(row.label)}${row.id === scenario.leaderId ? ' · guida' : ''}</small></span><span class="sc-bars"><i class="sc-start" style="width:${(row.share / max * 100).toFixed(1)}%" title="${esc(`Quota di partenza ${num(row.share, 1)}%`)}"></i><i class="sc-kept" style="width:${(row.kept / max * 100).toFixed(1)}%;background:${esc(force.color ?? '#C4A66A')}" title="${esc(`Quota trattenuta ${num(row.kept, 1)}%`)}"></i></span><span class="sc-vals"><b>${num(row.share, 1)}% → ${num(row.kept, 1)}%</b><small>${row.leak ? `−${num(row.leak * 100, 0)}% dispersi` : 'forza guida'}</small></span></li>`;
+  }).join('');
+  const multi = scenario.rows.length > 1;
+  return `<article class="obs-scenario sc-card" data-scenario-card="${esc(scenario.id ?? 'custom')}"><header><div class="sc-crest">${scenario.rows.slice(0, 6).map(row => emblem({ label: row.label, abbreviation: row.abbreviation, color: byId[row.id]?.color, logo: ctx?.logo?.(row.id) }, 'sm')).join('')}</div><div><strong>${esc(scenario.label)}</strong><small>${multi ? `${scenario.rows.length} forze · guida ipotetica ${esc(lead?.abbreviation || lead?.label || '')}` : 'corsa solitaria'}</small></div><span class="al-chip al-tone-neutral">simulazione</span></header>
+    <div class="sc-kpis">${scKpi('Risultato previsto', `${num(scenario.total, 1)}%`, `tra ${num(scenario.low, 1)} e ${num(scenario.high, 1)}`)}${multi ? scKpi('Rispetto alla guida da sola', `${gain >= 0 ? '+' : '−'}${num(Math.abs(gain), 1)}`, `${num(scenario.solo, 1)}% da sola`) : ''}${multi ? scKpi('Voti dispersi', `${num(scenario.lost, 1)}`, 'punti persi per distanza e rapporti') : ''}${scKpi('Incertezza', `±${num(scenario.uncertainty, 1)}`, 'margine combinato')}</div>
     <div class="obs-range" role="img" aria-label="${esc(`${scenario.label}: ${num(scenario.total, 1)}% (da ${num(scenario.low, 1)} a ${num(scenario.high, 1)})`)}"><i class="band" style="left:${width(scenario.low)}%;width:${Math.max(1, width(scenario.high) - width(scenario.low))}%"></i><i class="dot" style="left:${width(scenario.total)}%"></i></div>
-    <p><b>${num(scenario.total, 1)}%</b> <small>(tra ${num(scenario.low, 1)} e ${num(scenario.high, 1)}, incertezza ±${num(scenario.uncertainty, 1)})</small>${scenario.rows.length > 1 ? ` · ${gain >= 0 ? '+' : '−'}${num(Math.abs(gain), 1)} rispetto alla forza guida da sola (${num(scenario.solo, 1)}%) · ${num(scenario.lost, 1)} punti si perdono per strada` : ''}</p>
-    ${scenario.rows.length > 1 ? `<details class="obs-law-detail"><summary>Chi porta quanto</summary><ul>${scenario.rows.map(row => `<li><span>${esc(row.label)}</span><b>${num(row.share, 1)}% → ${num(row.kept, 1)}%</b><small>${row.leak ? `−${num(row.leak * 100, 0)}% per la distanza dalla forza guida` : 'forza guida'}</small></li>`).join('')}</ul></details>` : ''}</article>`;
+    ${multi ? `<div class="sc-legend"><span><i class="sc-start"></i>quota di partenza</span><span><i class="sc-kept"></i>quota trattenuta</span></div><ul class="sc-rows">${rows}</ul>` : ''}</article>`;
 }
 function scenari(ctx) {
-  const { report, force } = ctx;
+  const { report } = ctx;
   const forces = report.scenarioForces ?? [];
   if (!forces.length) return empty('Gli scenari si calcolano sulla media degli istituti: compaiono con la prima settimana.');
   const chosen = String(ctx.options.filters?.obsMembers ?? '').split(',').filter(id => forces.some(item => item.id === id));
   const toggled = id => (chosen.includes(id) ? chosen.filter(item => item !== id) : [...chosen, id]).join(',');
   const lead = forces.find(item => item.id === ctx.forceId) ?? forces[0];
-  const picker = `<div class="obs-chips" role="group" aria-label="Forze della coalizione ipotetica">${forces.slice().sort((a, b) => b.share - a.share).slice(0, 12).map(item => `<button type="button" class="obs-chip-btn ${chosen.includes(item.id) ? 'active' : ''}" data-view-filter="obsMembers" data-view-filter-value="${esc(toggled(item.id))}" aria-pressed="${chosen.includes(item.id)}">${esc(shortOf(item))} <small>${num(item.share, 1)}%</small></button>`).join('')}</div>`;
-  const custom = chosen.length >= 1 ? coalitionScenario({ memberIds: chosen, leaderId: chosen.includes(lead.id) ? lead.id : null, forces, ties: ctx.world?.ties ?? {}, label: 'La tua coalizione ipotetica' }) : null;
+  const pickedLead = chosen.includes(ctx.options.filters?.obsLead) ? ctx.options.filters.obsLead : chosen.includes(lead.id) ? lead.id : null;
+  const sorted = forces.slice().sort((a, b) => b.share - a.share);
+  const camps = [...new Set(sorted.map(item => campOfAxis(item.axis)))];
+  const picker = `<div class="sc-tools"><label class="coal-filter"><span>Cerca tra le ${forces.length} forze</span><input type="search" data-scenario-filter placeholder="Nome o sigla" autocomplete="off"></label><label class="coal-filter"><span>Area politica</span><select data-scenario-camp><option value="">Tutte</option>${camps.map(camp => `<option value="${esc(camp)}">${esc(CAMP_LABEL[camp])}</option>`).join('')}</select></label></div>
+    <ul class="sc-pick" data-scenario-pick role="group" aria-label="Forze della coalizione ipotetica">${sorted.map(item => { const on = chosen.includes(item.id); return `<li data-scenario-search="${esc(`${item.label} ${item.abbreviation ?? ''}`.toLowerCase())}" data-scenario-camp-of="${esc(campOfAxis(item.axis))}"><button type="button" class="sc-pick-btn ${on ? 'active' : ''}" data-view-filter="obsMembers" data-view-filter-value="${esc(toggled(item.id))}" aria-pressed="${on}">${emblem({ label: item.label, abbreviation: item.abbreviation, color: item.color, logo: ctx.logo?.(item.id) }, 'sm')}<span><b>${esc(item.abbreviation || item.label)}</b><small>${esc(item.isPlayer ? 'Il tuo partito' : item.label)}</small></span><em>${num(item.share, 1)}%</em><i class="sc-check" aria-hidden="true">${on ? '✓' : '+'}</i></button></li>`; }).join('')}</ul>`;
+  const custom = chosen.length >= 1 ? coalitionScenario({ memberIds: chosen, leaderId: pickedLead, forces, ties: ctx.world?.ties ?? {}, label: 'La tua coalizione ipotetica' }) : null;
+  const leadPick = chosen.length >= 2 ? `<label class="coal-filter sc-lead"><span>Forza guida dello scenario</span><select data-view-filter-select="obsLead">${chosen.map(id => forces.find(item => item.id === id)).filter(Boolean).map(item => `<option value="${esc(item.id)}"${item.id === (custom?.leaderId ?? '') ? ' selected' : ''}>${esc(item.abbreviation || item.label)} · ${num(item.share, 1)}%</option>`).join('')}</select></label>` : '';
+  const summary = chosen.length ? `<div class="sc-summary" data-scenario-summary><p><strong>${chosen.length} ${chosen.length === 1 ? 'forza scelta' : 'forze scelte'}</strong> · somma delle quote di partenza ${num(chosen.reduce((sum, id) => sum + (forces.find(item => item.id === id)?.share ?? 0), 0), 1)}%${custom ? ` · trattenuto ${num(custom.total, 1)}%` : ''}</p><button type="button" class="ghost-button compact" data-view-filter="obsMembers" data-view-filter-value="">Azzera la selezione</button></div>` : '';
   const defaults = report.scenarios ?? [];
   const solo = defaults.find(item => item.id === 'solo');
-  return `${pollPanel('SCENARI · SIMULAZIONE', 'Da soli o in coalizione', `<div class="obs-scenarios">${defaults.map(item => scenarioCard(item, solo)).join('')}</div><p class="poll-footnote">Una coalizione non somma i voti: una parte degli elettori di una forza non vota la lista di un’altra, tanto più quanto è lontana sull’asse politico. Gli scenari sono proiezioni delle intenzioni di voto con la loro incertezza: non sono risultati, non cambiano la partita e non sono un invito a nulla.</p>`)}
-    ${pollPanel('COSTRUISCI UNO SCENARIO', 'Scegli le forze di una coalizione ipotetica', `${picker}${custom ? `<div class="obs-scenarios">${scenarioCard(custom, solo)}</div>` : '<p class="quiet-copy">Tocca due o più forze: la guida è la tua (o la più grande) se è tra quelle scelte.</p>'}`)}`;
+  const all = [...defaults, ...(custom ? [{ ...custom, id: 'custom' }] : [])];
+  const compare = all.length >= 2 ? `<figure class="al-chart sc-compare" data-scenario-compare><figcaption>Confronto fra scenari <small>risultato previsto (punto) e intervallo di incertezza · % sui voti validi · simulazione</small></figcaption>${rangeChart(all.map(item => ({ label: item.label, low: item.low, high: item.high, mid: item.total, color: item.id === 'custom' ? '#C4A66A' : undefined })), { label: 'Confronto fra scenari', unit: '%', min: 0 })}</figure>` : '';
+  const registered = (ctx.world?.alliances ?? []).filter(item => item.status === 'active' && (item.coalitions ?? []).some(entry => entry.status === 'approvata')).length;
+  const notice = `<p class="sc-notice">${glyph('alert', 14)} <span><b>Scenari ipotetici, non coalizioni reali.</b> Sono calcoli sulle intenzioni di voto: non registrano coalizioni, non cambiano candidature, liste o rapporti. ${registered ? `Le ${registered === 1 ? 'coalizione realmente approvata è' : `${registered} coalizioni realmente approvate sono`} in «Quadro delle alleanze».` : 'Le coalizioni reali si approvano per ogni elezione in «Quadro delle alleanze».'}</span></p>`;
+  return `${pollPanel('SCENARI · SIMULAZIONE', 'Da soli o in coalizione', `${notice}<div class="obs-scenarios">${defaults.map(item => scenarioCard(item, solo, ctx)).join('')}</div>${compare}<p class="poll-footnote">Una coalizione non somma i voti: una parte degli elettori di una forza non vota la lista di un’altra, tanto più quanto è lontana dalla forza guida sull’asse politico e quanto peggiori sono i rapporti. Gli scenari sono proiezioni delle intenzioni di voto con la loro incertezza: non sono risultati, non cambiano la partita e non sono un invito a nulla.</p>`)}
+    ${pollPanel('COSTRUISCI UNO SCENARIO', 'Scegli le forze di una coalizione ipotetica', `<div class="sc-builder" data-scenario-builder>${picker}${summary}${leadPick}${custom ? `<div class="obs-scenarios">${scenarioCard({ ...custom, id: 'custom' }, solo, ctx)}</div>` : '<p class="quiet-copy">Tocca una o più forze: la guida è la tua (o la più grande) se è tra quelle scelte, e puoi cambiarla.</p>'}</div>`)}`;
 }
 
 // The race of a campaign is followed in Elezioni → Sondaggi e avversari (campaignObservatory); here the same readings are the general picture of the candidates and the rivals.
 const candidatesView = ctx => `${card({ kicker: 'COMPETIZIONE ATTIVA', title: 'La corsa della campagna è in Elezioni', body: '<p class="sx-note">Candidati, rivali, territori strategici, attese e conseguenze della campagna in corso si guidano in <button type="button" class="text-link" data-section-tab="elezioni" data-section-tab-value="avversari">Elezioni → Sondaggi e avversari</button>. Qui sotto la stessa lettura, come quadro generale.</p>' })}${candidates(ctx)}`;
-const VIEW_RENDERERS = { quadro, istituti: institutes, segmenti: segmentsView, territori: territories, forze: forces, candidati: candidatesView, flussi, gradimento, scenari };
+
+// ---------- one reading per kind of vote (vote-types-view.js: the five kinds of vote, each with its own numbers) ----------
+const pollTypes = renderVoteTypes;
+
+const VIEW_RENDERERS = { quadro, tipi: pollTypes, istituti: institutes, segmenti: segmentsView, territori: territories, forze: forces, candidati: candidatesView, flussi, potenziale, gradimento, scenari, alleanze: alliances };
 // Five areas as tabs; the views of the area in which the player is, as a second row. The value of an area tab is the view being read when the player is already there.
 const areaOf = view => OBSERVATORY_AREAS.find(([, , views]) => views.includes(view)) ?? OBSERVATORY_AREAS[0];
 const viewTabs = active => {
@@ -578,6 +669,10 @@ const viewTabs = active => {
 
 // state: the game; options: { view, institute, filters, logoFor(id), window(), media() (the panel of the media, as HTML), realLeader, secretary, allianceOdds, kindOf }.
 export function renderObservatory(state, options = {}) {
+  const body = renderObservatoryBody(state, options);
+  return body;
+}
+function renderObservatoryBody(state, options = {}) {
   if (!state.world) return empty('I sondaggi si aprono con la prima settimana di gioco.');
   if (!latestPoll(state.world)) return '<p class="quiet-copy">Il primo sondaggio arriverà a fine settimana.</p>';
   const ctx = contextOf(state, options);

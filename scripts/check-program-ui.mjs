@@ -17,16 +17,16 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   const setSelect = (selector, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
   await openTab();
   let t = await evaluate('document.querySelector(".program-page").innerText');
-  assert.match(t, /Quanto vale la tua parola/, 'C’è la credibilità.');
+  assert.match(t, /quanto vale oggi la tua parola/, 'C’è la credibilità.');
   assert.match(t, /Prendi un impegno/, 'C’è il modulo per promettere.');
-  assert.match(t, /Nessuna promessa aperta/, 'All’inizio nessuna promessa.');
+  assert.match(t, /Non hai ancora preso impegni con gli elettori/, 'All’inizio nessuna promessa.');
 
   // make a promise through the form
   await setSelect('[data-promise-form] [name="area"]', 'scuola'); await setSelect('[data-promise-form] [name="ambition"]', 'prudente');
   await click('[data-promise-form] button[type="submit"]'); await pause(500);
   assert.equal(await S('return store.programView().promises.length;'), 1, 'La promessa è nello store.');
-  t = await evaluate('document.querySelector(".program-page").innerText');
-  assert.match(t, /Scuola/); assert.match(t, /Non avviata/); assert.match(t, /Intervento/); assert.match(t, /Obiettivo/); assert.match(t, /Costo ~/);
+  t = await evaluate('document.querySelectorAll(".pb-full").forEach(el => { el.open = true; }), document.querySelector(".program-page").innerText');
+  assert.match(t, /Scuola/); assert.match(t, /Non avviata/); assert.match(t, /che cosa hai promesso/i); assert.match(t, /risultato atteso/i); assert.match(t, /costo e copertura/i); assert.match(t, /avanzamento effettivo/i); assert.match(t, /evidenza/i); assert.match(t, /ostacoli/i);
   // the same again: refused, still one
   await setSelect('[data-promise-form] [name="area"]', 'scuola');
   await click('[data-promise-form] button[type="submit"]'); await pause(400);
@@ -43,7 +43,10 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(afterModify.filter(([, status]) => status === 'non-avviata').length, 2, 'E ne esiste la nuova versione.');
   assert.match(await evaluate('document.querySelector(".program-page").innerText'), /Promesso e realizzato/, 'La verifica confronta promesso e realizzato.');
   // withdraw
-  await click('[data-promise-withdraw]'); await pause(500);
+  await click('[data-promise-withdraw]'); await pause(400);
+  assert.match(await evaluate(`document.querySelector('.confirm-dialog')?.innerText ?? ''`), /Reputazione: −\d/, 'Prima di ritirarla si vede quanto costa.');
+  assert.ok(!(await S('return store.programView().promises.some(item => item.status === "non-mantenuta");')), 'Senza conferma non cambia nulla.');
+  await click('[data-confirm="ok"]'); await pause(500);
   assert.ok((await S('return store.programView().promises.some(item => item.status === "non-mantenuta");')), 'Ritirare la registra come non mantenuta.');
 
   // in a campaign: announce
@@ -65,9 +68,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   // layout
   for (const [name, w, h, mobile] of [['smartphone stretto', 320, 700, true], ['smartphone', 390, 800, true], ['tablet', 768, 1000, true], ['computer', 1440, 900, false]]) {
     await viewport(w, h, mobile); await pause(500);
-    const m = await evaluate(`(() => { const d = document.documentElement; const buttons = [...document.querySelectorAll('.program-page button:not([disabled]), .program-page select')].map(el => el.getBoundingClientRect()).filter(r => r.width && r.height); return { over: d.scrollWidth - innerWidth, minH: Math.min(...buttons.map(r => r.height)), count: buttons.length }; })()`);
+    const m = await evaluate(`(() => { const d = document.documentElement; const buttons = [...document.querySelectorAll('.program-page button:not([disabled]), .program-page select')].map(el => el.getBoundingClientRect()).filter(r => r.width && r.height); return { over: d.scrollWidth - innerWidth, minH: Math.min(...buttons.map(r => r.height)), small: [...document.querySelectorAll('.program-page button:not([disabled]), .program-page select')].filter(el => { const h = el.getBoundingClientRect().height; return h && h < 40; }).map(el => el.className || el.innerText.slice(0, 30)), count: buttons.length }; })()`);
     assert.ok(m.over <= 1, `${name}: nessuno scorrimento orizzontale (${m.over}px).`);
-    assert.ok(m.minH >= 40, `${name}: controlli toccabili (${Math.round(m.minH)}px).`);
+    assert.ok(m.minH >= 40, `${name}: controlli toccabili (${Math.round(m.minH)}px: ${m.small.join(', ')}).`);
   }
   await viewport(1280, 900, false);
   // English
