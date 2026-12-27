@@ -2224,10 +2224,10 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .ref-path-head .section-kicker { color: var(--ref-accent); }
 .ref-path-icon { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--ref-accent); color: var(--ref-accent); background: color-mix(in srgb, var(--ref-accent) 10%, transparent); }
 .ref-card .sx-card { border-left-color: var(--ref-accent, var(--gold)); }
-.ref-path { position: relative; gap: 0; counter-reset: fase; margin: 8px 0 12px; }
-.ref-path li { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 10px; margin: 0 14px 6px 0; border-radius: 999px; background: var(--panel-2); border-color: var(--line-strong); opacity: .8; font-size: 12.5px; }
+.ref-path { position: relative; gap: 0; counter-reset: fase; margin: 8px 0 12px -14px; }
+.ref-path li { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 10px; margin: 0 0 6px 14px; border-radius: 999px; background: var(--panel-2); border-color: var(--line-strong); opacity: .8; font-size: 12.5px; }
 .ref-path li::before { counter-increment: fase; content: counter(fase); display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 800; background: var(--line-strong); color: var(--ink); }
-.ref-path li:not(:last-child)::after { content: ""; position: absolute; right: -14px; top: 50%; width: 14px; height: 2px; background: var(--line-strong); }
+.ref-path li:not(:first-child)::after { content: ""; position: absolute; left: -15px; top: 50%; width: 14px; height: 2px; background: var(--line-strong); }
 .ref-path li.is-done { border-color: color-mix(in srgb, var(--good, #4C8F6B) 70%, transparent); opacity: 1; }
 .ref-path li.is-done::before { content: "✓"; background: var(--good, #4C8F6B); color: #fff; }
 .ref-path li.is-now { border-color: var(--ref-accent, var(--gold)); background: color-mix(in srgb, var(--ref-accent, var(--gold)) 16%, var(--panel-2)); opacity: 1; font-weight: 750; color: var(--ink-hi); }
@@ -2242,9 +2242,9 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .ref-proc small { display: block; color: var(--ink-3); }
 .ref-page .section-tabs [aria-selected="true"], .ref-page .section-tabs .active { border-color: var(--gold) !important; color: var(--gold-light) !important; }
 @media (max-width: 600px) {
-  .ref-path { display: grid; gap: 6px; }
+  .ref-path { display: grid; gap: 6px; margin-left: 0; }
   .ref-path li { margin: 0; }
-  .ref-path li:not(:last-child)::after { right: auto; left: 18px; top: 100%; width: 2px; height: 6px; }
+  .ref-path li:not(:first-child)::after { left: 18px; top: -7px; width: 2px; height: 6px; }
   .ref-path-head { padding: 12px; } .ref-path-head h3 { font-size: 18px; }
 }
 

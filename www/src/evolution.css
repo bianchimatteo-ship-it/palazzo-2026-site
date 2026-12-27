@@ -1552,3 +1552,20 @@ body .vt-row .vt-name :is(b, strong, small, span) { white-space: normal; overflo
 /* REV5 · the main action of a page, in the family of «Nuova partita»: deep institutional green, ivory line, the three colours on its upper edge */
 body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):not(:disabled), body .cta-hero .primary-button:not(:disabled) { border-color: rgba(248, 245, 236, .66); }
 body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):hover:not(:disabled), body .cta-hero .primary-button:hover:not(:disabled) { border-color: #f8f5ec; }
+
+/* Longer languages (REV7): Italian keeps its layout untouched. A long word is divided with a hyphen by the rules of its own language, never cut at random, and the narrow columns give room to the text. */
+html:not([lang="it"]) :is(.hb-stop b,.cabinet-program strong,.gov-glance-cell strong,.hqc-facts dd,.cpf-name strong,.od-cell em,.track-record small,.hq-facts dt,.finance-kpis small,.archive-tab span,.tr-facts dd,.shop-thumb-name,.hemi-roster-list small,.organization-copy strong,.rank-chip i,.terr-routes dt){hyphens:auto;hyphenate-limit-chars:8 3 3;overflow-wrap:break-word}
+html:not([lang="it"]) .rank-chip i{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+html:not([lang="it"]) .tr-facts{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+html:not([lang="it"]) .cp-outcomes li{display:flex;flex-wrap:wrap;gap:4px 10px}
+html:not([lang="it"]) .cp-outcomes li>small{flex:1 1 190px;min-width:0}
+html:not([lang="it"]) .terr-routes dl{flex-wrap:wrap;gap:8px 18px}
+html:not([lang="it"]) .terr-routes dl>div{flex:0 0 auto}
+@media (max-width:1180px){
+  html:not([lang="it"]) .ag-item{grid-template-columns:52px minmax(0,1fr)}
+  html:not([lang="it"]) .ag-item>.ag-action{grid-column:2;justify-self:start}
+}
+@media (max-width:360px){
+  html:not([lang="it"]) .hemi-roster-list button{grid-template-columns:auto minmax(0,1fr)}
+  html:not([lang="it"]) .hemi-roster-list button>i{grid-column:2;justify-self:start}
+}

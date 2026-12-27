@@ -592,7 +592,9 @@ function refreshOutside() {
     }
   } finally { working = false; }
 }
-let observer = null, outsideObserver = null;
+let observer = null, outsideObserver = null, onTranslated = null;
+// The interface is told which nodes have just changed words: what was measured on the Italian text (the strip of tabs with the chosen one in view) is measured again.
+export const afterTranslation = fn => { onTranslated = fn; };
 // Keeps a container translated while the interface redraws it: every inserted node is translated as it arrives.
 export function watchTree(root) {
   observer?.disconnect(); outsideObserver?.disconnect();
@@ -609,6 +611,7 @@ export function watchTree(root) {
         else for (const node of record.addedNodes) translateNode(node);
       }
     } finally { working = false; }
+    if (onTranslated) { const added = records.flatMap(record => [...record.addedNodes].filter(node => node.nodeType === Node.ELEMENT_NODE && node.isConnected)); if (added.length) onTranslated(added); }
   });
   observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
   // What the interface puts OUTSIDE the container (the tooltip of a chart, a floating panel, anything appended to the body) and then writes into while the player moves around is translated the same way:

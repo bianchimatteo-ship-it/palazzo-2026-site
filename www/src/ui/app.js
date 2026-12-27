@@ -1,6 +1,6 @@
 import { enginesReady, ensureEngines as loadEngines } from '../core/late-engines.js?v=20261227-1';
 import { watchSeason } from '../core/season.js?v=20261227-1';
-import { autoStatus, onMissing, missingTexts, getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, translateTree, watchTree } from '../core/i18n.js?v=20261227-1';
+import { afterTranslation, autoStatus, onMissing, missingTexts, getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, translateTree, watchTree } from '../core/i18n.js?v=20261227-1';
 import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261227-1';
 import { isAulaOpen } from './aula-state.js?v=20261227-1';
 import { fullDate, formatDate } from '../core/time.js?v=20261227-1';
@@ -1000,17 +1000,21 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const H_SCROLLERS = '.sx-tabs,.section-subnav,.archive-tabs,.main-nav,.mobile-tabbar,.wizard-chips,[role="tablist"]';
   const hKey = el => `${el.className}|${el.getAttribute?.('aria-label') ?? ''}`;
   const snapshotHScroll = () => { try { const seen = {}; return [...root.querySelectorAll(H_SCROLLERS)].map(el => { const key = hKey(el); const n = seen[key] = (seen[key] ?? -1) + 1; return { key, n, left: el.scrollLeft }; }); } catch { return []; } };
+  const showChosenTab = el => {
+    const active = el.querySelector('.active,[aria-selected="true"],[aria-current="page"],[aria-pressed="true"]');
+    if (!active || el.scrollWidth <= el.clientWidth + 2) return;
+    const left = active.offsetLeft - (el.offsetLeft && el.contains(active.offsetParent) ? 0 : el.offsetLeft), right = left + active.offsetWidth;
+    if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) el.scrollLeft = Math.max(0, left - Math.round((el.clientWidth - active.offsetWidth) / 2));
+  };
+  // The translation arrives just after the drawing and makes the labels longer: the strips just drawn bring the chosen tab back into view (the others stay where the player left them).
+  afterTranslation(nodes => { try { for (const node of nodes) { if (node.matches(H_SCROLLERS)) showChosenTab(node); node.querySelectorAll(H_SCROLLERS).forEach(showChosenTab); fadeScrollableTabs(node); } } catch { /* a scroll position is a convenience */ } });
   const restoreHScroll = saved => { try {
     const seen = {};
     for (const el of root.querySelectorAll(H_SCROLLERS)) {
       const key = hKey(el); const n = seen[key] = (seen[key] ?? -1) + 1;
       const before = saved.find(item => item.key === key && item.n === n);
       if (before) el.scrollLeft = before.left;
-      const active = el.querySelector('.active,[aria-selected="true"],[aria-current="page"],[aria-pressed="true"]');
-      if (active && el.scrollWidth > el.clientWidth + 2) {
-        const left = active.offsetLeft - (el.offsetLeft && el.contains(active.offsetParent) ? 0 : el.offsetLeft), right = left + active.offsetWidth;
-        if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) el.scrollLeft = Math.max(0, left - Math.round((el.clientWidth - active.offsetWidth) / 2));
-      }
+      showChosenTab(el);
     }
     // the sidebar scrolls inside itself: the page open is always in view, whatever the height of the window (a phone has no sidebar: nothing is measured)
     if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 700px)').matches) root.querySelector?.('.main-nav .nav-sub-item.active')?.scrollIntoView?.({ block: 'nearest' });

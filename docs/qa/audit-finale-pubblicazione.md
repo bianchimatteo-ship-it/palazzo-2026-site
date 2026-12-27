@@ -98,6 +98,8 @@ Le **nove** voci di `docs/legale-requisiti.json` sono state ricontrollate una pe
 
 - Una forza politica assorbita da un’altra restava segnata come sostenitrice del Governo.
 - Una prova del browser (`check-mobile-start`) toccava lo schermo durante l’apertura: ora aspetta che finisca, come farebbe una persona. I controlli della prova sono gli stessi.
+- In francese, spagnolo e russo la **scheda scelta usciva di vista** nelle strisce scorrevoli di Carriera, Partito, Elezioni, Calendario, Sondaggi e Persone: la striscia si centrava sul testo italiano e la traduzione, più lunga, la allargava subito dopo. Ora si ricentra a traduzione avvenuta (`afterTranslation` in `src/core/i18n.js`).
+- Nelle stesse lingue, a 320 px e in alcune colonne strette a 768 e 1024 px, parole spezzate a caso o fuori dal riquadro: ora vanno a capo con il trattino della loro lingua e le colonne si allargano. **L’italiano non cambia di un pixel**: le regole valgono solo per le altre lingue.
 
 ## 10. Che cosa resta aperto davvero
 

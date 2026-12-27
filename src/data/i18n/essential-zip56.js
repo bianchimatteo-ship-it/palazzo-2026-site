@@ -11577,4 +11577,8 @@ export const ZIP56 = [
   ['dal # ottobre #', 'à partir du # octobre #', 'desde el # de octubre de #', 'с # октября #'],
   ['dal # novembre #', 'à partir du # novembre #', 'desde el # de noviembre de #', 'с # ноября #'],
   ['dal # dicembre #', 'à partir du # décembre #', 'desde el # de diciembre de #', 'с # декабря #'],
+  ['Sondaggio: SÌ (non c’è quorum): #%', 'Sondage : OUI (pas de quorum) : #%', 'Sondeo: SÍ (no hay quórum): #%', 'Опрос: ЗА (кворума нет): #%'],
+  ['Sondaggio: SÌ (non c’è quorum)', 'Sondage : OUI (pas de quorum)', 'Sondeo: SÍ (no hay quórum)', 'Опрос: ЗА (кворума нет)'],
+  ['SÌ (non c’è quorum)', 'OUI (pas de quorum)', 'SÍ (no hay quórum)', 'ЗА (кворума нет)'],
+  ['SÌ (non c’è quorum): #%', 'OUI (pas de quorum) : #%', 'SÍ (no hay quórum): #%', 'ЗА (кворума нет): #%'],
 ];
