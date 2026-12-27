@@ -1,6 +1,6 @@
 # Che cosa è cambiato dall'AAB Android 1.0.18
 
-Punto di partenza: commit `dec46506`. Punto di arrivo: `6afd9d97` sul ramo `feature/inmobi-integrazione`. 219 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i risultati delle prove sono in `test-finali-pubblicazione.md`.
+Punto di partenza: commit `dec46506`. Punto di arrivo: `e062a201` sul ramo `feature/inmobi-integrazione`. 221 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i risultati delle prove sono in `test-finali-pubblicazione.md`.
 
 ## Da quale codice è nato l'AAB
 
@@ -31,10 +31,10 @@ La corrispondenza fra AAB e commit è quindi verificata sul file, non dedotta da
 
 | Parte | Differenza |
 | --- | --- |
-| Gioco (`src/`) | 533 file, 72592 righe aggiunte, 3881 tolte |
-| Worker | 36 file, 6982 righe aggiunte, 76 tolte |
+| Gioco (`src/`) | 534 file, 72880 righe aggiunte, 3900 tolte |
+| Worker | 37 file, 7124 righe aggiunte, 79 tolte |
 | Motore dei duelli (`duel/`) | 10 file, 4960 righe aggiunte |
-| Prove (`scripts/`) | 692 file, 96807 righe aggiunte, 567 tolte |
+| Prove (`scripts/`) | 692 file, 96893 righe aggiunte, 585 tolte |
 | Android | 13 file, 105 righe aggiunte, 1 tolte |
 | iOS | 7 file, 57 righe aggiunte, 15 tolte |
 | Plugin nativi | 9 file, 360 righe aggiunte, 42 tolte |
@@ -317,3 +317,5 @@ Le prove automatiche sono passate a oltre seicento programmi. Risultati dell'ult
 | 27/12/2026 03:22 | `0e1d6caf` | Documenti legali, Lingue, Multiplayer, Scene, avatar e immagini, Interfaccia e altre 3 | REV7: circa 1.800 frasi tradotte a mano in francese, spagnolo e russo (vita personale, attuazione, organizzazione, enti locali), segnalazioni dei club, testi legali, verificatore Google allineato, documenti di pubblicazione (80 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
 | 27/12/2026 04:00 | `ca129c76` | Lingue, Interfaccia | REV7: scheda scelta sempre in vista nelle lingue lunghe, parole con il trattino al posto dei tagli, tappe del referendum e testo del quorum in cinque lingue (15 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
 | 27/12/2026 04:46 | `6afd9d97` | iOS, Pubblicità, Android, Scene, avatar e immagini, Interfaccia | REV7: avvio senza schermi vuoti su Android e iPhone, consenso dopo l'apertura, documento delle prove finali (16 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 27/12/2026 04:48 | `3ef1a6bb` | Documentazione | REV7: cronologia aggiornata (1 file) | Solo repository |
+| 27/12/2026 13:44 | `e062a201` | Casse, Ruota, ricompense, Acquisti e Negozio, Interfaccia, Multiplayer, Lingue e altre 4 | UI, avvio, Pass e ricompense: barra del Multiplayer, bandiera a ogni avvio, Pass più ordinato e barra tricolore, premio del giorno da riscattare con raddoppio, probabilità legate al singolo acquisto, loghi riscritti dal server, variabili di Production (77 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
