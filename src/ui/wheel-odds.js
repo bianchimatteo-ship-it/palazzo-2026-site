@@ -2,15 +2,15 @@
 // come before every such payment (billing-service.js buy() waits for the answer of this panel before it opens the store). The numbers of the wheel are in data/wheel.js; the ones of the chests are a QUOTE of the service for this account
 // (worker-chest-quotes.js): valid for some minutes, checked again when the player goes on, and shown again if something changed in the meantime. `discloseOdds()` answers true when the player goes on, false when they leave, null when the odds
 // could not be read: then nothing is bought.
-import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261227-1';
-import { getLanguage, localeOf } from '../core/i18n.js?v=20261227-1';
-import { amountOf, esc, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261227-1';
+import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261227-2';
+import { getLanguage, localeOf } from '../core/i18n.js?v=20261227-2';
+import { amountOf, esc, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261227-2';
 const share = value => `${new Intl.NumberFormat(localeOf(), { maximumFractionDigits: value < 1 ? 2 : 1 }).format(value)}${getLanguage() === 'en' ? '%' : '\u00a0%'}`;
 const percent = weight => share(weight / WHEEL_TOTAL * 100);
 export const oddsList = kind => `<ul class="wo-list">${['funds', 'treasury', 'capital', 'prep'].map(type => `<li>${resourceArt(type, 48)}<b>${esc(resourceName(type))}</b><dl>${WHEEL[kind].filter(item => item.type === type).sort((a, b) => a.amount - b.amount).map(item => `<div><dt data-no-translate>${esc(amountOf(item))}</dt><dd data-no-translate>${percent(item.weight)}</dd></div>`).join('')}</dl></li>`).join('')}</ul>`;
 // The odds of one chest, as the service says them for this account: what is always inside (a range: every value has the same chance), the chance that each object is in the chest, the resources that may or may not be there.
 export const chestOdds = async told => {
-  const [{ prizeName, prizeKind, prizeText }, { CHEST_KINDS }, { chestSvg }] = await Promise.all([import('./prize-view.js?v=20261227-1'), import('../data/chests.js?v=20261227-1'), import('./prize-art.js?v=20261227-1')]);
+  const [{ prizeName, prizeKind, prizeText }, { CHEST_KINDS }, { chestSvg }] = await Promise.all([import('./prize-view.js?v=20261227-2'), import('../data/chests.js?v=20261227-2'), import('./prize-art.js?v=20261227-2')]);
   const line = (value, body) => `<li><b data-no-translate>${value}</b><span>${body}</span></li>`, amount = prize => `<span>${esc(amountOf(prize))}</span> <span>${esc(resourceName(prize.type))}</span>`;
   const certain = told.certain.map(prize => line(share(100), prize.kind === 'oggetto' ? `<span>${esc(prizeKind(prize))}</span> «<span>${esc(prizeName(prize))}</span>»` : `${amount(prize)}${prize.min === undefined ? '' : `<small><span>Ogni valore ha la stessa probabilità:</span> <span data-no-translate>${share(100 / ((prize.max - prize.min) / prize.step + 1))}</span></small>`}${prize.compensation ? `<small>${esc(prizeText(prize))}</small>` : ''}`));
   const n = told.count.filter(row => row.percent > 0), many = n.length > 1 ? n.map(row => `<span>${row.n === 0 ? 'Nessun oggetto' : row.n === 1 ? 'Un oggetto' : 'Due oggetti diversi'}</span> <b data-no-translate>${share(row.percent)}</b>`).join(' · ') : n[0]?.n === 2 ? '<span>Due oggetti diversi in ogni cassa</span>' : '<span>Un oggetto in ogni cassa</span>';

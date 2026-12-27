@@ -1,28 +1,28 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261227-1';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261227-1';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261227-1';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261227-1';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261227-1';
-import { formatDate } from '../core/time.js?v=20261227-1';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261227-1';
-import { societyMood } from '../core/society-engine.js?v=20261227-1';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261227-1';
-import { rewardOffer } from './funds-ad.js?v=20261227-1';
-import { politicalPhase } from './game-mode.js?v=20261227-1';
-import { lineChart, SERIES } from './charts.js?v=20261227-1';
-import { glyph } from './visuals.js?v=20261227-1';
-import { faceOf, playerOf } from './candidacy-cards.js?v=20261227-1';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261227-1';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261227-1';
-import { renderNationalView } from './national-view.js?v=20261227-1';
-import { renderQuirinale } from './presidency-view.js?v=20261227-1';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261227-1';
-import { renderActionFirst } from './action-first.js?v=20261227-1';
-import { donut } from './chart-kit.js?v=20261227-1';
-import { FORMS, electoralModeOf, formHasPresident, formOf } from '../core/game-modes.js?v=20261227-1';
-import { ballotPanel } from './regime-view.js?v=20261227-1';
-import { ballotStage } from '../core/regime-course.js?v=20261227-1';
+import { renderProgram } from './program-view.js?v=20261227-2';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261227-2';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261227-2';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261227-2';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261227-2';
+import { formatDate } from '../core/time.js?v=20261227-2';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261227-2';
+import { societyMood } from '../core/society-engine.js?v=20261227-2';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261227-2';
+import { rewardOffer } from './funds-ad.js?v=20261227-2';
+import { politicalPhase } from './game-mode.js?v=20261227-2';
+import { lineChart, SERIES } from './charts.js?v=20261227-2';
+import { glyph } from './visuals.js?v=20261227-2';
+import { faceOf, playerOf } from './candidacy-cards.js?v=20261227-2';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261227-2';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261227-2';
+import { renderNationalView } from './national-view.js?v=20261227-2';
+import { renderQuirinale } from './presidency-view.js?v=20261227-2';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261227-2';
+import { renderActionFirst } from './action-first.js?v=20261227-2';
+import { donut } from './chart-kit.js?v=20261227-2';
+import { FORMS, electoralModeOf, formHasPresident, formOf } from '../core/game-modes.js?v=20261227-2';
+import { ballotPanel } from './regime-view.js?v=20261227-2';
+import { ballotStage } from '../core/regime-course.js?v=20261227-2';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -75,7 +75,7 @@ function hero(state, summary, active = '') {
   const mood = state.society ? societyMood(state.society) : null;
   const last = state.career.lastElectionReport;
   const open = next?.status === 'open';
-  const actions = next ? (open ? candidateButton(state, next, { label: 'Candidati ora', hero: true }) : next.status === 'upcoming' && game.status !== 'ended' ? `<button class="secondary-button" data-game-fastforward="${esc(next.type)}" data-fastforward-label="${esc(next.label)}" data-fastforward-date="${esc(next.windowOpensAt)}" data-fastforward-weeks="${weeksUntil(today, next.windowOpensAt)}">Avanza fino alle candidature ${arrow}</button>` : '') : '';
+  const actions = next ? (open ? candidateButton(state, next, { label: 'Candidati ora', hero: true }) : next.status === 'upcoming' && game.status !== 'ended' ? `<button class="primary-button is-hero" data-game-fastforward="${esc(next.type)}" data-fastforward-label="${esc(next.label)}" data-fastforward-date="${esc(next.windowOpensAt)}" data-fastforward-weeks="${weeksUntil(today, next.windowOpensAt)}">Avanza fino alle candidature ${arrow}</button>` : '') : '';
   return sectionHero({
     kicker: 'CENTRALE ELETTORALE · SIMULAZIONE', icon: next ? TYPE_ICONS[next.type] ?? 'ballot' : 'ballot', tone: open ? 'open' : 'default',
     title: next ? `Prossimo voto: ${next.label}` : 'Nessuna elezione in calendario',

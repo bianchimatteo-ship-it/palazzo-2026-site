@@ -387,7 +387,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- rankings, season, awards ----------
 {
   const h = mk({ start: '2027-02-05T08:00:00.000Z' });
-  eq([seasonOf('2026-12-27T22:58:59.999Z'), seasonOf('2026-12-27T22:59:00.000Z'), seasonOf('2027-01-27T22:58:59.999Z'), seasonOf('2027-01-27T22:59:00.000Z')], ['2026-Q4', 'S1', 'S1', 'S2'], 'la stagione comincia e finisce alle 23:59 di Roma, dopo 31 giorni');
+  eq([seasonOf('2026-12-28T22:58:59.999Z'), seasonOf('2026-12-28T22:59:00.000Z'), seasonOf('2027-01-27T22:58:59.999Z'), seasonOf('2027-01-27T22:59:00.000Z')], ['2026-Q4', 'S1', 'S1', 'S2'], 'la stagione comincia e finisce alle 23:59 di Roma, dopo 30 giorni');
   const winners = [];
   for (let i = 0; i < 3; i++) {
     const a = ['anna', 'carla', 'elena'][i], b = ['bruno', 'dario', 'fabio'][i];
@@ -403,7 +403,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   const logs = h.db.sqlite.prepare('SELECT counted, reason FROM mp_rating_log ORDER BY at').all();
   is(logs.filter(l => l.counted === 1).length === 6 && logs.filter(l => l.reason === 'coppia-ripetuta').length === 3, 'ogni coppia vale al massimo 2 partite in 7 giorni: la terza non conta (anti-farming)');
   const board = (await h.call('anna', 'GET', '/api/mp/ranking')).data.ranking;
-  is(board.scope === 'season' && /^S\d+$/.test(board.season) && board.daysLeft > 0 && board.rules.seasonDays === 31, 'la classifica di stagione dichiara stagione, giorni rimasti e durata (31)');
+  is(board.scope === 'season' && /^S\d+$/.test(board.season) && board.daysLeft > 0 && board.rules.seasonDays === 30, 'la classifica di stagione dichiara stagione, giorni rimasti e durata (30)');
   const world = (await h.call('anna', 'GET', '/api/mp/ranking?season=world')).data.ranking;
   is(world.scope === 'world' && world.season === 'world', 'la classifica mondiale è separata e permanente');
   const rows = board.board;

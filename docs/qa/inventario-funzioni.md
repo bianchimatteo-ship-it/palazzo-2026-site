@@ -12,7 +12,7 @@ Ogni pagina è aperta e osservata da `check-page-flash` (cache fredda e calda) e
 
 | Percorso | File | Prove |
 |---|---|---|
-| `/api/account` | `worker-test-access.js`, `worker.js` | `audit-i18n-ui`, `check-account-deletion`, `check-account-isolation` e altre 67 |
+| `/api/account` | `worker-test-access.js`, `worker.js` | `audit-i18n-ui`, `check-account-deletion`, `check-account-isolation` e altre 68 |
 | `/api/account/achievements` | `worker-rewards.js`, `worker-test-access.js`, `worker.js` | `check-deposit`, `check-medals`, `check-pass-once` e altre 2 |
 | `/api/account/ads/config` | `worker.js` | `check-ads-killswitch`, `check-inmobi`, `check-test-app-api` |
 | `/api/account/ads/reward` | `worker.js` | `check-ads-killswitch`, `check-funds-ad`, `check-inmobi` e altre 2 |
@@ -214,7 +214,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-bill-more` | `parliament-mode.js` | `check-group-directive-ui`, `check-parliament-page` |
 | `data-bill-speak` | `parliament-mode.js` | — |
 | `data-bill-vote` | `parliament-mode.js` | `check-laws`, `check-parliament` |
-| `data-bloc` | `diplomacy-view.js` | `audit-button-latency`, `audit-i18n-ui`, `check-account-deletion` e altre 199 |
+| `data-bloc` | `diplomacy-view.js` | `audit-button-latency`, `audit-i18n-ui`, `check-account-deletion` e altre 200 |
 | `data-budget-line` | `finance-mode.js` | — |
 | `data-cabinet-agenda` | `cabinet-life-view.js` | — |
 | `data-cabinet-kind` | `cabinet-life-view.js` | `check-cabinet-ui` |
@@ -363,7 +363,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-history-restore` | `menu.js` | — |
 | `data-home-expand` | `game-mode.js` | — |
 | `data-home-news-dismiss` | `game-mode.js` | `check-news-radio` |
-| `data-hub-` | `hub-pass.js`, `hub-profile.js` | `check-account-i18n`, `check-assets`, `check-chests-ui` e altre 16 |
+| `data-hub-` | `hub-pass.js`, `hub-profile.js` | `check-account-i18n`, `check-assets`, `check-chests-ui` e altre 17 |
 | `data-hub-assign` | `hub-deposit.js` | `check-hub-ui` |
 | `data-hub-avatar` | `hub-profile.js` | `check-pass-ui`, `check-profile-ui` |
 | `data-hub-cancel` | `hub-deposit.js` | — |
@@ -401,7 +401,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-hub-spin` | `hub-rewards.js` | `check-thanks-ui`, `check-wheel-ui` |
 | `data-hub-state` | `hub-deposit.js` | `check-chests-ui`, `check-hub-ui`, `check-rewards-mobile` |
 | `data-hub-stop` | `hub-pass.js` | — |
-| `data-hub-tab` | `hub-controller.js`, `hub-deposit.js`… | `check-chests-ui`, `check-hub-ui`, `check-pass-ui` e altre 5 |
+| `data-hub-tab` | `hub-controller.js`, `hub-deposit.js`… | `check-chests-ui`, `check-hub-ui`, `check-pass-bar` e altre 6 |
 | `data-hub-taken` | `hub-deposit.js` | — |
 | `data-hub-test` | `hub-pass.js` | `check-chests-ui`, `check-pass-ui` |
 | `data-hub-unwear` | `hub-profile.js` | — |
@@ -415,10 +415,10 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-initiative` | `local-life-view.js` | `check-campaign-depth`, `check-campaign-rivals`, `check-citizen-requests` e altre 17 |
 | `data-invest` | `finance-mode.js` | `check-election-night-ui`, `check-finance-activities`, `check-finance-order` e altre 31 |
 | `data-invite-select` | `polls-mode.js` | `check-alliance-exit-browser`, `check-alliance-invite-ui` |
-| `data-is-` | `item-sheet.js` | `audit-button-latency`, `audit-buttons`, `check-account-isolation` e altre 85 |
+| `data-is-` | `item-sheet.js` | `audit-button-latency`, `audit-buttons`, `check-account-isolation` e altre 86 |
 | `data-is-action` | `item-sheet.js` | `check-profile-ui` |
 | `data-is-close` | `item-sheet.js` | `check-local`, `check-preview`, `check-ui` |
-| `data-kind` | `app.js`, `party-identity.js` | `audit-button-latency`, `audit-modes`, `audit-responsive-ui` e altre 304 |
+| `data-kind` | `app.js`, `party-identity.js` | `audit-button-latency`, `audit-modes`, `audit-responsive-ui` e altre 305 |
 | `data-kx-` | `chest-scene.js` | `check-casse-ui`, `check-chest-opening`, `check-chests-ui` |
 | `data-kx-close` | `chest-scene.js` | `check-casse-ui`, `check-chest-opening`, `check-chests-ui` |
 | `data-kx-item` | `chest-scene.js` | — |
@@ -442,7 +442,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-law-negotiate` | `parliament-mode.js` | — |
 | `data-law-patch` | `policy-mode.js` | `check-ui` |
 | `data-law-withdraw` | `policy-mode.js` | — |
-| `data-level` | `career-wizard.js`, `committees-view.js` | `audit-buttons`, `audit-i18n-ui`, `audit-modes` e altre 315 |
+| `data-level` | `career-wizard.js`, `committees-view.js` | `audit-buttons`, `audit-i18n-ui`, `audit-modes` e altre 316 |
 | `data-life-act` | `people-view.js` | — |
 | `data-life-cadre` | `party-life-view.js` | `check-cadres`, `check-committee-founding`, `check-leaders` e altre 1 |
 | `data-life-congress` | `party-life-view.js` | `check-congress-ui`, `check-congress` |
@@ -511,7 +511,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-membership-campaign` | `organization-mode.js` | — |
 | `data-membership-custom` | `organization-mode.js` | `check-membership` |
 | `data-membership-fee` | `organization-mode.js` | `check-membership` |
-| `data-menu` | `menu.js`, `multiplayer-page.js`… | `audit-button-latency`, `audit-i18n-ui`, `audit-responsive-ui` e altre 157 |
+| `data-menu` | `menu.js`, `multiplayer-page.js`… | `audit-button-latency`, `audit-i18n-ui`, `audit-responsive-ui` e altre 158 |
 | `data-menu-action` | `app.js`, `menu.js` | `audit-button-latency`, `check-account-isolation`, `check-every-control` e altre 6 |
 | `data-menu-close` | `menu.js` | `audit-i18n-ui`, `audit-responsive-ui`, `check-guide` e altre 12 |
 | `data-menu-import` | `menu.js` | `check-export-import` |
@@ -720,7 +720,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-push-category-set` | `menu.js` | — |
 | `data-push-quiet` | `menu.js` | — |
 | `data-pv-toggle` | `preview-player.js` | `check-preview`, `check-shop-ui` |
-| `data-r` | `mp-shell.js` | `audit-button-latency`, `audit-buttons`, `audit-i18n-ui` e altre 633 |
+| `data-r` | `mp-shell.js` | `audit-button-latency`, `audit-buttons`, `audit-i18n-ui` e altre 634 |
 | `data-race-action` | `elections-hub.js` | `check-candidate-roster-ui`, `check-ui` |
 | `data-race-pick` | `elections-hub.js` | `check-candidate-roster-ui`, `check-responsive`, `check-ui` |
 | `data-radical-answer` | `policy-mode.js` | — |
@@ -777,7 +777,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-scene-skip` | `scene-view.js` | `check-coalition-elections`, `check-dialogue-audit`, `check-election-night-language` e altre 5 |
 | `data-scene-start` | `campaign-mode.js` | `check-rally-buttons`, `check-scene-ui` |
 | `data-scene-start-kind` | `campaign-mode.js`, `game-mode.js` | `check-rally-buttons` |
-| `data-scroll` | `campaign-mode.js`, `game-mode.js` | `audit-button-latency`, `audit-responsive-ui`, `audit-ui-widths` e altre 161 |
+| `data-scroll` | `campaign-mode.js`, `game-mode.js` | `audit-button-latency`, `audit-responsive-ui`, `audit-ui-widths` e altre 162 |
 | `data-sec` | `local-mode.js` | `audit-buttons`, `audit-responsive-ui`, `check-accords` e altre 373 |
 | `data-secretary` | `game-mode.js` | `check-agenda-activities`, `check-agenda-races`, `check-alliance-exit-browser` e altre 33 |
 | `data-secretary-select` | `game-mode.js` | `check-ui` |
@@ -794,7 +794,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-sh-save` | `share-card.js` | — |
 | `data-sh-send` | `share-card.js` | — |
 | `data-share-card` | `social-page.js` | `check-social-ui` |
-| `data-sheet` | `player-sheet.js` | `check-billing-client`, `check-boot-splash`, `check-build-stamp` e altre 31 |
+| `data-sheet` | `player-sheet.js` | `check-billing-client`, `check-boot-splash`, `check-build-stamp` e altre 32 |
 | `data-sheet-label` | `app.js` | `check-more-menu` |
 | `data-sheet-search` | `app.js` | `check-more-menu`, `check-ui` |
 | `data-shop-buy` | `shop-kit.js` | `check-billing-client`, `check-every-control`, `check-mode-access` e altre 2 |
@@ -851,7 +851,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-talk-law` | `talks-view.js` | — |
 | `data-template` | `director-controller.js` | `check-billing-client`, `check-cabinet`, `check-calendar` e altre 46 |
 | `data-template-go` | `director-controller.js` | — |
-| `data-term` | `mp-career-view.js` | `audit-i18n-ui`, `check-accords`, `check-account-deletion` e altre 145 |
+| `data-term` | `mp-career-view.js` | `audit-i18n-ui`, `check-accords`, `check-account-deletion` e altre 146 |
 | `data-term-extra` | `alliance-panels.js` | — |
 | `data-term-form` | `alliance-panels.js` | — |
 | `data-term-office` | `alliance-panels.js` | — |
@@ -869,7 +869,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-tip` | `society-mode.js`, `territory-charts.js` | `audit-button-latency`, `audit-buttons`, `audit-i18n-ui` e altre 167 |
 | `data-toast-close` | `app.js` | `check-notices` |
 | `data-tour` | `menu.js` | `audit-button-latency`, `audit-i18n-ui`, `check-account-deletion` e altre 62 |
-| `data-track` | `career-page.js` | `check-alternative-modes`, `check-android`, `check-avatar-ownership` e altre 36 |
+| `data-track` | `career-page.js` | `check-alternative-modes`, `check-android`, `check-avatar-ownership` e altre 37 |
 | `data-transfer-` | `finance-mode.js` | `check-finance-order`, `check-ui-sections` |
 | `data-transfer-custom` | `finance-mode.js` | `check-ui-sections` |
 | `data-treasury-start` | `finance-mode.js` | `check-finance-order`, `check-plan-staff-ui` |
@@ -901,7 +901,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-wizard-show-parties` | `career-wizard.js` | — |
 | `data-wizard-toggle` | `career-wizard.js` | — |
 | `data-wizard-unit` | `career-wizard.js` | `check-avatar`, `check-onboarding` |
-| `data-wo` | `wheel-odds.js` | `audit-button-latency`, `audit-responsive-ui`, `check-a11y` e altre 447 |
+| `data-wo` | `wheel-odds.js` | `audit-button-latency`, `audit-responsive-ui`, `check-a11y` e altre 448 |
 | `data-work-action` | `local-mode.js` | — |
 | `data-work-motion` | `local-mode.js` | — |
 | `data-world-alliance` | `polls-mode.js` | `check-alliance-ui`, `check-ui` |

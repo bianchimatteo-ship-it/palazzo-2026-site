@@ -354,11 +354,11 @@ politicando-multiplayer{display:block}
 :where(.mpn) button{font:inherit;color:inherit;cursor:pointer}.mpn button:focus-visible,.mpn-bar button:focus-visible{outline:2px solid var(--gold-light,#e3d2a8);outline-offset:2px}
 .mpn-brand{display:flex;align-items:center;gap:11px;min-height:52px;padding:0;border:0;background:none;text-align:left}.mpn-brand img{width:46px;height:46px;object-fit:contain}
 .mpn-brand span{display:grid;gap:1px}.mpn-brand b{font:700 20px/1.1 var(--font-head);letter-spacing:-.01em;color:#fff}.mpn-brand small{color:var(--ink-3,#a8b0a2);font-size:12px;white-space:nowrap}
-.mpn-places>:first-child{margin-left:auto}.mpn-places>:last-child{margin-right:auto}.mpn-places{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}.mpn-places::-webkit-scrollbar{display:none}
-.mpn-place{position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:var(--radius-sm,10px);background:none;color:var(--ink-2,#d3cfc0);font:600 13.5px/1.2 var(--font-ui);white-space:nowrap;transition:background-color .16s,color .16s}
+.mpn-places>:first-child{margin-left:auto}.mpn-places>:last-child{margin-right:auto}.mpn-places{display:flex;gap:10px;min-width:0;overflow-x:auto;scrollbar-width:none}.mpn-places::-webkit-scrollbar{display:none}
+.mpn-place{position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid rgba(255,255,255,.1);border-radius:var(--radius-sm,10px);background:none;color:var(--ink-2,#d3cfc0);font:600 13.5px/1.2 var(--font-ui);white-space:nowrap;transition:background-color .16s,color .16s}
 .mpn-place svg{color:var(--gold,#c4a66a)}.mpn-place .mp-count{margin-left:0}
 @media (hover:hover){.mpn-place:hover{background:rgba(255,255,255,.07);color:#fff}}
-.mpn-place.is-on{background:rgba(196,166,106,.16);color:#fff;box-shadow:inset 0 -3px 0 var(--gold,#c4a66a)}
+.mpn-place.is-on{border-color:var(--gold,#c4a66a);background:rgba(196,166,106,.16);color:#fff;box-shadow:inset 0 -3px 0 var(--gold,#c4a66a)}
 .mpn-side{display:flex;align-items:center;gap:8px}
 .mpn-side .mp-link{padding:0;white-space:nowrap}
 .mpn-who{display:inline-flex;align-items:center;gap:9px;min-height:46px;max-width:180px;padding:0 13px 0 6px;border:1px solid var(--line-strong);border-radius:999px;background:rgba(255,255,255,.04)}.mpn-who strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13.5px/1.2 var(--font-ui)}
@@ -381,7 +381,7 @@ politicando-multiplayer{display:block}
 .mp-hub .mp-game-body strong{font:800 1.6rem/1.15 Manrope,sans-serif;letter-spacing:-.02em;color:#fff}.mp-hub .mp-game-body small{font-size:.98rem;color:#e2e0d6}.mp-hub .mp-game-tags i{background:rgba(0,0,0,.24);border-color:rgba(255,255,255,.2);color:#eceadf;font-size:.82rem}.mp-hub .mp-game-go{min-height:52px;font-size:.95rem}
 @media (min-width:601px) and (max-width:1240px){.mpn{grid-template-columns:auto 1fr;row-gap:4px}.mpn-side{justify-self:end}.mpn-places{grid-column:1/-1;grid-row:2;padding-top:2px}.mpn-places>:first-child{margin-left:0}.mps{top:calc(127px + var(--safe-top,0px))}}
 @media (max-width:960px){.mpn-brand small{display:none}.mps{flex-wrap:wrap;padding-inline:16px}.mps-board{flex-basis:100%}.mps-act{flex:1;justify-content:space-between}}
-@media (min-width:1241px) and (max-width:1500px){.mpn-brand small,.mpn-side .mp-link>span:last-child{display:none}.mpn-place{padding:0 9px;gap:6px}.mpn-places{gap:1px}.mpn{gap:0 12px}.mpn-who strong{display:none}.mpn-who{padding:0;width:46px;justify-content:center}}
+@media (min-width:1241px) and (max-width:1500px){.mpn-brand small,.mpn-side .mp-link>span:last-child{display:none}.mpn{gap:0 12px}.mpn-who strong{display:none}.mpn-who{padding:0;width:46px;justify-content:center}}
 @media (max-width:700px){.mpn-side .mp-link>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.mp-hub .mp-game{min-height:0;padding:22px 17px 17px;gap:15px}.mp-hub .mp-game-ico{width:52px;height:52px}.mp-hub .mp-game-body strong{font-size:1.32rem}}
 @media (max-width:600px),(orientation:landscape) and (max-height:500px) and (max-width:1000px){
   .mpn{position:relative;grid-template-columns:auto 1fr;padding:calc(6px + var(--safe-top,0px)) max(14px,var(--safe-right,0px)) 0 max(14px,var(--safe-left,0px))}.mpn::after{margin:6px calc(-1*max(14px,var(--safe-right,0px))) 0 calc(-1*max(14px,var(--safe-left,0px)))}
@@ -461,8 +461,8 @@ politicando-multiplayer{display:block}
 .mp-standings .you td{background:rgba(196,166,106,.12)}.mp-standings .is-out td{color:var(--ink-2)}.mp-standings-gap td{height:14px;padding:0;border:0}
 @media (max-width:560px){.mp-season-pick{max-width:none}.mp-stage strong{font-size:14px}.mp-stage .p1 strong{font-size:16px}.mp-stage-step small{font-size:11.5px}.mp-standings th,.mp-standings td{padding-inline:6px}.mp-standings :is(th,td):first-child{width:46px}.mp-standings :is(th,td):last-child{width:66px}}
 @media (orientation:landscape) and (max-height:500px) and (max-width:1000px){.mp-shell .mobile-sheet-panel{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:0}.mp-shell .mobile-sheet .sheet-direct{min-height:48px}}
-@media (min-width:601px) and (max-width:860px){.mpn-places{gap:0;justify-content:space-between}.mpn-place{padding:0 8px;gap:6px}.mpn-place .mp-count{position:absolute;top:0;right:0}}
-@media (min-width:601px) and (max-width:740px) and (min-height:501px){.mpn-place{flex-direction:column;justify-content:center;gap:2px;padding:4px 5px;font-size:12px}}
+@media (min-width:601px) and (max-width:860px){.mpn-place .mp-count{position:absolute;top:0;right:0}}
+@media (min-width:601px) and (max-width:740px) and (min-height:501px){.mpn-place{flex-direction:column;justify-content:center;gap:3px;padding:5px 14px;font-size:12px}}
 .mp-party-words { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid var(--gold, #c4a66a); font-style: italic; overflow-wrap: anywhere; }
 /* the decisive facts of a match, with the scenes of the career */
 .mp-moment { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: center; padding: 14px 18px 14px 14px; } .mp-moment h3 { margin: 4px 0 6px; } .mp-moment p { margin: 0; }
@@ -494,7 +494,8 @@ html[data-season="natale"] body:has(.mp-shell){padding-top:max(0px,calc(32px - e
 .mp-find{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;width:100%;padding:16px 18px;border:1px solid rgba(196,166,106,.62);border-radius:16px;background:linear-gradient(180deg,#1f4a36,#17382a);color:#fff;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
 .mp-find::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#2f8f4e 0 33%,#f1efe6 33% 66%,#c8423b 66%)}
 .mp-find-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:rgba(0,0,0,.24);color:#f3e6c4}.mp-find-body{display:grid;gap:3px;min-width:0}.mp-find-body strong{font:800 1.28rem/1.2 Manrope,sans-serif}.mp-find-body small{color:#e6ebdf;font-size:.94rem;line-height:1.4}
-.mp-find-go{padding:12px 18px;border-radius:10px;background:#c4a66a;color:#1a1710;font-weight:750;white-space:nowrap}.mp-find:focus-visible{outline:2px solid var(--gold-light,#e3d2a8);outline-offset:3px}@media (hover:hover){.mp-find:hover{background:linear-gradient(180deg,#255842,#1b4131)}}
+/* the main action of this hero, in the style of «Nuova partita»: deep green, gold line, the three colours above */
+.mp-find-go{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:12px 18px;border:1.5px solid rgba(240,207,133,.62);border-radius:12px;background:linear-gradient(135deg,#1a5a40 0%,#10372a 52%,#0a2219 100%);color:#f8f5ec;font-weight:750;white-space:nowrap}.mp-find-go::before{content:"";position:absolute;inset:0 8px auto;height:3px;border-radius:0 0 3px 3px;background:var(--mu-trico)}.mp-find:hover .mp-find-go{border-color:#f0cf85}.mp-find:focus-visible{outline:2px solid var(--gold-light,#e3d2a8);outline-offset:3px}@media (hover:hover){.mp-find:hover{background:linear-gradient(180deg,#255842,#1b4131)}}
 @media (max-width:620px){.mp-find{grid-template-columns:auto minmax(0,1fr);gap:12px;padding:17px 14px 14px}.mp-find-go{grid-column:1/-1;text-align:center}}
 :root[data-ui-motion=off] .mp-group>summary::after{transition:none}@media (prefers-reduced-motion:reduce){.mp-group>summary::after{transition:none}}
 /* the board of a ranking (ui/mp-board.js): eight rows and, over the place of the ninth, the row of who is looking until the real one comes into view */
@@ -516,6 +517,5 @@ li.rk-row{content-visibility:auto;contain-intrinsic-size:auto 50px}
 @media (max-width:340px){.rk-row,.rk-own{grid-template-columns:32px 34px minmax(0,1fr) auto;gap:7px}}
 .mp-rank-first .sx-tabs{margin-bottom:12px}@media (max-width:430px){.rk-who small{font-size:11.5px;letter-spacing:-.01em}}
 /* seven destinations on one line: where the room is little the two long names have their short form (the button keeps the whole name for who listens) */
-.mpn-short{display:none}@media (min-width:601px) and (max-width:1860px){.mpn-long{display:none}.mpn-short{display:inline}}@media (min-width:601px) and (max-width:1100px){.mpn-place{padding:0 6px;gap:5px}}@media (min-width:1241px) and (max-width:1340px){.mpn-place{padding:0 4px;gap:5px}}@media (min-width:1501px) and (max-width:1860px){.mpn-place{padding:0 6px;gap:5px}.mpn-places{gap:0}.mpn-who strong{max-width:110px}}
-/* from 1270 px there is room for the highlight of the open page to breathe around its word */
-@media (min-width:1270px) and (max-width:1340px){.mpn-place{padding:0 8px}}
+.mpn-short{display:none}@media (min-width:601px) and (max-width:1860px){.mpn-long{display:none}.mpn-short{display:inline}}@media (min-width:1501px) and (max-width:1860px){.mpn-who strong{max-width:110px}}
+/* the places are never squeezed to fit: the strip scrolls sideways (topbar.css shows the arrows) and the open page is brought into view (ui/mp-shell.js) */

@@ -708,7 +708,7 @@ export const PHRASES = [
   ['Riscatta i premi ({})', 'Claim rewards ({})'],
   ['Accedi al tuo account per salire di livello e riscattare i premi.', 'Sign in to your account to level up and claim rewards.'],
   ['Il look «Legislatura», premio del livello 30 Premium, sul tuo avatar', 'The “Legislature” look, the level 30 Premium reward, on your avatar'],
-  ['Trenta livelli di premi in una stagione di trentuno giorni. Sali giocando le tue carriere: il percorso gratuito è già tuo, con Premium hai un premio a ogni livello.', 'Thirty levels of rewards in a thirty-one-day season. You level up by playing your careers: the free track is already yours, with Premium you get a reward at every level.'],
+  ['Trenta livelli di premi in una stagione di trenta giorni. Sali giocando le tue carriere: il percorso gratuito è già tuo, con Premium hai un premio a ogni livello.', 'Thirty levels of rewards in a thirty-day season. You level up by playing your careers: the free track is already yours, with Premium you get a reward at every level.'],
   ['e il look completo del livello 30', 'and the full level 30 look'],
   ['{} premi, uno ogni due livelli', '{} rewards, one every two levels'],
   ['Fondi, capitale politico, preparazione e tesoreria per le tue carriere', 'Funds, political capital, preparation and treasury for your careers'],
@@ -1263,7 +1263,7 @@ export const PHRASES = [
   ['# respinta', '# rejected'],
   ['# decaduto', '# lapsed'],
   ['# respinto', '# rejected'],
-  // ---- ZIP58: the Pass of 31 days ----
+  // ---- ZIP58: the Pass of 30 days ----
   ['Ognuna dà XP. Quelle non finite si recuperano fino a fine stagione.', 'Each one gives XP. The ones you do not finish can be caught up on until the end of the season.'],
   ['Un premio', 'One reward'],
   ['# premi in questo livello', '# rewards at this level'],
@@ -5379,4 +5379,5 @@ export const PHRASES = [
   ['pronto da riscattare', 'ready to claim'],
   ['Pronta da riscattare', 'Ready to claim'],
   ['Pronto: riscattalo quando vuoi.', 'Ready: claim it whenever you like.'],
+  ['Avanzamento nei trenta livelli', 'Progress through the thirty levels'],
 ];

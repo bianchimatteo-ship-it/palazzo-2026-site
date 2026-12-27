@@ -770,7 +770,7 @@ body .primary-button.danger{background-image:linear-gradient(180deg,#CD6657,var(
 /* the main call to action of a hero: the green of «Nuova partita», gold ring, tricolour line */
 body .cta-hero .primary-button,body .primary-button.cta-hero,body .primary-button.is-hero,body .secondary-button.is-hero{color:#f8f5ec;background-color:#10372a;background-image:radial-gradient(110% 150% at 0% 0%,rgba(240,207,133,.15),rgba(240,207,133,0) 58%),linear-gradient(135deg,#1a5a40 0%,#10372a 52%,#0a2219 100%);border:1.5px solid rgba(240,207,133,.62);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12)}
 body .sx-hero-actions .primary-button:hover:not(:disabled),body .cta-hero .primary-button:hover:not(:disabled),body .primary-button.cta-hero:hover:not(:disabled),body .pg-hero .primary-button:hover:not(:disabled),body .hq-hero .primary-button:hover:not(:disabled),body .primary-button.is-hero:hover:not(:disabled){color:#fff;background-color:#12402f;border-color:#f0cf85;background-image:radial-gradient(110% 150% at 0% 0%,rgba(240,207,133,.2),rgba(240,207,133,0) 58%),linear-gradient(135deg,#1f6a4a 0%,#12402f 52%,#0a2219 100%)}
-.sx-hero-actions .primary-button::before,.cta-hero .primary-button::before,.primary-button.cta-hero::before,.pg-hero .primary-button::before,.hq-hero .primary-button::before,.primary-button.is-hero::before{content:"";position:absolute;inset:0 8px auto 8px;height:3px;border-radius:0 0 3px 3px;background:var(--mu-trico);pointer-events:none}
+.sx-hero-actions .primary-button::before,.cta-hero .primary-button::before,.primary-button.cta-hero::before,.pg-hero .primary-button::before,.hq-hero .primary-button::before,.primary-button.is-hero::before,.secondary-button.is-hero::before{content:"";position:absolute;inset:0 8px auto 8px;height:3px;border-radius:0 0 3px 3px;background:var(--mu-trico);pointer-events:none}
 /* surfaces */
 body .sx-card,body .hq-panel,body .sx-hero{background:linear-gradient(180deg,rgba(29,30,26,.96),rgba(23,25,21,.96));border:1px solid rgba(196,166,106,.16);border-top-color:rgba(196,166,106,.42);border-radius:var(--mu-radius);box-shadow:var(--mu-shadow)}
 body .sx-kpis{background:rgba(10,12,9,.5)}
@@ -1069,12 +1069,12 @@ html[data-ui-motion="full"] .pp-lane{animation:mu-cell-pop .5s ease-out both}htm
    azione speciale  verde istituzionale con bordo oro e filetto tricolore (.scene-take, .hq-choice.is-main, .cta-hero, .advance-button): vere decisioni;
    disabilitato     .55 di opacità, senza ombra. */
 :root{--btn-access-bg:#1d1f1a;--btn-access-bg-hover:#262922;--btn-access-line:rgba(196,166,106,.28);--btn-access-line-hover:rgba(227,210,168,.6);--btn-access-ink:#f1ede0;--btn-party:var(--party-accent,#9fb0a2);--btn-party-ink:var(--party-accent-text,#d9e2db);--btn-party-soft:color-mix(in srgb,var(--btn-party) 13%,transparent)}
-body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):not(:disabled){color:var(--btn-access-ink);background:var(--btn-access-bg);border:1px solid var(--btn-access-line);box-shadow:none;border-radius:8px}
-body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):hover:not(:disabled){background:var(--btn-access-bg-hover);border-color:var(--btn-access-line-hover);color:#fff;transform:none}
-body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):active:not(:disabled){background:#151713;transform:translateY(1px)}
-body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take)::before{content:none}
-body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take).is-loading{opacity:.7;cursor:progress}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):not(.is-hero):not(.cta-hero):not(:disabled){color:var(--btn-access-ink);background:var(--btn-access-bg);border:1px solid var(--btn-access-line);box-shadow:none;border-radius:8px}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):not(.is-hero):not(.cta-hero):hover:not(:disabled){background:var(--btn-access-bg-hover);border-color:var(--btn-access-line-hover);color:#fff;transform:none}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):not(.is-hero):not(.cta-hero):active:not(:disabled){background:#151713;transform:translateY(1px)}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):not(.is-hero):not(.cta-hero):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):not(.is-hero):not(.cta-hero)::before{content:none}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog,.sx-hero-actions,.pg-hero,.hq-hero) .primary-button:not(.scene-take):not(.is-hero):not(.cta-hero).is-loading{opacity:.7;cursor:progress}
 /* secondari con l'accento del partito, solo nelle attività settimanali */
 body :is(.hq-category,.hq-recommended,.hq-full-catalog) :is(.secondary-button,.hq-more>summary,.text-link.hq-detail,[data-activity-detail]){color:var(--btn-party-ink);background:var(--btn-party-soft);border:1px solid color-mix(in srgb,var(--btn-party) 62%,transparent);border-radius:8px}
 body :is(.hq-category,.hq-recommended,.hq-full-catalog) :is(.secondary-button,.hq-more>summary):hover:not(:disabled){background:color-mix(in srgb,var(--btn-party) 22%,transparent);border-color:var(--btn-party)}
@@ -1549,9 +1549,13 @@ body .fd.fd, body .pp-life-off.pp-life-off { background-image: linear-gradient(1
   body .sx-hero .sx-kpis .sx-kpi.has-ring small { font-size: 10.5px; letter-spacing: 0; line-height: 1.25; }
 }
 body .vt-row .vt-name :is(b, strong, small, span) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
-/* REV5 · the main action of a page, in the family of «Nuova partita»: deep institutional green, ivory line, the three colours on its upper edge */
-body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):not(:disabled), body .cta-hero .primary-button:not(:disabled) { border-color: rgba(248, 245, 236, .66); }
-body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):hover:not(:disabled), body .cta-hero .primary-button:hover:not(:disabled) { border-color: #f8f5ec; }
+/* REV8 · the main action of a page, as «Nuova partita»: deep institutional green, gold line, the three colours on its upper edge, light words; pressed, reached with the keyboard and closed are said too */
+body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero) { position: relative; }
+body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):not(:disabled), body .cta-hero .primary-button:not(:disabled) { border-color: rgba(240, 207, 133, .62); }
+body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):hover:not(:disabled), body .cta-hero .primary-button:hover:not(:disabled) { border-color: #f0cf85; }
+body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .35); }
+body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):focus-visible { outline: 3px solid #f0cf85; outline-offset: 3px; }
+body :is(.primary-button, .secondary-button):is(.is-hero, .cta-hero):disabled { opacity: .55; box-shadow: none; }
 
 /* Longer languages (REV7): Italian keeps its layout untouched. A long word is divided with a hyphen by the rules of its own language, never cut at random, and the narrow columns give room to the text. */
 html:not([lang="it"]) :is(.hb-stop b,.cabinet-program strong,.gov-glance-cell strong,.hqc-facts dd,.cpf-name strong,.od-cell em,.track-record small,.hq-facts dt,.finance-kpis small,.archive-tab span,.tr-facts dd,.shop-thumb-name,.hemi-roster-list small,.organization-copy strong,.rank-chip i,.terr-routes dt){hyphens:auto;hyphenate-limit-chars:8 3 3;overflow-wrap:break-word}

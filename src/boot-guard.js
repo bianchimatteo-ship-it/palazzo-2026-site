@@ -47,7 +47,7 @@
   // ---- the hall behind the logo and its four lamps (src/art/apertura*.webp, made by art/blender/apertura.py): asked for with the lowest priority, shown only when every pixel is ready, never waited for. The hall and the logo are on two planes and
   // the eye comes slowly closer. Not asked at all when the visitor is saving data or the connection is slow: the logo of index.html is the whole screen then, as it is when a picture does not arrive. With the motion reduced or off nothing moves and the
   // lamps are simply on. After the hall comes the flag that will uncover the Home (boot-flag.js): only with the full motion, and only if there is time for it.
-  var HALL_MS = 800, seenAt = 0, coming = false, moving = function () { return motion === 'full'; };
+  var HALL_MS = 800, CLOTH_MS = 450, seenAt = 0, coming = false, moving = function () { return motion === 'full'; };
   // (the choice of the player or of the system read at the start: who had the game before the preference existed and never touched it has the interface still, not the opening)
   // THE OPENING IS OF EVERY REAL START. The only page load that is not one is the reload the game itself asks for, between the menu and a match (core/match-guest.js): it writes the time right before, read and
   // erased here, and worth a few seconds. Nothing else kept in the browser can take the flag away: not an old match, not an old mark.
@@ -63,13 +63,14 @@
           img.onload = function () { (img.decode ? img.decode() : Promise.resolve()).then(function () { resolve(img); }, function () { resolve(img); }); }; img.onerror = reject; img.src = './src/art/' + name + '.webp' + stamp;
         });
       };
+      // the cloth is asked for together with the hall, not after it: with the lamps before it, a fast start found it not ready and drew the flat flag instead
+      var cloth = function () { if (moving() && !inside && stage.isConnected) import('./boot-flag.js?v=20261227-2').catch(function () { coming = false; }); else coming = false; };
       picture('apertura', 'boot-hall').then(function (hall) {
         if (!stage.isConnected) return null;
         stage.appendChild(hall); hall.getBoundingClientRect(); hall.classList.add('is-on'); stage.classList.add('is-near'); seenAt = performance.now();   // (the box is read so that the fade starts from nothing)
+        cloth();
         return Promise.all(['verde', 'bianca', 'rossa', 'oro', 'logo'].map(function (lamp) { return picture('apertura-' + lamp, 'boot-lamp is-' + lamp); })).then(function (lamps) { if (!stage.isConnected) return; lamps.forEach(function (img) { stage.appendChild(img); }); stage.classList.add('is-lit'); stage.litAt = performance.now(); });
-      }).catch(function () { /* the logo stays by itself */ }).then(function () {
-        if (!moving() || inside || !stage.isConnected) { coming = false; return; } import('./boot-flag.js?v=20261227-1' + stamp).catch(function () { coming = false; });
-      });
+      }).catch(function () { cloth(); /* the logo stays by itself */ });
     }
   } catch (e) { /* an ornament never stops the start */ }
   // the way out: main.js gives back the screen it has just replaced. The game is already there, whole and working, under it, and the Italian flag uncovers it. When the cloth of boot-flag.js is there, or can
@@ -103,7 +104,9 @@
         if (gone) return;
         if (document.hidden) return void document.addEventListener('visibilitychange', turn, { once: true });   // (nobody is looking yet: the flag waits for them)
         if (moving() && performance.now() < until - 8) return void setTimeout(turn, Math.min(50, until - performance.now()));
-        var flag = window.__bootFlag; if (!moving() || !flag || !flag.ready()) return plain();
+        var flag = window.__bootFlag;
+        if (moving() && coming && !(flag && (flag.ready() || flag.failed())) && performance.now() < now + CLOTH_MS) return void setTimeout(turn, 40);   // (it is arriving: a moment more, inside the same 2.3 s)
+        if (!moving() || !flag || !flag.ready()) return plain();
         var fell = false, end = flag.play({ covered: reveal, done: function (ok) { if (!ok && !gone) { fell = true; return plain(); } free(); } });
         if (!fell) stop = end;
       };

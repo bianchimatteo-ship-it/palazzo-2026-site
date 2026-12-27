@@ -18,7 +18,7 @@ I prezzi già registrati nelle Console (tabella del 6/12/2026 in [acquisti-in-ap
 | 15.000 fondi | `politicando_funds_15000` | consumabile | no | 1,99 € | 1,99 € |
 | 40.000 fondi | `politicando_funds_40000` | consumabile | no | 3,99 € | 4,99 € |
 | 100.000 fondi | `politicando_funds_100000` | consumabile | no | 6,99 € | 9,99 € |
-| Pass Premium della stagione (31 giorni) | nessuno: da decidere, vedi sotto | acquisto per una sola stagione | sì, dall'account | da creare | 3,99 € |
+| Pass Premium della stagione (30 giorni) | nessuno: da decidere, vedi sotto | acquisto per una sola stagione | sì, dall'account | da creare | 3,99 € |
 | Ad-Free settimanale | Google `politicando_adfree`/`weekly-vs`; Apple `politicando_adfree_weekly` | abbonamento | sì | 0,69 € | 0,69 € |
 | Ad-Free mensile | `monthly`; `politicando_adfree_monthly` | abbonamento | sì | 1,49 € | 1,99 € |
 | Ad-Free semestrale | `six-months`; `politicando_adfree_six_months` | abbonamento | sì | 4,99 € | 6,49 € |
