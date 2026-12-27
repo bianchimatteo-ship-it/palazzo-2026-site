@@ -4,7 +4,7 @@ Stati usati: **PASS** verificato concretamente Â· **FAIL** problema riprodotto Â
 
 ## A. Riepilogo
 
-- Branch: `feature/inmobi-integrazione`. Commit iniziale: `5d48add3`. `main` non toccata.
+- Branch: `feature/inmobi-integrazione`. Commit iniziale: `5d48add3`; commit delle correzioni: `d0fd733d`. `main` non toccata.
 - Nessuna migrazione, nessuna modifica a database remoti, Secret, variabili, prezzi, SKU o catalogo. Nessun deploy di Production, del verificatore Google o di AAB/IPA.
 
 ### Controlli automatici
