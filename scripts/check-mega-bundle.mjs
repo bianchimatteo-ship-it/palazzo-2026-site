@@ -1,8 +1,6 @@
 // «Compra tutto» on the real Worker code, with a scripted Google Play (no network, no payment): closed until its own switch is on, delivered whole or not at all, each content read back, once whatever the retries and the devices, not offered to who
 // owns a part, not sold outside the season, refunded without taking back what was used, tried on the TEST site only, and the switches of the chests and of the modes untouched.
 import './lib/strict-sqlite.mjs';
-import { openSale } from './lib/open-sale.mjs';
-openSale('MEGA_SALE_AUTHORIZED', 'CHEST_ODDS_PUBLIC');   // as if the owner had authorised it: what happens while it is closed is in check-sale-locks.mjs
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true, writable: true });

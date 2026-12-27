@@ -105,8 +105,8 @@ try {
   await send('cleo', 'Bea Rossi', { text: 'Prima di andare' }); await purgeMultiplayerUser(db, 'u-bea', h.now());
   ok(['mp_chat', 'mp_chat_state', 'mp_report_evidence', 'mp_reports'].every(t => !/u-bea/.test(JSON.stringify(db.sqlite.prepare(`SELECT * FROM ${t}`).all()))) && !db.sqlite.prepare('SELECT 1 FROM mp_report_evidence').get(), 'con l’account spariscono messaggi, segni di lettura e copie nelle segnalazioni');
 
-  const sql = readFileSync('migrations/0023_chests_chat.sql', 'utf8').split('\n').filter(l => l && !l.startsWith('--')).map(l => l.replace(/;$/, ''));
-  ok(JSON.stringify(sql) === JSON.stringify([...CHESTS_SCHEMA, ...CHAT_SCHEMA, ...PUSH_QUIET_SCHEMA]), 'migrations/0023 contiene le stesse istruzioni del codice'); for (const line of [...sql, ...sql]) db.exec(line); ok(true, 'applicata due volte non cambia nulla');
+  const statements = file => readFileSync(`migrations/${file}.sql`, 'utf8').split('\n').filter(l => l && !l.startsWith('--')).map(l => l.replace(/;$/, '')), sql = statements('0023_chests_chat'), later = statements('0036_chest_quotes');
+  ok(JSON.stringify([...sql].sort()) === JSON.stringify([...CHESTS_SCHEMA, ...CHAT_SCHEMA, ...PUSH_QUIET_SCHEMA].filter(x => !later.includes(x)).sort()), 'migrations/0023 contiene le stesse istruzioni del codice'); for (const line of [...sql, ...sql]) db.exec(line); ok(true, 'applicata due volte non cambia nulla');
 
   console.log('Avvisi sul telefono');
   h.env.PUSH_ENABLED = '1'; h.addUsers('eva', 'fabio'); await befriend('eva', 'fabio'); await ensurePushSchema(db);

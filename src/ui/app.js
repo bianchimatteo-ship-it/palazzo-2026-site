@@ -1,6 +1,6 @@
 import { enginesReady, ensureEngines as loadEngines } from '../core/late-engines.js?v=20261226-3';
 import { watchSeason } from '../core/season.js?v=20261226-3';
-import { autoStatus, onMissing, missingTexts, getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261226-3';
+import { autoStatus, onMissing, missingTexts, getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, translateTree, watchTree } from '../core/i18n.js?v=20261226-3';
 import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261226-3';
 import { isAulaOpen } from './aula-state.js?v=20261226-3';
 import { fullDate, formatDate } from '../core/time.js?v=20261226-3';
@@ -4470,7 +4470,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const billing = createBillingService({
     plugin: globalThis.Capacitor?.Plugins?.PoliticandoBilling ?? { connect: async () => ({ ok: false }), queryProducts: async () => ({ products: [], unavailable: [] }), purchase: async () => ({ state: 'ERROR', purchases: [] }), queryPurchases: async () => ({ purchases: [] }), acknowledge: async () => ({ ok: false }), consume: async () => ({ ok: false }), openSubscriptions: async () => ({ ok: false }) },
     api: accountApi, entitlements, store, account: currentAccount, native: androidApp || nativePlatform === 'ios', storeName: nativePlatform === 'ios' ? 'apple' : 'google', device: () => rewardsJournal.deviceId(),
-    disclose: (product, options) => import('./wheel-odds.js?v=20261226-3').then(m => m.discloseOdds(product, { ...options, api: accountApi.accountCall }))
+    disclose: (product, options) => import('./wheel-odds.js?v=20261226-3').then(m => m.discloseOdds(product, { ...options, api: accountApi.accountCall, translate: translateTree }))
   });
   const shopCareerLabel = () => { const st = store.getState(); if (!st.game || !st.career?.id) return null; const me = st.dataset?.politicians?.find(item => item.id === st.career.playerId); return me?.name ?? 'questa carriera'; };
   // The shop overlay is a module of its own: fetched the first time it is opened (the facade keeps the calls of the game as they were).

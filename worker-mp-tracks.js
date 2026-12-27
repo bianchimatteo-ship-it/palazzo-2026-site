@@ -238,7 +238,7 @@ export async function finishWithWinner(h, db, id, at, outcome) {
   await h.afterMatchFinished(db, id, at).catch(() => null);
   return h.matchRow(db, id);
 }
-async function finishByComparison(h, db, id, at, rows, reason = null) {
+export async function finishByComparison(h, db, id, at, rows, reason = null) {
   const match = await h.matchRow(db, id);
   if (parse(match.config).endless) return finishWithWinner(h, db, id, at, { ...compareEndless({ tracks: { A: { played: rows.A?.played ?? 0, history: historyOf(rows.A) }, B: { played: rows.B?.played ?? 0, history: historyOf(rows.B) } } }), ...(reason ? { reason } : {}) });
   const outcome = compareTracks({ seed: match.seed, tracks: { A: { played: rows.A?.played ?? 0, history: historyOf(rows.A) }, B: { played: rows.B?.played ?? 0, history: historyOf(rows.B) } } });

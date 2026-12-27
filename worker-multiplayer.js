@@ -22,6 +22,7 @@ import { DUEL_BASELINE } from './duel/baseline.generated.js';
 import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, actNow as actTrack, conclude as concludeTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
 import { CAREER_SCHEMA, careerRoutes, openRooms, liveTick, sweepCareers, _hooks as careerHooks } from './worker-mp-career.js';
 import { CLUB_SCHEMA, clubFinished, clubRoutes, sweepClubs } from './worker-mp-clubs.js';
+import { duelNote, sameClub } from './worker-mp-club-life.js';
 careerHooks.finished = clubFinished;   // the end of a room decides the tie of a cup and moves the ladder of the clubs
 import { ENDLESS, ENDLESS_CRITERIA } from './duel/duel-endless.js';
 import { AREAS, ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, PARTITO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
@@ -502,10 +503,11 @@ async function socialRoute({ db, account, path, method, body, url, at, clock, le
     await limit(db, account.id, 'challenge', 10, 3600, clock);
     const user = await named();
     await assertNotBlocked(db, account.id, user.id);
-    if (!(await friendsWith(db, account.id, user.id))) fail(403, 'Puoi sfidare solo i tuoi amici: invia prima una richiesta di amicizia.', { code: 'not-friends' });
+    const inside = await sameClub(db, account.id, user.id);   // (a member of one's own club may be challenged like a friend)
+    if (!inside && !(await friendsWith(db, account.id, user.id))) fail(403, body.club === true ? 'Questo giocatore non è nel tuo club.' : 'Puoi sfidare solo i tuoi amici: invia prima una richiesta di amicizia.', { code: 'not-friends' });
     await sweepChallenges(db, at);
     const dup = await db.prepare("SELECT id, match_id FROM mp_challenges WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(account.id, user.id).first();
-    if (dup) fail(409, 'Hai già una sfida in attesa con questo amico: annullala o aspetta la risposta.', { code: 'pending', id: dup.id, matchId: dup.match_id });
+    if (dup) fail(409, 'Hai già una sfida in attesa con questo giocatore: annullala o aspetta la risposta.', { code: 'pending', id: dup.id, matchId: dup.match_id });
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
     const cfg = newMatchConfig(body.config);
     if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
@@ -516,9 +518,10 @@ async function socialRoute({ db, account, path, method, body, url, at, clock, le
       await db.batch([
         db.prepare('INSERT INTO mp_matches (id, owner_id, mode, status, visibility, config, seed, week, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)').bind(matchId, account.id, 'human', 'lobby', 'private', JSON.stringify(cfg.config), seed, at, at),
         db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(matchId, 'A', account.id, 'human', account.username, JSON.stringify({ ...me.player, kind: 'human' }), at, at),
-        db.prepare("INSERT INTO mp_challenges (id, match_id, from_user, to_user, status, created_at, expires_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)").bind(challengeId, matchId, account.id, user.id, at, plus(at, CHALLENGE_HOURS), at)
+        db.prepare("INSERT INTO mp_challenges (id, match_id, from_user, to_user, status, created_at, expires_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)").bind(challengeId, matchId, account.id, user.id, at, plus(at, CHALLENGE_HOURS), at),
+        ...(inside ? [duelNote(db, matchId, inside, account.id, user.id, at)] : [])
       ]);
-    } catch (error) { fail(409, 'Hai già una sfida in attesa con questo amico.', { code: 'pending' }); }
+    } catch (error) { fail(409, 'Hai già una sfida in attesa con questo giocatore.', { code: 'pending' }); }
     return ok({ id: matchId, challengeId, to: user.username, expires: plus(at, CHALLENGE_HOURS) }, 201);
   }
   const ch = /^\/api\/mp\/challenges\/([a-z0-9]+)\/(respond|cancel)$/.exec(path);
@@ -535,7 +538,7 @@ async function socialRoute({ db, account, path, method, body, url, at, clock, le
       if (row.status === 'pending') await db.batch([db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), closeLobby('cancelled')]);
       return ok(await settled());
     }
-    if (!mineAsTarget) fail(403, 'Solo l’amico sfidato può rispondere.');
+    if (!mineAsTarget) fail(403, 'Può rispondere solo chi è stato sfidato.');
     if (row.status !== 'pending') return ok(await settled());
     if (body.accept !== true) {
       await db.batch([db.prepare("UPDATE mp_challenges SET status = 'declined', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), closeLobby('declined')]);
@@ -556,7 +559,7 @@ async function socialRoute({ db, account, path, method, body, url, at, clock, le
     if (!result[0]?.meta?.changes) return ok(await settled());   // lost the race (cancelled, declined, expired, or closed): the real state is returned, never «accepted»
     if (!result[1]?.meta?.changes) fail(409, 'La sfida è già al completo.', { code: 'full' });
     await db.prepare("UPDATE mp_matches SET status = 'ready', updated_at = ? WHERE id = ? AND status = 'lobby'").bind(at, row.match_id).run();
-    await db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) VALUES (?, 1, NULL, ?, ?, NULL, ?)').bind(row.match_id, 'lobby', 'L’amico ha accettato la sfida: confermate le regole per cominciare.', at).run();
+    await db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) VALUES (?, 1, NULL, ?, ?, NULL, ?)').bind(row.match_id, 'lobby', 'La sfida è accettata: confermate le regole per cominciare.', at).run();
     return ok({ state: 'accepted', id: row.match_id });
   }
   return null;

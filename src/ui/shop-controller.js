@@ -72,7 +72,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     catch (error) { if (error?.status && error.status < 500) delete tries[product]; chestError = error?.status && error.status < 500 ? error.data?.error ?? error.message : 'Il servizio non ha risposto. Riprova: se la cassa è già stata registrata non ne riceverai due.'; }
     chestBusy = null; draw({ top: true }); if (chestWon && !chestError) await openBought(chestWon.id); else void loadAccount();
   }
-  const openBought = id => openWon(id, { auto: true }).catch(() => { chestError = 'Il servizio non risponde. La cassa resta tua: la trovi nel Deposito premi.'; draw(); });
+  const openBought = id => openWon(id).catch(() => { chestError = 'Il servizio non risponde. La cassa resta tua: la trovi nel Deposito premi.'; draw(); });
   // the whole bundle on the private TEST site: delivered for real, without a payment; the same number until there is an answer
   async function tryMega() {
     if (megaBusy || !api) return; megaBusy = true; megaError = null; draw(); megaTry ??= `m-${globalThis.crypto.randomUUID()}`;
@@ -81,15 +81,22 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     megaBusy = false; draw(); void loadAccount();
   }
   // a trial on the TEST site passes from the same panel of a real purchase: the odds first, then the button that goes on
-  async function askOdds(id) { const [{ discloseOdds }, { getProduct }] = await Promise.all([import('./wheel-odds.js?v=20261226-3'), import('../data/billing-catalog.js?v=20261226-3')]), seen = await discloseOdds(getProduct(id), { api, test: true, translate, doc }); return seen === true && opened ? true : seen; }
+  async function askOdds(id, read = false) { const [{ discloseOdds }, { getProduct }] = await Promise.all([import('./wheel-odds.js?v=20261226-3'), import('../data/billing-catalog.js?v=20261226-3')]), seen = await discloseOdds(getProduct(id), { api, test: !read, read, translate, doc }); return seen === true && opened ? true : seen; }
   const NO_ODDS = 'Non riusciamo a mostrarti le probabilità dei premi. Riprova quando sei online.';
+  // «Informazioni e probabilità»: the panel of the odds by itself. Where the product can be bought (or tried on TEST) it is the first step of that very purchase; elsewhere it can only be read. Without an account there is nobody the odds are for
+  async function showOdds(id) {
+    if (!api || !service.snapshot().loggedIn) return void openAccount();
+    const chest = id.startsWith('politicando_chest_'); if (chest ? chests?.test : mega?.test && mega.reason === 'available') return void (chest ? askChest(id) : askMega());
+    if (service.reason(id) === 'available') return void buy(id, null);
+    if (await askOdds(id, true) === null) { if (chest) chestError = NO_ODDS; else megaError = NO_ODDS; draw({ top: true }); }
+  }
   async function askChest(id) { if (chestBusy) return; const seen = await askOdds(id); if (seen === true) return void tryChest(id); if (seen === null) { chestError = NO_ODDS; draw({ top: true }); } }
   async function askMega() { if (megaBusy) return; if (!mega?.test) return void buy('politicando_mega_bundle', null); const seen = await askOdds('politicando_mega_bundle'); if (seen === true) return void tryMega(); if (seen === null) { megaError = NO_ODDS; draw(); } }
-  // `auto`: the chest just bought. The server has already written it in the deposit: the scene starts by itself and shows what the server gives; if anything goes wrong it is still there to open.
-  async function openWon(id, { auto = false } = {}) {
+  // A chest just bought is already in the deposit: the scene shows it closed and the player opens it; if anything goes wrong it is still there.
+  async function openWon(id) {
     const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261226-3'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
     const post = (path, value) => api(`/api/account/deposit/chest/${path}`, { method: 'POST', body: { id: value } });
-    const out = await openChestScene({ chest, auto, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
+    const out = await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
     chestWon = null; afterChest(); if (out.item) { close(); return void openHub('profilo'); } await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
   }
   const buy = async (id, offer) => { const out = await service.buy(id, offer); if (out?.chest) { chestWon = out.chest; tab = 'casse'; afterChest(); draw({ top: true }); await openBought(out.chest.id); } else if (out?.ok) void loadAccount(); };
@@ -117,6 +124,8 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       if (t.closest('[data-shop-pin]')) { const now = view(), field = catOf(now), worn = lookOf(now); pin = { look: { ...worn }, label: piecesOf(field, service.snapshot(), now).find(item => item.id === (worn[field] ?? 'nessuno'))?.name ?? '' }; mode = 'affianca'; return refit(); }
       const sheet = t.closest('[data-shop-sheet]');
       if (sheet) return void openSheet(sheet.dataset.shopSheet, sheet.dataset.shopPlay != null);
+      const odds = t.closest('[data-shop-odds]');
+      if (odds) return void showOdds(odds.dataset.shopOdds);
       const chest = t.closest('[data-shop-chest-try]');
       if (chest) return void askChest(chest.dataset.shopChestTry);
       if (t.closest('[data-shop-mega-ask]')) return void askMega();

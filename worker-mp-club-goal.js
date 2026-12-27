@@ -1,6 +1,5 @@
-// POLITICANDO 2026 — THE GOAL OF THE WEEK OF A CLUB (rules and prizes in src/data/club-rules.js). Nothing is declared by a player and no new table counts anything: a contribution is a line the server writes once at
-// the end of a ranked match, with `counted` = 1 (the same two sides too many times, a match nobody played, a friendly, the AI are already out of it), of someone who did not leave the match, really played it and was in the club at that
-// instant (mp_club_history). TWO books hold those lines, one for each engine, and a match is in one of them only: mp_room_rating_log for the complete careers, mp_rating_log for the matches of two (Multiplayer 2.0), at the moment they finished.
+// POLITICANDO 2026 — THE GOAL OF THE WEEK OF A CLUB (rules and prizes in src/data/club-rules.js). Nothing is declared by a player: a contribution is a line of the register of the valid matches (worker-mp-plays.js), of any mode and against
+// anybody, of someone who really played it and was in the club at that instant (mp_club_history). Nobody chooses to play «for» the club: every valid match brings one.
 // How many matches a step asks is fixed by facts older than the week (weekSteps): who comes in or goes out after Monday does not move it.
 // The progress of the club keeps what was done by who has left since; the prize asks for a contribution of the membership of today: leaving and coming back starts from zero.
 // The prize is a voucher of the deposit (source «club»), whose id is made from account, week and step: written again by a retry, by two matches ending together or by a page that is opened, it is one.
@@ -17,22 +16,10 @@ export function clubWeek(ms, back = 0) {
   return { id: monday.toISOString().slice(0, 10), startsAt: romeInstant(y, m, d, 0, 0), endsAt: romeInstant(y, m, d + 7, 0, 0) };
 }
 // Who brought what between two instants: user → { n: matches brought (three at most), now: of the membership of today }.
-const QUIT = "('abbandono', 'forfait', 'inattivita')";
 export async function contributions(db, club, week) {
-  const from = iso(week.startsAt), to = iso(week.endsAt), whole = db.prepare(`SELECT h.user_id, COUNT(DISTINCT l.room_id) AS n, COUNT(DISTINCT CASE WHEN h.left_at IS NULL THEN l.room_id END) AS now FROM mp_club_history h
-    JOIN mp_room_rating_log l ON l.holder = 'u:' || h.user_id AND l.counted = 1 AND l.at >= ? AND l.at < ? AND l.at >= h.joined_at AND (h.left_at IS NULL OR l.at < h.left_at)
-    JOIN mp_room_seats s ON s.room_id = l.room_id AND s.user_id = h.user_id AND s.status <> 'uscito' AND s.week > 1
-    WHERE h.club_id = ? GROUP BY h.user_id`).bind(from, to, club);
-  // the matches of two: the instant is the one of the end, not of when the result was worked out; at least one week closed by the player's own hand
-  const duels = db.prepare(`SELECT h.user_id, COUNT(DISTINCT m.id) AS n, COUNT(DISTINCT CASE WHEN h.left_at IS NULL THEN m.id END) AS now FROM mp_club_history h
-    JOIN mp_players p ON p.user_id = h.user_id AND p.kind = 'human'
-    JOIN mp_matches m ON m.id = p.match_id AND m.status = 'finished' AND m.finished_at >= ? AND m.finished_at < ? AND m.finished_at >= h.joined_at AND (h.left_at IS NULL OR m.finished_at < h.left_at)
-    JOIN mp_rating_log l ON l.match_id = m.id AND l.counted = 1
-    WHERE h.club_id = ? AND NOT (COALESCE(m.winner_seat, p.seat) <> p.seat AND COALESCE(json_extract(m.state, '$.winner.reason'), '') IN ${QUIT})
-      AND EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.seat = p.seat AND t.status = 'confirmed' AND t.auto IS NULL) GROUP BY h.user_id`).bind(from, to, club);
-  const out = new Map();
-  for (const list of await Promise.all([rows(whole), rows(duels)])) for (const row of list) { const had = out.get(row.user_id) ?? { n: 0, now: 0 }; out.set(row.user_id, { n: had.n + Number(row.n), now: had.now + Number(row.now) }); }
-  return new Map([...out].map(([user, x]) => [user, { n: Math.min(CLUB_GOAL.each, x.n), now: Math.min(CLUB_GOAL.each, x.now) }]));
+  const list = await rows(db.prepare(`SELECT h.user_id, COUNT(DISTINCT p.match_id) AS n, COUNT(DISTINCT CASE WHEN h.left_at IS NULL THEN p.match_id END) AS now FROM mp_club_history h
+    JOIN mp_valid_plays p ON p.user_id = h.user_id AND p.at >= ? AND p.at < ? AND p.at >= h.joined_at AND (h.left_at IS NULL OR p.at < h.left_at) WHERE h.club_id = ? GROUP BY h.user_id`).bind(iso(week.startsAt), iso(week.endsAt), club));
+  return new Map(list.map(row => [row.user_id, { n: Math.min(CLUB_GOAL.each, Number(row.n)), now: Math.min(CLUB_GOAL.each, Number(row.now)) }]));
 }
 // The steps of a week for a club, from what was true before it began: the members of that instant and which of them had brought a match in the two weeks before.
 export async function weekSteps(db, club, week) {
@@ -41,8 +28,6 @@ export async function weekSteps(db, club, week) {
   const before = members.size > 2 ? await contributions(db, club, { startsAt: clubWeek(week.startsAt, 2).startsAt, endsAt: week.startsAt }) : new Map(), size = goalSize(members.size, [...before.keys()].filter(user => members.has(user)).length);
   return { steps: goalSteps(week.id, size), size };
 }
-// The clubs of some people at an instant (the end of their match), whoever they are with now.
-export const clubsWhen = async (db, users, at) => (await rows(db.prepare('SELECT DISTINCT club_id FROM mp_club_history WHERE user_id IN (SELECT value FROM json_each(?)) AND joined_at <= ? AND (left_at IS NULL OR left_at > ?)').bind(JSON.stringify(users.filter(Boolean)), at, at))).map(row => row.club_id);
 const progressOf = (brought, steps) => { const total = [...brought.values()].reduce((sum, x) => sum + x.n, 0), people = brought.size; return { total, people, reached: people >= CLUB_GOAL.people ? steps.filter(step => total >= step.at).length : 0 }; };
 const specOf = (week, step) => ({ source: 'club', sourceId: `settimana:${week.id}:${step + 1}`, payload: { options: [{ type: 'funds', amount: CLUB_GOAL.steps[step].funds }] } });
 // Gives what the steps reached are worth to whoever has the right to it and does not have it yet. Answers how many vouchers it wrote.

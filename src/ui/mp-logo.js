@@ -20,12 +20,12 @@ export async function openLogo(file, d) {
 // After every drawing of the wizard: the editor is put back in its place and painted.
 export function paintLogo(root, d) {
   const slot = root.querySelector('[data-logo-editor-slot]'); if (!editor || !slot) return;
-  if (!slot.querySelector('[data-logo-editor]')) slot.innerHTML = renderLogoEditor(editor, { context: 'wizard' });
+  if (!slot.querySelector('[data-logo-editor]')) slot.innerHTML = renderLogoEditor(editor, { context: d.logoContext ?? 'wizard' });
   drawLogoEditor(root, editor, image); showResult(root, d);
 }
 function showResult(root, d) {
   const canvas = root.querySelector('[data-logo-result]'); if (!canvas?.toDataURL) return;
-  d.partyLogoPreview = canvas.toDataURL('image/png'); paintPartyLogo(root, { src: d.partyLogoPreview, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, builder: false });
+  d.partyLogoPreview = canvas.toDataURL('image/png'); if (d.logoContext) return; paintPartyLogo(root, { src: d.partyLogoPreview, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, builder: false });
 }
 // true when the event belonged to the editor
 export function logoInput(event, root, d) {
@@ -57,6 +57,8 @@ async function small(blob) {
   } finally { bitmap.close?.(); }
   throw new Error('L’immagine è troppo complessa per un logo: scegline una più semplice.');
 }
+// The finished picture itself, for who sends it elsewhere (the logo of a club: ui/mp-clubs.js).
+export const finishedLogo = async () => { if (!editor) throw new Error('Scegli un’immagine.'); return small((await exportLogo(editor, image, original)).blob); };
 // The picture goes to the server when the match is made (not before): the same picture is never sent twice.
 export async function sendLogo(d) {
   if (d.partyLogoImage || !editor) return d.partyLogoImage ?? null;

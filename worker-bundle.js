@@ -7,9 +7,9 @@
 // WHO MAY HAVE IT: who owns none of its parts. A part is: one of the permanent rights, the Pass of the season (or a running subscription to it), and Ad-Free not used up yet: a subscription, days that are running, or days still in the queue (they
 // were already earned or paid). It is asked twice: to answer the page (ownedOf) and again by the very statement that writes the receipt (eligible), so that a single part bought in the same moment on another device is seen.
 // CLOSED unless MEGA_SALES_ENABLED="1": a switch of its own, that opens neither the chests nor the modes. A purchase that arrives while it is closed, or outside the season, is refused and never acknowledged: the store gives the money back.
-import { CHEST_ODDS_PUBLIC, AD_FREE, MEGA_PRODUCT, PRODUCTS, entitlementsOfProduct } from './src/data/billing-catalog.js';
+import { AD_FREE, MEGA_PRODUCT, PRODUCTS, entitlementsOfProduct } from './src/data/billing-catalog.js';
 import { adFreeStatement, passRightStatement, seasonPassOwned } from './worker-pass.js';
-import { chestId, chestStatement } from './worker-chests.js';
+import { chestId, chestStatement, drawBundle } from './worker-chests.js';
 import { issueStatements } from './worker-rewards.js';
 import { testSite, wheelDayId, wheelEnabled, wheelTokenStatement } from './worker-wheel.js';
 
@@ -18,7 +18,7 @@ export const BUNDLE_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS bundle_deliveries_user ON bundle_deliveries (user_id, state)'
 ];
 export const BUNDLE_TABLES = ['bundle_deliveries'];
-export const megaSalesOpen = env => CHEST_ODDS_PUBLIC && env?.MEGA_SALES_ENABLED === '1';   // it holds three chests: closed as long as their odds are not told before the payment
+export const megaSalesOpen = env => env?.MEGA_SALES_ENABLED === '1';
 const RIGHTS = entitlementsOfProduct(MEGA_PRODUCT), FX = MEGA_PRODUCT.effect;
 const parse = text => { try { return JSON.parse(text ?? 'null'); } catch { return null; } };
 const all = async statement => (await statement.all()).results ?? [];
@@ -75,7 +75,7 @@ export async function megaState(env, db, userId, now = Date.now()) {
 // { ok, contents } | { ok: false, code: 'season' | 'partial' (with `owned`) | 'closed' }. `purchase` ({ store, orderId, acknowledged }): the row of the purchase, written by the same transaction.
 export async function deliverMega(env, db, userId, ref, { source = 'negozio', now = Date.now(), purchase = null } = {}) {
   const at = new Date(now).toISOString(), before = await db.prepare('SELECT * FROM bundle_deliveries WHERE id = ?').bind(ref).first();
-  const answer = async (row, repeated) => { const contents = await verified(db, row); if (contents.some(item => !item.ok)) throw Object.assign(new Error('Consegna incompleta.'), { code: 'bundle-incomplete' }); return { ok: true, repeated, contents }; };   // never said to be delivered while a part is missing: the store is not answered, and the next request finishes it
+  const answer = async (row, repeated) => { await drawBundle(db, userId, MEGA_PRODUCT.id, CHESTS(ref), ref, at); const contents = await verified(db, row); if (contents.some(item => !item.ok)) throw Object.assign(new Error('Consegna incompleta.'), { code: 'bundle-incomplete' }); return { ok: true, repeated, contents }; };   // never said to be delivered while a part is missing: the store is not answered, and the next request finishes it
   if (before) { if (before.user_id !== userId || before.state !== 'consegnato') return { ok: false, code: 'closed' }; await db.batch(closing(db, userId, ref, { source, purchase }, at)); return answer(before, true); }
   const { season, owned } = await ownedOf(env, db, userId, now), when = delivered(userId, ref), may = eligible(userId, ref, season.id, now);
   if (source === 'negozio' && season.state !== 'in-corso') return { ok: false, code: 'season' };

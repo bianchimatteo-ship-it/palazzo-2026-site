@@ -133,7 +133,7 @@ const OVERLAP = product => { const keys = entitlementsOfProduct(product), mega =
 // Is an entitlement still valid? (one that has an expiry and is past it is not, whatever a late notification says)
 export const entitlementLive = (row, now = Date.now()) => Boolean(row?.active) && (row.expires_at == null || row.expires_at > now || row.state === 'IN_GRACE_PERIOD');
 
-// MAY THIS PRODUCT BE GRANTED NOW? Two locks, both needed, the same for the two stores: the list of what is on sale written in the catalogue (CHEST_SALE_AUTHORIZED, MEGA_SALE_AUTHORIZED: resolveStoreProduct knows nothing else) and, for the
+// MAY THIS PRODUCT BE GRANTED NOW? Two locks, both needed, the same for the two stores: the list of what can be sold written in the catalogue (resolveStoreProduct knows nothing else) and, for the
 // chests and «Compra tutto», the switch of the server. Asked before anything is written, by every road that can grant (verify, restore, notifications). What was ALREADY delivered passes: a closed sale takes nothing back and stops no refund.
 export function saleOpen(env, store, product) {
   if (product.id !== PRODUCTS[0].id && !resolveStoreProduct(store, product.id)) return false;
@@ -225,7 +225,7 @@ async function overview(env, db, userId, now = Date.now(), open = purchasesEnabl
     db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND source = \'iap\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
     db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
   ]);
-  return { ok: true, purchasesEnabled: open, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), items: await grantsOf(db, userId), pass: env.PASS_ENABLED === '1', credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
+  return { ok: true, purchasesEnabled: open, sales: { chests: open && chestSalesOpen(env), mega: open && megaSalesOpen(env) }, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), items: await grantsOf(db, userId), pass: env.PASS_ENABLED === '1', credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
 }
 
 // ---------- RTDN: the OIDC token of the Pub/Sub push subscription ----------

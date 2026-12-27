@@ -53,8 +53,8 @@ export const accountLine = p => (S.match?.mode === 'human' && p?.name ? `<span c
 export const faceOf = (p, size = 64) => p?.avatar ? `<div class="hero-avatar has-avatar mp-face-pic" style="--s:${size}px">${avatarSvg(avatarForGender(p.avatar, p.gender), { size, label: '' })}</div>` : monogram(p?.leader ?? p?.name ?? '?', size);
 
 // ---------- the destinations ----------
-const PLACES = [['home', 'Gioca', 'target', 'Gioca'], ['games', 'Le mie partite', 'flag', 'Partite'], ['friends', 'Amici e chat', 'users', 'Amici'], ['invites', 'Inviti e codici', 'link', 'Inviti'], ['tournaments', 'Tornei', 'trophy', 'Tornei'], ['stats', 'Classifiche', 'chart', 'Classifiche'], ['settings', 'Privacy', 'shield', 'Privacy']];
-const OWNER = { clubs: 'friends', 'career-new': 'home', 'career-room': 'games', 'career-preview': 'invites', queue: 'home', rematch: 'home', setup: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments' };
+const PLACES = [['home', 'Gioca', 'target', 'Gioca'], ['games', 'Le mie partite', 'flag', 'Partite'], ['friends', 'Amici e chat', 'users', 'Amici'], ['clubs', 'Club', 'bridge', 'Club'], ['invites', 'Inviti e codici', 'link', 'Inviti'], ['tournaments', 'Tornei', 'trophy', 'Tornei'], ['stats', 'Classifiche', 'chart', 'Classifiche'], ['settings', 'Privacy', 'shield', 'Privacy']];
+const OWNER = { 'career-new': 'home', 'career-room': 'games', 'career-preview': 'invites', queue: 'home', rematch: 'home', setup: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments' };
 export const matchPages = m => {
   const deals = m.game?.negotiations?.some(n => n.status === 'proposta' && n.to === m.me);
   const govern = m.game && (m.game.govt || m.game.endless || m.game.objective?.id === 'governo');
@@ -71,7 +71,7 @@ const people = () => { const m = S.view === 'match' ? S.match : null; return m ?
 const modeOf = () => (S.view === 'match' ? S.match?.config?.game : S.view === 'setup' ? S.draft?.game : S.view === 'queue' ? S.queue?.config?.game : null) ?? 'tutte';
 function header(ctx) {
   const m = playing(), at = S.view === 'match' ? '' : OWNER[S.view] ?? S.view, news = inbox();
-  const places = PLACES.filter(([id]) => id !== 'settings').map(([id, label, icon]) => `<button type="button" class="mpn-place${at === id ? ' is-on' : ''}" data-mp-view="${id}" aria-label="${label}" aria-current="${at === id ? 'page' : 'false'}">${glyph(icon, 18)}<span>${label}</span>${at === id ? '' : dot(news[id])}</button>`).join('');
+  const places = PLACES.filter(([id]) => id !== 'settings').map(([id, label, icon, short]) => `<button type="button" class="mpn-place${at === id ? ' is-on' : ''}" data-mp-view="${id}" aria-label="${label}" aria-current="${at === id ? 'page' : 'false'}">${glyph(icon, 18)}<span${short === label ? '' : ' class="mpn-long"'}>${label}</span>${short === label ? '' : `<span class="mpn-short">${short}</span>`}${at === id ? '' : dot(news[id])}</button>`).join('');
   const who = ctx.user ? `<button type="button" class="mpn-who" data-hub-open="profilo" aria-label="Il tuo profilo: ${esc(ctx.user)}">${playerFace(ctx.user, 34, { still: true })}<strong data-no-translate>${esc(ctx.user)}</strong></button>` : '';
   return `<button type="button" class="mpn-brand" data-mp-view="home" aria-label="${m || S.view === 'match' ? 'Torna al Multiplayer' : 'Multiplayer, pagina iniziale'}"><img src="icons/logo-politicando-240.webp" width="46" height="46" alt="" decoding="async" /><span><b>Multiplayer</b><small>Due partiti, un solo traguardo</small></span></button>
     <nav class="mpn-places" aria-label="Navigazione del Multiplayer">${places}</nav>
@@ -81,7 +81,7 @@ function header(ctx) {
 function phone(ctx) {
   const m = playing(), at = OWNER[S.view] ?? S.view, news = inbox();
   const bar = m ? matchPages(m).slice(0, 4).map(([id, , icon, short, n]) => [S.tab === id, `data-mp-tab="${id}"`, icon, short, n]) : ['home', 'games', 'friends', 'stats'].map(id => { const p = PLACES.find(x => x[0] === id); return [S.view !== 'match' && at === id, `data-mp-view="${id}"`, p[2], p[3], news[id]]; });
-  const rest = [...(m ? matchPages(m).slice(4).map(([id, label, icon]) => [S.tab === id, `data-mp-tab="${id}"`, icon, label]) : []), ...PLACES.filter(([id]) => m || ['invites', 'tournaments', 'settings'].includes(id)).map(([id, label, icon]) => [S.view !== 'match' && at === id, `data-mp-view="${id}"`, icon, label, news[id]])];
+  const rest = [...(m ? matchPages(m).slice(4).map(([id, label, icon]) => [S.tab === id, `data-mp-tab="${id}"`, icon, label]) : []), ...PLACES.filter(([id]) => m || ['clubs', 'invites', 'tournaments', 'settings'].includes(id)).map(([id, label, icon]) => [S.view !== 'match' && at === id, `data-mp-view="${id}"`, icon, label, news[id]])];
   const button = ([on, attrs, icon, label, n]) => `<button type="button" class="mobile-tab ${on ? 'active' : ''}" ${attrs} aria-current="${on ? 'page' : 'false'}">${glyph(icon, 21)}<span>${esc(label)}</span>${on ? '' : dot(n)}</button>`;
   const item = ([on, attrs, icon, label, n]) => `<div class="sheet-group is-direct"><button type="button" class="sheet-item sheet-direct ${on ? 'active' : ''}" ${attrs}><span class="sheet-group-icon">${typeof icon === 'string' ? glyph(icon, 18) : icon(18)}</span><strong>${esc(label)}</strong>${dot(n)}</button></div>`;
   return {

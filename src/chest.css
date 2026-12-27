@@ -50,4 +50,6 @@
 @media (max-height: 600px) { .is-premio .kx-case.is-low { display: none; } }
 @media (max-height: 480px) { .kx-case.is-low { display: none; } .kx-case svg { width: 190px; } .kx-reveal { height: 150px; } }
 /* a touch on the chest opens it, a touch on the prize goes on (ui/chest-scene.js) */ .kx-case.is-touch, .kx-stage.is-premio { cursor: pointer; } .kx-case.is-touch { transition: transform .18s ease-out; } @media (hover: hover) { .kx-overlay:not(.is-still) .kx-case.is-touch:hover { transform: translateY(-4px) scale(1.02); } }
-.kx-foot .kx-go { display: inline-flex; justify-content: center; text-align: center; }
+.kx-foot { align-items: stretch; } .kx-foot .kx-go { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-height: 52px; margin: 0; } .kx-foot .hb-button { min-height: 52px; margin: 0; } @media (max-width: 620px) { .kx-foot { flex-direction: column; } .kx-foot .kx-go, .kx-foot .hb-button { flex: 0 0 auto; width: 100%; } }
+/* six prizes: two rows of three, never five and one alone */
+@media (min-width: 621px) { .is-sum[data-n="6"] { max-width: 640px; margin-inline: auto; } }

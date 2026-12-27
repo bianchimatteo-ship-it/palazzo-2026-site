@@ -24,7 +24,7 @@ async function readLobby() { const id = await (await lobbyModule()).loadLobby();
 const careerView = view => view === 'clubs' ? clubs?.clubsPage : ({ 'career-new': () => career.newPage(), 'career-room': () => career.roomPage(), 'career-preview': () => career.previewPage() })[view];
 async function openCareers() {
   [career, clubs] = await Promise.all([import('./mp-career.js?v=20261226-3'), import('./mp-clubs.js?v=20261226-3')]);
-  clubs.connectClubs({ draw: () => draw(), openRoom: (id, watch) => watch ? career.openRoom(id, { watch: true }) : career.openTie(id), openPage: () => goTo('clubs') }); clubs.loadClubs().then(() => { if (['home', 'clubs', 'tournaments', 'stats'].includes(S.view)) draw(); }).catch(() => {});
+  clubs.connectClubs({ draw: () => draw(), openRoom: (id, watch) => watch ? career.openRoom(id, { watch: true }) : career.openTie(id), openPage: () => goTo('clubs'), joinTour: id => { S.joinPreview = null; S.clubTour = id; return openSetup({ opponent: 'tjoin' }); } }); clubs.loadClubs().then(() => { if (['home', 'clubs', 'tournaments'].includes(S.view)) draw(); }).catch(() => {});
   await career.connect({ draw: () => draw(), show: view => { S.view = view; S.error = ''; draw(); } }); await career.load(true); career.loadLadder().then(() => { if (S.view === 'stats') draw(); }).catch(() => {}); draw();
 }
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
@@ -150,7 +150,7 @@ async function openSetup(spec, draft = null) {
   if (S.view === 'setup') focusWizard();
 }
 const focusWizard = () => { const title = [...hosts].map(host => host.querySelector('.career-wizard #wizard-title')).find(Boolean); if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); } };
-function closeSetup() { wizard?.closeLogo(); S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingSearch = null; S.pendingChallenge = null; S.pendingTournamentCode = null; draw(); }
+function closeSetup() { wizard?.closeLogo(); S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingSearch = null; S.pendingChallenge = null; S.pendingTournamentCode = null; S.clubTour = null; draw(); }
 const wizardContext = host => ({
   d: S.draft, rules: S.rules, preview: S.joinPreview ?? null, friends: S.friends, photo, busy: S.busy === 'create', error: S.error, root: host,
   tournamentFields: S.draft?.opponent === 'tournament' ? `<label class="mpw-field">Nome del torneo<input name="mp_tname" maxlength="40" autocomplete="off" value="${esc(S.tform.name)}" placeholder="Per esempio: Coppa d’autunno" /></label><p class="wizard-hint">Tabellone da ${S.tform.size} partecipanti. Ricevi un codice da dare a chi vuoi.</p>` : '',
@@ -189,6 +189,7 @@ async function createMatch() {
     const r = S.pendingChallenge ? await mpCall('POST', `/challenges/${S.pendingChallenge}/respond`, { accept: true, player }) : S.pendingJoin ? await mpCall('POST', `/matches/${S.pendingJoin}/join`, { player }) : await mpCall('POST', '/join', { code: S.joinCode, player });
     S.pendingChallenge = null; S.pendingJoin = null; S.joinCode = ''; return enter(r.id);
   }
+  if (d.opponent === 'tjoin' && S.clubTour) { clubs.joinedTour(await mpCall('POST', `/clubs/tours/${S.clubTour}/join`, { player })); S.clubTour = null; S.view = 'clubs'; S.draft = null; return; }
   if (d.opponent === 'tjoin') {
     const r = S.pendingTournamentCode ? await mpCall('POST', '/tournaments/join', { code: S.pendingTournamentCode, player }) : await mpCall('POST', `/tournaments/${S.tournamentJoin}/accept`, { player });
     S.pendingTournamentCode = null; S.tournament = r.tournament; S.tournamentCode = null; S.view = 'tournament'; S.draft = null; return;
@@ -235,7 +236,7 @@ function body(host) {
   if (career && careerView(view)) return careerView(view)();
   if (view === 'lobby' && lobby) return lobby.lobbyPage(career);
   const extra = career ? { games: career.gamesBlock, invites: career.invitesBlock, tournaments: clubs.cupsBlock }[view]?.() ?? '' : '';
-  return extra + (({ games: () => social.gamesPage(Boolean(career)), chat: chat.chatPage, friends: social.friendsPage, invites: () => social.invitesPage(Boolean(career)), queue: social.queuePage, stats: () => social.statsPage({ clubs: clubs?.clubRanking() ?? '', ladders: career?.laddersBlock() ?? '' }), tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? (() => social.hubPage(Boolean(career), career?.entry() ?? '', career?.C.data?.open?.length ?? 0)))();
+  return extra + (({ games: () => social.gamesPage(Boolean(career)), chat: chat.chatPage, friends: social.friendsPage, invites: () => social.invitesPage(Boolean(career)), queue: social.queuePage, stats: () => social.statsPage({ ladders: career?.laddersBlock() ?? '' }), tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? (() => social.hubPage(Boolean(career), career?.entry() ?? '', career?.C.data?.open?.length ?? 0)))();
 }
 const TITLE = { clubs: 'Club', lobby: 'Sfide aperte', 'career-new': 'Nuova partita', 'career-room': 'La partita', 'career-preview': 'Le regole', games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
@@ -400,7 +401,7 @@ async function goTo(view) {
   if (view === 'home') { S.match = null; await load(refreshLists); }
   if (view === 'lobby') { await lobbyModule(); draw(); await Promise.all([readLobby(), career?.load(true).catch(() => {}), S.listAt ? null : refreshLists().catch(() => {})]); }
   if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), loadRanking(S.rkScope)]); }); }
-  if (['clubs', 'stats', 'tournaments'].includes(view)) clubs?.loadClubs().then(() => { if (S.view === view) draw(); }).catch(() => {});   // (what is already here is shown at once)
+  if (['clubs', 'tournaments'].includes(view)) clubs?.loadClubs().then(() => { if (S.view === view) draw(); }).catch(() => {});   // (what is already here is shown at once)
   if (view === 'tournaments') await load(async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
   if (view === 'settings') await load(async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
   draw();
@@ -433,7 +434,7 @@ const ACTIONS = {
   mpLobbyRetry: () => guarded('lobby', readLobby),
   // a search picked in the list: its rules first, then my character; the server pairs the two only if it is still open
   mpLobbyJoin: d => { const row = S.lobby?.data?.searches.find(q => q.id === d.mpLobbyJoin); return guarded('join', async () => { await loadRules(); const { preview } = await post('/lobby/join', { id: d.mpLobbyJoin, preview: true }); S.joinPreview = { ...preview, lobby: true, host: { name: row?.name ?? null } }; S.pendingSearch = d.mpLobbyJoin; S.pendingJoin = null; S.pendingChallenge = null; }).then(async () => { if (S.joinPreview && !S.error) return openSetup({ opponent: 'join' }); await readLobby(); draw(); }); },
-  mpNew: d => { S.joinPreview = null; S.pendingSearch = null; S.pendingChallenge = null; S.tournamentJoin = d.mpTid ?? null; return openSetup({ opponent: d.mpNew || null, game: d.mpGame ?? null }); },
+  mpNew: d => { S.joinPreview = null; S.pendingSearch = null; S.pendingChallenge = null; S.tournamentJoin = d.mpTid ?? null; S.clubTour = null; return openSetup({ opponent: d.mpNew || null, game: d.mpGame ?? null }); },
   mpChallenge: d => { S.joinPreview = null; S.pendingChallenge = null; return openSetup({ opponent: 'friend', friend: d.mpChallenge }); },
   mpOpen: d => { const mine = page; return guarded('open', async () => { await openMatch(d.mpOpen); if (mine !== page) { if (S.view !== 'match') S.match = null; return; } S.view = 'match'; S.tab = 'turno'; }); },
   mpJoinOpen: d => joinWith({ matchId: d.mpJoinOpen }, { pendingJoin: d.mpJoinOpen }),
@@ -587,7 +588,7 @@ async function onSubmit(event) {
   const search = event.target.closest('[data-mp-fsearch-form]');
   if (search) { event.preventDefault(); S.fsearch.q = String(new FormData(search).get('q') ?? '').trim(); return guarded('search', async () => { const r = await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`); S.fsearch.users = r.users; S.fsearch.hint = r.hint ?? ''; }); }
   const tj = event.target.closest('[data-mp-tjoin-form]');
-  if (tj) { event.preventDefault(); const code = String(new FormData(tj).get('code') ?? '').trim(); if (!code) return; S.pendingTournamentCode = code; return openSetup({ opponent: 'tjoin' }); }
+  if (tj) { event.preventDefault(); const code = String(new FormData(tj).get('code') ?? '').trim(); if (!code) return; S.pendingTournamentCode = code; S.clubTour = null; return openSetup({ opponent: 'tjoin' }); }
   const ti = event.target.closest('[data-mp-tinvite-form]');
   if (ti) { event.preventDefault(); const username = String(new FormData(ti).get('username') ?? '').trim(); if (!username) return; return guarded('tour', async () => { await mpCall('POST', `/tournaments/${S.tournament.id}/invite`, { username }); flash(`Invito inviato a ${username}.`); }); }
   const rf = event.target.closest('[data-mp-report-form]');
@@ -605,7 +606,7 @@ function onToggle(event) {
   if (d.dataset.mpFold === 'match-chat' && d.open && !was && S.match) { const name = rivalName(S.match); if (S.chat?.with !== name || S.chat.state === 'error') chat.openThread(name); else draw(); }   // the conversation is read when it is opened
 }
 
-const onLogoPointer = function (event) { if (S.view === 'setup' && S.draft) wizard?.logoPointer(event, this, S.draft); };   // the frame of an uploaded logo is dragged as in the career
+const onLogoPointer = function (event) { if (S.view === 'setup' && S.draft) wizard?.logoPointer(event, this, S.draft); else if (S.view === 'clubs') clubs?.pointClubs(event, this); };   // the frame of an uploaded logo is dragged as in the career
 const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer], ...['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].map(name => [name, onLogoPointer])];
 class PoliticandoMultiplayer extends HTMLElement {
   connectedCallback() {

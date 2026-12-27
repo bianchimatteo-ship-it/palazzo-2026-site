@@ -1,5 +1,5 @@
 // One prize of a chest, said and drawn the same way in the deposit, in the Pass and in the opening (ui/chest-scene.js): name, kind, rarity, what it is for, its picture. A prize is { kind: 'buono' | 'oggetto', … } of data/chests.js.
-import { BONUS, CHAMPION_ITEMS, COLLECTIONS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261226-3';
+import { BONUS, CHAMPION_ITEMS, COLLE_ITEMS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261226-3';
 import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261226-3';
 import { FREE, PREMIUM } from '../data/pass-season.js?v=20261226-3';
 import { avatarFullSvg } from './stage-art.js?v=20261226-3';
@@ -32,8 +32,7 @@ export function originOf(id) {
   for (const [name, list] of [['gratuito', FREE], ['Premium', PREMIUM]]) { const row = list.find(item => item.items?.includes(id) || item.holds?.includes(id)); if (row) return { short: `Pass, livello ${row.level}`, long: `Livello ${row.level}, percorso ${name} del Politicando Pass`, pass: true, track: name === 'gratuito' ? 'free' : 'premium', level: row.level }; }
   if (CHAMPION_ITEMS.includes(id)) return { short: 'Primo in classifica', long: 'Solo a chi chiude al primo posto una stagione del Multiplayer', pass: false };
   if (RETIRED_ITEMS.includes(id)) return { short: 'Non più disponibile', long: 'Nelle prime Casse Presidenziali: oggi non si ottiene più', pass: false };
-  if (COLLECTIONS.palazzo.items.includes(id) || Object.values(SETS).flat().includes(id)) return { short: 'Cassa Presidenziale', long: 'Sempre nella Cassa Presidenziale', pass: false, shop: 'casse' };
-  if (BONUS.presidenziale.flat().includes(id)) return { short: 'Cassa Presidenziale', long: 'Nella Cassa Presidenziale: ogni cassa contiene un oggetto «Colle» finché te ne manca uno', pass: false, shop: 'casse' };
+  if (COLLE_ITEMS.includes(id)) return { short: 'Cassa Presidenziale', long: 'Nella Cassa Presidenziale: ogni cassa contiene due oggetti «Colle» diversi, finché ti mancano', pass: false, shop: 'casse' };
   if (BONUS.tricolore.flat().includes(id)) return { short: 'Cassa Tricolore', long: 'Nella Cassa Tricolore: ogni cassa contiene un oggetto «Bandiera» finché te ne manca uno', pass: false, shop: 'casse' };
   if (SILVER_ITEMS.includes(id)) return { short: 'Cassa Argento', long: 'Nella Cassa Argento: premi del giorno, Politicando Pass, classifica di stagione e Negozio', pass: false, shop: 'casse' };
   return { short: 'Traguardo', long: 'Un traguardo raggiunto', pass: false };
@@ -45,21 +44,21 @@ const KIND_ORDER = Object.freeze(['funds', 'treasury', 'capital', 'prep']);
 export function kindsHtml(draw) {
   const objects = draw.left.length ? `<ul class="pz-left">${draw.left.map(id => `<li><span>${esc(pieceKind(id))}</span> <b>${esc(pieceName(id))}</b></li>`).join('')}</ul>` : '', types = KIND_ORDER.filter(type => draw.kinds.includes(type));
   const rows = [...types.map(type => `<li>${resourceArt(type, 30)}<span>${esc(resourceName(type))}</span></li>`), ...(types.length && draw.kinds.includes('oggetto') ? [`<li>${glyph('trophy', 22)}<span>Un secondo oggetto Argento</span></li>`] : [])];
-  return `<section class="pz-kinds"><h4>${esc(draw.title)}</h4><p>${types.length ? 'Uno solo di questi:' : draw.left.length === 1 ? 'Sempre:' : 'Sempre, uno di questi:'}</p>${types.length ? `<ul>${rows.join('')}</ul>` : objects}</section>`;
+  return `<section class="pz-kinds"><h4>${esc(draw.title)}</h4><p>${types.length ? 'Uno solo di questi:' : draw.left.length === (draw.take ?? 1) ? 'Sempre:' : draw.take === 2 ? 'Sempre, due di questi:' : 'Sempre, uno di questi:'}</p>${types.length ? `<ul>${rows.join('')}</ul>` : objects}</section>`;
 }
 // How the collection of this account stands, said BEFORE the opening: what is owned never comes out again, what is missing comes out until nothing is missing, then only resources.
 export function collectionsHtml(promise) {
   const lines = promise.collections.map(({ name, total, missing }) => (missing.length
-    ? `<li><b>${esc(`Collezione «${name}»: ne hai ${total - missing.length} su ${total}`)}</b><span>${missing.length === 1 ? 'Te ne manca uno: è in questa cassa.' : total - missing.length ? 'Gli oggetti che hai già non escono più: ne ricevi uno che ti manca.' : 'Ogni oggetto esce una volta sola.'}</span></li>`
+    ? `<li><b>${esc(`Collezione «${name}»: ne hai ${total - missing.length} su ${total}`)}</b><span>${missing.length === 1 ? 'Te ne manca uno: è in questa cassa.' : total - missing.length ? 'Gli oggetti che hai già non escono più: ricevi quelli che ti mancano.' : 'Ogni oggetto esce una volta sola.'}</span></li>`
     : `<li class="is-full"><b>${esc(`Collezione «${name}» completa`)}</b><span>Da qui in poi niente oggetti: al loro posto ricevi risorse per la carriera.</span></li>`));
   return `<ul class="pz-collections">${lines.join('')}</ul>`;
 }
-const COUNT = Object.freeze({ 1: 'Sempre', 2: 'Sempre, tutti e due', 3: 'Sempre, tutti e tre', 4: 'Sempre, tutti e quattro', 8: 'Sempre, tutti e otto', 9: 'Sempre, tutti e nove' });
+const COUNT = Object.freeze({ 1: 'Sempre', 2: 'Sempre, tutti e due', 3: 'Sempre, tutti e tre', 4: 'Sempre, tutti e quattro', 5: 'Sempre, tutti e cinque', 6: 'Sempre, tutti e sei', 8: 'Sempre, tutti e otto', 9: 'Sempre, tutti e nove' });
 // the certain part and, for each prize left to chance, the kinds of prize it can be
 export function promiseHtml(chest, avatar) {
   const { certain, draws = [] } = chest.promise;
   return `<div class="hb-promise">${collectionsHtml(chest.promise)}<h4>${COUNT[certain.length] ?? 'Sempre'}</h4><ul class="hb-prize-cards">${certain.map(prize => prizeCard(prize, avatar)).join('')}</ul>${draws.map(kindsHtml).join('')}</div>`;
 }
 // what a chest holds, in one line: on the deposit, on the shop's first page
-const NATURE = Object.freeze({ argento: '3 premi', tricolore: '3 risorse e un oggetto che ti manca', presidenziale: '4 oggetti, 4 risorse e un oggetto che ti manca' });
+const NATURE = Object.freeze({ argento: '3 premi', tricolore: '3 risorse e un oggetto che ti manca', presidenziale: '4 grandi risorse e due oggetti che ti mancano' });
 export const natureOf = (kind, edition = '') => ['onori', 'picchetto'].includes(edition) ? 'Tre oggetti importanti, garantiti' : NATURE[kind];

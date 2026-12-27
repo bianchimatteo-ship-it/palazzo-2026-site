@@ -3,8 +3,6 @@
 // delivered once (ack); refunds (not delivered: cancelled; delivered: nothing taken back); subscriptions (active, grace, cancelled-but-not-expired, expired, on hold); RTDN with a valid / invalid OIDC token,
 // duplicates and revokes; the raw token is never stored; restore.
 import assert from 'node:assert/strict';
-import { openSale } from './lib/open-sale.mjs';
-openSale('CHEST_SALE_AUTHORIZED', 'CHEST_ODDS_PUBLIC');   // the chests as if the owner had authorised them; closed: check-sale-locks.mjs
 import { webcrypto } from 'node:crypto';
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true, writable: true });
 globalThis.location = new URL('http://127.0.0.1:8798/');
@@ -116,10 +114,10 @@ assert.deepEqual([r.status, r.body.code], [409, 'refunded']); ok('a refunded cre
   google[C1] = product(0); google[C2] = product(0);
   r = await buy('politicando_chest_presidenziale', C1); assert.deepEqual([r.status, r.body.code, acks.length, rows("SELECT * FROM purchases WHERE product_id LIKE '%chest%'").length], [503, 'disabled', acked, 0]); ok('chests: not on sale, not granted, not acknowledged, until CHEST_SALES_ENABLED');
   local.env.CHEST_SALES_ENABLED = '1'; google[C1] = product(2); r = await buy('politicando_chest_presidenziale', C1); assert.deepEqual([r.body.pending, chests().length], [true, 0]); google[C1] = product(0);
-  const all = await Promise.all([buy('politicando_chest_presidenziale', C1), buy('politicando_chest_presidenziale', C1), buy('politicando_chest_presidenziale', C1)]); assert.equal(new Set(all.map(x => x.body.chest.id)).size, 1); assert.deepEqual(chests().map(c => [c.kind, c.edition, c.source, c.state]), [['presidenziale', 'palazzo', 'negozio', 'disponibile']]); ok('a pending purchase gives nothing; the same purchase three times at once is one chest');
+  const all = await Promise.all([buy('politicando_chest_presidenziale', C1), buy('politicando_chest_presidenziale', C1), buy('politicando_chest_presidenziale', C1)]); assert.equal(new Set(all.map(x => x.body.chest.id)).size, 1); assert.deepEqual(chests().map(c => [c.kind, c.edition, c.source, c.state]), [['presidenziale', 'colle', 'negozio', 'disponibile']]); ok('a pending purchase gives nothing; the same purchase three times at once is one chest');
   assert.equal(rows('SELECT * FROM credit_ledger').length, before); r = await buy('politicando_chest_presidenziale', C1, B); assert.equal(r.status, 409); ok('a chest is never funds, and never the chest of another account');
   r = await call('/api/billing/restore', { method: 'POST', token: A, body: { purchases: [{ productId: 'politicando_chest_presidenziale', purchaseToken: C1 }] } }); assert.deepEqual([r.body.results[0].chest?.state, chests().length], ['disponibile', 1]); ok('a lost answer: restoring says the chest is there, and adds none');
-  await call('/api/account/deposit/chest/open', { method: 'POST', token: A, body: { id: all[0].body.chest.id } }); google[C1] = product(1); r = await push(voided(C1)); assert.equal(r.status, 200); assert.equal(chests()[0].state, 'consegnata'); assert.equal(rows("SELECT * FROM cosmetic_grants WHERE item_id = 'room-salone-feste'").length, 1); ok('a refund after the opening takes no prize back');
+  await call('/api/account/deposit/chest/open', { method: 'POST', token: A, body: { id: all[0].body.chest.id } }); google[C1] = product(1); r = await push(voided(C1)); assert.equal(r.status, 200); assert.equal(chests()[0].state, 'consegnata'); assert.equal(rows("SELECT * FROM cosmetic_grants WHERE source LIKE 'cassa:%'").length, 2); ok('a refund after the opening takes no prize back');
   await buy('politicando_chest_argento', C2); google[C2] = product(1); await push(voided(C2)); const back = chests().find(c => c.kind === 'argento'); assert.equal(back.state, 'rimborsata'); r = await call('/api/account/deposit/chest/open', { method: 'POST', token: A, body: { id: back.id } }); assert.deepEqual([r.status, r.body.code], [409, 'refunded']); assert.ok(!(await call('/api/account/deposit', { token: A })).body.chests.some(c => c.id === back.id)); ok('a refund before the opening closes the chest for good');
   delete local.env.CHEST_SALES_ENABLED; }
 await push(voided(T.a));

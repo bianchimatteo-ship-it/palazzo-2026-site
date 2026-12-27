@@ -9,19 +9,20 @@
 // Economic prizes are vouchers of the Reward Center (credit_ledger, source «cassa»), objects are cosmetic_grants: there is no other wallet and no other inventory.
 // THE SHOP (CHEST_PRODUCTS of src/data/billing-catalog.js). One verified purchase = one chest, source «negozio», reason = the hash of the purchase: the same purchase verified again, from two devices or after a lost answer, writes nothing. It is there BEFORE the
 // app may consume the purchase. A refund closes it only while it is still closed («rimborsata»: it can no longer be opened); what was opened stays. On the private TEST site only (CHEST_TEST_PURCHASES) the same chest is given without a
-// purchase, source «prova»: nothing is written in `purchases` nor in the ledger.
+// purchase, source «prova»: nothing is written in `purchases` nor in the ledger. A chest of the shop is drawn when the purchase is verified, on the quote that the player accepted (worker-chest-quotes.js); the opening only shows it.
 //   GET  /api/account/deposit/chest/shop       what each chest would give THIS account now, and whether it still makes sense to buy it
 //   POST /api/account/deposit/chest/test-buy   { product, requestId }   TEST only
-import { CHEST_ODDS_PUBLIC, CHEST_PRODUCTS, chestProduct } from './src/data/billing-catalog.js';
+import { CHEST_PRODUCTS, chestProduct } from './src/data/billing-catalog.js';
 import { chestLevels, SEASON } from './src/data/pass-season.js';
-import { CHEST_KINDS, WEEK_FROM, WEEK_NEED, givenBy, mondayOf, newItemsOf, plusDays, promiseOf, voucherPayload } from './src/data/chests.js';
+import { CHEST_KINDS, WEEK_FROM, WEEK_NEED, givenBy, mondayOf, plusDays, promiseOf, voucherPayload } from './src/data/chests.js';
 import { contentsOf, insteadOf, oddsOf } from './worker-chest-odds.js';
+import { QUOTES_SCHEMA, QUOTES_TABLES, chestsOfProduct, confirmQuote, drawPurchased, drawnFor, makeQuote, reservedOf } from './worker-chest-quotes.js';
 
 export const CHESTS_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS reward_chests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, edition TEXT, source TEXT NOT NULL, source_id TEXT NOT NULL, season_id TEXT, state TEXT NOT NULL DEFAULT 'disponibile', contents TEXT, created_at TEXT NOT NULL, opened_at TEXT, delivered_at TEXT, seen_at TEXT)",
-  'CREATE INDEX IF NOT EXISTS reward_chests_user ON reward_chests (user_id, state, created_at)'
+  'CREATE INDEX IF NOT EXISTS reward_chests_user ON reward_chests (user_id, state, created_at)', ...QUOTES_SCHEMA
 ];
-export const CHESTS_TABLES = ['reward_chests'];
+export const CHESTS_TABLES = ['reward_chests', ...QUOTES_TABLES];
 export const weeklyChestEnabled = env => env?.WEEKLY_CHEST_ENABLED === '1';
 const ID = /^cs-[0-9a-f]{40}$/;
 const parse = text => { try { return JSON.parse(text ?? 'null'); } catch { return null; } };
@@ -76,7 +77,7 @@ const grantMark = id => `cassa:${id.slice(3, 19)}`;
 function settled(contents, row, mine, mark, random) {
   const foreign = id => mine.has(id) && mine.get(id) !== mark; if (!contents.some(prize => givenBy(prize).some(foreign))) return null;
   const next = contents.map(prize => { const parts = givenBy(prize); if (!parts.some(foreign)) return prize; const [id, ...rest] = parts.filter(part => !foreign(part)); if (!id) return null; const { with: _, ...plain } = prize; return { ...plain, id, ...(rest.length ? { with: rest } : {}) }; });
-  for (const [index, prize] of next.entries()) if (!prize) next[index] = insteadOf(contents[index], { chest: row.kind, taken: new Set([...mine.keys(), ...next.filter(Boolean).flatMap(givenBy)]), random });
+  for (const [index, prize] of next.entries()) if (!prize) next[index] = insteadOf(contents[index], { chest: row.kind, taken: new Set([...mine.keys(), ...next.filter(Boolean).flatMap(givenBy)]), random, place: next.filter(item => item?.compensation).length });
   return next;
 }
 // Gives what is written in the chest. `tools`: { grantStatement, issueStatements } of worker-rewards.js (passed in: the two files would import each other).
@@ -97,7 +98,7 @@ export async function openChest(db, userId, id, tools, { random = secureRandom, 
   if (!row) return [404, { error: 'Cassa non trovata.', code: 'not-found' }];
   if (row.state === 'rimborsata') return [409, { error: 'Questa cassa è stata rimborsata e non si può più aprire.', code: 'refunded' }];
   if (row.state === 'disponibile') {
-    const contents = contentsOf(row.kind, { owned: await ownedOf(db, userId), random, edition: row.edition });
+    const contents = await drawnFor(db, userId, id) ?? contentsOf(row.kind, { owned: new Set([...await ownedOf(db, userId), ...await reservedOf(db, userId, id)]), random, edition: row.edition });
     first = (await db.prepare("UPDATE reward_chests SET state = 'avviata', contents = ?, opened_at = ? WHERE id = ? AND user_id = ? AND state = 'disponibile' AND contents IS NULL").bind(JSON.stringify(contents), at, id, userId).run())?.meta?.changes > 0;
     row = await read(db, userId, id);
   }
@@ -120,46 +121,46 @@ export async function chestsOf(db, userId, tools, now = Date.now()) {
 }
 
 // ---------- the shop ----------
-// Closed as long as the odds are not published before the payment, whatever the variable says: the stores ask for them (docs/qa/casse-negozio.md).
-export const chestSalesOpen = env => CHEST_ODDS_PUBLIC && env?.CHEST_SALES_ENABLED === '1';
+// The sale is one switch of the Worker (CHEST_SALES_ENABLED), closed unless it is "1"; the odds are always told before the payment. The products must exist in the stores: docs/qa/casse-negozio.md.
+export const chestSalesOpen = env => env?.CHEST_SALES_ENABLED === '1';
 // TEST only: the private site (password gate on) at an address named «test», with its own flag. Production has none of the three.
 export function chestTestOpen(env) {
   if (env?.TEST_ACCESS_ENABLED !== '1' || env?.CHEST_TEST_PURCHASES !== '1') return false;
   try { return /(^|[.-])test([.-]|$)/.test(new URL(env.PUBLIC_BASE_URL).hostname); } catch { return false; }
 }
-// What the account will certainly own once every chest it has not opened yet is opened: a second chest is offered for what would really be new. What is left to chance (a bonus, a Silver object) is not counted.
+// What the account will certainly own once every chest it has not opened yet is opened: a second chest shows what would really be new. What is left to chance is not counted.
 async function comingOf(db, userId) {
   const owned = await ownedOf(db, userId);
   for (const row of await all(db.prepare("SELECT kind, edition FROM reward_chests WHERE user_id = ? AND state = 'disponibile' AND kind <> 'argento' ORDER BY created_at, id").bind(userId))) for (const id of promiseOf(row.kind, { owned, edition: row.edition }).certain.flatMap(givenBy)) owned.add(id);
   return owned;
 }
-// Who already owns every object of the Presidenziale is not sold another: its price is for the objects. The Argento and the Tricolore are bought for their resources.
-const spent = (product, promise) => product.chest === 'presidenziale' && !newItemsOf(promise).length;
 export async function chestShop(env, db, userId) {
   const owned = await comingOf(db, userId), test = chestTestOpen(env), prices = parse(env.CHEST_TEST_PRICES) ?? {};
-  return { ok: true, test, open: chestSalesOpen(env), offers: CHEST_PRODUCTS.map(product => { const promise = promiseOf(product.chest, { owned, edition: product.edition }); return { id: product.id, promise, complete: spent(product, promise), ...(test && typeof prices[product.chest] === 'string' ? { trialPrice: prices[product.chest].slice(0, 20) } : {}) }; }) };
+  return { ok: true, test, open: chestSalesOpen(env), offers: CHEST_PRODUCTS.map(product => { const promise = promiseOf(product.chest, { owned, edition: product.edition }); return { id: product.id, promise, complete: !promise.collections.some(item => item.missing.length), ...(test && typeof prices[product.chest] === 'string' ? { trialPrice: prices[product.chest].slice(0, 20) } : {}) }; }) };
 }
-// The odds of the three chests for this account, only for the panel before a payment and only once their publication has been decided; until then the service does not answer.
-export async function chestOdds(db, userId) {
-  if (!CHEST_ODDS_PUBLIC) return [404, { error: 'Servizio non trovato.' }];
-  const owned = await comingOf(db, userId); return [200, { ok: true, chests: Object.fromEntries(CHEST_PRODUCTS.map(product => [product.id, oddsOf(product.chest, { owned, edition: product.edition })])) }];
+// The odds of the three chests for this account as they are now, without a quote: only to be read (the Argento of level 18 in the panel of the Pass). Nothing is written.
+export async function chestOdds(db, userId) { const owned = await ownedOf(db, userId); return [200, { ok: true, chests: CHEST_PRODUCTS.map(product => ({ chest: product.chest, edition: product.edition, ahead: 0, ...oddsOf(product.chest, { owned, edition: product.edition }) })) }]; }
+export async function quoteChest(env, db, userId, body, { random = secureRandom, now = Date.now() } = {}) {
+  const product = String(body?.product ?? ''); if (!chestsOfProduct(product).length) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
+  return [200, { ok: true, quote: await makeQuote(db, userId, product, { random, now }) }];
 }
+export const confirmChestQuote = (db, userId, body, { random = secureRandom, now = Date.now() } = {}) => confirmQuote(db, userId, body?.id, { random, now });
 // The chest of a verified purchase (worker-billing.js). `hash` is the hash of the purchase token, never the token.
-export async function buyChest(db, userId, product, hash, at) {
+export async function buyChest(db, userId, product, hash, at, { random = secureRandom } = {}) {
   const spec = { kind: product.effect.chest, edition: product.effect.edition, source: 'negozio', sourceId: hash };
-  await (await chestStatement(db, userId, spec, { at })).run();
+  await (await chestStatement(db, userId, spec, { at })).run(); await drawPurchased(db, userId, product.id, [await chestId(userId, spec)], hash, { random, at });
   return purchasedChest(db, userId, hash);
 }
+// The chests of «Compra tutto», after the transaction that wrote them (worker-bundle.js). Asked again it draws only what is not drawn yet.
+export const drawBundle = async (db, userId, productId, specs, ref, at, { random = secureRandom } = {}) => drawPurchased(db, userId, productId, await Promise.all(specs.map(spec => chestId(userId, spec))), ref, { random, at });
 export async function purchasedChest(db, userId, hash) { const row = await read(db, userId, await chestId(userId, { source: 'negozio', sourceId: hash })); return row ? { id: row.id, kind: row.kind, state: row.state } : null; }
 export const refundChest = (db, userId, hash, at) => db.prepare("UPDATE reward_chests SET state = 'rimborsata', seen_at = ? WHERE user_id = ? AND source = 'negozio' AND source_id = ? AND state = 'disponibile'").bind(at, userId, hash).run();
-export async function testBuyChest(env, db, userId, body, now = Date.now()) {
+export async function testBuyChest(env, db, userId, body, now = Date.now(), { random = secureRandom } = {}) {
   if (!chestTestOpen(env)) return [404, { error: 'Servizio non trovato.' }];
   const product = chestProduct(String(body?.product ?? '')), requestId = String(body?.requestId ?? '');
   if (!product || !/^[\w-]{12,64}$/.test(requestId)) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
-  const spec = { kind: product.chest, edition: product.edition, source: 'prova', sourceId: requestId }, id = await chestId(userId, spec);
-  if (!await read(db, userId, id)) {
-    if (spent(product, promiseOf(product.chest, { owned: await comingOf(db, userId), edition: product.edition }))) return [409, { error: 'Hai già tutti gli oggetti di questa cassa.', code: 'complete' }];
-    await (await chestStatement(db, userId, spec, { at: new Date(now).toISOString() })).run();
-  }
+  const spec = { kind: product.chest, edition: product.edition, source: 'prova', sourceId: requestId }, id = await chestId(userId, spec), at = new Date(now).toISOString();
+  if (!await read(db, userId, id)) await (await chestStatement(db, userId, spec, { at })).run();
+  await drawPurchased(db, userId, product.id, [id], `prova-${requestId}`, { random, at });
   return [200, { ok: true, chest: view(await read(db, userId, id), await ownedOf(db, userId)) }];
 }

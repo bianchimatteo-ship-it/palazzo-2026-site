@@ -16,7 +16,7 @@ import { ARCHIVE_SCHEMA, archiveSeasons, forgetInArchive, isArchived, seasonHist
 import { LOGO_SCHEMA, sweepLogos } from './worker-mp-logos.js';
 import { phaseOf, SEASON_HOUR, SEASON_ONE, seasonNumberAt, seasonWindow } from './src/data/season-clock.js';
 import { qaUsers } from './worker-qa-mark.js';
-import { clubsWhen, payClubGoal } from './worker-mp-club-goal.js';
+import { payClubGoal } from './worker-mp-club-goal.js';
 import { QUICK_MESSAGES, REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
 export { namesOfMany };
@@ -192,6 +192,11 @@ async function ratingRow(db, userId, season, at) {
 }
 const reliabilityOf = row => { const done = Number(row?.completed ?? 0), left = Number(row?.abandoned ?? 0); return done + left === 0 ? null : Math.round(done / (done + left) * 100); };
 // After a match between two accounts: the counters of both, and — only for a competitive match — the rating. Applied once per match (the log row), refused with a stated reason when it could be farmed.
+// The register of the valid matches and the goal of the week of the clubs it moved. What is not written now is written by the sweep and by the page of the club (the vouchers have one id each: never twice).
+export async function playDone(db, matchId, engine) {
+  try { const { recordPlay } = await import('./worker-mp-plays.js'), done = await recordPlay(db, matchId, engine); for (const club of done?.clubs ?? []) await payClubGoal(db, club, done.at); }
+  catch (error) { console.error('registro partite', String(error?.message ?? error).slice(0, 160)); }
+}
 export async function afterMatchFinished(db, matchId, at) {
   const match = await db.prepare('SELECT * FROM mp_matches WHERE id = ?').bind(matchId).first();
   if (!match || !['finished', 'abandoned'].includes(match.status)) return { counted: false, reason: 'not-finished' };
@@ -252,9 +257,8 @@ export async function afterMatchFinished(db, matchId, at) {
     writes.push(db.prepare('INSERT OR IGNORE INTO mp_rating_log (match_id, season, a_user, b_user, delta_a, delta_b, counted, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(matchId, season, a.user_id, b.user_id, deltaA, deltaB, why ? 0 : 1, why ?? 'valida', at));
     await db.batch(writes);
     outcome = { counted: !why, reason: why ?? 'valida', deltaA, deltaB };
-    // the goal of the week of their clubs, the ones they were in when the match ended. What is not written now is written by the page of the club (the vouchers have one id each: never twice)
-    if (!why) try { const ended = match.finished_at ?? at; for (const club of await clubsWhen(db, [a.user_id, b.user_id], ended)) await payClubGoal(db, club, ended); } catch (error) { console.error('club-goal', String(error?.message ?? error).slice(0, 160)); }
   }
+  await playDone(db, matchId, 'duello');
   await tournamentAfterMatch(db, matchId, match, players, at);
   return outcome;
 }
@@ -379,15 +383,15 @@ export async function myStats(db, userId) {
 
 // ---------- tournaments ----------
 const roundsOf = size => Math.log2(size);
-const seedOrder = (size, seed) => {
+export const seedOrder = (size, seed) => {
   const slots = Array.from({ length: size }, (_, i) => i + 1);
   let h = 2166136261; for (const ch of `${seed}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   const rand = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; };
   for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
   return slots;
 };
-async function tournamentPlayers(db, id) { return withPublicNames(db, (await db.prepare('SELECT * FROM mp_tournament_players WHERE tournament_id = ? ORDER BY slot').bind(id).all()).results ?? []); }
-async function createTieMatch(db, tournament, round, pos, aSlot, bSlot, at) {
+export async function tournamentPlayers(db, id) { return withPublicNames(db, (await db.prepare('SELECT * FROM mp_tournament_players WHERE tournament_id = ? ORDER BY slot').bind(id).all()).results ?? []); }
+export async function createTieMatch(db, tournament, round, pos, aSlot, bSlot, at) {
   const players = await tournamentPlayers(db, tournament.id);
   const A = players.find(item => item.slot === aSlot), B = players.find(item => item.slot === bSlot);
   const config = { ...parse(tournament.config), rules: { rewards: false, ranked: true }, tournamentId: tournament.id, round };
@@ -420,6 +424,8 @@ async function tournamentAfterMatch(db, matchId, match, players, at) {
   if (!tie) return;   // (a tie already closed goes on from where it had stopped: every step below may be repeated)
   const tournament = await db.prepare('SELECT * FROM mp_tournaments WHERE id = ?').bind(tie.tournament_id).first();
   if (!tournament || tournament.status !== 'running') return;
+  // the tournaments inside a club have byes, people who leave and a limit for each round: they go on by their own rules
+  if (await db.prepare('SELECT 1 AS yes FROM mp_club_tours WHERE tour_id = ?').bind(tournament.id).first()) return (await import('./worker-mp-club-tours.js')).clubTieOver(db, tournament, tie, match, players, at);
   let winnerSlot = null;
   if (tie.status === 'finished') winnerSlot = tie.winner_slot;
   else if (match.winner_seat) winnerSlot = match.winner_seat === 'A' ? tie.a_slot : tie.b_slot;
@@ -648,7 +654,7 @@ export async function socialRoutes(ctx) {
 
   // ----- tournaments
   if (path === '/api/mp/tournaments' && get) {
-    const rows = (await db.prepare("SELECT DISTINCT t.id FROM mp_tournaments t LEFT JOIN mp_tournament_players p ON p.tournament_id = t.id LEFT JOIN mp_tournament_invites i ON i.tournament_id = t.id AND i.user_id = ? AND i.status = 'pending' WHERE p.user_id = ? OR i.user_id = ? OR t.owner_id = ? ORDER BY t.created_at DESC LIMIT 30").bind(account.id, account.id, account.id, account.id).all()).results ?? [];
+    const rows = (await db.prepare("SELECT DISTINCT t.id FROM mp_tournaments t LEFT JOIN mp_tournament_players p ON p.tournament_id = t.id LEFT JOIN mp_tournament_invites i ON i.tournament_id = t.id AND i.user_id = ? AND i.status = 'pending' WHERE (p.user_id = ? OR i.user_id = ? OR t.owner_id = ?) AND t.id NOT IN (SELECT tour_id FROM mp_club_tours) ORDER BY t.created_at DESC LIMIT 30").bind(account.id, account.id, account.id, account.id).all()).results ?? [];
     const list = [];
     for (const row of rows) { const view = await tournamentView(db, row.id, account.id); if (view) list.push({ id: view.id, name: view.name, size: view.size, status: view.status, round: view.round, players: view.players.length, youIn: view.youIn, youOut: view.youOut, invited: view.invited, owner: view.owner, winner: view.winner?.name ?? null, config: view.config }); }
     return ok({ tournaments: list, sizes: SOCIAL.tournament.sizes });
@@ -681,7 +687,7 @@ export async function socialRoutes(ctx) {
   const tm = /^\/api\/mp\/tournaments\/([a-z0-9]+)(?:\/([a-z-]+))?$/.exec(path);
   if (tm) {
     const t = await db.prepare('SELECT * FROM mp_tournaments WHERE id = ?').bind(tm[1]).first();
-    if (!t) fail(404, 'Torneo non trovato.', { code: 'no-tournament' });
+    if (!t || await db.prepare('SELECT 1 AS yes FROM mp_club_tours WHERE tour_id = ?').bind(t.id).first()) fail(404, 'Torneo non trovato.', { code: 'no-tournament' });   // (a tournament of a club is managed from the page of the club: worker-mp-club-tours.js)
     const view = await tournamentView(db, t.id, account.id);
     if (!view && tm[2] !== 'accept') fail(404, 'Torneo non trovato.', { code: 'no-tournament' });
     if (!tm[2] && get) return ok({ tournament: view });
@@ -740,12 +746,14 @@ export async function sweepMultiplayer(db, at, { force = false, pairing = null }
   await db.prepare("INSERT INTO mp_requests (user_id, key, route, status, body, at) VALUES ('_sweep', 'last', 'sweep', 0, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET body = excluded.body, at = excluded.at").bind(at, at).run().catch(() => null);
   const out = { lobbies: 0, ready: 0, invites: 0, challenges: 0, queue: 0, walkovers: 0, awards: 0, purged: {} };
   out.errors = []; const attempt = async (name, work) => { try { return await work(); } catch (error) { out.errors.push(`${name}: ${String(error?.message ?? error).slice(0, 160)}`); return null; } };
+  out.plays = await attempt('registro partite', async () => (await import('./worker-mp-plays.js')).recordMissing(db, at)) ?? 0;
+  out.clubTours = await attempt('tornei dei club', async () => (await import('./worker-mp-club-tours.js')).sweepClubTours(db, at)) ?? 0;
   out.awards = await attempt('premi della stagione', () => awardSeasons(db, at)) ?? 0;
   out.clubChests = await attempt('premi dei club', async () => (await import('./worker-mp-club-season.js')).closeClubSeasons(db, at)) ?? 0;
   // the ends left half way: a match between two accounts without its line in the log, a tie of a tournament whose match is over, a tie with its two players and no match
   const open = (await db.prepare("SELECT m.id FROM mp_matches m WHERE m.status = 'finished' AND m.mode = 'human' AND m.finished_at > ? AND NOT EXISTS (SELECT 1 FROM mp_rating_log l WHERE l.match_id = m.id) AND (SELECT COUNT(*) FROM mp_players p WHERE p.match_id = m.id AND p.kind = 'human' AND p.user_id IS NOT NULL) = 2 UNION SELECT t.match_id FROM mp_tournament_matches t JOIN mp_matches m ON m.id = t.match_id WHERE t.status = 'running' AND m.status IN ('finished', 'abandoned') LIMIT 40").bind(plusH(at, -24 * 30)).all()).results ?? [];
   for (const row of open) { await attempt(`fine ${row.id}`, () => afterMatchFinished(db, row.id, at)); out.ended = (out.ended ?? 0) + 1; }
-  for (const tie of (await db.prepare("SELECT t.* FROM mp_tournament_matches t JOIN mp_tournaments o ON o.id = t.tournament_id WHERE o.status = 'running' AND t.status = 'waiting' AND t.match_id IS NULL AND t.a_slot IS NOT NULL AND t.b_slot IS NOT NULL LIMIT 20").all()).results ?? []) await attempt(`torneo ${tie.tournament_id}`, async () => createTieMatch(db, await db.prepare('SELECT * FROM mp_tournaments WHERE id = ?').bind(tie.tournament_id).first(), tie.round, tie.pos, tie.a_slot, tie.b_slot, at));
+  for (const tie of (await db.prepare("SELECT t.* FROM mp_tournament_matches t JOIN mp_tournaments o ON o.id = t.tournament_id WHERE o.status = 'running' AND o.id NOT IN (SELECT tour_id FROM mp_club_tours) AND t.status = 'waiting' AND t.match_id IS NULL AND t.a_slot IS NOT NULL AND t.b_slot IS NOT NULL LIMIT 20").all()).results ?? []) await attempt(`torneo ${tie.tournament_id}`, async () => createTieMatch(db, await db.prepare('SELECT * FROM mp_tournaments WHERE id = ?').bind(tie.tournament_id).first(), tie.round, tie.pos, tie.a_slot, tie.b_slot, at));
   const R = SOCIAL.retention;
   // 1. lobbies waiting for an opponent too long, matches ready but never confirmed by both: closed, slots freed (an «abandoned» match no longer counts as open), the players told by the match chronicle (and a push)
   const stale = (await db.prepare("SELECT id, status FROM mp_matches WHERE ((status = 'ready' AND updated_at < ?) OR (status = 'lobby' AND updated_at < ?) OR (status IN ('ready', 'lobby') AND config LIKE '%\"format\":\"live\"%' AND updated_at < ?)) AND id NOT IN (SELECT match_id FROM mp_tournament_matches WHERE match_id IS NOT NULL AND status = 'running') LIMIT 200").bind(plusH(at, -SOCIAL.readyExpireHours), plusH(at, -SOCIAL.lobbyExpireHours), plusH(at, -LIVE_LOBBY_MINUTES / 60)).all()).results ?? [];
@@ -882,7 +890,7 @@ export async function purgeMultiplayerUser(db, userId, at) {
   }
   // the tournaments: an open registration loses the person (or closes when theirs); a running one keeps the bracket, the slot becomes anonymous and the ties are decided by the matches above
   if (await tableExists(db, 'mp_tournaments')) {
-    await db.prepare("UPDATE mp_tournaments SET status = 'cancelled', owner_id = NULL, updated_at = ? WHERE owner_id = ? AND status = 'registration'").bind(at, userId).run();
+    await db.prepare("UPDATE mp_tournaments SET status = 'cancelled', owner_id = NULL, updated_at = ? WHERE owner_id = ? AND status = 'registration' AND id NOT IN (SELECT tour_id FROM mp_club_tours)").bind(at, userId).run();
     await db.prepare("DELETE FROM mp_tournament_players WHERE user_id = ? AND tournament_id IN (SELECT id FROM mp_tournaments WHERE status IN ('registration','cancelled'))").bind(userId).run();
     await db.prepare("UPDATE mp_tournament_players SET user_id = NULL, name = 'Giocatore eliminato', setup = ?, status = CASE WHEN status = 'in' THEN 'withdrawn' ELSE status END WHERE user_id = ?").bind(scrubSetup('{}'), userId).run();
     await db.prepare('UPDATE mp_tournaments SET owner_id = NULL WHERE owner_id = ?').bind(userId).run();
