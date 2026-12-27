@@ -1569,3 +1569,5 @@ html:not([lang="it"]) .terr-routes dl>div{flex:0 0 auto}
   html:not([lang="it"]) .hemi-roster-list button{grid-template-columns:auto minmax(0,1fr)}
   html:not([lang="it"]) .hemi-roster-list button>i{grid-column:2;justify-self:start}
 }
+/* The text of a window receives the focus so that it can be scrolled from the keyboard: it is not a control, and on the iPhone its ring drew two thick lines across the page. */
+body .menu-popup-body[tabindex="-1"]:focus,body .menu-popup-body[tabindex="-1"]:focus-visible{outline:none}

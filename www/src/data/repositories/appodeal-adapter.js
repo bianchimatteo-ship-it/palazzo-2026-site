@@ -49,9 +49,16 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
   const RETRY_PAUSES = [30_000, 60_000, 120_000, 300_000, 600_000];
   let attempts = 0, failedAt = 0, lastFailure = null;
   const transient = out => out && out.ok === false && !(out.code === 'no-consent' && consent.status !== 'UNKNOWN') && out.code !== 'not-configured';
+  // The consent form is a window of the system: asked while the hall and the flag of the opening are still moving, it covered them. It waits for their end (2.3 s at most; never more than 4, whatever happens).
+  const afterOpening = async () => {
+    if (typeof document === 'undefined' || !document.documentElement?.classList) return;
+    const moving = () => document.documentElement.classList.contains('is-opening') || Boolean(document.querySelector?.('.boot-splash, .boot-out, .boot-flag'));
+    for (let waited = 0; waited < 4000 && (waited === 0 || moving()); waited += 100) await new Promise(done => setTimeout(done, 100));
+  };
   const begin = () => (async () => {
     if (!usable()) return { ok: false, code: 'not-configured' };
     attempts++;
+    await afterOpening();
     try {
       const info = await plugin.requestConsent?.({ appKey: ids.appKey, testMode: ids.testing });
       consent = { canRequestAds: info?.canRequestAds === true, status: info?.status ?? 'UNKNOWN', privacyOptions: info?.privacyOptionsRequired === true };
