@@ -1,16 +1,16 @@
 // CLUBS AND TEAM CUPS in the pages of the Multiplayer: the state of the pages, the clubs one may enter, the ranking of the clubs, the cups with their bracket, and the answer to every press. The page of one's own club is drawn by ui/mp-club-page.js.
 // Real data only (worker-mp-clubs.js, worker-mp-club-life.js, worker-mp-club-tours.js).
-import { mpCall } from '../core/mp-client.js?v=20261226-3';
-import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261226-3';
-import { localeOf } from '../core/i18n.js?v=20261226-3';
-import { romeMoment } from './season-text.js?v=20261226-3';
-import { chestSvg } from './prize-art.js?v=20261226-3';
-import { crest, crestPictures, wantedCrests } from './club-crest.js?v=20261226-3';
-import { cleanCrest, defaultCrest } from '../data/club-logo.js?v=20261226-3';
-import { ACCESS, button, chests, face, fields, gameRules, guides, mineIn, ownClub, ROLE, seasonName } from './mp-club-page.js?v=20261226-3';
-import { clockText, modeText } from './mp-career-view.js?v=20261226-3';
-import { group, S } from './mp-state.js?v=20261226-3';
-import { badge, card, empty, esc, kpiStrip, sectionHero, table } from './sections-kit.js?v=20261226-3';
+import { mpCall } from '../core/mp-client.js?v=20261227-1';
+import { GAMES, MATCH_GAMES, LENGTHS } from '../data/match-rules.js?v=20261227-1';
+import { localeOf } from '../core/i18n.js?v=20261227-1';
+import { romeMoment } from './season-text.js?v=20261227-1';
+import { chestSvg } from './prize-art.js?v=20261227-1';
+import { crest, crestPictures, wantedCrests } from './club-crest.js?v=20261227-1';
+import { cleanCrest, defaultCrest } from '../data/club-logo.js?v=20261227-1';
+import { ACCESS, button, chests, face, fields, gameRules, guides, mineIn, ownClub, ROLE, seasonName } from './mp-club-page.js?v=20261227-1';
+import { clockText, modeText } from './mp-career-view.js?v=20261227-1';
+import { group, S } from './mp-state.js?v=20261227-1';
+import { badge, card, empty, esc, kpiStrip, sectionHero, table } from './sections-kit.js?v=20261227-1';
 const K = { data: null, cups: null, error: '', form: null, open: null, lineup: [], sent: '', panel: '', q: '', seen: null, tab: 'club', draft: {}, openList: d => openList(d) };
 let redraw = () => {}, room = () => {}, open = async () => {}, enlist = () => {}, logo = null;
 export const connectClubs = ({ draw, openRoom, openPage, joinTour }) => { redraw = draw; room = openRoom; open = openPage; enlist = joinTour; };
@@ -116,7 +116,7 @@ export async function submitClubs(event) {
 // the files a logo may come from: what is refused here is refused by the server too
 async function pickLogo(file) {
   K.error = ''; if (!file) return; if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) K.error = 'Scegli un’immagine PNG, JPEG o WebP.'; else if (file.size > 5 * 1024 * 1024) K.error = 'L’immagine pesa più di 5 MB: scegline una più leggera.';
-  if (!K.error) { logo ??= await import('./mp-logo.js?v=20261226-3'); const d = { logoContext: 'catalog' }; await logo.openLogo(file, d); if (d.partyLogoError) K.error = d.partyLogoError; else K.logo = d; } redraw();
+  if (!K.error) { logo ??= await import('./mp-logo.js?v=20261227-1'); const d = { logoContext: 'catalog' }; await logo.openLogo(file, d); if (d.partyLogoError) K.error = d.partyLogoError; else K.logo = d; } redraw();
 }
 export const pointClubs = (event, root) => { if (K.logo) logo?.logoPointer(event, root, K.logo); };
 export const joinedTour = r => { K.data = { ...K.data, ...r }; K.tab = 'tornei'; };

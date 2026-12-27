@@ -5305,4 +5305,5 @@ export const PHRASES = [
   ['{} (consigliere)', '{} (counsellor)'],
   ['Presidente del club', 'Club president'],
   ['{} (presidente del club)', '{} (club president)'],
+  ['Nel tuo Paese le casse non si possono comprare: si vincono giocando.', 'Chests cannot be bought in your country: you win them by playing.'],
 ];

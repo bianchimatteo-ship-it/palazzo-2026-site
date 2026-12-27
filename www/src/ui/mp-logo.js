@@ -1,10 +1,10 @@
 // MULTIPLAYER — the logo of one's own party from a file, with the SAME editor of the new career (ui/logo-editor-view.js, core/logo-editor.js): crop, zoom, transparency, dominant colour. What leaves the device is only the
 // finished picture, reduced to at most 192 pixels and 24 KB; the original file stays here. Loaded when the player chooses «Carica un file».
-import { paintPartyLogo } from './career-wizard.js?v=20261226-3';
-import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261226-3';
-import { createEditorState } from '../core/logo-editor.js?v=20261226-3';
-import { prepareLogo } from '../data/repositories/personal-logos.js?v=20261226-3';
-import { mpCall } from '../core/mp-client.js?v=20261226-3';
+import { paintPartyLogo } from './career-wizard.js?v=20261227-1';
+import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261227-1';
+import { createEditorState } from '../core/logo-editor.js?v=20261227-1';
+import { prepareLogo } from '../data/repositories/personal-logos.js?v=20261227-1';
+import { mpCall } from '../core/mp-client.js?v=20261227-1';
 
 const SIDE = 192, BYTES = 24 * 1024;
 let editor = null, image = null, original = null, drag = null;
@@ -20,12 +20,12 @@ export async function openLogo(file, d) {
 // After every drawing of the wizard: the editor is put back in its place and painted.
 export function paintLogo(root, d) {
   const slot = root.querySelector('[data-logo-editor-slot]'); if (!editor || !slot) return;
-  if (!slot.querySelector('[data-logo-editor]')) slot.innerHTML = renderLogoEditor(editor, { context: 'wizard' });
+  if (!slot.querySelector('[data-logo-editor]')) slot.innerHTML = renderLogoEditor(editor, { context: d.logoContext ?? 'wizard' });
   drawLogoEditor(root, editor, image); showResult(root, d);
 }
 function showResult(root, d) {
   const canvas = root.querySelector('[data-logo-result]'); if (!canvas?.toDataURL) return;
-  d.partyLogoPreview = canvas.toDataURL('image/png'); paintPartyLogo(root, { src: d.partyLogoPreview, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, builder: false });
+  d.partyLogoPreview = canvas.toDataURL('image/png'); if (d.logoContext) return; paintPartyLogo(root, { src: d.partyLogoPreview, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, builder: false });
 }
 // true when the event belonged to the editor
 export function logoInput(event, root, d) {
@@ -57,6 +57,8 @@ async function small(blob) {
   } finally { bitmap.close?.(); }
   throw new Error('L’immagine è troppo complessa per un logo: scegline una più semplice.');
 }
+// The finished picture itself, for who sends it elsewhere (the logo of a club: ui/mp-clubs.js).
+export const finishedLogo = async () => { if (!editor) throw new Error('Scegli un’immagine.'); return small((await exportLogo(editor, image, original)).blob); };
 // The picture goes to the server when the match is made (not before): the same picture is never sent twice.
 export async function sendLogo(d) {
   if (d.partyLogoImage || !editor) return d.partyLogoImage ?? null;

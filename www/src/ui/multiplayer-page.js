@@ -1,30 +1,30 @@
 // MULTIPLAYER — the controller of the mode: one element, <politicando-multiplayer>, opened by the main menu and by the Carriera section. It talks to the Worker through core/mp-client.js, keeps the state (mp-state.js),
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
-import { keepNames } from '../core/i18n.js?v=20261226-3';
-import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261226-3';
-import { accountCall } from '../data/repositories/account-sync.js?v=20261226-3';
-import { esc, sectionHero } from './sections-kit.js?v=20261226-3';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261226-3';
-import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261226-3';
-import { watchBack } from './mp-back.js?v=20261226-3';
-import { resumeScene } from './mp-scene.js?v=20261226-3';
-import { resumeReactions, startReaction } from './reaction-play.js?v=20261226-3';
-import { closeSheet, drawShell, matchPages, openSheet, playerFace, playing, wantedCards, wantedLogos } from './mp-shell.js?v=20261226-3';
-import { onBoardDrawn, setBoard, settleBoards } from './mp-board.js?v=20261226-3';
-import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261226-3';
-import * as social from './mp-social.js?v=20261226-3';
-import * as chat from './mp-chat.js?v=20261226-3';
+import { keepNames } from '../core/i18n.js?v=20261227-1';
+import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261227-1';
+import { accountCall } from '../data/repositories/account-sync.js?v=20261227-1';
+import { esc, sectionHero } from './sections-kit.js?v=20261227-1';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261227-1';
+import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261227-1';
+import { watchBack } from './mp-back.js?v=20261227-1';
+import { resumeScene } from './mp-scene.js?v=20261227-1';
+import { resumeReactions, startReaction } from './reaction-play.js?v=20261227-1';
+import { closeSheet, drawShell, matchPages, openSheet, playerFace, playing, wantedCards, wantedLogos } from './mp-shell.js?v=20261227-1';
+import { onBoardDrawn, setBoard, settleBoards } from './mp-board.js?v=20261227-1';
+import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261227-1';
+import * as social from './mp-social.js?v=20261227-1';
+import * as chat from './mp-chat.js?v=20261227-1';
 
 // the careers of the Multiplayer (ui/mp-career.js): a module of its own, asked once the service has answered
 let career = null, clubs = null, lobby = null;
-const lobbyModule = async () => (lobby ??= await import('./mp-lobby.js?v=20261226-3'));
+const lobbyModule = async () => (lobby ??= await import('./mp-lobby.js?v=20261227-1'));
 // the lobby of a mode, and every fresh list after it: an opponent found while the page is open leads straight to the match
 async function readLobby() { const id = await (await lobbyModule()).loadLobby(); if (id) await enterFound(id); }
 const careerView = view => view === 'clubs' ? clubs?.clubsPage : ({ 'career-new': () => career.newPage(), 'career-room': () => career.roomPage(), 'career-preview': () => career.previewPage() })[view];
 async function openCareers() {
-  [career, clubs] = await Promise.all([import('./mp-career.js?v=20261226-3'), import('./mp-clubs.js?v=20261226-3')]);
-  clubs.connectClubs({ draw: () => draw(), openRoom: (id, watch) => watch ? career.openRoom(id, { watch: true }) : career.openTie(id), openPage: () => goTo('clubs') }); clubs.loadClubs().then(() => { if (['home', 'clubs', 'tournaments', 'stats'].includes(S.view)) draw(); }).catch(() => {});
+  [career, clubs] = await Promise.all([import('./mp-career.js?v=20261227-1'), import('./mp-clubs.js?v=20261227-1')]);
+  clubs.connectClubs({ draw: () => draw(), openRoom: (id, watch) => watch ? career.openRoom(id, { watch: true }) : career.openTie(id), openPage: () => goTo('clubs'), joinTour: id => { S.joinPreview = null; S.clubTour = id; return openSetup({ opponent: 'tjoin' }); } }); clubs.loadClubs().then(() => { if (['home', 'clubs', 'tournaments'].includes(S.view)) draw(); }).catch(() => {});
   await career.connect({ draw: () => draw(), show: view => { S.view = view; S.error = ''; draw(); } }); await career.load(true); career.loadLadder().then(() => { if (S.view === 'stats') draw(); }).catch(() => {}); draw();
 }
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
@@ -137,7 +137,7 @@ const act = (key, step) => guarded('act', async () => {
 function stage(fn) { fn(S.plan); draw(); }
 
 // ---------- the guided path (mp-wizard.js is loaded only here; the hub asks for it when the browser is idle) ----------
-const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261226-3'));
+const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261227-1'));
 // `spec`: { opponent, game, friend }, or a draft already made (a rematch). The page underneath stays the one the player came from.
 async function openSetup(spec, draft = null) {
   const from = S.view === 'setup' ? S.from : S.view;
@@ -145,12 +145,12 @@ async function openSetup(spec, draft = null) {
     const [module] = await Promise.all([wizardModule(), loadRules()]);
     S.draft = draft ? await draft(module) : module.makeDraft(spec);
     S.from = ['match', 'report', 'queue'].includes(from) ? 'home' : from; S.view = 'setup'; wizardTop = true;
-    const store = await import('../core/photo-avatar-store.js?v=20261226-3').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
+    const store = await import('../core/photo-avatar-store.js?v=20261227-1').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
   });
   if (S.view === 'setup') focusWizard();
 }
 const focusWizard = () => { const title = [...hosts].map(host => host.querySelector('.career-wizard #wizard-title')).find(Boolean); if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); } };
-function closeSetup() { wizard?.closeLogo(); S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingSearch = null; S.pendingChallenge = null; S.pendingTournamentCode = null; draw(); }
+function closeSetup() { wizard?.closeLogo(); S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingSearch = null; S.pendingChallenge = null; S.pendingTournamentCode = null; S.clubTour = null; draw(); }
 const wizardContext = host => ({
   d: S.draft, rules: S.rules, preview: S.joinPreview ?? null, friends: S.friends, photo, busy: S.busy === 'create', error: S.error, root: host,
   tournamentFields: S.draft?.opponent === 'tournament' ? `<label class="mpw-field">Nome del torneo<input name="mp_tname" maxlength="40" autocomplete="off" value="${esc(S.tform.name)}" placeholder="Per esempio: Coppa d’autunno" /></label><p class="wizard-hint">Tabellone da ${S.tform.size} partecipanti. Ricevi un codice da dare a chi vuoi.</p>` : '',
@@ -161,7 +161,7 @@ const wizardContext = host => ({
 // under the key of THIS account on THIS device (core/photo-avatar-store.js). Only the illustrated avatar (its structured choices) goes into the draft and to the server: neither the original nor the crop ever leave the device.
 const photoKey = () => `mp:${mpAccountKey()}`;
 async function editPhotoAvatar(d, remove = false) {
-  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261226-3'), import('../core/photo-avatar-store.js?v=20261226-3')]);
+  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261227-1'), import('../core/photo-avatar-store.js?v=20261227-1')]);
   if (remove) { store.removePhotoAvatar(photoKey()); photo = null; return; }
   const result = await openPhotoAvatar({ avatar: d.avatar, gender: d.gender, source: store.photoAvatarOf(photoKey()) });
   if (!result?.avatar) return;
@@ -175,7 +175,7 @@ const enter = async (id, notice = '') => { await openMatch(id); S.view = 'match'
 // the match found by the server: opening it is also having read the notice about it
 const enterFound = async id => { S.queue = null; S.searchNews = []; mpCall('POST', '/queue/seen', { id }).catch(() => {}); await enter(id, 'Avversario trovato: controlla le regole e conferma.'); };
 // whether this phone will really be told (the website never is): only what the system and the account say, nothing is asked here
-async function askPush() { try { const push = await import('../core/push-client.js?v=20261226-3'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
+async function askPush() { try { const push = await import('../core/push-client.js?v=20261227-1'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
 async function openSearch() { const q = await mpCall('GET', '/queue'); if (q.state === 'matched') return enterFound(q.id); readSearch(q); S.view = S.queue ? 'queue' : 'home'; if (S.queue) askPush(); else await refreshLists(); }
 async function createMatch() {
   const d = S.draft; await wizard.sendLogo(d);
@@ -189,6 +189,7 @@ async function createMatch() {
     const r = S.pendingChallenge ? await mpCall('POST', `/challenges/${S.pendingChallenge}/respond`, { accept: true, player }) : S.pendingJoin ? await mpCall('POST', `/matches/${S.pendingJoin}/join`, { player }) : await mpCall('POST', '/join', { code: S.joinCode, player });
     S.pendingChallenge = null; S.pendingJoin = null; S.joinCode = ''; return enter(r.id);
   }
+  if (d.opponent === 'tjoin' && S.clubTour) { clubs.joinedTour(await mpCall('POST', `/clubs/tours/${S.clubTour}/join`, { player })); S.clubTour = null; S.view = 'clubs'; S.draft = null; return; }
   if (d.opponent === 'tjoin') {
     const r = S.pendingTournamentCode ? await mpCall('POST', '/tournaments/join', { code: S.pendingTournamentCode, player }) : await mpCall('POST', `/tournaments/${S.tournamentJoin}/accept`, { player });
     S.pendingTournamentCode = null; S.tournament = r.tournament; S.tournamentCode = null; S.view = 'tournament'; S.draft = null; return;
@@ -235,7 +236,7 @@ function body(host) {
   if (career && careerView(view)) return careerView(view)();
   if (view === 'lobby' && lobby) return lobby.lobbyPage(career);
   const extra = career ? { games: career.gamesBlock, invites: career.invitesBlock, tournaments: clubs.cupsBlock }[view]?.() ?? '' : '';
-  return extra + (({ games: () => social.gamesPage(Boolean(career)), chat: chat.chatPage, friends: social.friendsPage, invites: () => social.invitesPage(Boolean(career)), queue: social.queuePage, stats: () => social.statsPage({ clubs: clubs?.clubRanking() ?? '', ladders: career?.laddersBlock() ?? '' }), tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? (() => social.hubPage(Boolean(career), career?.entry() ?? '', career?.C.data?.open?.length ?? 0)))();
+  return extra + (({ games: () => social.gamesPage(Boolean(career)), chat: chat.chatPage, friends: social.friendsPage, invites: () => social.invitesPage(Boolean(career)), queue: social.queuePage, stats: () => social.statsPage({ ladders: career?.laddersBlock() ?? '' }), tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? (() => social.hubPage(Boolean(career), career?.entry() ?? '', career?.C.data?.open?.length ?? 0)))();
 }
 const TITLE = { clubs: 'Club', lobby: 'Sfide aperte', 'career-new': 'Nuova partita', 'career-room': 'La partita', 'career-preview': 'Le regole', games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
@@ -257,7 +258,7 @@ function draw() {
     clubs?.paintClubs(host);
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
-    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261226-3').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
+    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261227-1').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
   wizardTop = false; drawBusy(); askCards(); askLogos(); for (const host of hosts) { chat.settleChat(host); settleBoards(host); resumeScene(host); resumeReactions(host); if (S.view === 'setup') wizard?.paintLogo(host, S.draft); }
 }
@@ -278,7 +279,7 @@ async function loadMe() { const epoch = S.epoch; try { const { profile } = await
 globalThis.addEventListener?.('politicando:profile', () => { if (!hosts.size || !mpSignedIn()) return; S.cards = {}; loadMe().then(() => draw()); });
 const relationWith = name => { const f = S.friends, is = list => (list ?? []).some(item => item.username === name); return name === S.me?.name ? 'me' : is(f?.friends) ? 'friend' : is(f?.outgoing) ? 'sent' : is(f?.incoming) ? 'received' : 'none'; };
 async function openWho(name) {
-  const { openPlayerSheet } = await import('./player-sheet.js?v=20261226-3');
+  const { openPlayerSheet } = await import('./player-sheet.js?v=20261227-1');
   const choice = await openPlayerSheet({ name, relation: relationWith(name), read: () => mpCall('GET', `/users/${encodeURIComponent(name)}/profile`, null, { fresh: true }) });
   if (choice === 'challenge') return ACTIONS.mpChallenge({ mpChallenge: name }); if (choice === 'report') return ACTIONS.mpReport({ mpReport: name });
   if (choice === 'add') return friendsCall('/friends/request', { username: name }, async () => { flash('Richiesta inviata.'); });
@@ -311,7 +312,7 @@ async function boot() {
   const epoch = S.epoch;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261226-3');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261227-1');
       const status = await mpStatus();
       if (epoch !== S.epoch) return;
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');
@@ -400,7 +401,7 @@ async function goTo(view) {
   if (view === 'home') { S.match = null; await load(refreshLists); }
   if (view === 'lobby') { await lobbyModule(); draw(); await Promise.all([readLobby(), career?.load(true).catch(() => {}), S.listAt ? null : refreshLists().catch(() => {})]); }
   if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), loadRanking(S.rkScope)]); }); }
-  if (['clubs', 'stats', 'tournaments'].includes(view)) clubs?.loadClubs().then(() => { if (S.view === view) draw(); }).catch(() => {});   // (what is already here is shown at once)
+  if (['clubs', 'tournaments'].includes(view)) clubs?.loadClubs().then(() => { if (S.view === view) draw(); }).catch(() => {});   // (what is already here is shown at once)
   if (view === 'tournaments') await load(async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
   if (view === 'settings') await load(async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
   draw();
@@ -433,7 +434,7 @@ const ACTIONS = {
   mpLobbyRetry: () => guarded('lobby', readLobby),
   // a search picked in the list: its rules first, then my character; the server pairs the two only if it is still open
   mpLobbyJoin: d => { const row = S.lobby?.data?.searches.find(q => q.id === d.mpLobbyJoin); return guarded('join', async () => { await loadRules(); const { preview } = await post('/lobby/join', { id: d.mpLobbyJoin, preview: true }); S.joinPreview = { ...preview, lobby: true, host: { name: row?.name ?? null } }; S.pendingSearch = d.mpLobbyJoin; S.pendingJoin = null; S.pendingChallenge = null; }).then(async () => { if (S.joinPreview && !S.error) return openSetup({ opponent: 'join' }); await readLobby(); draw(); }); },
-  mpNew: d => { S.joinPreview = null; S.pendingSearch = null; S.pendingChallenge = null; S.tournamentJoin = d.mpTid ?? null; return openSetup({ opponent: d.mpNew || null, game: d.mpGame ?? null }); },
+  mpNew: d => { S.joinPreview = null; S.pendingSearch = null; S.pendingChallenge = null; S.tournamentJoin = d.mpTid ?? null; S.clubTour = null; return openSetup({ opponent: d.mpNew || null, game: d.mpGame ?? null }); },
   mpChallenge: d => { S.joinPreview = null; S.pendingChallenge = null; return openSetup({ opponent: 'friend', friend: d.mpChallenge }); },
   mpOpen: d => { const mine = page; return guarded('open', async () => { await openMatch(d.mpOpen); if (mine !== page) { if (S.view !== 'match') S.match = null; return; } S.view = 'match'; S.tab = 'turno'; }); },
   mpJoinOpen: d => joinWith({ matchId: d.mpJoinOpen }, { pendingJoin: d.mpJoinOpen }),
@@ -587,7 +588,7 @@ async function onSubmit(event) {
   const search = event.target.closest('[data-mp-fsearch-form]');
   if (search) { event.preventDefault(); S.fsearch.q = String(new FormData(search).get('q') ?? '').trim(); return guarded('search', async () => { const r = await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`); S.fsearch.users = r.users; S.fsearch.hint = r.hint ?? ''; }); }
   const tj = event.target.closest('[data-mp-tjoin-form]');
-  if (tj) { event.preventDefault(); const code = String(new FormData(tj).get('code') ?? '').trim(); if (!code) return; S.pendingTournamentCode = code; return openSetup({ opponent: 'tjoin' }); }
+  if (tj) { event.preventDefault(); const code = String(new FormData(tj).get('code') ?? '').trim(); if (!code) return; S.pendingTournamentCode = code; S.clubTour = null; return openSetup({ opponent: 'tjoin' }); }
   const ti = event.target.closest('[data-mp-tinvite-form]');
   if (ti) { event.preventDefault(); const username = String(new FormData(ti).get('username') ?? '').trim(); if (!username) return; return guarded('tour', async () => { await mpCall('POST', `/tournaments/${S.tournament.id}/invite`, { username }); flash(`Invito inviato a ${username}.`); }); }
   const rf = event.target.closest('[data-mp-report-form]');
@@ -605,7 +606,7 @@ function onToggle(event) {
   if (d.dataset.mpFold === 'match-chat' && d.open && !was && S.match) { const name = rivalName(S.match); if (S.chat?.with !== name || S.chat.state === 'error') chat.openThread(name); else draw(); }   // the conversation is read when it is opened
 }
 
-const onLogoPointer = function (event) { if (S.view === 'setup' && S.draft) wizard?.logoPointer(event, this, S.draft); };   // the frame of an uploaded logo is dragged as in the career
+const onLogoPointer = function (event) { if (S.view === 'setup' && S.draft) wizard?.logoPointer(event, this, S.draft); else if (S.view === 'clubs') clubs?.pointClubs(event, this); };   // the frame of an uploaded logo is dragged as in the career
 const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer], ...['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].map(name => [name, onLogoPointer])];
 class PoliticandoMultiplayer extends HTMLElement {
   connectedCallback() {

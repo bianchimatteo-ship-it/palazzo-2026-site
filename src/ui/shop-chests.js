@@ -1,13 +1,13 @@
 // «Casse» in the shop: three products, each with what it gives BEFORE the price is accepted: the certain part (with its range, when the amount is drawn), the kinds of prize that the service chooses, how the collections of this account stand (GET
 // /api/account/deposit/chest/shop; without an account the ones of a new account; the odds are one touch away, on «Informazioni e probabilità», ui/wheel-odds.js) and all the objects that can come out, each with its sheet and its animation. No price is written here: the store's, or on the private TEST site the trial one.
-import { CHEST_PRODUCTS } from '../data/billing-catalog.js?v=20261226-3';
-import { ALTERNATIVE, CHEST_KINDS, COLLECTIONS, PRESIDENTIAL_INSTEAD, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261226-3';
-import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261226-3';
-import { chestSvg } from './prize-art.js?v=20261226-3';
-import { collectionsHtml, itemPicture, kindsHtml, natureOf, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261226-3';
-import { pieceKind, pieceName } from './item-where.js?v=20261226-3';
-import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261226-3';
-import { LOCK } from './shop-kit.js?v=20261226-3';
+import { CHEST_PRODUCTS } from '../data/billing-catalog.js?v=20261227-1';
+import { ALTERNATIVE, CHEST_KINDS, COLLECTIONS, PRESIDENTIAL_INSTEAD, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261227-1';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261227-1';
+import { chestSvg } from './prize-art.js?v=20261227-1';
+import { collectionsHtml, itemPicture, kindsHtml, natureOf, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261227-1';
+import { pieceKind, pieceName } from './item-where.js?v=20261227-1';
+import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261227-1';
+import { LOCK } from './shop-kit.js?v=20261227-1';
 
 const PLAY = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/></svg>';
 const CERTAIN = Object.freeze({ argento: 'Il primo premio, sempre', tricolore: 'Tre risorse, sempre', presidenziale: 'Quattro risorse, sempre' });
@@ -42,7 +42,7 @@ function sale(product, offer, snap, view, buy) {
   const price = snap.products?.[product.id]?.formattedPrice ?? null, busy = view.chestBusy === product.id;
   const full = offer.complete ? '<p class="shop-why">Hai già tutti gli oggetti di questa cassa: riceveresti solo risorse.</p>' : '';
   if (view.chests?.test) return `${offer.trialPrice ? `<p class="shop-price">${esc(offer.trialPrice)}<small>prezzo di prova</small></p>` : ''}${cta(busy ? 'Registro la cassa…' : 'Prova l’acquisto', ` data-shop-chest-try="${product.id}"${view.chestBusy ? ' disabled aria-busy="true"' : ''}`, busy ? ' is-busy' : '')}<p class="shop-why">Ambiente di prova: nessun pagamento, prezzo non definitivo.</p>${full}`;
-  if (snap.loggedIn && snap.native && !snap.sales?.chests) return `${cta(`${LOCK}<span>Non ancora in vendita</span>`, ` disabled aria-disabled="true" data-shop-product="${product.id}"`, ' is-closed')}<p class="shop-why">Le casse si vincono già giocando: la vendita non è attiva.</p>`;
+  if (snap.loggedIn && snap.native && !snap.sales?.chests) return `${cta(`${LOCK}<span>Non ancora in vendita</span>`, ` disabled aria-disabled="true" data-shop-product="${product.id}"`, ' is-closed')}<p class="shop-why">${snap.sales?.country ? 'Nel tuo Paese le casse non si possono comprare: si vincono giocando.' : 'Le casse si vincono già giocando: la vendita non è attiva.'}</p>`;
   return `${price ? `<p class="shop-price">${esc(price)}<small>una cassa</small></p>` : ''}${buy(product.id)}${full}`;
 }
 export function chestSection(snap, view, { buy }) {

@@ -1,19 +1,19 @@
 // MULTIPLAYER — the frame of the mode: its own, not the one of the career. A header across the whole width (the mark of the mode, its six places, who is playing, the way back to the game); in a match a scoreboard with the two
 // parties, the week and its clock, and the pages of the match right under it. On a phone the places are the bar at the bottom and its «Altro». The pages inside keep the cards, tables and KPIs of the career.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the header, the scroll or what the player is writing.
-import { sameDrawing } from './reaction-play.js?v=20261226-3';
-import { esc } from './sections-kit.js?v=20261226-3';
-import { glyph, emblem } from './visuals.js?v=20261226-3';
-import { identityVars, partyIdentity } from './party-identity.js?v=20261226-3';
-import { partyLogoDataUrl } from './party-logo.js?v=20261226-3';
-import { avatarSvg } from './avatar-svg.js?v=20261226-3';
-import { avatarForGender } from '../core/avatar.js?v=20261226-3';
-import { realLogoOf } from './mp-parties.js?v=20261226-3';
-import { mpLink } from '../core/mp-client.js?v=20261226-3';
-import { modeLine } from './multiplayer-v2.js?v=20261226-3';
-import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261226-3';
-import { itemInfo, portrait } from './profile-items.js?v=20261226-3';
-import { watchStrips } from './strips.js?v=20261226-3';
+import { sameDrawing } from './reaction-play.js?v=20261227-1';
+import { esc } from './sections-kit.js?v=20261227-1';
+import { glyph, emblem } from './visuals.js?v=20261227-1';
+import { identityVars, partyIdentity } from './party-identity.js?v=20261227-1';
+import { partyLogoDataUrl } from './party-logo.js?v=20261227-1';
+import { avatarSvg } from './avatar-svg.js?v=20261227-1';
+import { avatarForGender } from '../core/avatar.js?v=20261227-1';
+import { realLogoOf } from './mp-parties.js?v=20261227-1';
+import { mpLink } from '../core/mp-client.js?v=20261227-1';
+import { modeLine } from './multiplayer-v2.js?v=20261227-1';
+import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261227-1';
+import { itemInfo, portrait } from './profile-items.js?v=20261227-1';
+import { watchStrips } from './strips.js?v=20261227-1';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');
@@ -53,8 +53,8 @@ export const accountLine = p => (S.match?.mode === 'human' && p?.name ? `<span c
 export const faceOf = (p, size = 64) => p?.avatar ? `<div class="hero-avatar has-avatar mp-face-pic" style="--s:${size}px">${avatarSvg(avatarForGender(p.avatar, p.gender), { size, label: '' })}</div>` : monogram(p?.leader ?? p?.name ?? '?', size);
 
 // ---------- the destinations ----------
-const PLACES = [['home', 'Gioca', 'target', 'Gioca'], ['games', 'Le mie partite', 'flag', 'Partite'], ['friends', 'Amici e chat', 'users', 'Amici'], ['invites', 'Inviti e codici', 'link', 'Inviti'], ['tournaments', 'Tornei', 'trophy', 'Tornei'], ['stats', 'Classifiche', 'chart', 'Classifiche'], ['settings', 'Privacy', 'shield', 'Privacy']];
-const OWNER = { clubs: 'friends', 'career-new': 'home', 'career-room': 'games', 'career-preview': 'invites', queue: 'home', rematch: 'home', setup: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments' };
+const PLACES = [['home', 'Gioca', 'target', 'Gioca'], ['games', 'Le mie partite', 'flag', 'Partite'], ['friends', 'Amici e chat', 'users', 'Amici'], ['clubs', 'Club', 'bridge', 'Club'], ['invites', 'Inviti e codici', 'link', 'Inviti'], ['tournaments', 'Tornei', 'trophy', 'Tornei'], ['stats', 'Classifiche', 'chart', 'Classifiche'], ['settings', 'Privacy', 'shield', 'Privacy']];
+const OWNER = { 'career-new': 'home', 'career-room': 'games', 'career-preview': 'invites', queue: 'home', rematch: 'home', setup: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments' };
 export const matchPages = m => {
   const deals = m.game?.negotiations?.some(n => n.status === 'proposta' && n.to === m.me);
   const govern = m.game && (m.game.govt || m.game.endless || m.game.objective?.id === 'governo');
@@ -71,7 +71,7 @@ const people = () => { const m = S.view === 'match' ? S.match : null; return m ?
 const modeOf = () => (S.view === 'match' ? S.match?.config?.game : S.view === 'setup' ? S.draft?.game : S.view === 'queue' ? S.queue?.config?.game : null) ?? 'tutte';
 function header(ctx) {
   const m = playing(), at = S.view === 'match' ? '' : OWNER[S.view] ?? S.view, news = inbox();
-  const places = PLACES.filter(([id]) => id !== 'settings').map(([id, label, icon]) => `<button type="button" class="mpn-place${at === id ? ' is-on' : ''}" data-mp-view="${id}" aria-label="${label}" aria-current="${at === id ? 'page' : 'false'}">${glyph(icon, 18)}<span>${label}</span>${at === id ? '' : dot(news[id])}</button>`).join('');
+  const places = PLACES.filter(([id]) => id !== 'settings').map(([id, label, icon, short]) => `<button type="button" class="mpn-place${at === id ? ' is-on' : ''}" data-mp-view="${id}" aria-label="${label}" aria-current="${at === id ? 'page' : 'false'}">${glyph(icon, 18)}<span${short === label ? '' : ' class="mpn-long"'}>${label}</span>${short === label ? '' : `<span class="mpn-short">${short}</span>`}${at === id ? '' : dot(news[id])}</button>`).join('');
   const who = ctx.user ? `<button type="button" class="mpn-who" data-hub-open="profilo" aria-label="Il tuo profilo: ${esc(ctx.user)}">${playerFace(ctx.user, 34, { still: true })}<strong data-no-translate>${esc(ctx.user)}</strong></button>` : '';
   return `<button type="button" class="mpn-brand" data-mp-view="home" aria-label="${m || S.view === 'match' ? 'Torna al Multiplayer' : 'Multiplayer, pagina iniziale'}"><img src="icons/logo-politicando-240.webp" width="46" height="46" alt="" decoding="async" /><span><b>Multiplayer</b><small>Due partiti, un solo traguardo</small></span></button>
     <nav class="mpn-places" aria-label="Navigazione del Multiplayer">${places}</nav>
@@ -81,7 +81,7 @@ function header(ctx) {
 function phone(ctx) {
   const m = playing(), at = OWNER[S.view] ?? S.view, news = inbox();
   const bar = m ? matchPages(m).slice(0, 4).map(([id, , icon, short, n]) => [S.tab === id, `data-mp-tab="${id}"`, icon, short, n]) : ['home', 'games', 'friends', 'stats'].map(id => { const p = PLACES.find(x => x[0] === id); return [S.view !== 'match' && at === id, `data-mp-view="${id}"`, p[2], p[3], news[id]]; });
-  const rest = [...(m ? matchPages(m).slice(4).map(([id, label, icon]) => [S.tab === id, `data-mp-tab="${id}"`, icon, label]) : []), ...PLACES.filter(([id]) => m || ['invites', 'tournaments', 'settings'].includes(id)).map(([id, label, icon]) => [S.view !== 'match' && at === id, `data-mp-view="${id}"`, icon, label, news[id]])];
+  const rest = [...(m ? matchPages(m).slice(4).map(([id, label, icon]) => [S.tab === id, `data-mp-tab="${id}"`, icon, label]) : []), ...PLACES.filter(([id]) => m || ['clubs', 'invites', 'tournaments', 'settings'].includes(id)).map(([id, label, icon]) => [S.view !== 'match' && at === id, `data-mp-view="${id}"`, icon, label, news[id]])];
   const button = ([on, attrs, icon, label, n]) => `<button type="button" class="mobile-tab ${on ? 'active' : ''}" ${attrs} aria-current="${on ? 'page' : 'false'}">${glyph(icon, 21)}<span>${esc(label)}</span>${on ? '' : dot(n)}</button>`;
   const item = ([on, attrs, icon, label, n]) => `<div class="sheet-group is-direct"><button type="button" class="sheet-item sheet-direct ${on ? 'active' : ''}" ${attrs}><span class="sheet-group-icon">${typeof icon === 'string' ? glyph(icon, 18) : icon(18)}</span><strong>${esc(label)}</strong>${dot(n)}</button></div>`;
   return {
@@ -164,7 +164,7 @@ export function drawShell(host, ctx) {
   put(page, `<div class="mp-root">${subnav()}${ctx.body}</div>`, ctx.page);
   put(r('wizard'), ctx.wizard ?? '');
   for (const name of ['side', 'bar', 'sheet']) r(name).inert = Boolean(ctx.wizard); root.querySelector('.main-area').inert = Boolean(ctx.wizard);
-  if (root.querySelector('[data-confetti]')) import('./confetti.js?v=20261226-3').then(module => module.cheer(root)).catch(() => {});   // the match just won (once for each match on this device)
+  if (root.querySelector('[data-confetti]')) import('./confetti.js?v=20261227-1').then(module => module.cheer(root)).catch(() => {});   // the match just won (once for each match on this device)
   if (ctx.top) root.querySelectorAll('.wizard-body,.wizard-main').forEach(el => { el.scrollTop = 0; });
   if (fresh) {
     if (host.__page !== null) { closeSheet(host); if (!ctx.wizard) globalThis.scrollTo?.({ top: 0, behavior: 'instant' }); }

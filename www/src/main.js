@@ -1,13 +1,13 @@
-import { mountApp } from './ui/app.js?v=20261226-3';
-import { hydrateSession } from './data/repositories/session-vault.js?v=20261226-3';
-import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261226-3';
-import { isNativeApp } from './data/repositories/account-sync.js?v=20261226-3';
-import { store } from './core/store.js?v=20261226-3';
-import { MATCH, leaveMatch } from './core/match-guest.js?v=20261226-3';
-import { ensureEngines } from './core/late-engines.js?v=20261226-3';
-import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261226-3';
-import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261226-3';
-import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261226-3';
+import { mountApp } from './ui/app.js?v=20261227-1';
+import { hydrateSession } from './data/repositories/session-vault.js?v=20261227-1';
+import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261227-1';
+import { isNativeApp } from './data/repositories/account-sync.js?v=20261227-1';
+import { store } from './core/store.js?v=20261227-1';
+import { MATCH, leaveMatch } from './core/match-guest.js?v=20261227-1';
+import { ensureEngines } from './core/late-engines.js?v=20261227-1';
+import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261227-1';
+import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261227-1';
+import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261227-1';
 
 const BUILD = new URL(import.meta.url).searchParams.get('v');
 // iPhone and iPad (WKWebView, viewport-fit=cover): the content may run under the notch, the Dynamic Island and the home indicator, so the iOS-only rules of theme.css (class platform-ios) keep it inside the safe area.
@@ -147,7 +147,7 @@ async function bootMatch() {
   document.documentElement.classList.add('in-match');
   await Promise.all([sessionReady, ensureEngines(), loadRealDatabase().then(() => loadRealCollectionsSettled(WORLD_COLLECTIONS))]);
   store.setRealReference(reference()); await loadBackground();
-  const view = await import('./ui/match-page.js?v=20261226-3');
+  const view = await import('./ui/match-page.js?v=20261227-1');
   await view.openMatch(store, MATCH);
   boot.phase = 'ready'; mountTheApp(); view.settle(() => refresh());
 }

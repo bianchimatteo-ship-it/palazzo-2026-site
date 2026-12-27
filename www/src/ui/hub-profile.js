@@ -1,18 +1,18 @@
 // «Profilo»: who the player is for the others — the public name, the portrait, the title, what is worn, the numbers and the achievements shown — apart from the leader of any career. Drawn from GET /api/account/profile.
-import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261226-3';
-import { avatarItemOf, BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261226-3';
-import { medal } from './profile-art.js?v=20261226-3';
-import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait, titleHtml } from './profile-items.js?v=20261226-3';
-import { WHERE, pieceKind, pieceName } from './item-where.js?v=20261226-3';
-import { itemPicture, originOf } from './prize-view.js?v=20261226-3';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261226-3';
-import { CHEST_ITEMS } from '../data/chests.js?v=20261226-3';
-import { reactionSvg } from './prize-art.js?v=20261226-3';
-import './reaction-play.js?v=20261226-3';
-import { REACTIONS, reactionAllowed } from '../data/reactions.js?v=20261226-3';
-import { entitlements } from '../core/entitlements.js?v=20261226-3';
-import { levelProgress } from './hub-pass.js?v=20261226-3';
-import { bar, dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261226-3';
+import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261227-1';
+import { avatarItemOf, BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261227-1';
+import { medal } from './profile-art.js?v=20261227-1';
+import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait, titleHtml } from './profile-items.js?v=20261227-1';
+import { WHERE, pieceKind, pieceName } from './item-where.js?v=20261227-1';
+import { itemPicture, originOf } from './prize-view.js?v=20261227-1';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261227-1';
+import { CHEST_ITEMS, RETIRED_ITEMS } from '../data/chests.js?v=20261227-1';
+import { reactionSvg } from './prize-art.js?v=20261227-1';
+import './reaction-play.js?v=20261227-1';
+import { REACTIONS, reactionAllowed } from '../data/reactions.js?v=20261227-1';
+import { entitlements } from '../core/entitlements.js?v=20261227-1';
+import { levelProgress } from './hub-pass.js?v=20261227-1';
+import { bar, dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261227-1';
 
 const icon = (d, size = 12) => `<svg viewBox="0 0 16 16" width="${size}" height="${size}" aria-hidden="true">${d}</svg>`;
 const LOCK = icon('<rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/>'), CHECK = icon('<path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'), PLAY = icon('<path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/>', 10);
@@ -73,7 +73,7 @@ export function renderProfile(snap, view, links = {}) {
   // the reactions are not worn: they are said in the Multiplayer; touched here, they play their gesture
   const canSay = item => reactionAllowed(item, owned, entitlements), reaction = item => { const has = canSay(item); return `<button type="button" class="hb-item is-reazione${has ? '' : ' is-locked'}" ${has ? `data-hub-reaction="${esc(item.id)}" data-replay title="Tocca per vedere il gesto"` : item.pack ? 'data-hub-shop="reazioni"' : `data-hub-sheet="${esc(item.item)}" aria-haspopup="dialog"`}><span class="hb-item-art">${reactionSvg(item.id, 70)}${has ? '' : `<i class="hb-item-lock">${LOCK}</i>`}</span><b>${esc(item.name)}</b>${!item.item && !item.pack ? mark('free', 'Gratis') : has ? mark('mine', 'Tua') : mark('locked', item.pack ? 'Pacchetto Reazioni' : esc(originOf(item.item).short))}</button>`; };
   // the clothes of the season and of the chests, by hand: the avatar wears them in its editor
-  const clothes = CLOTHES.map(id => ({ id, name: pieceName(id), kind: pieceKind(id) })), piece = item => { const has = owned.has(item.id); return `<button type="button" class="hb-item is-avatar${has ? '' : ' is-locked'}" data-hub-sheet="${esc(item.id)}" aria-haspopup="dialog"><span class="hb-item-art">${itemPicture(item.id, p.avatar, 96)}${has ? '' : `<i class="hb-item-lock">${LOCK}</i>`}</span><b>${esc(item.name)}</b><small>${esc(item.kind)}</small>${has ? mark('mine', 'Tuo') : mark('locked', esc(originOf(item.id).short))}</button>`; };
+  const clothes = [...CLOTHES, ...RETIRED_ITEMS.filter(id => avatarItemOf(id) && owned.has(id))].map(id => ({ id, name: pieceName(id), kind: pieceKind(id) })), piece = item => { const has = owned.has(item.id); return `<button type="button" class="hb-item is-avatar${has ? '' : ' is-locked'}" data-hub-sheet="${esc(item.id)}" aria-haspopup="dialog"><span class="hb-item-art">${itemPicture(item.id, p.avatar, 96)}${has ? '' : `<i class="hb-item-lock">${LOCK}</i>`}</span><b>${esc(item.name)}</b><small>${esc(item.kind)}</small>${has ? mark('mine', 'Tuo') : mark('locked', esc(originOf(item.id).short))}</button>`; };
   const pool = id => (id === 'reazione' ? REACTIONS.map(item => [canSay(item), () => reaction(item)]) : id === 'avatar' ? clothes.map(item => [owned.has(item.id), () => piece(item)]) : [...(optional ? [{ id: '', name: 'Nessuno' }] : []), ...all, ...gained].map(item => [isMine(item.id), () => card(item)]));
   const everything = pool(slot), mine = everything.filter(([has]) => has), others = everything.filter(([has]) => !has);
   const tally = id => { const list = id === 'reazione' ? REACTIONS.map(canSay) : id === 'avatar' ? clothes.map(item => owned.has(item.id)) : [...PROFILE_ITEMS.filter(item => item.slot === id && live(item)).map(item => isMine(item.id)), ...p.items.filter(item => !ITEM_BY_ID[item.id] && itemInfo(item.id)?.slot === id).map(() => true)]; return `${list.filter(Boolean).length}/${list.length}`; };

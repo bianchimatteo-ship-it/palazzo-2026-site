@@ -1,12 +1,12 @@
 # Politicando 2026: the picture of the START of the game. The official logo stands on a polished floor in front of a curved colonnade; the lamps at the foot of the columns light up green, white and red, one after the other, then the gold one
-# from above. The logo is the real one (icons/logo-politicando.webp), never redrawn: here it is a sheet standing in the scene, so that the floor mirrors it and the lamps reach it.
+# from above. The logo is the real one (icons/logo-politicando.webp), never redrawn: here it is a sheet standing in the scene, so that the floor mirrors it and the lamps reach it. The game keeps the logo and the hall on two planes and comes slowly closer to them: the logo, which is nearer, grows a little more than the columns.
 #   blender --background --factory-startup --python-exit-code 1 --python art/blender/apertura.py -- <folder>        (PROVA=1: small and quick)
 # It writes the scene with the lamps off, the scene with each lamp, and the light of each lamp on the sheet of the logo; apertura-file.py makes of them the files of the game. The .blend stays beside the pictures.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comune import *
 from pezzi import column
 HERE = os.path.dirname(os.path.abspath(__file__)); LOGO = os.path.join(HERE, '..', '..', 'icons', 'logo-politicando.webp')
-reset(); world('#22302a', .1); s = bpy.context.scene; s.cycles.samples = 96; s.render.film_transparent = False
+reset(); world('#22302a', .1); s = bpy.context.scene; s.cycles.samples = 224; s.render.film_transparent = False
 stone, trim = noise('#7d827b', '#666b64', 5, .62, 0, (1, 1, 2)), noise('#a7aaa0', '#8f938a', 4, .5); wall = noise('#4d544e', '#3f4641', 3, .8); g = gold(.3)
 # the floor: dark green marble, polished; two steps up to the columns
 floor = noise('#1b2a22', '#121d18', .5, .1, 0, (1, 1, 1), 3); mesh([(-20, -16, 0), (20, -16, 0), (20, 14, 0), (-20, 14, 0)], [(0, 1, 2, 3)], floor)   # (one flat face: a box shaded smooth bends the mirror)
@@ -37,10 +37,10 @@ def lamp(name, at, aim, watt, color, angle=60, blend=.7, size=.12):
 groups = {'bassa': [], 'verde': [], 'bianca': [], 'rossa': [], 'oro': []}
 light((0, -7, 10), 760, 6, (.94, 1, .95), (0, 2, 2), 'bassa-alto'); light((0, 3.0, 9.5), 330, 5, (1, .95, .84), (0, 6, 2), 'bassa-fondo'); groups['bassa'] = [bpy.data.objects['bassa-alto'], bpy.data.objects['bassa-fondo']]
 for o in groups['bassa']: o.visible_glossy = False   # the floor mirrors the hall, not the lamps of the studio
-COLORS = {'verde': (.10, .95, .34), 'bianca': (1, .97, .9), 'rossa': (1, .10, .08)}
+COLORS = {'verde': (.13, .92, .38), 'bianca': (1, .95, .86), 'rossa': (1, .13, .09)}
 for i, (x, y, a) in enumerate(spots):
     who = 'verde' if i < 4 else 'bianca' if i < 8 else 'rossa'; dx, dy = -math.cos(a), -math.sin(a)
-    groups[who].append(lamp(f'{who}-{i}', (x + dx * 1.7, y + dy * 1.7, .2), (x, y, 4.6), 800 if who == 'bianca' else 1800, COLORS[who], 52, 1.0, .2))
+    groups[who].append(lamp(f'{who}-{i}', (x + dx * 1.7, y + dy * 1.7, .2), (x, y, 5.4), 700 if who == 'bianca' else 1500, COLORS[who], 66, 1.0, .34))
 # each colour also touches its part of the logo, from the front and from its side
 for who, x in (('verde', -5.2), ('bianca', 0), ('rossa', 5.2)): groups[who].append(lamp(f'{who}-logo', (x, -8.5, 1.0), ({'verde': -1.55, 'bianca': 0, 'rossa': 1.55}[who], -2.2, 3.2), 330 if who == 'bianca' else 420, (1, 1, 1) if who == 'bianca' else tuple(.45 + .55 * c for c in COLORS[who]), 17, 1.0, .3))
 groups['oro'] += [lamp('oro-alto', (0, -5.5, 11.5), (0, -2.2, 2.2), 2600, (1, .80, .46), 34, 1.0, .5), lamp('oro-cornice-s', (-4.8, 1.0, 5.2), (-3.4, 6.4, 7.6), 900, (1, .78, .42), 95, 1.0, .4), lamp('oro-cornice-d', (4.8, 1.0, 5.2), (3.4, 6.4, 7.6), 900, (1, .78, .42), 95, 1.0, .4), lamp('oro-scritta', (0, -9.5, 3.4), (0, -2.2, .95), 460, (1, .84, .52), 19, 1.0, .3)]
@@ -49,7 +49,7 @@ def on(names):
     for who, lamps in groups.items():
         for o in lamps: o.hide_render = who not in names
 def picture(name): s.render.filepath = os.path.join(OUT, name + '.png'); bpy.ops.render.render(write_still=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'apertura.blend'), compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'apertura-2.blend'), compress=True)
 sheet.visible_camera = False   # the game puts the real logo there: the scene keeps its reflection and its light
 for who in ('', 'verde', 'bianca', 'rossa', 'oro'): on(['bassa', who]); picture('apertura-' + (who or 'spenta'))
 # the light of each lamp on the sheet alone

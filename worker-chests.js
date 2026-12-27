@@ -123,6 +123,9 @@ export async function chestsOf(db, userId, tools, now = Date.now()) {
 // ---------- the shop ----------
 // The sale is one switch of the Worker (CHEST_SALES_ENABLED), closed unless it is "1"; the odds are always told before the payment. The products must exist in the stores: docs/qa/casse-negozio.md.
 export const chestSalesOpen = env => env?.CHEST_SALES_ENABLED === '1';
+// WHERE A PAID CHEST IS NOT OFFERED: Brazil forbids loot boxes in games that minors can reach (Digital ECA, told by Google Play among the requirements by country); in Belgium the gaming authority holds the paid ones to be gambling. The country is the one Cloudflare sees for the
+// request, never sent by the client and never kept. CHEST_CLOSED_COUNTRIES changes the list. The first protection stays the availability by country of the product in the two stores; what was already paid is always delivered.
+export const chestCountryClosed = (env, country) => String(env?.CHEST_CLOSED_COUNTRIES ?? 'BR,BE').toUpperCase().split(/[\s,;]+/).includes(String(country ?? '?').toUpperCase());
 // TEST only: the private site (password gate on) at an address named «test», with its own flag. Production has none of the three.
 export function chestTestOpen(env) {
   if (env?.TEST_ACCESS_ENABLED !== '1' || env?.CHEST_TEST_PURCHASES !== '1') return false;
@@ -140,7 +143,8 @@ export async function chestShop(env, db, userId) {
 }
 // The odds of the three chests for this account as they are now, without a quote: only to be read (the Argento of level 18 in the panel of the Pass). Nothing is written.
 export async function chestOdds(db, userId) { const owned = await ownedOf(db, userId); return [200, { ok: true, chests: CHEST_PRODUCTS.map(product => ({ chest: product.chest, edition: product.edition, ahead: 0, ...oddsOf(product.chest, { owned, edition: product.edition }) })) }]; }
-export async function quoteChest(env, db, userId, body, { random = secureRandom, now = Date.now() } = {}) {
+export async function quoteChest(env, db, userId, body, { random = secureRandom, now = Date.now(), country = null } = {}) {
+  if (!chestTestOpen(env) && chestCountryClosed(env, country)) return [403, { error: 'Nel tuo Paese le casse non si possono comprare: si vincono giocando.', code: 'country' }];
   const product = String(body?.product ?? ''); if (!chestsOfProduct(product).length) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
   return [200, { ok: true, quote: await makeQuote(db, userId, product, { random, now }) }];
 }

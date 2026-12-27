@@ -9778,4 +9778,5 @@ export const ZIP56 = [
   ['{} (consigliere)', '{} (conseiller)', '{} (consejero)', '{} (советник)'],
   ['Presidente del club', 'Président du club', 'Presidente del club', 'Президент клуба'],
   ['{} (presidente del club)', '{} (président du club)', '{} (presidente del club)', '{} (президент клуба)'],
+  ['Nel tuo Paese le casse non si possono comprare: si vincono giocando.', 'Dans ton pays, les coffres ne peuvent pas être achetés : ils se gagnent en jouant.', 'En tu país los cofres no se pueden comprar: se ganan jugando.', 'В твоей стране сундуки нельзя купить: их можно выиграть в игре.'],
 ];

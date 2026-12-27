@@ -95,24 +95,20 @@ export function missingInstead(item, has) {
 }
 
 // THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
-//   argento        5.000 € of funds and two more prizes, one of them a Silver object still missing     tricolore  three resources in a declared range and at most one bonus     presidenziale  four objects and four resources, always the same, and at most one bonus
-// All three have a part left to chance (`draw`). The owner does not want the odds shown (26/12/2026); Google Play and the App Store ask that they are told before such a purchase. So CHEST_ODDS_PUBLIC stays false together with the sale:
-// nothing that holds a chest can be paid for until it is true AND the panel before the payment shows them (ui/wheel-odds.js). The game never decides this by itself: docs/qa/casse-negozio.md says what is needed.
-// CHEST_SALE_AUTHORIZED stays false until the owner authorises the sale and the list in docs/qa/casse-negozio.md is settled (products created in the stores, age rating, countries, target, review of the texts). Until then the stores are
-// never asked for these ids and the Worker refuses them (CHEST_SALES_ENABLED, fail closed). On the private TEST site they are tried without paying (CHEST_TEST_PURCHASES).
-export const CHEST_SALE_AUTHORIZED = false;
-export const CHEST_ODDS_PUBLIC = false;
+//   argento        5.000 € of funds and two more prizes, one of them a Silver object still missing     tricolore  three resources in a declared range and one object     presidenziale  four resources in a declared range and two objects
+// All three have a part left to chance. Decision of the owner (27/12/2026): they can be bought, and their odds are not shown around the game but only in the panel «Informazioni e probabilità» before the payment (ui/wheel-odds.js), told by the service
+// for that account (worker-chest-quotes.js). WHAT OPENS THE SALE is not here: the products created in the stores (without a price from the store nothing can be bought) and the switch of the Worker, CHEST_SALES_ENABLED, closed unless it is "1"
+// (docs/qa/casse-negozio.md says what is needed first). On the private TEST site they are tried without paying (CHEST_TEST_PURCHASES).
 const chest = (kind, edition, draw) => product({ id: `politicando_chest_${kind}`, kind: KIND.CONSUMABLE, chest: kind, edition, draw, effect: freeze({ type: 'chest', chest: kind, edition }) });
-export const CHEST_PRODUCTS = freeze([chest('argento', null, true), chest('tricolore', 'bandiera', true), chest('presidenziale', 'palazzo', true)]);
+export const CHEST_PRODUCTS = freeze([chest('argento', null, true), chest('tricolore', 'bandiera', true), chest('presidenziale', 'colle', true)]);
 export const chestProduct = id => CHEST_PRODUCTS.find(item => item.id === id) ?? null;
 
 // «COMPRA TUTTO»: one purchase, everything below, delivered all together or not at all (worker-bundle.js). Another product than `politicando_complete_bundle`, which stays what it is. Bought once; never offered to who already owns one of its
 // permanent parts or the Pass of the season (nobody pays twice), nor outside the season whose Pass it holds. Its sale has a switch OF ITS OWN: opening it does not open the chests nor the modes one by one, and theirs do not open this one.
-// While MEGA_SALE_AUTHORIZED is false the stores are never asked for it and the Worker refuses it (MEGA_SALES_ENABLED, fail closed). On the private TEST site the whole delivery is tried without paying (MEGA_TEST_PURCHASES).
-export const MEGA_SALE_AUTHORIZED = false;
+// The Worker refuses it unless MEGA_SALES_ENABLED is "1" (fail closed), and the shop does not offer it until then. On the private TEST site the whole delivery is tried without paying (MEGA_TEST_PURCHASES).
 export const MEGA_PRODUCT = product({
   id: 'politicando_mega_bundle', kind: KIND.PERMANENT, toCreate: true, entitlement: 'wardrobe_presidential', entitlements: freeze(['wardrobe_presidential', 'accessories', 'reactions_pack', 'archive_plus', 'mode_monarchia', 'mode_crisi']),
-  effect: freeze({ type: 'mega-bundle', pass: true, wheelDays: 1, funds: 100000, adFreeDays: 365, chests: freeze([freeze({ chest: 'argento', edition: null }), freeze({ chest: 'tricolore', edition: 'bandiera' }), freeze({ chest: 'presidenziale', edition: 'palazzo' })]) }),
+  effect: freeze({ type: 'mega-bundle', pass: true, wheelDays: 1, funds: 100000, adFreeDays: 365, chests: freeze([freeze({ chest: 'argento', edition: null }), freeze({ chest: 'tricolore', edition: 'bandiera' }), freeze({ chest: 'presidenziale', edition: 'colle' })]) }),
   onRevoke: freeze({ deleteSaves: false, existingSavesReadable: true, blockNewSlotsBeyondFreeLimit: true })
 });
 const BY_ID = new Map([...PRODUCTS, ...CHEST_PRODUCTS, MEGA_PRODUCT].map(item => [item.id, item]));
@@ -137,7 +133,7 @@ export const fundsLedgerId = purchaseTokenHash => {
 // is FOUR subscription products of ONE group («Politicando Ad-Free», same level), each of which grants the one entitlement `adfree`. The price of every id is always read from its store.
 export const APPLE_ADFREE = freeze({ weekly: 'politicando_adfree_weekly', monthly: 'politicando_adfree_monthly', 'six-months': 'politicando_adfree_six_months', yearly: 'politicando_adfree_yearly' });
 export const APPLE_SUBSCRIPTION_GROUP = 'Politicando Ad-Free';
-const ON_SALE = [...(CHEST_SALE_AUTHORIZED ? CHEST_PRODUCTS.map(item => item.id) : []), ...(MEGA_SALE_AUTHORIZED ? [MEGA_PRODUCT.id] : [])];
+const ON_SALE = [...CHEST_PRODUCTS.map(item => item.id), MEGA_PRODUCT.id];
 const SINGLES = [...PRODUCTS.filter(item => item.id !== AD_FREE.id).map(item => item.id), ...ON_SALE];
 export const STORE_PRODUCT_IDS = freeze({ [STORE_GOOGLE]: freeze([...PRODUCT_IDS, ...ON_SALE]), [STORE_APPLE]: freeze([...SINGLES, ...Object.values(APPLE_ADFREE)]) });
 const APPLE_ADFREE_BY_ID = new Map(Object.entries(APPLE_ADFREE).map(([plan, id]) => [id, plan]));

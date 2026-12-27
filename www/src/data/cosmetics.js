@@ -22,8 +22,8 @@ export const CHEST_PROFILE_ITEMS = Object.freeze([
   I('frame-tricolore', 'Nastro tricolore', { animated: true }), I('room-loggia', 'Loggia della bandiera', { animated: true }), I('card-notte-repubblica', 'Notte della Repubblica', { animated: true }),
   I('win-frecce', 'Scie tricolori', { animated: true }), I('badge-coccarda', 'Coccarda', { animated: true }), I('title-alfiere', 'Alfiere della Repubblica'),
   I('frame-cordone', 'Cordone d’onore', { animated: true }), I('room-cortile-onore', 'Cortile d’onore', { animated: true }), I('intro-picchetto', 'Picchetto d’onore', { animated: true }),
-  I('frame-alta-carica', 'Alta carica', { animated: true }), I('room-salone-feste', 'Salone delle Feste', { animated: true }), I('card-quirinale', 'Il Colle al tramonto', { animated: true }),
-  I('badge-stella-colle', 'Stella del Colle', { animated: true }), I('win-luci-colle', 'Luci sul Colle', { animated: true }), I('title-alta-rappresentanza', 'Alta rappresentanza'),
+  I('frame-alta-carica', 'Alta carica', { animated: true, retired: true }), I('room-salone-feste', 'Salone delle Feste', { animated: true, retired: true }), I('card-quirinale', 'Il Colle al tramonto', { animated: true, retired: true }),
+  I('badge-stella-colle', 'Stella del Colle', { animated: true }), I('frame-torrino', 'Torrino del Colle', { animated: true }), I('win-luci-colle', 'Luci sul Colle', { animated: true }), I('title-alta-rappresentanza', 'Alta rappresentanza'),
   I('room-salone-specchi', 'Salone degli Specchi', { animated: true, retired: true })
 ]);
 export const CHAMPION_PROFILE_ITEMS = Object.freeze([I('frame-primato', 'Primo in classifica', { animated: true }), I('title-primato', 'Primo in classifica')]);

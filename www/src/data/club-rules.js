@@ -15,3 +15,8 @@ export const CLUB_GOAL = Object.freeze({ each: 3, people: 2, steps: steps(3, 8, 
 export const goalSize = (members, active) => Math.min(30, Math.max(2, active, Math.ceil(members / 3)));
 // The steps of a week (`week`: its Monday). The weeks before the rule keep the numbers they began with.
 export const goalSteps = (week, size) => (week < CLUB_GOAL.since ? CLUB_GOAL.steps : (CLUB_GOAL.bands.find(band => size <= band.upTo) ?? CLUB_GOAL.bands.at(-1)).steps);
+// THE PRIZE OF THE SEASON: who receives it (the prizes themselves: CLUB_PRIZES in src/data/chests.js). Three valid matches finished in the season; who left another club must have come in fourteen days before the end.
+export const CLUB_SEASON_RULES = Object.freeze({ matches: 3, transferDays: 14 });
+// THE TOURNAMENTS INSIDE A CLUB: brackets of real matches of two. No prize: the name on the wall of the club.
+export const CLUB_TOUR = Object.freeze({ sizes: Object.freeze([4, 8, 16]), min: 3, open: 3, name: 40, about: 240, roundDays: Object.freeze([3, 5, 7, 10, 14]), aheadDays: 60, organisers: 6 });
+export const CLUB_TEXT = Object.freeze({ about: 300, rules: 3000, revisions: 10 });

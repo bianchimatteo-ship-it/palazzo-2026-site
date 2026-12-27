@@ -1,6 +1,6 @@
 # Catalogo degli asset e delle icone
 
-Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 69 voci, 1370 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 22,5 MB, nel repository e non pubblicate col gioco.
+Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 70 voci, 1515 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 23,3 MB, nel repository e non pubblicate col gioco.
 
 Per rifare un'immagine (Blender 5.3): `Blender -b --factory-startup -P art/blender/<script> -- <cartella> <scena>`, poi il comando di esportazione del gruppo (serve Pillow, solo qui). I pezzi comuni sono in `art/blender/comune.py` e `art/blender/pezzi.py`. Il gioco non dipende da Blender.
 
@@ -167,8 +167,16 @@ Sorgente: `art/blender/apertura.py`. Dove si vede: i primi istanti, mentre il gi
 
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
-| `apertura` | Schermata iniziale: la sala dietro al logo, a luci spente | `apertura` (`apertura.blend`) | `src/art/apertura.webp` | 1080×1080 | 58,0 KB |
-| `apertura-verde` | Schermata iniziale: la luce verde | `apertura` (`apertura.blend`) | `src/art/apertura-verde.webp` | 540×540 | 33,5 KB |
-| `apertura-bianca` | Schermata iniziale: la luce bianca | `apertura` (`apertura.blend`) | `src/art/apertura-bianca.webp` | 540×540 | 26,8 KB |
-| `apertura-rossa` | Schermata iniziale: la luce rossa | `apertura` (`apertura.blend`) | `src/art/apertura-rossa.webp` | 540×540 | 38,3 KB |
-| `apertura-oro` | Schermata iniziale: la luce oro | `apertura` (`apertura.blend`) | `src/art/apertura-oro.webp` | 540×540 | 41,3 KB |
+| `apertura` | Schermata iniziale: la sala dietro al logo, a luci spente | `apertura-2` (`apertura-2.blend`) | `src/art/apertura.webp` | 1080×1080 | 26,5 KB |
+| `apertura-verde` | Schermata iniziale: la luce verde | `apertura-2` (`apertura-2.blend`) | `src/art/apertura-verde.webp` | 540×540 | 53,6 KB |
+| `apertura-bianca` | Schermata iniziale: la luce bianca | `apertura-2` (`apertura-2.blend`) | `src/art/apertura-bianca.webp` | 540×540 | 53,8 KB |
+| `apertura-rossa` | Schermata iniziale: la luce rossa | `apertura-2` (`apertura-2.blend`) | `src/art/apertura-rossa.webp` | 540×540 | 60,1 KB |
+| `apertura-oro` | Schermata iniziale: la luce oro | `apertura-2` (`apertura-2.blend`) | `src/art/apertura-oro.webp` | 540×540 | 56,9 KB |
+
+## Schermata iniziale: la luce sul logo
+
+Sorgente: `art/blender/apertura.py`. Dove si vede: i primi istanti, mentre il gioco si carica. Componenti: `src/boot-guard.js`, `src/styles.css`. Senza il file: logo, nome e riga di avanzamento restano da soli. Movimento: le quattro luci si accendono una dopo l’altra (src/boot-guard.js, src/styles.css), senza far aspettare l’avvio; con movimento ridotto la scena è ferma. Esportazione: `Blender --background --python art/blender/apertura-file.py -- <cartella dei PNG>`.
+
+| ID | Nome | Scena e sorgente | File | Misure | Peso |
+| --- | --- | --- | --- | --- | --- |
+| `apertura-logo` | Schermata iniziale: la luce delle quattro lampade sul logo | `apertura-2` (`apertura-2.blend`) | `src/art/apertura-logo.webp` | 580×578 | 92,8 KB |

@@ -2,7 +2,7 @@
 //  · a script of the game that fails to load (the main module or one of the modules it imports: a dropped request, a stale cache between two builds, the connection gone);
 //  · a rejected promise of the loader (a dynamic import that fails) while the game has not started;
 //  · a time limit (the game did not start within BOOT_LIMIT_MS: the network is too slow or something hangs).
-// On failure it shows a localized message (Italian or English, from the saved language, else the browser's), the technical detail, a «Riprova» button and writes one diagnostic line to the console and to
+// On failure it shows a localized message (in the five languages, from the saved one, else the browser's), the technical detail, a «Riprova» button and writes one diagnostic line to the console and to
 // localStorage (`politicando.bootDiagnostics`, last five). It never retries by itself except ONE automatic reload per session when the connection comes back; saved games are never touched. The game marks itself as
 // started (`window.__politicandoBooted`, set by main.js once the screen is mounted): from then on the guard does nothing.
 (function () {
@@ -14,23 +14,29 @@
   try { build = new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { /* no build stamp */ }
   var TEXT = {
     it: { title: 'Il gioco non è riuscito a caricarsi', body: 'Un file necessario non è stato scaricato: la connessione può essere assente o instabile. Le tue partite salvate non sono state toccate.', slow: 'Il caricamento sta impiegando troppo tempo. Le tue partite salvate non sono state toccate.', retry: 'Riprova', offline: 'Sei senza connessione: riproverò una volta appena torna disponibile.', back: 'Connessione ripristinata: riprovo…', detail: 'Dettaglio tecnico' },
-    en: { title: 'The game could not load', body: 'A required file was not downloaded: the connection may be missing or unstable. Your saved games have not been touched.', slow: 'Loading is taking too long. Your saved games have not been touched.', retry: 'Retry', offline: 'You are offline: I will try once more as soon as the connection is back.', back: 'Connection restored: retrying…', detail: 'Technical detail' }
+    en: { title: 'The game could not load', body: 'A required file was not downloaded: the connection may be missing or unstable. Your saved games have not been touched.', slow: 'Loading is taking too long. Your saved games have not been touched.', retry: 'Retry', offline: 'You are offline: I will try once more as soon as the connection is back.', back: 'Connection restored: retrying…', detail: 'Technical detail' },
+    fr: { title: 'Le jeu n’a pas pu se charger', body: 'Un fichier nécessaire n’a pas été téléchargé : la connexion est peut-être absente ou instable. Tes parties sauvegardées n’ont pas été touchées.', slow: 'Le chargement prend trop de temps. Tes parties sauvegardées n’ont pas été touchées.', retry: 'Réessayer', offline: 'Tu es hors connexion : je réessaierai une fois dès qu’elle reviendra.', back: 'Connexion rétablie : nouvel essai…', detail: 'Détail technique' },
+    es: { title: 'El juego no ha podido cargarse', body: 'No se ha descargado un archivo necesario: puede que no haya conexión o que sea inestable. Tus partidas guardadas no se han tocado.', slow: 'La carga está tardando demasiado. Tus partidas guardadas no se han tocado.', retry: 'Reintentar', offline: 'Estás sin conexión: lo intentaré una vez más en cuanto vuelva.', back: 'Conexión restablecida: reintentando…', detail: 'Detalle técnico' },
+    ru: { title: 'Не удалось загрузить игру', body: 'Нужный файл не загрузился: возможно, нет соединения или оно нестабильно. Твои сохранения не затронуты.', slow: 'Загрузка идёт слишком долго. Твои сохранения не затронуты.', retry: 'Повторить', offline: 'Нет соединения: я попробую ещё раз, как только оно появится.', back: 'Соединение восстановлено: пробую снова…', detail: 'Технические сведения' }
   };
   // ---- the splash (index.html): localised from the SAVED language (Italian when there is none: never both languages), with the saved motion preference applied before the first paint, and the phases of the
   // real start-up announced by main.js (window.__bootPhase): no invented percentages, no waits added for show.
   var SPLASH = {
     it: { files: 'Caricamento…', session: 'Apro la sessione…', career: 'Carico la tua carriera…', menu: 'Preparo il menu…', ui: 'Preparo l’interfaccia…' },
-    en: { files: 'Loading…', session: 'Opening the session…', career: 'Loading your career…', menu: 'Preparing the menu…', ui: 'Preparing the interface…' }
+    en: { files: 'Loading…', session: 'Opening the session…', career: 'Loading your career…', menu: 'Preparing the menu…', ui: 'Preparing the interface…' },
+    fr: { files: 'Chargement…', session: 'J’ouvre la session…', career: 'Je charge ta carrière…', menu: 'Je prépare le menu…', ui: 'Je prépare l’interface…' },
+    es: { files: 'Cargando…', session: 'Abro la sesión…', career: 'Cargo tu carrera…', menu: 'Preparo el menú…', ui: 'Preparo la interfaz…' },
+    ru: { files: 'Загрузка…', session: 'Открываю сеанс…', career: 'Загружаю твою карьеру…', menu: 'Готовлю меню…', ui: 'Готовлю интерфейс…' }
   };
   function savedSettings() { try { return JSON.parse(localStorage.getItem('politicando.settings.v1') || '{}') || {}; } catch (e) { return {}; } }
   var saved = savedSettings();
-  var splashLang = saved.language === 'en' ? 'en' : 'it';
+  var splashLang = Object.prototype.hasOwnProperty.call(SPLASH, saved.language) ? saved.language : 'it';
   try {
     document.documentElement.lang = splashLang;
     var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var motion = saved.interfaceMotion === 'off' || saved.interfaceMotion === 'reduced' ? saved.interfaceMotion : (reduce ? 'reduced' : 'full');
     if (reduce && motion === 'full') motion = 'reduced';
-    document.documentElement.setAttribute('data-ui-motion', motion);
+    document.documentElement.setAttribute('data-ui-motion', motion); document.documentElement.setAttribute('data-opening', motion);
   } catch (e) { /* the attributes are an improvement, never a requirement */ }
   window.__bootPhase = function (key) {
     var note = document.querySelector('.boot-splash [data-boot-note]');
@@ -38,35 +44,56 @@
     if (note && text) note.textContent = text;
   };
   window.__bootPhase('files');
-  // ---- the hall behind the logo and its four lamps (src/art/apertura*.webp, made by art/blender/apertura.py): asked for with the lowest priority, shown only when every pixel is ready, never waited for. Not asked at all when
-  // the visitor is saving data or the connection is slow: the logo of index.html is the whole screen then, as it is when a picture does not arrive. With the motion reduced or off the lamps are simply on.
+  // ---- the hall behind the logo and its four lamps (src/art/apertura*.webp, made by art/blender/apertura.py): asked for with the lowest priority, shown only when every pixel is ready, never waited for. The hall and the logo are on two planes and
+  // the eye comes slowly closer. Not asked at all when the visitor is saving data or the connection is slow: the logo of index.html is the whole screen then, as it is when a picture does not arrive. With the motion reduced or off nothing moves and the
+  // lamps are simply on. After the hall comes the flag that will uncover the Home (boot-flag.js): only with the full motion, and only if there is time for it.
+  var HALL_MS = 800, seenAt = 0, coming = false, moving = function () { return motion === 'full'; };
+  // (the choice of the player or of the system read at the start: who had the game before the preference existed and never touched it has the interface still, not the opening)
+  // (inside the game, from a match to the menu and back, the page is loaded again: that is not an opening)
+  var inside = window.__noOpening === true; try { inside = inside || Boolean(sessionStorage.getItem('politicando.match.v1') || sessionStorage.getItem('politicando.match.back')); } catch (e) { /* no storage: an opening */ }
   try {
-    var stage = document.querySelector('.boot-splash .boot-stage'), line = navigator.connection || {};
+    var stage = document.querySelector('.boot-splash .boot-stage'), line = navigator.connection || {}, stamp = build ? '?v=' + build : '';
     if (stage && !line.saveData && !/^(slow-)?[23]g$/.test(line.effectiveType || '')) {
+      coming = !inside;
       var picture = function (name, kind) {
         return new Promise(function (resolve, reject) {
           var img = new Image(); img.alt = ''; img.className = kind; img.decoding = 'async'; img.fetchPriority = 'low';
-          img.onload = function () { (img.decode ? img.decode() : Promise.resolve()).then(function () { resolve(img); }, function () { resolve(img); }); }; img.onerror = reject; img.src = './src/art/' + name + '.webp' + (build ? '?v=' + build : '');
+          img.onload = function () { (img.decode ? img.decode() : Promise.resolve()).then(function () { resolve(img); }, function () { resolve(img); }); }; img.onerror = reject; img.src = './src/art/' + name + '.webp' + stamp;
         });
       };
       picture('apertura', 'boot-hall').then(function (hall) {
         if (!stage.isConnected) return null;
-        stage.appendChild(hall); hall.getBoundingClientRect(); hall.classList.add('is-on');   // (the box is read so that the fade starts from nothing)
-        return Promise.all(['verde', 'bianca', 'rossa', 'oro'].map(function (lamp) { return picture('apertura-' + lamp, 'boot-lamp is-' + lamp); })).then(function (lamps) { if (!stage.isConnected) return; lamps.forEach(function (img) { stage.appendChild(img); }); stage.classList.add('is-lit'); });
-      }).catch(function () { /* the logo stays by itself */ });
+        stage.appendChild(hall); hall.getBoundingClientRect(); hall.classList.add('is-on'); stage.classList.add('is-near'); seenAt = performance.now();   // (the box is read so that the fade starts from nothing)
+        return Promise.all(['verde', 'bianca', 'rossa', 'oro', 'logo'].map(function (lamp) { return picture('apertura-' + lamp, 'boot-lamp is-' + lamp); })).then(function (lamps) { if (!stage.isConnected) return; lamps.forEach(function (img) { stage.appendChild(img); }); stage.classList.add('is-lit'); stage.litAt = performance.now(); });
+      }).catch(function () { /* the logo stays by itself */ }).then(function () {
+        if (!moving() || inside || !stage.isConnected) { coming = false; return; } var s = document.createElement('script'); s.src = './src/boot-flag.js' + stamp; s.async = true; s.fetchPriority = 'low'; s.onerror = function () { coming = false; }; document.head.appendChild(s);
+      });
     }
   } catch (e) { /* an ornament never stops the start */ }
-  // the way out: main.js gives back the screen it has just replaced, which goes away in a quarter of a second above a game that is already there and already answers
+  // the way out: main.js gives back the screen it has just replaced. The game is already there, whole and working, under it. When the flag is there, or can still arrive in that time, the hall stays for what is missing to HALL_MS (0.8 s from when it appeared), then the flag crosses in 1.4 s:
+  // together never more than 2.3 s, and a touch or a key ends it at once. Without it, a fade of a quarter of a second.
   window.__bootLeave = function (splash) {
     try {
-      if (!splash || document.documentElement.getAttribute('data-ui-motion') !== 'full' || document.hidden) return;
-      var out = document.createElement('div'), part = splash.querySelector('.boot-stage'); if (!part) return;
-      out.className = 'boot-out'; out.setAttribute('aria-hidden', 'true'); out.appendChild(part); var end = function () { out.remove(); }; out.addEventListener('animationend', function (event) { if (event.target === out) end(); }); setTimeout(end, 600); document.body.appendChild(out);
-    } catch (e) { /* nothing to do: the game is on the screen */ }
+      if (!splash || !moving() || document.hidden) return; var part = splash.querySelector('.boot-stage'); if (!part) return;
+      var out = document.createElement('div'), now = performance.now(), until = now + Math.max(0, Math.min(HALL_MS, seenAt ? HALL_MS - (now - seenAt) : HALL_MS)), stop = null, gone = false;
+      out.className = 'boot-out'; out.setAttribute('aria-hidden', 'true'); out.style.setProperty('--near', (seenAt ? seenAt - now : 0) + 'ms'); out.style.setProperty('--lit', (part.litAt ? part.litAt - now : 0) + 'ms');   // (the movements go on from where they were)
+      while (splash.firstChild) out.appendChild(splash.firstChild); document.body.appendChild(out);
+      var fade = function () { if (gone) return; gone = true; free(); out.classList.add('is-going'); setTimeout(function () { out.remove(); }, 300); };
+      var skip = function (event) { event.preventDefault(); event.stopPropagation(); if (stop) stop(true); fade(); };
+      var free = function () { removeEventListener('pointerdown', skip, true); removeEventListener('keydown', skip, true); document.documentElement.classList.remove('is-opening'); };
+      if (!coming) return fade();
+      document.documentElement.classList.add('is-opening'); addEventListener('pointerdown', skip, true); addEventListener('keydown', skip, true);
+      var turn = function () {
+        if (gone) return; var flag = window.__bootFlag; if (document.hidden || !coming || (flag && flag.failed())) return fade();
+        if (performance.now() < until - 8) return void setTimeout(turn, Math.min(50, until - performance.now())); if (!flag || !flag.ready()) return fade();
+        stop = flag.play({ covered: function () { gone = true; out.remove(); }, done: function (ok) { if (!ok && !gone) return fade(); free(); } });
+      };
+      turn();
+    } catch (e) { try { document.querySelectorAll('.boot-out, .boot-flag').forEach(function (x) { x.remove(); }); document.documentElement.classList.remove('is-opening'); } catch (x) { /* nothing to do: the game is on the screen */ } }
   };
   function language() {
-    try { var saved = JSON.parse(localStorage.getItem('politicando.settings.v1') || '{}'); if (saved.language === 'en' || saved.language === 'it') return saved.language; } catch (e) { /* no settings */ }
-    return /^it/i.test(navigator.language || '') ? 'it' : 'en';
+    try { var saved = JSON.parse(localStorage.getItem('politicando.settings.v1') || '{}'); if (Object.prototype.hasOwnProperty.call(TEXT, saved.language)) return saved.language; } catch (e) { /* no settings */ }
+    var mine = String(navigator.language || '').slice(0, 2).toLowerCase(); return Object.prototype.hasOwnProperty.call(TEXT, mine) ? mine : 'en';
   }
   function notDone() { return !window.__politicandoBooted && Boolean(document.querySelector('.boot-splash')); }
   function escape(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }

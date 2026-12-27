@@ -515,3 +515,5 @@ li.rk-row{content-visibility:auto;contain-intrinsic-size:auto 50px}
 @media (max-width:620px){.rk-board{--rk:46px}.rk-row,.rk-own{grid-template-columns:38px 34px minmax(0,1fr) auto;gap:8px;padding:0 12px 0 4px}.rk-who strong{font-size:14px}}
 @media (max-width:340px){.rk-row,.rk-own{grid-template-columns:32px 34px minmax(0,1fr) auto;gap:7px}}
 .mp-rank-first .sx-tabs{margin-bottom:12px}@media (max-width:430px){.rk-who small{font-size:11.5px;letter-spacing:-.01em}}
+/* seven destinations on one line: where the room is little the two long names have their short form (the button keeps the whole name for who listens) */
+.mpn-short{display:none}@media (min-width:601px) and (max-width:1860px){.mpn-long{display:none}.mpn-short{display:inline}}@media (min-width:601px) and (max-width:1100px){.mpn-place{padding:0 6px;gap:5px;font-size:13.5px}}@media (min-width:1241px) and (max-width:1340px){.mpn-place{padding:0 4px;gap:5px;font-size:13.5px}}@media (min-width:1501px) and (max-width:1860px){.mpn-place{padding:0 6px;gap:5px;font-size:14px}.mpn-places{gap:0}.mpn-who strong{max-width:110px}}

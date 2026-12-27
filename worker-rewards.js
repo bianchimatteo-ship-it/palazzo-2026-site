@@ -224,7 +224,7 @@ export async function handleRewards(request, env, url, { json, account, db, unpa
   if (path === '/api/account/deposit/chest/seen' && request.method === 'POST') return send(await seenChest(db, account.id, body?.id));
   if (path === '/api/account/deposit/chest/shop' && request.method === 'GET') return json(request, await chestShop(env, db, account.id));
   if (path === '/api/account/deposit/chest/odds' && request.method === 'GET') { const [status, body] = await chestOdds(db, account.id); return json(request, body, status); }
-  if (path === '/api/account/deposit/chest/quote' && request.method === 'POST') return send(await quoteChest(env, db, account.id, body));
+  if (path === '/api/account/deposit/chest/quote' && request.method === 'POST') return send(await quoteChest(env, db, account.id, body, { country: request.cf?.country }));
   if (path === '/api/account/deposit/chest/quote/confirm' && request.method === 'POST') return send(await confirmChestQuote(db, account.id, body));
   if (path === '/api/account/deposit/chest/test-buy' && request.method === 'POST') return send(await testBuyChest(env, db, account.id, body));
   if (path === '/api/account/deposit/release' && request.method === 'POST') return send(await releaseVoucher(db, account.id, body, unpackSave));

@@ -16,7 +16,7 @@
 import { adFreeDays } from './worker-pass.js';
 import { buyWheelDay, purchasedWheelDay, refundWheelDay } from './worker-wheel.js';
 import { deliverMega, megaDelivered, megaSalesOpen, refundMega } from './worker-bundle.js';
-import { buyChest, chestSalesOpen, purchasedChest, refundChest } from './worker-chests.js';
+import { buyChest, chestCountryClosed, chestSalesOpen, purchasedChest, refundChest } from './worker-chests.js';
 import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct, knownStoreProduct, logicalBasePlan, MEGA_PRODUCT } from './src/data/billing-catalog.js';
 import { signRequest } from './billing-verifier/signature.js';
 import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
@@ -218,14 +218,14 @@ async function entitlementsOf(db, userId, now = Date.now()) {
 }
 // The pieces of the wardrobe given one by one (the Pass): permanent, account-wide. Only the ones the editor of the avatar must open.
 const grantsOf = async (db, userId) => ((await db.prepare("SELECT item_id AS id FROM cosmetic_grants WHERE user_id = ? AND item_id LIKE 'avatar-%'").bind(userId).all().catch(() => null))?.results ?? []).map(row => row.id);
-async function overview(env, db, userId, now = Date.now(), open = purchasesEnabled(env)) {
+async function overview(env, db, userId, now = Date.now(), open = purchasesEnabled(env), country = null) {
   const ref = await accountRef(userId);
   const [credits, delivered, purchases] = await Promise.all([
     db.prepare('SELECT ledger_id AS ledgerId, product_id AS productId, amount, created_at AS createdAt FROM credit_ledger WHERE user_id = ? AND state = \'pending\' AND source = \'iap\' ORDER BY created_at').bind(userId).all(),
     db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND source = \'iap\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
     db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
   ]);
-  return { ok: true, purchasesEnabled: open, sales: { chests: open && chestSalesOpen(env), mega: open && megaSalesOpen(env) }, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), items: await grantsOf(db, userId), pass: env.PASS_ENABLED === '1', credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
+  return { ok: true, purchasesEnabled: open, sales: { chests: open && chestSalesOpen(env) && !chestCountryClosed(env, country), mega: open && megaSalesOpen(env) && !chestCountryClosed(env, country), ...(chestCountryClosed(env, country) ? { country: true } : {}) }, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), items: await grantsOf(db, userId), pass: env.PASS_ENABLED === '1', credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
 }
 
 // ---------- RTDN: the OIDC token of the Pub/Sub push subscription ----------
@@ -390,7 +390,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
   if (path === '/api/billing/apple/notifications' && request.method === 'POST') return handleAppleNotification(request, env, db, json);
   const account = await accountOf(db, request);
   if (!account) return json(request, { error: 'Accedi al tuo account per gli acquisti.', code: 'login' }, 401);
-  if (path === '/api/billing/entitlements' && request.method === 'GET') return json(request, await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account)));
+  if (path === '/api/billing/entitlements' && request.method === 'GET') return json(request, await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account), request.cf?.country));
   let body = null;
   if (request.method === 'POST') { try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); } }
   // One career, decided before the game touches its accounts: two devices that credit the same purchase at the same moment ask here first, and only one is told yes.
@@ -416,7 +416,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
     return json(request, { ok: true, delivered: true, firstTime: done?.meta?.changes > 0, careerId: row.careerId });
   }
   // everything below grants something: closed unless the owner has switched purchases on, on the server
-  if (!purchasesOpenFor(env, account)) return json(request, { error: 'Gli acquisti non sono ancora disponibili.', code: 'disabled' }, 503);
+  if (!purchasesOpenFor(env, account), request.cf?.country) return json(request, { error: 'Gli acquisti non sono ancora disponibili.', code: 'disabled' }, 503);
   if (path === '/api/billing/verify' && request.method === 'POST') {
     const out = await verifyOne(request, env, db, account, json, body);
     return json(request, out.body, out.http);
@@ -425,7 +425,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
     const list = Array.isArray(body?.purchases) ? body.purchases.slice(0, 30) : [];
     const results = [];
     for (const item of list) { const out = await verifyOne(request, env, db, account, json, item); results.push({ productId: String(item?.productId ?? ''), http: out.http, status: out.body.status ?? out.body.code ?? 'error', credit: out.body.credit ? { ledgerId: out.body.credit.ledgerId, state: out.body.credit.state } : null, ...(out.body.chest ? { chest: out.body.chest } : {}), ...(out.body.wheel ? { wheel: out.body.wheel } : {}), ...(out.body.bundle ? { bundle: out.body.bundle } : {}), acknowledged: out.body.acknowledged ?? null }); }
-    return json(request, { ok: true, results, ...(await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account))) });
+    return json(request, { ok: true, results, ...(await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account), request.cf?.country)) });
   }
   return json(request, { error: 'Non trovato.' }, 404);
 }
