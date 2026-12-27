@@ -153,6 +153,7 @@ export const renderPoliticianArchive = html('politician-archive', 'renderPolitic
 export const renderPoliticianProfile = html('politician-archive', 'renderPoliticianProfile', '');
 export const renderRewardsPage = html('rewards-page', 'renderRewardsPage');
 export const renderRewardNotice = html('rewards-page', 'renderRewardNotice', '');
+export const renderDailyPopup = html('rewards-page', 'renderDailyPopup', '');
 export const patchRewardsPage = sync('rewards-page', 'patchRewardsPage', false);
 // The pages and helpers of the shell that the first screen (the menu) does not need: civic, consequences, people, regime, laboratory, plan tray, news pop-up, country scenes, policy forms, logo editor, weekly paper.
 // Same arguments as the real functions; a helper that works on a form or a drawing is only called once the page that carries it has been drawn (so its module is here).

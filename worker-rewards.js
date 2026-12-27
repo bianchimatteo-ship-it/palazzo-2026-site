@@ -130,7 +130,7 @@ const expire = async (db, userId, at) => {
   const rows = (await db.prepare("SELECT ledger_id, user_id FROM credit_ledger WHERE user_id = ? AND state = 'pending' AND expires_at IS NOT NULL AND expires_at < ?").bind(userId, at).all()).results ?? [];
   for (const row of rows) await db.batch([logStatement(db, row, 'scadenza', null, null, at), db.prepare("UPDATE credit_ledger SET state = 'expired', updated_at = ? WHERE ledger_id = ? AND state = 'pending'").bind(at, row.ledger_id)]);
 };
-export async function depositOf(db, userId, { unpackSave, rotate = true, now = Date.now(), env = null }) {
+export async function depositOf(db, userId, { unpackSave, rotate = true, now = Date.now(), env = null, dailyMs = 5 * 60_000 }) {
   const at = new Date(now).toISOString(), day = romeDayOf(now);
   await expire(db, userId, at);
   await passChestsDue(db, userId, at);
@@ -143,8 +143,12 @@ export async function depositOf(db, userId, { unpackSave, rotate = true, now = D
     db.prepare("SELECT source_id AS id FROM credit_ledger WHERE user_id = ? AND source = 'raddoppio' ORDER BY created_at DESC LIMIT 60").bind(userId).all()
   ]);
   const today = weekdayOf(day), daily = claim?.careerId === DEPOSIT ? (await voucherIds(userId, dailyVoucher(day))).ledgerId : null;
+  const toClaim = (await unclaimedDays(db, userId, dailyMs, now)).map(d => ({ day: d, title: rotate ? rotationOf(d).title : ROTATION[0].title, ...(rotate ? dailyVoucher(d).payload : { options: ROTATION[0].options }) }));
+  // the prizes of the day of the last week that are in the deposit and were not doubled: the video can still be watched for each of them
+  const twice = new Set((doubled.results ?? []).map(row => row.id)), recent = new Set(recentDays(now)), doublable = [];
+  for (const row of (await db.prepare("SELECT ledger_id, source_id, payload, state, type, amount FROM credit_ledger WHERE user_id = ? AND source = 'giornaliera' ORDER BY created_at DESC LIMIT 20").bind(userId).all()).results ?? []) if (recent.has(row.source_id) && !twice.has(row.ledger_id) && !['refunded', 'expired'].includes(row.state)) doublable.push({ ledgerId: row.ledger_id, day: row.source_id, option: payloadOf(row).options[0] });
   return {
-    ok: true, day, chests, weekly, vouchers: (open.results ?? []).map(publicVoucher), deliveries: (delivered.results ?? []).map(row => ({ ledgerId: row.ledgerId, careerId: row.careerId, chosen: parse(row.chosen), amount: row.amount })), careers,
+    ok: true, day, ready: toClaim, doublable, chests, weekly, vouchers: (open.results ?? []).map(publicVoucher), deliveries: (delivered.results ?? []).map(row => ({ ledgerId: row.ledgerId, careerId: row.careerId, chosen: parse(row.chosen), amount: row.amount })), careers,
     week: ROTATION.map(item => ({ day: item.day, title: rotate ? item.title : ROTATION[0].title, options: rotate ? item.options : ROTATION[0].options, choose: Boolean(rotate && item.choose), byRole: Boolean(rotate && item.byRole), today: item.day === today })),
     today: { claimed: Boolean(claim), ledgerId: daily, doubled: daily ? (doubled.results ?? []).some(row => row.id === daily) : false, title: rotate ? rotationOf(day).title : ROTATION[0].title }
   };
@@ -204,6 +208,23 @@ export async function historyOf(db, userId) {
   for (const row of old) for (const [kind, at] of [['emissione', row.created_at], ['consegna', row.delivered_at], ['rimborso', row.refunded_at]]) if (at && !logged.has(`${row.ledgerId}|${kind}`)) extra.push({ id: `${row.ledgerId}-${kind}`, ledgerId: row.ledgerId, kind, careerId: row.careerId, at, source: 'iap', option: { type: 'funds', amount: row.amount }, state: row.state });
   return [...rows.map(row => ({ id: row.id, ledgerId: row.ledgerId, kind: row.kind, careerId: row.careerId, detail: row.detail, at: row.at, source: row.source, option: parse(row.chosen) ?? payloadOf(row).options[0], state: row.state })), ...extra].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 200);
 }
+// THE PRIZE OF THE DAY IS TAKEN BY HAND («Riscatta»): the days of the last week in which the minutes were played and nothing was taken stay claimable («Più tardi» loses nothing). One prize for each day of Rome.
+export const DAILY_KEEP_DAYS = 7;
+export const recentDays = (now = Date.now()) => Array.from({ length: DAILY_KEEP_DAYS }, (_, k) => romeDayOf(now - k * 86_400_000)).filter((day, index, all) => all.indexOf(day) === index);
+export async function unclaimedDays(db, userId, dailyMs, now = Date.now()) {
+  const days = recentDays(now), marks = days.map(() => '?').join(',');
+  const [played, taken] = await Promise.all([
+    db.prepare(`SELECT scope, total_ms AS ms FROM reward_time WHERE user_id = ? AND scope IN (${marks})`).bind(userId, ...days.map(day => `d:${day}`)).all(),
+    db.prepare(`SELECT day FROM reward_claims WHERE user_id = ? AND day IN (${marks})`).bind(userId, ...days).all()
+  ]);
+  const done = new Set((taken.results ?? []).map(row => row.day));
+  return (played.results ?? []).filter(row => Number(row.ms) >= dailyMs).map(row => row.scope.slice(2)).filter(day => !done.has(day)).sort();
+}
+// the voucher of a day where the player chose («Scegli tu») holds that option only; the number of the voucher does not change, so a repeated request never makes a second one
+export function chosenVoucher(day, rotate, option) {
+  const spec = dailyVoucher(day, rotate);
+  return spec.payload.choose && Number.isInteger(option) && spec.payload.options[option] ? { ...spec, payload: { options: [{ ...spec.payload.options[option] }] } } : spec;
+}
 // A second copy of a free general prize for one completed video: one for each prize, whatever the video (the completion id is booked by the caller, once for all the kinds of reward).
 export async function doubleStatements(db, userId, ledgerId, when) {
   const row = await voucherById(db, userId, ledgerId);
@@ -213,10 +234,10 @@ export async function doubleStatements(db, userId, ledgerId, when) {
   if (await voucherById(db, userId, (await voucherIds(userId, spec)).ledgerId)) return { error: [409, { error: 'Hai già raddoppiato questo premio.', code: 'already-doubled' }] };
   return issueStatements(db, userId, spec, { when });
 }
-export async function handleRewards(request, env, url, { json, account, db, unpackSave, romeRotation }) {
+export async function handleRewards(request, env, url, { json, account, db, unpackSave, romeRotation, dailyMs }) {
   const path = url.pathname, send = ([status, body]) => json(request, body, status);
   const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
-  if (path === '/api/account/deposit' && request.method === 'GET') return json(request, await depositOf(db, account.id, { unpackSave, rotate: romeRotation, env }));
+  if (path === '/api/account/deposit' && request.method === 'GET') return json(request, await depositOf(db, account.id, { unpackSave, rotate: romeRotation, env, dailyMs }));
   if (path === '/api/account/deposit/history' && request.method === 'GET') return json(request, { ok: true, history: await historyOf(db, account.id) });
   if (path === '/api/account/deposit/claim' && request.method === 'POST') return send(await claimVoucher(db, account.id, body, unpackSave));
   if (path === '/api/account/deposit/ack' && request.method === 'POST') return send(await ackVoucher(db, account.id, body));

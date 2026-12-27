@@ -57,19 +57,28 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, errors, v
   const before = await funds();
   await inPage(`const day = R.romeDay(); const scope = J.rewardsJournal.scope(null); J.rewardsJournal.setDaily(scope, day, { ms: 299000, state: 'counting', claim: null }); return true;`);
   await click('[data-nav="carriera"]'); await pause(200); await click('[data-nav="ricompense"]'); await must(() => has('[data-rewards-page]'), 'la pagina Ricompense');
-  await must(async () => (await funds()) === before + 500, 'i 500 € della ricompensa giornaliera');
-  // the popup of the credit: a real dialog (not a toast) with what was received and why
-  await must(() => hasNotice('[data-reward-notice][data-reward-kind="giornaliera"]'), 'il popup della ricompensa giornaliera');
-  const popup = await text('[data-reward-notice]');
-  assert.match(popup, /\+500 €/); assert.match(popup, /Hai giocato almeno 5 minuti oggi/); assert.match(popup, /Fondi personali/);
-  assert.equal(await evaluate(`document.querySelector('[data-reward-notice]').getAttribute('role')`), 'dialog');
+  // at 5 minutes the prize is ready: a window asks to take it, nothing is credited by itself
+  await pause(3000); await evaluate(`document.querySelector('[data-news-popup-close]')?.click()`); await pause(400);   // a news of the week, if any, comes first: no two windows together
+  await must(() => has('[data-daily-popup="ready"]'), 'la finestra del premio pronto');
+  assert.equal(await funds(), before, 'Nulla si accredita da solo.');
+  const window_ = await text('[data-daily-popup]'); assert.match(window_, /\+500 €/); assert.match(window_, /Fondi personali/); assert.match(window_, /Riscatta/); assert.match(window_, /Più tardi/);
+  assert.equal(await evaluate(`document.querySelector('[data-daily-popup]').getAttribute('role')`), 'dialog');
+  await click('[data-daily-later]'); await pause(300);
+  assert.equal(await has('[data-daily-popup]'), false, '«Più tardi» chiude.'); assert.equal(await funds(), before);
+  await must(() => has('[data-rewards-page] [data-daily-claim]'), 'il pulsante «Riscatta» resta nella pagina Ricompense');
+  await pause(1500); assert.equal(await has('[data-daily-popup]'), false, 'La finestra non torna da sola.');
+  await click('[data-rewards-page] [data-daily-claim]');
+  await must(async () => (await funds()) === before + 500, 'i 500 € dopo «Riscatta»');
+  await must(() => has('[data-daily-popup="done"]'), 'la conferma del riscatto');
+  assert.match(await text('[data-daily-popup]'), /Premio riscattato/); await click('[data-daily-later]'); await pause(200);
+  assert.equal(await has('[data-daily-claim]'), false, 'Riscattato: il pulsante non c’è più.');
   // several credits at once queue up and are shown one after the other
   await inPage(`store.addPlayTime(60 * 60000); return true;`);
   await must(() => hasNotice('[data-reward-count]'), 'il contatore degli avvisi in coda');
-  assert.match(await text('[data-reward-count]'), /Premio 1 di 4/, 'Quattro avvisi in coda: nessuno sovrascrive un altro.');
+  assert.match(await text('[data-reward-count]'), /Premio 1 di 3/, 'Tre avvisi in coda: nessuno sovrascrive un altro.');
   const seen = [];
-  for (let i = 0; i < 4; i++) { seen.push(await evaluate(`document.querySelector('[data-reward-notice]')?.dataset.rewardKind ?? null`)); await click('[data-reward-notice-dismiss]'); await pause(150); }
-  assert.deepEqual(seen, ['giornaliera', 'capitale', 'capitale', 'preparazione'], 'Uno alla volta, nell’ordine dei crediti.');
+  for (let i = 0; i < 3; i++) { seen.push(await evaluate(`document.querySelector('[data-reward-notice]')?.dataset.rewardKind ?? null`)); await click('[data-reward-notice-dismiss]'); await pause(150); }
+  assert.deepEqual(seen, ['capitale', 'capitale', 'preparazione'], 'Uno alla volta, nell’ordine dei crediti.');
   assert.equal(await has('[data-reward-notice]'), false, 'Chiusi tutti, il popup non c’è più.');
   await must(async () => /Riscossa oggi/.test(await text('[data-rewards-page]')), 'lo stato «Riscossa oggi»');
   const done = await text('[data-rewards-page]');
@@ -121,5 +130,5 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
   const italian = page.match(/Ricompens|Tempo di gioco|Prossim|Storico|riscuot|Guarda|Segui|Ho seguito|Da riscuotere|Premi ottenuti|Giocare|Che cosa|Fondi personali|Capitale politico|Hai /gi);
   assert.equal(italian, null, `Nothing of the page is left in Italian (${italian}).`);
 }, { language: 'en' });
-console.log('Ricompense nel browser verificate: pagina nella sezione Carriera con le quattro parti, video spento con il motivo, tempo che cresce solo in primo piano e con il lease della scheda, ricompensa giornaliera arrivata da sola ai 5 minuti (una sola volta, nel registro e nello storico), popup in coda, carta Community Instagram senza logo con il percorso completo (profilo, «Ho seguito, riscuoti», +1.500 € e capitale, una volta sola), versione inglese senza italiano residuo, pagina leggibile sul telefono.');
+console.log('Ricompense nel browser verificate: pagina nella sezione Carriera con le quattro parti, video spento con il motivo, tempo che cresce solo in primo piano e con il lease della scheda, ricompensa giornaliera pronta ai 5 minuti e presa solo con «Riscatta» (finestra una volta, «Più tardi», una sola volta, nel registro e nello storico), popup in coda, carta Community Instagram senza logo con il percorso completo (profilo, «Ho seguito, riscuoti», +1.500 € e capitale, una volta sola), versione inglese senza italiano residuo, pagina leggibile sul telefono.');
 process.exit(0);

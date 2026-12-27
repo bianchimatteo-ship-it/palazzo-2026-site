@@ -49,12 +49,14 @@
   // lamps are simply on. After the hall comes the flag that will uncover the Home (boot-flag.js): only with the full motion, and only if there is time for it.
   var HALL_MS = 800, seenAt = 0, coming = false, moving = function () { return motion === 'full'; };
   // (the choice of the player or of the system read at the start: who had the game before the preference existed and never touched it has the interface still, not the opening)
-  // (inside the game, from a match to the menu and back, the page is loaded again: that is not an opening)
-  var inside = window.__noOpening === true; try { inside = inside || Boolean(sessionStorage.getItem('politicando.match.v1') || sessionStorage.getItem('politicando.match.back')); } catch (e) { /* no storage: an opening */ }
+  // THE OPENING IS OF EVERY REAL START. The only page load that is not one is the reload the game itself asks for, between the menu and a match (core/match-guest.js): it writes the time right before, read and
+  // erased here, and worth a few seconds. Nothing else kept in the browser can take the flag away: not an old match, not an old mark.
+  var inside = window.__noOpening === true;
+  try { var mark = Number(sessionStorage.getItem('politicando.nav.internal')); sessionStorage.removeItem('politicando.nav.internal'); inside = inside || (mark > 0 && Date.now() - mark >= 0 && Date.now() - mark < 20000); } catch (e) { /* no storage: an opening */ }
   try {
     var stage = document.querySelector('.boot-splash .boot-stage'), line = navigator.connection || {}, stamp = build ? '?v=' + build : '';
     if (stage && !line.saveData && !/^(slow-)?[23]g$/.test(line.effectiveType || '')) {
-      coming = !inside;
+      coming = !inside && moving();
       var picture = function (name, kind) {
         return new Promise(function (resolve, reject) {
           var img = new Image(); img.alt = ''; img.className = kind; img.decoding = 'async'; img.fetchPriority = 'low';
@@ -70,23 +72,40 @@
       });
     }
   } catch (e) { /* an ornament never stops the start */ }
-  // the way out: main.js gives back the screen it has just replaced. The game is already there, whole and working, under it. When the flag is there, or can still arrive in that time, the hall stays for what is missing to HALL_MS (0.8 s from when it appeared), then the flag crosses in 1.4 s:
-  // together never more than 2.3 s, and a touch or a key ends it at once. Without it, a fade of a quarter of a second.
+  // the way out: main.js gives back the screen it has just replaced. The game is already there, whole and working, under it, and the Italian flag uncovers it. When the cloth of boot-flag.js is there, or can
+  // still arrive in that time, the hall stays for what is missing to HALL_MS (0.8 s from when it appeared), then it crosses in 1.4 s. In every other case (slow or saving line, weak device, no WebGL, a picture
+  // that does not arrive) a flag drawn by the style sheet does the same; with the motion reduced or off it stands still for a moment. Never more than 2.3 s together; a touch or a key ends it at once.
+  function plainFlag(kind, options) {
+    var el = document.createElement('div'), over = false, covered = false, timers = [];
+    el.className = 'boot-flag is-plain is-' + kind; el.setAttribute('aria-hidden', 'true');
+    var cover = function () { if (!covered) { covered = true; options.covered(); } };
+    var end = function () { if (over) return; over = true; timers.forEach(clearTimeout); cover(); el.remove(); options.done(true); };
+    var later = function (ms, task) { timers.push(setTimeout(task, ms)); };
+    document.body.appendChild(el);
+    if (kind === 'sweep') { later(650, cover); later(1300, end); }
+    else { later(kind === 'still' ? 200 : 0, cover); if (kind === 'still') later(620, function () { el.classList.add('is-going'); }); later(880, end); }
+    return end;
+  }
   window.__bootLeave = function (splash) {
     try {
-      if (!splash || !moving() || document.hidden) return; var part = splash.querySelector('.boot-stage'); if (!part) return;
-      var out = document.createElement('div'), now = performance.now(), until = now + Math.max(0, Math.min(HALL_MS, seenAt ? HALL_MS - (now - seenAt) : HALL_MS)), stop = null, gone = false;
+      if (!splash || (inside && !moving())) return; var part = splash.querySelector('.boot-stage'); if (!part) return;
+      var out = document.createElement('div'), now = performance.now(), until = now + Math.max(0, seenAt ? HALL_MS - (now - seenAt) : (coming ? HALL_MS : 0)), stop = null, gone = false;
       out.className = 'boot-out'; out.setAttribute('aria-hidden', 'true'); out.style.setProperty('--near', (seenAt ? seenAt - now : 0) + 'ms'); out.style.setProperty('--lit', (part.litAt ? part.litAt - now : 0) + 'ms');   // (the movements go on from where they were)
       while (splash.firstChild) out.appendChild(splash.firstChild); document.body.appendChild(out);
       var fade = function () { if (gone) return; gone = true; free(); out.classList.add('is-going'); setTimeout(function () { out.remove(); }, 300); };
       var skip = function (event) { event.preventDefault(); event.stopPropagation(); if (stop) stop(true); fade(); };
       var free = function () { removeEventListener('pointerdown', skip, true); removeEventListener('keydown', skip, true); document.documentElement.classList.remove('is-opening'); };
-      if (!coming) return fade();
+      if (inside) return fade();
       document.documentElement.classList.add('is-opening'); addEventListener('pointerdown', skip, true); addEventListener('keydown', skip, true);
+      var reveal = function () { gone = true; out.remove(); };
+      var plain = function () { stop = plainFlag(moving() ? 'sweep' : (motion === 'off' ? 'fixed' : 'still'), { covered: reveal, done: free }); };
       var turn = function () {
-        if (gone) return; var flag = window.__bootFlag; if (document.hidden || !coming || (flag && flag.failed())) return fade();
-        if (performance.now() < until - 8) return void setTimeout(turn, Math.min(50, until - performance.now())); if (!flag || !flag.ready()) return fade();
-        stop = flag.play({ covered: function () { gone = true; out.remove(); }, done: function (ok) { if (!ok && !gone) return fade(); free(); } });
+        if (gone) return;
+        if (document.hidden) return void document.addEventListener('visibilitychange', turn, { once: true });   // (nobody is looking yet: the flag waits for them)
+        if (moving() && performance.now() < until - 8) return void setTimeout(turn, Math.min(50, until - performance.now()));
+        var flag = window.__bootFlag; if (!moving() || !flag || !flag.ready()) return plain();
+        var fell = false, end = flag.play({ covered: reveal, done: function (ok) { if (!ok && !gone) { fell = true; return plain(); } free(); } });
+        if (!fell) stop = end;
       };
       turn();
     } catch (e) { try { document.querySelectorAll('.boot-out, .boot-flag').forEach(function (x) { x.remove(); }); document.documentElement.classList.remove('is-opening'); } catch (x) { /* nothing to do: the game is on the screen */ } }

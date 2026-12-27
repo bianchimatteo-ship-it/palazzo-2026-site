@@ -50,6 +50,29 @@ try {
   ok((await video(A, 'apd-dep-doppio-00000002', 'raddoppio', { ledgerId: dailyId })).credited, 'Un video raddoppia il premio del giorno.');
   eq((await video(A, 'apd-dep-doppio-00000003', 'raddoppio', { ledgerId: dailyId })).code, 'already-doubled', 'Una volta sola.');
   eq(ledger("SELECT COUNT(*) AS n FROM reward_ad_extra WHERE ad_id = 'apd-dep-doppio-00000003'")[0].n, 0, 'Il video rifiutato non è consumato.');
+  // ---- 1b. nothing is taken by itself, «Più tardi» keeps the prize, «Scegli tu», the video still there, two videos at once
+  {
+    const C = await register('deposito.tre'), cid = ledger("SELECT id FROM users WHERE username = 'deposito.tre'")[0].id;
+    const past = back => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(Date.now() - back * 86400000));
+    const played = d => local.sqlite.prepare("INSERT OR REPLACE INTO reward_time (user_id, scope, base_ms, spans, total_ms, rev, updated_at) VALUES (?, ?, 400000, '[]', 400000, 1, '')").run(cid, `d:${d}`);
+    const week = [0, 1, 2, 3, 4, 5, 6].map(past), sunday = week.find(d => RC.weekdayOf(d) === 6);
+    played(sunday); played(past(0));
+    let dep = await call(C, '/api/account/deposit');
+    eq([dep.ready.map(x => x.day).sort(), dep.vouchers.length, dep.today.claimed], [[...new Set([sunday, past(0)])].sort(), 0, false], 'Cinque minuti giocati: il premio è pronto, niente nel deposito finché non si riscatta.');
+    ok(dep.ready.find(x => x.day === sunday).choose, 'La domenica è «Scegli tu».');
+    const got = await call(C, '/api/account/rewards/daily', { method: 'POST', body: { deposit: true, day: sunday, option: 1 } });
+    ok(got.claimed && got.ledgerId, 'Un premio lasciato per dopo si riscatta nei giorni successivi.');
+    const again = await call(C, '/api/account/rewards/daily', { method: 'POST', body: { deposit: true, day: sunday, option: 0 } });
+    eq([again.claimed, again.ledgerId], [false, got.ledgerId], 'Riscatto ripetuto: nessun secondo premio, la scelta resta quella fatta.');
+    dep = await call(C, '/api/account/deposit');
+    eq(dep.vouchers.find(v => v.ledgerId === got.ledgerId).payload.options, [RC.payloadOfDay(sunday).options[1]], '«Scegli tu»: nel deposito c’è la risorsa scelta.');
+    eq(dep.doublable.map(x => x.ledgerId), [got.ledgerId], 'Il premio riscattato si può ancora raddoppiare.');
+    eq((await call(C, '/api/account/rewards/daily', { method: 'POST', body: { deposit: true, day: past(9) } })).code, 'day-gone', 'Oltre una settimana il premio non c’è più.');
+    ok((await call(C, '/api/account/rewards/daily', { method: 'POST', body: { deposit: true, day: week.find(d => d !== sunday && d !== past(0)) } })).short, 'Un giorno senza cinque minuti non dà nulla.');
+    const twice = await Promise.all(['00000001', '00000002', '00000003'].map(n => video(C, `apd-dep-insieme-${n}`, 'raddoppio', { ledgerId: got.ledgerId })));
+    eq([twice.filter(r => r.credited && !r.repeated).length, ledger("SELECT COUNT(*) AS n FROM credit_ledger WHERE user_id = ? AND source = 'raddoppio'", cid)[0].n], [1, 1], 'Tre video insieme: un solo raddoppio.');
+    eq((await call(C, '/api/account/deposit')).doublable.length, 0, 'Raddoppiato: il pulsante sparisce.');
+  }
   // ---- 2. a voucher needs a career the Worker holds
   eq((await claim(A, { ledgerId: v1.ledgerId, careerId: career })).code, 'career-not-online', 'Una carriera che il server non ha non riceve premi.');
   const up = await upload(A, save()); eq(up.status, 200, 'Carriera online.');

@@ -24,9 +24,10 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   // data/repositories/ads-rewarded.js and sent to the Worker, which books the completion id once whatever the kind (worker.js bookAdReward). Then each kind has its own credit in the store.
   // THE REWARD CENTER (ui/deposit-service.js, worker-rewards.js): signed in, every prize goes to the deposit of the account and the player chooses the career. Loaded on demand; a Worker that does not know the route (404)
   // leaves everything as it was. Guests have no deposit: they are credited at once, on this device.
-  let deposit = null, depositOn = false;
+  let deposit = null, depositOn = false, live = null;   // `live`: the deposit service once loaded, so that what it holds can be read at once
   const useDeposit = () => Boolean(depositApi && username() && depositOn);
-  const depositService = () => depositApi ? (deposit ??= import('./deposit-service.js?v=20261227-1').then(m => m.createDepositService({ api: depositApi, store, username, beforeClaim, device: () => journal.deviceId(), onChange: () => emit() }))) : Promise.resolve(null);
+  let center = null;
+  const depositService = () => depositApi ? (deposit ??= Promise.all([import('./deposit-service.js?v=20261227-1'), import('../data/rewards-center.js?v=20261227-1')]).then(([m, c]) => ((center = c), m).createDepositService({ api: depositApi, store, username, beforeClaim, device: () => journal.deviceId(), onChange: () => emit() })).then(service => (live = service))) : Promise.resolve(null);
   async function openDeposit() { const service = await depositService(); if (!service || !username()) return null; const out = await service.refresh(); depositOn = out.known ?? depositOn; await service.reconcile(); return service; }
   const DEFINITIVE = new Set([400, 403, 404, 409, 422]);
   const serverClaim = async (id, kind, extra = null) => {
@@ -155,16 +156,42 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   }
 
   // ---------- the daily reward ----------
-  // 5 minutes played in the Rome day, counted for the account or the guest across careers, sessions and devices; credited once.
-  // For an account the Worker checks the minutes it holds and takes the claim in one atomic step; whatever it answers, a claim it gave to this device is never lost.
+  // 5 minutes of the Rome day. NOTHING IS TAKEN BY ITSELF: the prize becomes «ready» and only «Riscatta» (claimDailyPrize) claims it; «Più tardi» leaves it for the week.
+  const dayMs = DAILY_REWARD.minutes * 60000;
+  const isDone = state => state === 'claimed' || state === 'claimed-elsewhere';
+  function readyDays() {
+    const key = scope(), today = romeDay(wall()), record = journal.daily(key, today), oldest = romeDay(wall() - 6 * 86_400_000);
+    const server = useDeposit() ? live?.snapshot().data?.ready ?? [] : [];
+    const days = new Set([...(journal.ready?.(key) ?? []), ...server.map(item => item.day), ...(record.state === 'ready' ? [today] : [])]);
+    if (isDone(record.state) || record.state === 'owed') days.delete(today);
+    return [...days].filter(day => day >= oldest && day <= today).sort();
+  }
+  // what is to be shown of one ready day: the prize of the rotation for an account with the deposit, the fixed one otherwise
+  const prizeOf = day => {
+    if (!useDeposit()) return { day, title: 'Fondi personali', options: [{ type: 'funds', amount: DAILY_REWARD.amount }] };
+    const told = live?.snapshot().data?.ready?.find(item => item.day === day);
+    return told ? { day, ...told } : center ? { day, title: center.rotationOf(day).title, ...center.payloadOfDay(day) } : null;
+  };
+  function mark(key, day) {
+    const record = journal.daily(key, day);
+    if (record.state !== 'counting' || record.ms < dayMs) return;
+    journal.setDaily(key, day, { state: 'ready' }); journal.readyAdd?.(key, day); emit();
+  }
+  // The clock only marks the day as ready; what it does again by itself is what the player already asked for: a claim without an answer, a credit waiting for a career.
   async function settleDaily(force = false) {
     const day = romeDay(wall()), key = scope();
+    mark(key, day);
     const record = journal.daily(key, day);
-    if (claiming || !['counting', 'pending', 'owed'].includes(record.state)) return;
-    const id = `giornaliera-${key}-${day}`;
-    if (record.state === 'owed') { if (playing()) { credit(key, day, id, record.claim?.careerId ?? null); emit(); } return; }
-    if (record.ms < DAILY_REWARD.minutes * 60000) return;
+    if (claiming || !['pending', 'owed'].includes(record.state)) return;
+    if (record.state === 'owed') { if (playing()) { credit(key, day, `giornaliera-${key}-${day}`, record.claim?.careerId ?? null); emit(); } return; }
     if (!force && wall() < retryAt) return;
+    await takeDaily(day, record.option ?? null);
+  }
+  // For an account the Worker checks the minutes it holds and takes the claim in one atomic step; whatever it answers, a claim it gave to this device is never lost.
+  async function takeDaily(day, option) {
+    if (claiming) return { ok: false, reason: 'occupato' };
+    const key = scope(), today = romeDay(wall()), id = `giornaliera-${key}-${day}`, now = day === today;
+    const set = patch => { if (now) journal.setDaily(key, day, patch); };   // (the record of the journal is of today only: an older day lives in the list of the ready ones)
     claiming = true;
     const origin = store.getState().career?.id ?? null;
     try {
@@ -172,17 +199,32 @@ export function createRewardsService({ store, journal = rewardsJournal, username
         let answer;
         try {
           await sync();
-          answer = await claimDaily(origin, journal.deviceId(), useDeposit());
+          answer = await claimDaily(origin, journal.deviceId(), useDeposit(), { ...(now ? {} : { day }), ...(option != null ? { option } : {}) });
         } catch (error) {
+          if (error?.status === 409) { journal.readyDone?.(key, day); refreshDeposit(); return { ok: false, reason: 'non-disponibile' }; }
           // offline, the service does not answer or does not know the route: the claim waits and is tried again (nothing is credited without the confirmation, so a day cannot be paid on two devices)
-          journal.setDaily(key, day, { state: 'pending', reason: error?.code ?? 'errore' }); retryAt = wall() + RETRY_MS; return;
+          set({ state: 'pending', option, reason: error?.code ?? 'errore' }); retryAt = wall() + RETRY_MS; return { ok: false, reason: 'rete' };
         }
-        if (answer?.short) { journal.setDaily(key, day, { state: 'counting', ms: Math.max(journal.daily(key, day).ms, answer.dayMs ?? 0) }); retryAt = wall() + RETRY_MS; return; }
-        if (answer?.deposit) { const at = new Date(wall()).toISOString(); journal.setDaily(key, day, { state: 'claimed', claim: { id, at, careerId: null, credited: false, deposit: true, ledgerId: answer.ledgerId ?? null } }); if (answer.claimed) depositNotice(`giornaliera-${day}`, 'giornaliera'); refreshDeposit(); return; }
-        if (!answer?.claimed && !answer?.mine) { journal.setDaily(key, day, { state: 'claimed-elsewhere', claim: null }); return; }
+        if (answer?.short) { set({ state: 'counting', ms: Math.max(journal.daily(key, day).ms, answer.dayMs ?? 0) }); journal.readyDone?.(key, day); retryAt = wall() + RETRY_MS; return { ok: false, reason: 'tempo' }; }
+        if (answer?.deposit) {
+          const at = new Date(wall()).toISOString(); set({ state: 'claimed', claim: { id, at, careerId: null, credited: false, deposit: true, ledgerId: answer.ledgerId ?? null } }); journal.readyDone?.(key, day);
+          await depositService().then(service => service?.refresh()).catch(() => {});
+          return { ok: true, deposit: true, ledgerId: answer.ledgerId ?? null };
+        }
+        if (!answer?.claimed && !answer?.mine) { set({ state: 'claimed-elsewhere', claim: null }); journal.readyDone?.(key, day); return { ok: false, reason: 'altrove' }; }
       }
-      credit(key, day, id, origin);
+      journal.readyDone?.(key, day);
+      if (now) { const done = credit(key, day, id, origin); journal.noticeDismiss?.(id); return { ok: true, credited: done }; }   // (the window that claimed it says so itself)
+      const at = new Date(wall()).toISOString();
+      if (playing()) { store.creditDailyReward({ id, day, at }); journal.noticeDismiss?.(id); return { ok: true, credited: true }; }
+      journal.readyAdd?.(key, day); return { ok: false, reason: 'senza-carriera' };
     } finally { claiming = false; emit(); }
+  }
+  // «Riscatta»: the only way a ready prize is taken.
+  function claimDailyPrize({ day = null, option = null } = {}) {
+    const days = readyDays(), wanted = day ?? days.at(-1);
+    if (!wanted || !days.includes(wanted)) return Promise.resolve({ ok: false, reason: 'non-disponibile' });
+    return takeDaily(wanted, option);
   }
 
   // ---------- the community reward (Instagram): a self-declaration, once for each account (for each device, for a guest) ----------
@@ -275,10 +317,15 @@ export function createRewardsService({ store, journal = rewardsJournal, username
     stop() { if (timer) clearInterval(timer); timer = null; clock.suspend(); unlisten?.(); unlisten = null; },
     tick: () => clock.tick(), suspend: () => clock.suspend(), clock, lease, journal, ads: rewardedAds,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    settleDaily, sync, idle: () => Promise.all([inflight]).then(() => undefined),
+    settleDaily, claimDailyPrize, readyDays, prizeOf, sync, idle: () => Promise.all([inflight]).then(() => undefined),
     visitCommunity, claimCommunity: claimCommunityReward, settleCommunity,
     // The notices still to show, oldest first (one dismissal each), so that several credits in a row never overwrite each other.
     notices: () => journal.notices(),
+    // the window of a ready prize is shown once for each of them (also after a reload): the newest one not shown yet, or null
+    popupDue() { const key = scope(); return readyDays().reverse().find(day => prizeOf(day) && !journal.popupSeen?.(key, day)) ?? null; },
+    popupShown(day) { journal.popupShown?.(scope(), day); },
+    // the prizes of the day in the deposit that a video can still double
+    doublable: () => (useDeposit() ? live?.snapshot().data?.doublable ?? [] : []),
     dismissNotice(id) { journal.noticeDismiss(id); emit(); },
     // What the page shows (nothing about donors or how long the effects of the videos last). The availability of the videos is asked of the provider now and then (refreshAds), not at every draw.
     snapshot() {
@@ -287,6 +334,7 @@ export function createRewardsService({ store, journal = rewardsJournal, username
       const daily = journal.daily(key, day);
       const communities = Object.fromEntries(Object.values(COMMUNITY_REWARD).map(spec => [spec.id, { enabled: communityOn(spec.id), platform: spec.platform, linkWhenOff: Boolean(spec.linkWhenOff) || (IOS_OFF.has(spec.id) && onIos()), url: spec.url, funds: spec.funds, capital: spec.capital, state: journal.community(key, spec.id).state, guest: !username() }]));
       return {
+        ready: readyDays().map(prizeOf).filter(Boolean), doublable: useDeposit() ? live?.snapshot().data?.doublable ?? [] : [],
         daily: { amount: DAILY_REWARD.amount, minutes: DAILY_REWARD.minutes, ms: Math.min(daily.ms, DAILY_REWARD.minutes * 60000), state: daily.state, day, guest: !username() },
         play: playProgress(state.game), history: rewardHistory(state.game),
         community: communities,

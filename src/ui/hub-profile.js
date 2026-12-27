@@ -11,8 +11,8 @@ import { reactionSvg } from './prize-art.js?v=20261227-1';
 import './reaction-play.js?v=20261227-1';
 import { REACTIONS, reactionAllowed } from '../data/reactions.js?v=20261227-1';
 import { entitlements } from '../core/entitlements.js?v=20261227-1';
-import { levelProgress } from './hub-pass.js?v=20261227-1';
-import { bar, dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261227-1';
+import { levelProgress, xpBar } from './hub-pass.js?v=20261227-1';
+import { dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261227-1';
 
 const icon = (d, size = 12) => `<svg viewBox="0 0 16 16" width="${size}" height="${size}" aria-hidden="true">${d}</svg>`;
 const LOCK = icon('<rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/>'), CHECK = icon('<path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'), PLAY = icon('<path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/>', 10);
@@ -42,7 +42,7 @@ const PRIVACY_TEXT = Object.freeze({ privato: 'Gli altri vedono soltanto il tuo 
 // What this account is doing now: the level with what the next one asks, and the ways to the other places, each with the number that waits there (`links`: { spins, waiting } of the services). Nothing is counted here.
 function progress(snap, links) {
   const pass = snap.pass?.season?.state === 'in-corso' ? snap.pass : null, p = snap.profile, { next, need, into } = pass ? levelProgress(pass) : {}, claims = pass?.claimable?.length ?? 0;
-  const level = pass ? `<div class="hb-now-level"><span class="hb-now-n"><small>Livello</small><b>${number(pass.level)}</b></span><div><div class="hb-level-row"><span>${pass.level >= 30 ? 'Tutti i livelli raggiunti' : `Verso il livello ${next}`}</span><b>${number(into)} di ${number(need)} XP</b></div>${bar(into, need, 'Esperienza della stagione')}<small>Politicando Pass · ${pass.premium?.active ? 'Premium attivo' : 'percorso gratuito'}</small></div></div>` : '';
+  const level = pass ? `<div class="hb-now-level"><span class="hb-now-n"><small>Livello</small><b>${number(pass.level)}</b></span><div><div class="hb-level-row"><span>${pass.level >= 30 ? 'Tutti i livelli raggiunti' : `Verso il livello ${next}`}</span><b>${number(into)} di ${number(need)} XP</b></div>${xpBar(into, need, Boolean(pass.premium?.active), 'Esperienza della stagione')}<small>Politicando Pass · ${pass.premium?.active ? 'Premium attivo' : 'percorso gratuito'}</small></div></div>` : '';
   const way = (tab, icon, name, text, n = 0) => `<button type="button" class="wh-place" data-hub-tab="${tab}">${glyph(icon, 20)}<span><b>${name}</b><small>${text}</small></span>${n ? `<em class="hb-n">${number(n)}</em>` : ''}</button>`;
   return `<section class="hb-now" aria-label="Livello e collegamenti">${level}<div class="wh-places">${way('ricompense', 'star', 'Ricompense', links.spins ? (links.spins === 1 ? '1 giro di ruota pronto' : `${links.spins} giri di ruota pronti`) : 'Premio del giorno e ruota', links.spins)}${way('premi', 'bag', 'Deposito premi', links.waiting ? 'Da aprire o assegnare' : 'Tutto assegnato', links.waiting)}${pass ? way('pass', 'route', 'Politicando Pass', claims ? 'Premi da riscattare' : 'I premi della stagione', claims) : ''}${way('traguardi', 'trophy', 'Traguardi', `${number(p.unlocked)} su ${number(p.total)}`)}</div></section>`;
 }

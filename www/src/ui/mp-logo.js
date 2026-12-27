@@ -50,9 +50,9 @@ export function logoPointer(event, root, d) {
 async function small(blob) {
   const bitmap = await createImageBitmap(blob);
   try {
-    for (const [side, type, quality] of [[SIDE, 'image/webp', 0.9], [SIDE, 'image/webp', 0.75], [SIDE, 'image/png'], [128, 'image/webp', 0.7], [128, 'image/png'], [96, 'image/png']]) {
+    for (const side of [SIDE, 160, 128, 96, 72, 56]) {   // (always a PNG: the server decodes it and writes it again, worker-image.js)
       const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height)), canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bitmap.width * k)), height: Math.max(1, Math.round(bitmap.height * k)) }), context = canvas.getContext('2d');
-      context.imageSmoothingQuality = 'high'; context.drawImage(bitmap, 0, 0, canvas.width, canvas.height); const url = canvas.toDataURL(type, quality); if (url.startsWith(`data:${type}`) && (url.length - url.indexOf(',')) * 0.75 <= BYTES) return url;
+      context.imageSmoothingQuality = 'high'; context.drawImage(bitmap, 0, 0, canvas.width, canvas.height); const url = canvas.toDataURL('image/png'); if (url.startsWith('data:image/png') && (url.length - url.indexOf(',')) * 0.75 <= BYTES) return url;
     }
   } finally { bitmap.close?.(); }
   throw new Error('L’immagine è troppo complessa per un logo: scegline una più semplice.');

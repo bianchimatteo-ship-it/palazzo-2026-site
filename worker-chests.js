@@ -150,13 +150,13 @@ export async function quoteChest(env, db, userId, body, { random = secureRandom,
 }
 export const confirmChestQuote = (db, userId, body, { random = secureRandom, now = Date.now() } = {}) => confirmQuote(db, userId, body?.id, { random, now });
 // The chest of a verified purchase (worker-billing.js). `hash` is the hash of the purchase token, never the token.
-export async function buyChest(db, userId, product, hash, at, { random = secureRandom } = {}) {
+export async function buyChest(db, userId, product, hash, at, { random = secureRandom, intent = null } = {}) {
   const spec = { kind: product.effect.chest, edition: product.effect.edition, source: 'negozio', sourceId: hash };
-  await (await chestStatement(db, userId, spec, { at })).run(); await drawPurchased(db, userId, product.id, [await chestId(userId, spec)], hash, { random, at });
+  await (await chestStatement(db, userId, spec, { at })).run(); await drawPurchased(db, userId, product.id, [await chestId(userId, spec)], hash, { random, at, intent });
   return purchasedChest(db, userId, hash);
 }
 // The chests of «Compra tutto», after the transaction that wrote them (worker-bundle.js). Asked again it draws only what is not drawn yet.
-export const drawBundle = async (db, userId, productId, specs, ref, at, { random = secureRandom } = {}) => drawPurchased(db, userId, productId, await Promise.all(specs.map(spec => chestId(userId, spec))), ref, { random, at });
+export const drawBundle = async (db, userId, productId, specs, ref, at, { random = secureRandom, intent = null } = {}) => drawPurchased(db, userId, productId, await Promise.all(specs.map(spec => chestId(userId, spec))), ref, { random, at, intent });
 export async function purchasedChest(db, userId, hash) { const row = await read(db, userId, await chestId(userId, { source: 'negozio', sourceId: hash })); return row ? { id: row.id, kind: row.kind, state: row.state } : null; }
 export const refundChest = (db, userId, hash, at) => db.prepare("UPDATE reward_chests SET state = 'rimborsata', seen_at = ? WHERE user_id = ? AND source = 'negozio' AND source_id = ? AND state = 'disponibile'").bind(at, userId, hash).run();
 export async function testBuyChest(env, db, userId, body, now = Date.now(), { random = secureRandom } = {}) {

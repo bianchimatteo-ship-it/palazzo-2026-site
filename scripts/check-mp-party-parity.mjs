@@ -10,6 +10,7 @@ import { purgeMultiplayerUser } from '../worker-mp-social.js';
 let passed = 0; const failed = [], ok = (cond, label, extra = '') => { if (cond) passed++; else { failed.push(label); console.log(`FAIL ${label} ${extra}`); } };
 const NAME = 'Movimento Civico per la Rinascita delle Aree Interne Italian', ABBR = 'MCRAII26', TEXT = 'Un partito nato nei piccoli comuni. '.repeat(9).slice(0, 239).trim();
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const { base64Of, cleanPicture } = await import('../worker-image.js'), SAVED = `data:image/png;base64,${base64Of((await cleanPicture(Buffer.from(PNG.split(',')[1], 'base64'), {})).bytes)}`;   // what the server keeps: its own writing of the pixels
 { // ---- the server
   const h = createHarness({ start: '2027-01-10T08:00:00.000Z' }); h.addUsers('anna', 'bruno', 'carla'); await h.call('anna', 'GET', '/api/mp/hub');
   const party = (more = {}) => samplePlayer(NAME, { party: { name: NAME, abbr: ABBR, color: '#2e6b3a', description: TEXT, logo: { shape: 'cerchio', symbol: 'freccia', secondary: '#f2c14e', ...more } } });
@@ -22,7 +23,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   ok((await logo('bruno')).status === 404, 'Chi non è ancora nella partita non riceve l’immagine.');
   const join = await post('bruno', '/join', { code: made.data.code, player: samplePlayer('Lista Beta') }); ok(join.status < 300, 'Il secondo giocatore entra.', JSON.stringify(join.data));
   let m = await see('bruno', made.data.id); ok(host(m).party === NAME && host(m).abbr === ABBR, `Nome di ${NAME.length} e sigla di ${ABBR.length} caratteri interi per l’avversario.`, JSON.stringify(host(m))); ok(host(m).logo?.image === id && host(m).logo.shape === 'cerchio', 'Il logo caricato viaggia accanto a quello disegnato.');
-  ok((await logo('bruno')).data?.image === PNG, 'L’avversario di una partita privata riceve l’immagine.'); ok((await logo('carla')).status === 404, 'Un estraneo no.');
+  ok((await logo('bruno')).data?.image === SAVED, 'L’avversario di una partita privata riceve l’immagine.'); ok((await logo('carla')).status === 404, 'Un estraneo no.');
   for (const who of ['anna', 'bruno']) await post(who, `/matches/${made.data.id}/confirm-start`, {}); m = await see('bruno', made.data.id); ok(host(m).description === TEXT && (await see('anna', made.data.id)).game.me.description === TEXT, 'La descrizione resta intera, per chi l’ha scritta e per l’avversario.', host(m).description);
   const open = await post('anna', '/matches', { mode: 'human', visibility: 'open', config, player: party({ image: id }) }); const there = await post('bruno', `/matches/${open.data.id}/join`, { player: samplePlayer('Lista Gamma') }); ok(there.status < 300, 'Partita aperta: si entra.', JSON.stringify(there.data));
   ok(!host(await see('bruno', open.data.id)).logo.image && host(await see('anna', open.data.id)).logo.image === id, 'Tra sconosciuti l’immagine non è nemmeno nominata; il proprietario vede la sua.');

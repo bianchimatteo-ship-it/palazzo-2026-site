@@ -69,18 +69,32 @@ export async function confirmQuote(db, userId, id, { random, now = Date.now() })
   const row = await db.prepare('SELECT * FROM chest_quotes WHERE id = ? AND user_id = ?').bind(id, userId).first(); if (!row) return [404, { error: 'Preventivo non trovato.', code: 'not-found' }];
   const at = new Date(now).toISOString(), { fingerprint } = await standing(db, userId, chestsOfProduct(row.product_id));
   if (['aperto', 'confermato'].includes(row.state) && row.expires_at > at && row.fingerprint === fingerprint) {
-    await db.prepare("UPDATE chest_quotes SET state = 'confermato', confirmed_at = ? WHERE id = ? AND user_id = ? AND state IN ('aperto', 'confermato')").bind(at, id, userId).run();
+    // THE INTENT OF ONE PAYMENT: its number is the one of the quote, and there is one open intent for each account and product (an older one that was confirmed and not paid is set aside)
+    await db.batch([
+      db.prepare("UPDATE chest_quotes SET state = 'superato' WHERE user_id = ? AND product_id = ? AND state = 'confermato' AND id <> ?").bind(userId, row.product_id, id),
+      db.prepare("UPDATE chest_quotes SET state = 'confermato', confirmed_at = ? WHERE id = ? AND user_id = ? AND state IN ('aperto', 'confermato')").bind(at, id, userId)
+    ]);
     return [200, { ok: true, changed: false, quote: shown(row) }];
   }
   await db.prepare("UPDATE chest_quotes SET state = 'superato' WHERE id = ? AND user_id = ? AND state IN ('aperto', 'confermato')").bind(id, userId).run();
   return [200, { ok: true, changed: true, quote: await makeQuote(db, userId, row.product_id, { random, now }) }];
 }
+// Which quote a purchase was made on. `intent` is the number the app kept from the confirmation: it counts only if it is a confirmed quote of THIS account and product that no other purchase has taken (the server decides, the app only points).
+// Without it (a restore, an older app) the open intent of the product counts, if recent. A quote serves one purchase: it is taken by one UPDATE, and a repeated verification of the same purchase finds it again.
+const INTENT_DAYS = 30;
+async function claimIntent(db, userId, productId, ref, intent, now) {
+  const taken = () => db.prepare("SELECT * FROM chest_quotes WHERE user_id = ? AND product_id = ? AND used_by = ?").bind(userId, productId, ref).first();
+  const before = await taken(); if (before) return before;
+  const take = "UPDATE chest_quotes SET state = 'usato', used_by = ? WHERE user_id = ? AND product_id = ? AND used_by IS NULL AND confirmed_at IS NOT NULL AND ";
+  if (QUOTE_ID.test(String(intent ?? ''))) await db.prepare(`${take}id = ?`).bind(ref, userId, productId, intent).run();
+  else await db.prepare(`${take}id = (SELECT id FROM chest_quotes WHERE user_id = ? AND product_id = ? AND state = 'confermato' AND confirmed_at > ? ORDER BY confirmed_at DESC LIMIT 1)`).bind(ref, userId, productId, userId, productId, new Date(now - INTENT_DAYS * 86_400_000).toISOString()).run();
+  return taken();
+}
 // The chests of a verified purchase (`ids`), already written in the deposit: drawn now, on the last confirmed quote of that product. Asked again it changes nothing. `ref`: what the purchase is called here (its hash), so that a quote serves one purchase only.
-export async function drawPurchased(db, userId, productId, ids, ref, { random, at }) {
+export async function drawPurchased(db, userId, productId, ids, ref, { random, at, intent = null }) {
   const rows = (await closedOf(db, userId)).filter(row => ids.includes(row.id) && !row.drawn); if (!rows.length) return;
   await drawWaiting(db, userId, rows.map(row => row.kind), { random, at, but: ids });
-  const quote = await db.prepare("SELECT * FROM chest_quotes WHERE user_id = ? AND product_id = ? AND ((state = 'usato' AND used_by = ?) OR state = 'confermato') ORDER BY (state = 'usato') DESC, confirmed_at DESC LIMIT 1").bind(userId, productId, ref).first();
+  const quote = await claimIntent(db, userId, productId, ref, intent, Date.parse(at));
   const aligned = quote ? Number(quote.fingerprint === (await standing(db, userId, chestsOfProduct(productId), ids)).fingerprint) : null;
-  if (quote) await db.prepare("UPDATE chest_quotes SET state = 'usato', used_by = ? WHERE id = ? AND state = 'confermato'").bind(ref, quote.id).run();
   for (const row of rows) await draw(db, userId, row, { random, at, quote: quote?.id ?? null, aligned });
 }

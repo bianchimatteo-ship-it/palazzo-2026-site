@@ -1,6 +1,7 @@
 // The account hub: one overlay for what belongs to the ACCOUNT and not to a career (the Pass, the Reward Center, the achievements, the profile). Loaded the first time it is opened, with its style sheet; it lives outside the
 // render cycle of the game, like the shop, and asks the services for everything it shows.
 import { renderDeposit } from './hub-deposit.js?v=20261227-1';
+import { doubleMessage } from './daily-prize.js?v=20261227-1';
 import { renderAchievements } from './hub-achievements.js?v=20261227-1';
 import { renderProfile } from './hub-profile.js?v=20261227-1';
 import { firstSelection, renderPass } from './hub-pass.js?v=20261227-1';
@@ -93,7 +94,8 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
     if ((value = data('chest')) != null) return void openChest(value);
     if ((value = data('reaction')) != null) { const art = t.closest('button')?.querySelector('.rx,.rxp'); art?.classList.remove('is-still'); setTimeout(() => art?.classList.add('is-still'), 1800); return; }
     if ((value = data('release')) != null) return void deposit.release(value).then(draw);
-    if ((value = data('double')) != null) return void rewards()?.double?.(value).then(out => { if (tab === 'ricompense' && out && out.status !== 'completed') wheel.say('warn', out.reason === 'sospeso' ? 'Video completato: il premio arriva appena torna la rete.' : 'Il video non è stato completato: il premio base resta tuo.'); return Promise.all([deposit.refresh(), wheel.refresh()]); }).then(draw);
+    if ((value = data('double')) != null || (value = t.closest('[data-daily-double]')?.dataset.dailyDouble) != null) return void rewards()?.double?.(value).then(out => { view.dailyMessage = doubleMessage(out); if (tab === 'ricompense') wheel.say(out?.status === 'completed' ? 'ok' : 'warn', view.dailyMessage); draw(); });
+    if (t.closest('[data-daily-claim]')) { const button = t.closest('[data-daily-claim]'); button.disabled = true; return void rewards()?.claimDailyPrize?.({ day: button.dataset.dailyClaim, option: button.dataset.dailyOption == null ? null : Number(button.dataset.dailyOption) }).then(out => { view.dailyMessage = out.ok ? '' : 'Il premio non è stato riscattato: resta disponibile, riprova tra poco.'; draw(); }); }
     if ((value = data('wheel')) != null) { if (wheel.snapshot().busy) return; const premium = wheel.snapshot().data; spinView.kind = value; const last = value === 'free' ? lastOf(premium) : premium?.today.find(item => item.kind === 'premium'); spinView.result = last ?? null; spinView.angle = last ? angleOf(last) : 0; return draw(); }
     if ((value = data('spin')) != null) return void turn(value);
     if ((value = data('wheel-day')) != null) return void (value === 'activate' ? wheel.activate() : askDay(value === 'ask-test'));
@@ -223,7 +225,7 @@ export function createHub({ rewards, api = null, billing = () => null, onItems =
   let seen = '';
   function sync() {
     if (!opened || !deposit || tab === 'profilo' || tab === 'pass') return;
-    const daily = rewards()?.snapshot?.()?.daily, clockEl = host.querySelector('[data-hub-daily]'), snap = deposit.snapshot(), now = [daily?.state, snap.loading, snap.busy, snap.message?.at, snap.data?.vouchers.length, snap.data?.chests?.map(item => item.state).join(), snap.data?.weekly?.claims, snap.data?.today.claimed, snap.data?.today.doubled, snap.history?.length, Boolean(snap.achievements), snap.error, tab === 'ricompense' ? rewards()?.snapshot?.()?.ads?.available : ''].join('|');
+    const daily = rewards()?.snapshot?.()?.daily, clockEl = host.querySelector('[data-hub-daily]'), snap = deposit.snapshot(), now = [daily?.state, rewards()?.readyDays?.().join(), snap.data?.doublable?.length, snap.loading, snap.busy, snap.message?.at, snap.data?.vouchers.length, snap.data?.chests?.map(item => item.state).join(), snap.data?.weekly?.claims, snap.data?.today.claimed, snap.data?.today.doubled, snap.history?.length, Boolean(snap.achievements), snap.error, tab === 'ricompense' ? rewards()?.snapshot?.()?.ads?.available : ''].join('|');
     if (now !== seen) { seen = now; return draw(); }
     if (clockEl && daily) { const s = Math.floor(Math.max(0, daily.ms) / 1000); clockEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} di ${daily.minutes}:00`; const fill = clockEl.parentElement.querySelector('.hb-bar i'); if (fill) fill.style.width = `${Math.min(100, daily.ms / (daily.minutes * 600))}%`; }
   }

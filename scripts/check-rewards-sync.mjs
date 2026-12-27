@@ -78,6 +78,8 @@ function activate(name) {
   store.loadGame(structuredClone(device.save));
   return device;
 }
+// «Riscatta» on a device: nothing is taken by itself
+async function take(name) { const device = activate(name); const out = await device.service.claimDailyPrize(); await settle(3); await device.service.idle(); await device.service.sync(); await settle(); return out; }
 // plays `seconds` of virtual time on a device (the first tick only starts the count); the Worker is reached by the service itself
 async function play(name, seconds) {
   const device = activate(name);
@@ -103,10 +105,12 @@ const funds = () => game().resources.funds;
   const fundsB = funds();
   assert.equal(fundsB, fundsA, 'Prima dei cinque minuti sommati nessuna ricompensa.'); assert.equal(claimRows('tempo.uno'), 0);
   await play('B1', 25);
+  assert.equal(funds(), fundsB, 'Pronto, non accreditato da solo.'); assert.equal(claimRows('tempo.uno'), 0, 'Nessuna riga senza «Riscatta».');
+  await take('B1');
   assert.equal(funds(), fundsB + 500, 'Con i minuti dei due dispositivi la soglia è raggiunta: +500 € sul secondo.');
   assert.equal(claimRows('tempo.uno'), 1, 'Una sola riga nel servizio.');
   const total = serverMs('tempo.uno', `d:${day()}`); assert.ok(total >= 300000 && total <= 340000, `Il totale del giorno è la somma dei due (${total}).`);
-  await play('A1', 10);
+  await play('A1', 10); await take('A1');
   assert.equal(funds(), fundsA, 'Il primo dispositivo, che ha i suoi minuti ma ha perso la corsa, non riscuote di nuovo.');
   assert.equal(A.journal.daily(A.journal.scope('tempo.uno'), day()).state, 'claimed-elsewhere');
   assert.equal(B.journal.daily(B.journal.scope('tempo.uno'), day()).state, 'claimed');
@@ -199,7 +203,7 @@ const funds = () => game().resources.funds;
   await play('A5', 1);
   let moved = false; swap = () => { if (moved) return; moved = true; store.loadGame(structuredClone(other)); };
   const startFunds = funds();
-  await play('A5', 310);
+  await play('A5', 310); await take('A5');
   assert.equal(moved, true, 'La carriera è cambiata durante la richiesta.');
   assert.equal(store.getState().career.id, 'altra-carriera-cinque');
   assert.equal(funds(), startFunds + 500, 'La ricompensa è stata accreditata alla carriera aperta quando è arrivata la risposta: non consumata senza accredito.');
@@ -214,7 +218,7 @@ const funds = () => game().resources.funds;
   await play('E5', 1);
   hold = () => { E.env.playing = false; };
   const fundsE = funds();
-  await play('E5', 310);
+  await play('E5', 310); await take('E5');
   const keyE = E.journal.scope('tempo.cinque.b');
   assert.equal(E.journal.daily(keyE, day()).state, 'owed', 'Senza una carriera in gioco la ricompensa resta dovuta.'); assert.equal(funds(), fundsE);
   assert.equal(claimRows('tempo.cinque.b'), 1);
@@ -234,7 +238,7 @@ const funds = () => game().resources.funds;
     env: { now: () => F.env.t, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'F5b', wall: () => vt }), storage: memoryStorage() } });
   assert.ok(lost);
   const fundsF = funds();
-  await play('F5', 40);
+  await play('F5', 40); await take('F5');
   assert.equal(claimRows('tempo.cinque.c'), 1, 'Il servizio ha dato la ricompensa a questo dispositivo.'); assert.equal(funds(), fundsF, 'Ma la risposta non è arrivata: nulla è stato accreditato.');
   assert.equal(F.journal.daily(F.journal.scope('tempo.cinque.c'), day()).state, 'pending');
   drop = false; vt += 40000; await play('F5', 5);

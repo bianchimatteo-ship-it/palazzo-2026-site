@@ -157,7 +157,14 @@ const fake = (opts = {}) => {
   await device.tick(298); assert.equal(funds(), start, 'A 4:58 nulla.');
   await device.tick(1); assert.equal(funds(), start, 'A 4:59 nulla.');
   await device.tick(1);
-  assert.equal(funds(), start + 500, 'Dopo 5 minuti: +500 € ai fondi personali.');
+  assert.equal(funds(), start, 'A 5:00 il premio è pronto, ma nulla si accredita da solo.');
+  assert.equal(device.service.readyDays().length, 1, 'Il premio è segnato come pronto.');
+  const due = device.service.popupDue(); assert.ok(due, 'La finestra è da mostrare una volta.'); device.service.popupShown(due); assert.equal(device.service.popupDue(), null, 'Una volta mostrata («Più tardi») non torna.');
+  await device.tick(120); assert.equal(funds(), start, 'Lasciato lì, non si accredita.'); assert.equal(device.service.readyDays().length, 1, 'E resta da riscattare.');
+  const both = await Promise.all([device.service.claimDailyPrize(), device.service.claimDailyPrize()]);
+  assert.deepEqual(both.map(out => out.ok), [true, false], 'Due «Riscatta» insieme: uno solo vale.');
+  assert.equal(funds(), start + 500, '«Riscatta»: +500 € ai fondi personali.');
+  assert.equal((await device.service.claimDailyPrize()).ok, false, 'Riscattato una volta, non si riscatta di nuovo.');
   assert.deepEqual([ledger()[0].category, ledger()[0].amount, ledger()[0].label], ['ricompense', 500, 'Ricompensa giornaliera'], 'Il movimento è nel registro, categoria dedicata.');
   assert.equal(game().finance.current.income, income + 500, 'E tra le entrate.'); assert.equal(game().finance.yearTotals.byCategory.ricompense, 500);
   assert.equal(game().party?.org?.treasury?.balance ?? null, treasury, 'La tesoreria del partito non c’entra.');
@@ -170,7 +177,7 @@ const fake = (opts = {}) => {
   // a new session (the page is reloaded: a new service on the same journal) with the day already taken
   const reloaded = fake({ journal: device.journal }); reloaded.env.wall = device.env.wall; await reloaded.tick(400); assert.equal(funds(), otherFunds, 'Dopo un ricaricamento della pagina nemmeno.');
   // the next day (Rome) it comes again
-  device.env.wall += 24 * 3600000; await device.tick(); await device.tick(301); assert.equal(funds(), otherFunds + 500, 'Il giorno dopo c’è di nuovo.');
+  device.env.wall += 24 * 3600000; await device.tick(); await device.tick(301); assert.equal(funds(), otherFunds, 'Il giorno dopo è pronto, non accreditato.'); await device.service.claimDailyPrize(); assert.equal(funds(), otherFunds + 500, 'Il giorno dopo c’è di nuovo.');
   lines.push('ricompensa giornaliera: non prima di 5 minuti, +500 € nel registro delle entrate (non alla tesoreria), una sola al giorno tra carriere e ricaricamenti, di nuovo il giorno dopo');
 }
 {
@@ -179,7 +186,7 @@ const fake = (opts = {}) => {
   const journal = createRewardsJournal(memoryStorage());
   const funds = () => game().resources.funds;
   const before = funds();
-  for (const seconds of [100, 100, 100]) { const session = fake({ journal }); session.env.wall = Date.parse('2026-12-01T09:00:00Z'); await session.tick(); await session.tick(seconds); session.service.stop(); }
+  for (const seconds of [100, 100, 100]) { const session = fake({ journal }); session.env.wall = Date.parse('2026-12-01T09:00:00Z'); await session.tick(); await session.tick(seconds); if (session.service.readyDays().length) await session.service.claimDailyPrize(); session.service.stop(); }
   assert.equal(funds(), before + 500, 'Cinque minuti in più sessioni (100 + 100 + 100 secondi) valgono: il tempo si accumula nella giornata.');
 }
 {
@@ -195,9 +202,10 @@ const fake = (opts = {}) => {
   rebuild(a, claimA); rebuild(b, claimA);
   const before = funds();
   online = false; await a.tick(); await a.tick(305);
+  await a.service.claimDailyPrize();
   assert.equal(funds(), before, 'Senza rete la richiesta resta in attesa: nulla viene accreditato senza la conferma del servizio.'); assert.equal(a.journal.daily(a.service.journal.scope('giocatrice'), dayOf()).state, 'pending');
   online = true; a.env.wall += 31000; await a.tick(2); assert.equal(funds(), before + 500, 'Tornata la rete la ricompensa arriva, una volta.');
-  await b.tick(); await b.tick(305); assert.equal(funds(), before + 500, 'Un altro dispositivo dello stesso account, nello stesso giorno: niente.');
+  await b.tick(); await b.tick(305); await b.service.claimDailyPrize(); assert.equal(funds(), before + 500, 'Un altro dispositivo dello stesso account, nello stesso giorno: niente.');
   assert.equal(b.journal.daily(b.service.journal.scope('giocatrice'), dayOf()).state, 'claimed-elsewhere');
   lines.push('account: una sola ricompensa per giorno anche tra dispositivi, nulla accreditato senza la conferma del servizio, richiesta ripresa al ritorno della rete');
 }

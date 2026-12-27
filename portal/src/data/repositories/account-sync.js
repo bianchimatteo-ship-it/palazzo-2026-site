@@ -294,7 +294,7 @@ export const accountInfo = () => call('/api/account/me');
 // The daily reward of the game: the Worker checks the 5 minutes of the day it holds for the account and gives the reward once for each account and day (Europe/Rome):
 // { claimed: true } the first time; { claimed: false, already: true, mine } afterwards (mine: the claim was this device's); { claimed: false, short: true, dayMs } while the minutes are not enough.
 // `deposit: true` (every call that earns a prize): the prize goes to the Reward Center of the account (worker-rewards.js); a Worker of before ignores it, answers without `deposit` and the career is credited as it was.
-export const claimDailyReward = (careerId, device = null, deposit = false) => call('/api/account/rewards/daily', { method: 'POST', body: { ...(deposit ? { deposit: true } : {}), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
+export const claimDailyReward = (careerId, device = null, deposit = false, extra = {}) => call('/api/account/rewards/daily', { method: 'POST', body: { ...extra, ...(deposit ? { deposit: true } : {}), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
 // The time played, merged across the devices of the account (apart from the saves): sends the spans counted here and the career asked about, gets the merged totals of today and of that career.
 export const syncRewardTime = body => call('/api/account/rewards/time', { method: 'POST', body });
 export const dailyRewardStatus = () => call('/api/account/rewards/daily');
@@ -404,7 +404,7 @@ export const claimAdRewardForDevice = (id, careerId, device, platform = null, re
 export const claimCommunityReward = (reward, careerId, device = null, deposit = false) => call(`/api/account/rewards/community/${encodeURIComponent(reward)}`, { method: 'POST', body: { ...(deposit ? { deposit: true } : {}), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
 // In-app purchases (worker-billing.js). The Worker verifies every purchase with Google Play; the game only sends tokens and shows the answer.
 export const billingOverview = () => call('/api/billing/entitlements');
-export const billingVerify = (productId, purchaseToken, store = null) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: store === 'apple' ? { store, productId, signedTransaction: purchaseToken } : { productId, purchaseToken } });
+export const billingVerify = (productId, purchaseToken, store = null, intent = null) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: { ...(intent ? { intent } : {}), ...(store === 'apple' ? { store, productId, signedTransaction: purchaseToken } : { productId, purchaseToken }) } });
 export const billingRestore = purchases => call('/api/billing/restore', { method: 'POST', timeout: 30000, body: { purchases } });
 export const billingReserve = (ledgerId, careerId) => call('/api/billing/credits/reserve', { method: 'POST', body: { ledgerId, careerId: String(careerId) } });
 export const billingAck = (ledgerId, careerId, device = null) => call('/api/billing/credits/ack', { method: 'POST', body: { ledgerId, ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device } : {}) } });

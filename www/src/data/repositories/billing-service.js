@@ -125,7 +125,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
       if (item.state === 'PENDING') { pending++; continue; }
       if (item.state !== 'PURCHASED') continue;
       try {
-        const out = apple ? await api.billingVerify(item.productId, item.purchaseToken, STORE_APPLE) : await api.billingVerify(item.productId, item.purchaseToken);
+        const out = apple ? await api.billingVerify(item.productId, item.purchaseToken, STORE_APPLE, item.intent ?? null) : await api.billingVerify(item.productId, item.purchaseToken, null, item.intent ?? null);
         if (out.pending) pending++; else if (out.granted) {
           granted++;
           // a chest is consumed as soon as the Worker says it is in the deposit: the opening comes later, whenever the player wants
@@ -194,15 +194,17 @@ export function createBillingService({ plugin, api, entitlements, store, account
     patch({ busy: id }); say('info', null);
     try {
       // the odds of the random prizes come before EVERY payment and next to it: here, in the one function that opens the store, so that no button, retry or double tap can go around them. No panel, or no answer: no store
+      let intent = null;
       if (hasRandomPrizes(product)) {
         const seen = disclose ? await Promise.resolve(disclose(product, { price: state.products[id]?.formattedPrice ?? null })).catch(() => null) : null;
-        if (seen !== true) { if (seen !== false) say('warn', MESSAGES.noOdds); return { ok: false, canceled: seen === false, undisclosed: true }; }
+        if (seen !== true && !(typeof seen === 'string' && seen)) { if (seen !== false) say('warn', MESSAGES.noOdds); return { ok: false, canceled: seen === false, undisclosed: true }; }
+        if (typeof seen === 'string') intent = seen;
       }
       const result = await plugin.purchase({ productId: storeId, type: storeType(storeName, storeId), offerToken: apple ? undefined : offerToken ?? undefined, accountRef: (apple ? state.appleAccountToken : state.accountRef) ?? '' });
       if (result.state === 'CANCELED') { say('info', MESSAGES.canceled); return { ok: false, canceled: true }; }
       if (result.state === 'PENDING') { say('warn', MESSAGES.pending); return { ok: false, pending: true }; }
       if (result.state !== 'PURCHASED') { say('error', result.code === 'already-owned' ? 'Possiedi già questo prodotto: usa «Ripristina acquisti».' : MESSAGES.failed); return { ok: false }; }
-      const verified = await verifyPurchases((result.purchases ?? []).filter(item => item.productId === storeId));
+      const verified = await verifyPurchases((result.purchases ?? []).filter(item => item.productId === storeId).map(item => (intent ? { ...item, intent } : item)));
       await loadOverview();
       if (verified.pending) { say('warn', MESSAGES.pending); return { ok: false, pending: true }; }
       if (!verified.granted) { say('warn', MESSAGES.unverified); return { ok: false, unverified: true }; }

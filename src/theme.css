@@ -1399,6 +1399,25 @@ html[data-ui-motion="off"] .language-gate-button { transition: none; }
 .reward-popup-resource,.reward-popup-count{color:var(--ink-2,#9aa79a)}
 .reward-popup .primary-button{margin-top:10px;min-width:150px;min-height:44px;border-radius:12px}
 @keyframes reward-pop{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+/* The prize of the day: ready («Riscatta»), taken, and the one video that doubles it (ui/daily-prize.js). Used by the window, the page of the rewards and the deposit. */
+.daily-popup{box-sizing:border-box;max-height:calc(100dvh - 40px);overflow:auto;gap:10px}
+.daily-popup .reward-popup-amount{font-size:1.6rem}
+.daily-popup>button,.daily-popup .daily-claim,.daily-popup .daily-double,.daily-popup .daily-choices{width:100%}
+.daily-section{display:grid;gap:10px;min-width:0}
+.daily-ready{display:grid;gap:10px;justify-items:start;box-sizing:border-box;min-width:0;padding:14px;border:1px solid var(--gold,#C4A66A);border-radius:var(--radius,14px)}
+.daily-ready h4{margin:0;font-size:.95rem}
+.daily-what{margin:0}
+.daily-value{font-size:1.45rem;color:var(--gold,#C4A66A);font-variant-numeric:tabular-nums}
+.daily-hint,.daily-message{margin:0;font-size:.86rem;line-height:1.45;opacity:.85}
+.daily-message{opacity:1;font-weight:600}
+.daily-choices{display:grid;gap:8px;width:100%}
+.daily-choice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;min-height:54px;padding:10px 14px;text-align:left;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.daily-choice em{font-style:normal;font-weight:700;color:var(--gold,#C4A66A)}
+.daily-choice:hover,.daily-choice:focus-visible{border-color:var(--gold,#C4A66A);background:color-mix(in srgb,var(--gold,#C4A66A) 14%,transparent)}
+.daily-double{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;min-height:52px;padding:10px 18px;font:inherit;font-size:1.02rem;color:#17130a;background:linear-gradient(180deg,#e3c98f,#C4A66A);border:1px solid #f0dcae;border-radius:12px;box-shadow:0 6px 18px rgba(196,166,106,.32);cursor:pointer}
+.daily-double span{font-weight:800;font-size:1.2rem}
+.daily-double:hover,.daily-double:focus-visible{filter:brightness(1.07)}
+.daily-double:disabled,.daily-choice:disabled{opacity:.6;cursor:progress}
 @media (prefers-reduced-motion:reduce){.reward-popup{animation:none}.reward-bar i{transition:none}}
 @media (max-width:900px){
   .reward-hero{grid-template-columns:auto 1fr}

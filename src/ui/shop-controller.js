@@ -81,7 +81,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     megaBusy = false; draw(); void loadAccount();
   }
   // a trial on the TEST site passes from the same panel of a real purchase: the odds first, then the button that goes on
-  async function askOdds(id, read = false) { const [{ discloseOdds }, { getProduct }] = await Promise.all([import('./wheel-odds.js?v=20261227-1'), import('../data/billing-catalog.js?v=20261227-1')]), seen = await discloseOdds(getProduct(id), { api, test: !read, read, translate, doc }); return seen === true && opened ? true : seen; }
+  async function askOdds(id, read = false) { const [{ discloseOdds }, { getProduct }] = await Promise.all([import('./wheel-odds.js?v=20261227-1'), import('../data/billing-catalog.js?v=20261227-1')]), seen = await discloseOdds(getProduct(id), { api, test: !read, read, translate, doc }); return typeof seen === 'string' ? true : seen; }
   const NO_ODDS = 'Non riusciamo a mostrarti le probabilità dei premi. Riprova quando sei online.';
   // «Informazioni e probabilità»: the panel of the odds by itself. Where the product can be bought (or tried on TEST) it is the first step of that very purchase; elsewhere it can only be read. Without an account there is nobody the odds are for
   async function showOdds(id) {

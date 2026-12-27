@@ -33,6 +33,13 @@ body .boot-splash[aria-busy="true"] { opacity: 1; }   /* (what is loading is dim
 .boot-out .boot-hall { transition: none; }
 .boot-out .boot-line { visibility: hidden; }
 .boot-flag { position: fixed; inset: 0; z-index: 2147483001; width: 100%; height: 100%; }
+/* the flag without WebGL (boot-guard.js): three bands, the light on the folds of a cloth; it crosses, or stands still when the motion is reduced or off */
+.boot-flag.is-plain { pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.2), transparent 18%, transparent 78%, rgba(0,0,0,.26)), repeating-linear-gradient(97deg, rgba(0,0,0,.24) 0, rgba(255,255,255,.14) 9vmax, rgba(255,255,255,0) 13vmax, rgba(0,0,0,.1) 18vmax, rgba(0,0,0,.24) 24vmax), linear-gradient(90deg, #00833f 0 33.34%, #eeefe8 33.34% 66.66%, #c41f2c 66.66%); }
+.boot-flag.is-sweep { animation: boot-flag-sweep 1.3s cubic-bezier(.45,.05,.35,1) both; }
+.boot-flag.is-still { animation: boot-flag-in .18s ease-out both; }
+.boot-flag.is-still.is-going { opacity: 0; transition: opacity .25s ease-in; animation: none; }
+@keyframes boot-flag-sweep { 0% { transform: translateX(104%) skewX(-5deg); } 42%, 58% { transform: translateX(0) skewX(0); } 100% { transform: translateX(-104%) skewX(5deg); } }
+@keyframes boot-flag-in { from { opacity: 0; } }
 html.is-opening { overflow: hidden; }
 @keyframes boot-out { to { opacity: 0; } }
 html[data-opening="reduced"] .boot-splash-ring, html[data-opening="off"] .boot-splash-ring { animation: none; border-top-color: #C4A66A; }

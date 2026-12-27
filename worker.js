@@ -11,7 +11,7 @@ import { WHEEL_SCHEMA, WHEEL_TABLES, handleWheel, wheelEnabled } from './worker-
 import { BUNDLE_SCHEMA, BUNDLE_TABLES, handleBundle } from './worker-bundle.js';
 import { PROMO_SCHEMA, PROMO_TABLES, handlePromo, purgePromos } from './worker-promo.js';
 import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, settlePass, videoXp } from './worker-pass.js';
-import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
+import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, chosenVoucher, recentDays, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
 import { handleQa } from './worker-qa.js';
 import { ADMIN_PATH, adminPage, handleAdmin } from './worker-admin.js';
@@ -920,7 +920,9 @@ async function bookAdReward(request, env, db, userId, body) {
     voucher = reward === 'xp' ? null : reward === 'raddoppio' ? await doubleStatements(db, userId, String(body?.ledgerId ?? ''), when) : await issueStatements(db, userId, videoVoucher(id, reward), { at, when });
     if (voucher?.error) return json(request, voucher.error[1], voucher.error[0]);
   }
-  const written = (await db.batch([book, ...(voucher?.statements ?? [])]))[0];
+  const done = await db.batch([book, ...(voucher?.statements ?? [])]), written = done[0];
+  // two videos at once for the same prize: one voucher only (same number), and the second is told so
+  if (reward === 'raddoppio' && written?.meta?.changes > 0 && !(done.at(-1)?.meta?.changes > 0)) return json(request, { error: 'Hai già raddoppiato questo premio.', code: 'already-doubled' }, 409);
   // XP of the Pass: the completion is booked, then its event is written with the same id (a lost answer asks again and finds it); three a day
   if (reward === 'xp' && written?.meta?.changes > 0) { const xp = await videoXp(env, db, userId, id); return json(request, { ok: true, credited: xp.ok, reward, xp: xp.xp ?? 0, ...(xp.ok ? {} : { code: xp.code }) }); }
   if (written?.meta?.changes > 0) return json(request, { ok: true, credited: true, reward, ...points, ...(voucher ? { deposit: true, ledgerId: voucher.ledgerId } : {}) });
@@ -1157,12 +1159,16 @@ async function handleAccounts(request, env, url) {
   // The daily reward: the Worker, not the device, decides the day (Europe/Rome), checks that the 5 minutes of the day were played (the time it holds for the account, from all the devices) and who got it first.
   // The claim is one statement that writes the row only if the threshold is reached and nobody has it yet (atomic): once for each account and day.
   if (path === '/api/account/rewards/daily' && (request.method === 'GET' || request.method === 'POST')) {
-    const day = romeDay();
+    let day = romeDay();
     const taken = () => db.prepare('SELECT claimed_at AS claimedAt, device_id AS deviceId, career_id AS careerId FROM reward_claims WHERE user_id = ? AND day = ?').bind(account.id, day).first();
     if (request.method === 'GET') { const row = await taken(); return json(request, { ok: true, day, claimed: Boolean(row) }); }
-    let careerId = null, device = null, deposit = false;
+    let careerId = null, device = null, deposit = false, option = null;
     try {
       const body = await request.json();
+      // a day left with «Più tardi»: one of the last week, with its own minutes played (the insert below checks them)
+      if (typeof body?.day === 'string' && recentDays().includes(body.day)) day = body.day;
+      else if (body?.day !== undefined) return json(request, { error: 'Quel premio non è più disponibile.', code: 'day-gone' }, 409);
+      if (Number.isInteger(body?.option)) option = body.option;
       if (typeof body?.careerId === 'string' && REWARD_ID.test(body.careerId)) careerId = body.careerId;
       if (typeof body?.device === 'string' && REWARD_ID.test(body.device)) device = body.device;
       deposit = body?.deposit === true;
@@ -1174,7 +1180,7 @@ async function handleAccounts(request, env, url) {
     const row = await taken();
     if (written?.meta?.changes > 0) { try { await weeklyChests(env, db, account.id, day); } catch (error) { console.error('weeklyChests', String(error?.message ?? error).slice(0, 120)); } }   // the fifth of the week brings the silver chest (reading the deposit gives it again if this stops)
     if (row?.careerId === DEPOSIT && deposit) {
-      const voucher = await issueStatements(db, account.id, dailyVoucher(day, dailyRotation(env)));
+      const voucher = await issueStatements(db, account.id, chosenVoucher(day, dailyRotation(env), option));
       await db.batch(voucher.statements);
       return json(request, { ok: true, day, claimed: written?.meta?.changes > 0, already: !(written?.meta?.changes > 0), mine: true, deposit: true, ledgerId: voucher.ledgerId });
     }
@@ -1184,7 +1190,7 @@ async function handleAccounts(request, env, url) {
     const dayMs = await rewardTimeAdd(db, account.id, `d:${day}`, []);
     return json(request, { ok: true, day, claimed: false, short: true, dayMs });
   }
-  const reward = path.startsWith('/api/account/deposit') || path.startsWith('/api/account/achievements') ? await handleRewards(request, env, new URL(path, url), { json, account, db, unpackSave, romeRotation: dailyRotation(env) }) : null;
+  const reward = path.startsWith('/api/account/deposit') || path.startsWith('/api/account/achievements') ? await handleRewards(request, env, new URL(path, url), { json, account, db, unpackSave, dailyMs: REWARD_DAILY_MS, romeRotation: dailyRotation(env) }) : null;
   if (reward) return reward;
   if (path === '/api/account/profile') return handleProfile(request, env, url, { json, account, db, guard: () => accountGuard(db, request, 'profilo', 40, false, account.id), levels: passLevels(env, db) });
   if (path === '/api/account/promo' || path === '/api/account/promo/answer') return handlePromo(request, new URL(path, url), { json, account, db });

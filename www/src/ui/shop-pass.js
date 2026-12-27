@@ -6,8 +6,8 @@ import { itemArt } from './profile-items.js?v=20261227-1';
 import { pieceKind } from './item-where.js?v=20261227-1';
 import { avatarFullSvg } from './stage-art.js?v=20261227-1';
 import { chestSvg } from './prize-art.js?v=20261227-1';
-import { levelProgress, partsOf, rewardArt, wear } from './hub-pass.js?v=20261227-1';
-import { bar, esc, glyph, number } from './hub-kit.js?v=20261227-1';
+import { levelProgress, partsOf, rewardArt, wear, xpBar } from './hub-pass.js?v=20261227-1';
+import { esc, glyph, number } from './hub-kit.js?v=20261227-1';
 
 const CHECK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LOCK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -26,7 +26,7 @@ export function nearLevels(pass, avatar) {
 const GOALS = Object.freeze([['premium', 18], ['premium', 24], ['premium', 28], ['premium', 30]]);
 export const chestCount = () => ({ free: chestLevels('free').length, premium: chestLevels('premium').length });
 const goals = (pass, avatar) => `<ul class="sp-goals">${GOALS.map(([track, level]) => { const row = rewardAt(track, level); return `<li>${prize(pass, track, level, avatar, 104)}<span><small>Livello ${level}</small><b>${esc(row.name)}</b></span></li>`; }).join('')}</ul>`;
-const status = pass => (!pass ? '' : `<div class="sp-level"><span class="sp-level-n"><small>Livello</small><b>${pass.level}</b></span><div><p><span>${pass.level >= LEVELS ? 'Hai completato i 30 livelli' : `${number(levelProgress(pass).into)} di ${number(levelProgress(pass).need)} XP per il livello ${pass.level + 1}`}</span></p>${bar(levelProgress(pass).into, levelProgress(pass).need, 'Esperienza del livello')}</div></div>`);
+const status = pass => (!pass ? '' : `<div class="sp-level"><span class="sp-level-n"><small>Livello</small><b>${pass.level}</b></span><div><p><span>${pass.level >= LEVELS ? 'Hai completato i 30 livelli' : `${number(levelProgress(pass).into)} di ${number(levelProgress(pass).need)} XP per il livello ${pass.level + 1}`}</span></p>${xpBar(levelProgress(pass).into, levelProgress(pass).need, pass.premium.active, 'Esperienza del livello')}</div></div>`);
 const badges = pass => `<p class="sp-badges"><span class="is-free">${CHECK}Percorso gratuito attivo</span><span class="is-premium${pass?.premium.active ? ' is-on' : ''}">${pass?.premium.active ? CHECK : LOCK}${pass?.premium.active ? 'Premium attivo' : 'Premium non attivo'}</span></p>`;
 
 // the offer at the top of the shop: the season, where the player is, the look of the last level, the levels nearby and the four prizes that matter

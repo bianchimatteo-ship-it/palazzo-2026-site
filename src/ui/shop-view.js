@@ -14,7 +14,7 @@ import { reactionSvg } from './prize-art.js?v=20261227-1';
 import { BUNDLE, BUNDLE_LOOK, COMPLETE, setShopRights, packOwned, PACK, CHECK, LOCK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261227-1';
 import { esc } from './charts.js?v=20261227-1';
 
-export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['tutto', 'Compra tutto', 'layers'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['reazioni', 'Reazioni', 'megaphone'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'res:funds'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
+export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['tutto', 'Compra tutto', 'layers'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['reazioni', 'Reazioni', 'megaphone'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'res:funds'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 const PLAN_TEXT = Object.freeze({ weekly: ['Settimanale', 'ogni settimana'], monthly: ['Mensile', 'ogni mese'], 'six-months': ['Semestrale', 'ogni 6 mesi'], yearly: ['Annuale', 'ogni anno'] });
 const PLAN_NOTE = Object.freeze({ weekly: 'Sette giorni alla volta: per provare.', monthly: 'Un mese alla volta.', 'six-months': 'Sei mesi di gioco senza pubblicità automatica.', yearly: 'Dodici mesi di gioco senza pubblicità automatica.' });
 

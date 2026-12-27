@@ -131,7 +131,7 @@ Ogni pagina è aperta e osservata da `check-page-flash` (cache fredda e calda) e
 | `/api/translate` | `worker-translate.js`, `worker.js` | `check-avatar-combinations`, `check-i18n-auto`, `check-i18n-languages` e altre 3 |
 | `/api/translate/status` | `worker-translate.js`, `worker.js` | `check-i18n-auto`, `check-i18n-languages`, `check-test-app-api` |
 
-## Comandi delle pagine (772 famiglie)
+## Comandi delle pagine (776 famiglie)
 
 Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dove non c'è una prova dedicata, il comando è comunque premuto da `check-every-control` se appartiene a una pagina della carriera.
 
@@ -214,7 +214,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-bill-more` | `parliament-mode.js` | `check-group-directive-ui`, `check-parliament-page` |
 | `data-bill-speak` | `parliament-mode.js` | — |
 | `data-bill-vote` | `parliament-mode.js` | `check-laws`, `check-parliament` |
-| `data-bloc` | `diplomacy-view.js` | `audit-button-latency`, `audit-i18n-ui`, `check-account-deletion` e altre 198 |
+| `data-bloc` | `diplomacy-view.js` | `audit-button-latency`, `audit-i18n-ui`, `check-account-deletion` e altre 199 |
 | `data-budget-line` | `finance-mode.js` | — |
 | `data-cabinet-agenda` | `cabinet-life-view.js` | — |
 | `data-cabinet-kind` | `cabinet-life-view.js` | `check-cabinet-ui` |
@@ -289,6 +289,10 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-country-scene-close` | `country-scene-view.js` | `check-country-motion-ui`, `check-every-control` |
 | `data-country-scene-group` | `country-scene-view.js` | — |
 | `data-country-scene-pause` | `country-scene-view.js` | `check-country-motion-ui` |
+| `data-daily-claim` | `daily-prize.js` | `check-rewards-page` |
+| `data-daily-double` | `daily-prize.js` | — |
+| `data-daily-later` | `daily-prize.js` | `check-rewards-page` |
+| `data-daily-popup` | `daily-prize.js` | `check-rewards-page` |
 | `data-dash-select` | `country-dashboards.js` | `check-country-dashboards` |
 | `data-dash-set` | `country-dashboards.js` | `check-country-dashboards`, `check-dashboards-english` |
 | `data-decision` | `local-life-view.js` | `audit-modes`, `check-activity-i18n`, `check-activity-moves` e altre 108 |
@@ -379,7 +383,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-hub-link` | `hub-deposit.js` | — |
 | `data-hub-login` | `hub-controller.js` | — |
 | `data-hub-next` | `hub-deposit.js` | — |
-| `data-hub-open` | `mp-shell.js`, `mp-social.js`… | — |
+| `data-hub-open` | `daily-prize.js`, `mp-shell.js`… | — |
 | `data-hub-option` | `hub-deposit.js` | `check-hub-ui` |
 | `data-hub-pass-claim` | `hub-deposit.js`, `hub-pass.js` | `check-chests-ui`, `check-pass-ui` |
 | `data-hub-play` | `hub-pass.js` | — |
@@ -761,7 +765,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-save-back` | `save-dialog.js` | `check-save-ui` |
 | `data-save-close` | `save-dialog.js` | `check-load-game`, `check-save-ui`, `check-tutorial-tasks` |
 | `data-save-replace` | `save-dialog.js` | `check-save-ui` |
-| `data-saved` | `director-controller.js` | `check-account-isolation`, `check-account-link-quota`, `check-accounts` e altre 132 |
+| `data-saved` | `director-controller.js` | `check-account-isolation`, `check-account-link-quota`, `check-accounts` e altre 133 |
 | `data-saved-delete` | `director-controller.js` | — |
 | `data-saved-open` | `director-controller.js` | — |
 | `data-scenario-camp` | `observatory-view.js` | `check-scenarios-people-ui` |
@@ -790,7 +794,7 @@ Una famiglia è un attributo a cui un pulsante, un menu o un campo risponde. Dov
 | `data-sh-save` | `share-card.js` | — |
 | `data-sh-send` | `share-card.js` | — |
 | `data-share-card` | `social-page.js` | `check-social-ui` |
-| `data-sheet` | `player-sheet.js` | `check-billing-client`, `check-boot-splash`, `check-build-stamp` e altre 30 |
+| `data-sheet` | `player-sheet.js` | `check-billing-client`, `check-boot-splash`, `check-build-stamp` e altre 31 |
 | `data-sheet-label` | `app.js` | `check-more-menu` |
 | `data-sheet-search` | `app.js` | `check-more-menu`, `check-ui` |
 | `data-shop-buy` | `shop-kit.js` | `check-billing-client`, `check-every-control`, `check-mode-access` e altre 2 |

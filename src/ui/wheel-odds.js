@@ -48,7 +48,7 @@ export async function discloseOdds(product, { api = null, price = null, test = f
     const lead = `${changed ? '<strong class="wo-new" role="status">Il tuo account è cambiato: queste sono le probabilità aggiornate.</strong> ' : ''}${LEAD[type] ?? ''}`;
     const on = await openPrizeOdds({ lead, body: `${parts.join('')}${['mega-bundle', 'wheel-day'].includes(type) ? PREMIUM_DAY() : ''}`, price: test ? null : price, per: type === 'chest' ? 'una cassa' : type === 'wheel-day' ? 'una giornata' : 'una tantum', action: read ? null : test ? 'Prova senza pagare' : 'Prosegui all’acquisto', note: test && !read ? 'Solo su questo sito di TEST: nessun pagamento.' : '', translate, doc });
     if (on !== true || !quoted) return on;
-    try { const out = await post('quote/confirm', { id: quote.id }); if (!out.changed) return true; quote = out.quote; changed = true; } catch { return null; }
+    try { const out = await post('quote/confirm', { id: quote.id }); if (!out.changed) return quote.id;   /* (the number of the intent of this payment) */ quote = out.quote; changed = true; } catch { return null; }
     if (!quote) return null;
   }
 }

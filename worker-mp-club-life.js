@@ -4,6 +4,7 @@
 //   mp_club_rules      every text of the rules, the last ten kept      mp_club_organisers who the president has named for the tournaments
 //   mp_club_duels      which challenges were made inside the club      mp_club_flags      who reported the picture of a club: three different people put it away
 // THE PICTURE: PNG, JPEG or WebP only, told from its bytes and not from its name; its measures are read from the file; the page has already redrawn it on a canvas (no metadata, no code). It is answered as data, never as a page.
+import { base64Of, cleanPicture } from './worker-image.js';
 import { CLUB_TEXT, CLUB_TOUR } from './src/data/club-rules.js';
 import { cleanCrest } from './src/data/club-logo.js';
 import { fail } from './worker-mp-social.js';
@@ -44,34 +45,23 @@ export function textProblem(text) {
   const words = String(text).split(/\s+/).filter(Boolean); for (let k = 0; k < words.length; k += 30) { const wrong = messageProblem(words.slice(k, k + 40).join(' ').slice(0, 390)); if (wrong) return /link/.test(wrong) ? 'Nel testo non si possono mettere link o indirizzi.' : /telefono/.test(wrong) ? 'Nel testo non si possono mettere numeri di telefono.' : 'Il testo contiene parole offensive o minacce: riscrivilo.'; } return null;
 }
 
-const u16 = (b, i) => b[i] << 8 | b[i + 1], u24 = (b, i) => b[i] | b[i + 1] << 8 | b[i + 2] << 16;
-// The kind and the measures of a picture, read from its own bytes; null when it is none of the three.
-export function readPicture(b) {
-  const at = (i, text) => [...text].every((ch, k) => b[i + k] === ch.charCodeAt(0));
-  if (b.length > 24 && b[0] === 137 && at(1, 'PNG') && at(12, 'IHDR')) return { mime: 'image/png', w: u16(b, 16) * 65536 + u16(b, 18), h: u16(b, 20) * 65536 + u16(b, 22) };
-  if (b.length > 30 && at(0, 'RIFF') && at(8, 'WEBP')) {
-    if (at(12, 'VP8 ') && b[23] === 0x9d && b[24] === 1 && b[25] === 0x2a) return { mime: 'image/webp', w: (b[26] | b[27] << 8) & 0x3fff, h: (b[28] | b[29] << 8) & 0x3fff };
-    if (at(12, 'VP8L') && b[20] === 0x2f) { const n = (b[21] | b[22] << 8 | b[23] << 16 | b[24] << 24) >>> 0; return { mime: 'image/webp', w: (n & 0x3fff) + 1, h: (n >>> 14 & 0x3fff) + 1 }; }
-    if (at(12, 'VP8X') && !(b[20] & 2)) return { mime: 'image/webp', w: u24(b, 24) + 1, h: u24(b, 27) + 1 };   // (bit 2: an animation, refused)
-    return null;
-  }
-  if (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 && b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9) for (let i = 2; i + 9 < b.length && b[i] === 0xff;) { const kind = b[i + 1]; if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) return { mime: 'image/jpeg', w: u16(b, i + 7), h: u16(b, i + 5) }; i += 2 + u16(b, i + 2); }
-  return null;
-}
 export async function saveLogo(db, { club, me, body, at, limit, color }) {
   if (body.remove === true) { await db.batch([db.prepare('DELETE FROM mp_club_images WHERE club_id = ?').bind(club), db.prepare('UPDATE mp_club_profiles SET crest = NULL, updated_at = ? WHERE club_id = ?').bind(at, club)]); return; }
   if (body.crest !== undefined) {
     const crest = cleanCrest(body.crest, color); if (!crest) fail(422, 'Il logo non è valido.', { code: 'logo' });
     await db.batch([db.prepare("INSERT INTO mp_club_profiles (club_id, about, crest, updated_at) VALUES (?, '', ?, ?) ON CONFLICT(club_id) DO UPDATE SET crest = excluded.crest, updated_at = excluded.updated_at").bind(club, JSON.stringify(crest), at), db.prepare('DELETE FROM mp_club_images WHERE club_id = ?').bind(club)]); return;
   }
-  await limit('club-logo', 10, 86400); const bad = () => fail(422, 'Il file non è un’immagine PNG, JPEG o WebP valida.', { code: 'logo' });
-  const found = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof body.image === 'string' ? body.image : ''); if (!found) bad();
+  await limit('club-logo', 10, 86400); const bad = () => fail(422, 'Il file non è un’immagine valida: serve un PNG (il gioco lo prepara da solo; se usi una versione vecchia, aggiornala).', { code: 'logo' });
+  const found = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof body.image === 'string' ? body.image : ''); if (!found) bad();
   if (found[1].length * .75 > CLUB_IMAGE.bytes + 3) fail(413, 'Il logo è troppo pesante: riducilo e riprova.', { code: 'logo' });
-  let bytes; try { bytes = Uint8Array.from(atob(found[1]), c => c.charCodeAt(0)); } catch { bad(); }
-  const pic = readPicture(bytes); if (!pic) bad(); if (Math.min(pic.w, pic.h) < CLUB_IMAGE.min || Math.max(pic.w, pic.h) > CLUB_IMAGE.side) fail(422, 'Il logo va da 48 a 512 pixel per lato.', { code: 'logo' });
-  const print = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
-  if (Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_club_flags WHERE print = ?').bind(print).first())?.n ?? 0) >= CLUB_IMAGE.flags) fail(422, 'Questa immagine è stata segnalata: scegline un’altra.', { code: 'logo' });
-  await db.prepare('INSERT INTO mp_club_images (club_id, print, mime, data, bytes, by_user, hidden, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT(club_id) DO UPDATE SET print = excluded.print, mime = excluded.mime, data = excluded.data, bytes = excluded.bytes, by_user = excluded.by_user, hidden = 0, created_at = excluded.created_at').bind(club, print, pic.mime, found[1], bytes.length, me, at).run();
+  let sent; try { sent = Uint8Array.from(atob(found[1]), c => c.charCodeAt(0)); } catch { bad(); }
+  const picture = await cleanPicture(sent, { min: CLUB_IMAGE.min, side: CLUB_IMAGE.side });
+  if (picture.refused === 'misure') fail(422, 'Il logo va da 48 a 512 pixel per lato.', { code: 'logo' });
+  if (picture.refused) bad();
+  const bytes = picture.bytes, data = base64Of(bytes), printOf = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256', value))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
+  const print = await printOf(bytes), arrived = await printOf(sent);   // (a picture reported before this rewriting is known by the print of the file as it arrived)
+  if (Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_club_flags WHERE print IN (?, ?)').bind(print, arrived).first())?.n ?? 0) >= CLUB_IMAGE.flags) fail(422, 'Questa immagine è stata segnalata: scegline un’altra.', { code: 'logo' });
+  await db.prepare('INSERT INTO mp_club_images (club_id, print, mime, data, bytes, by_user, hidden, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT(club_id) DO UPDATE SET print = excluded.print, mime = excluded.mime, data = excluded.data, bytes = excluded.bytes, by_user = excluded.by_user, hidden = 0, created_at = excluded.created_at').bind(club, print, picture.mime, data, bytes.length, me, at).run();
 }
 export async function pictureOf(db, club) { const row = await db.prepare('SELECT mime, data, print FROM mp_club_images WHERE club_id = ? AND hidden = 0').bind(club).first(); if (!row) fail(404, 'Logo non trovato.', { code: 'logo' }); return { print: row.print, image: `data:${row.mime};base64,${row.data}` }; }
 // REPORTING A CLUB: its name, motto, description, rules or logo. It becomes a report like the others (mp_reports, read by whoever runs the game: nothing is automatic), about the president, who answers for what the club publishes, with the words of that moment in

@@ -73,9 +73,9 @@ export async function megaState(env, db, userId, now = Date.now()) {
 }
 
 // { ok, contents } | { ok: false, code: 'season' | 'partial' (with `owned`) | 'closed' }. `purchase` ({ store, orderId, acknowledged }): the row of the purchase, written by the same transaction.
-export async function deliverMega(env, db, userId, ref, { source = 'negozio', now = Date.now(), purchase = null } = {}) {
+export async function deliverMega(env, db, userId, ref, { source = 'negozio', now = Date.now(), purchase = null, intent = null } = {}) {
   const at = new Date(now).toISOString(), before = await db.prepare('SELECT * FROM bundle_deliveries WHERE id = ?').bind(ref).first();
-  const answer = async (row, repeated) => { await drawBundle(db, userId, MEGA_PRODUCT.id, CHESTS(ref), ref, at); const contents = await verified(db, row); if (contents.some(item => !item.ok)) throw Object.assign(new Error('Consegna incompleta.'), { code: 'bundle-incomplete' }); return { ok: true, repeated, contents }; };   // never said to be delivered while a part is missing: the store is not answered, and the next request finishes it
+  const answer = async (row, repeated) => { await drawBundle(db, userId, MEGA_PRODUCT.id, CHESTS(ref), ref, at, { intent }); const contents = await verified(db, row); if (contents.some(item => !item.ok)) throw Object.assign(new Error('Consegna incompleta.'), { code: 'bundle-incomplete' }); return { ok: true, repeated, contents }; };   // never said to be delivered while a part is missing: the store is not answered, and the next request finishes it
   if (before) { if (before.user_id !== userId || before.state !== 'consegnato') return { ok: false, code: 'closed' }; await db.batch(closing(db, userId, ref, { source, purchase }, at)); return answer(before, true); }
   const { season, owned } = await ownedOf(env, db, userId, now), when = delivered(userId, ref), may = eligible(userId, ref, season.id, now);
   if (source === 'negozio' && season.state !== 'in-corso') return { ok: false, code: 'season' };

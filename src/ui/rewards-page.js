@@ -5,6 +5,7 @@ import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../da
 import { t } from '../core/i18n.js?v=20261227-1';
 import { glyph } from './visuals.js?v=20261227-1';
 import { esc } from './charts.js?v=20261227-1';
+import { dailySection, renderDailyPopup } from './daily-prize.js?v=20261227-1';
 import { fundsOffer } from './funds-ad.js?v=20261227-1';
 import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261227-1';
 // euros with the thousands point also for four digits (toLocaleString('it-IT') writes 1500): the amounts here are 500 and 1.500
@@ -14,7 +15,7 @@ const clockText = ms => { const total = Math.floor(Math.max(0, ms) / 1000); retu
 const durationText = ms => { const minutes = Math.floor(Math.max(0, ms) / 60000); const hours = Math.floor(minutes / 60); return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`; };
 const whenText = at => { const date = new Date(at); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(date) : '—'; };
 const DAILY_STATE = {
-  counting: ['In corso', 'warn'], claimed: ['Riscossa oggi', 'good'], pending: ['In attesa di conferma', 'warn'], owed: ['In attesa di accredito', 'warn'], 'claimed-elsewhere': ['Già riscossa oggi da questo account', 'good']
+  counting: ['In corso', 'warn'], ready: ['Pronta da riscattare', 'good'], claimed: ['Riscossa oggi', 'good'], pending: ['In attesa di conferma', 'warn'], owed: ['In attesa di accredito', 'warn'], 'claimed-elsewhere': ['Già riscossa oggi da questo account', 'good']
 };
 const COMMUNITY_STATE = {
   idle: ['Da riscuotere', 'warn'], visited: ['Pronta da riscuotere', 'warn'], claiming: ['In attesa di conferma', 'warn'], pending: ['In attesa di conferma', 'warn'], owed: ['In attesa di accredito', 'warn'], claimed: ['Riscossa', 'good'], 'claimed-elsewhere': ['Già riscossa da questo account', 'good']
@@ -68,7 +69,9 @@ function adStatus(state) {
   for (const item of adExpiredView(state?.world).slice(0, 3)) rows.push(`<li class="is-expired"><b>Chiuso</b> · un vantaggio è rimasto in attesa per ${AD_REWARD.maxWaitWeeks} settimane senza poter essere applicato${item.applied ? ` (applicato in ${item.applied} ${item.applied === 1 ? 'sondaggio' : 'sondaggi'} prima)` : ''}</li>`);
   return `<ul class="reward-ad-status" data-reward-ad-status>${rows.join('')}</ul>`;
 }
-export function renderRewardsPage(state, snapshot = null) {
+const dailyKey = snapshot => [snapshot.daily.state, ...(snapshot.ready ?? []).map(item => item.day), ...(snapshot.doublable ?? []).map(item => item.ledgerId), snapshot.ads?.code ?? ''].join('|');
+export { renderDailyPopup };
+export function renderRewardsPage(state, snapshot = null, dailyMessage = '') {
   const game = state.game;
   if (!game || !snapshot) return '<p class="quiet-copy">Le ricompense si attivano con la carriera.</p>';
   const { daily, play, history, ads, community, lost } = snapshot;
@@ -99,7 +102,7 @@ export function renderRewardsPage(state, snapshot = null) {
       <dl class="reward-hero-stats"><div><dt>Tempo di gioco</dt><dd data-reward-text="total">${esc(durationText(play.totalMs))}</dd></div><div><dt>Premi ottenuti</dt><dd>${history.filter(entry => entry.amount > 0).length}</dd></div></dl></section>
     ${snapshot.deposit ? `<section class="reward-card is-neutral reward-deposit-link"><div class="reward-deposit-copy"><span class="section-kicker">DEPOSITO PREMI</span><h2>I premi aspettano te</h2><p>Premi del giorno, video e tempo di gioco arrivano nel deposito del tuo account. Scegli tu a quale carriera assegnarli.</p>${snapshot.pendingAds ? `<p class="quiet-copy">${snapshot.pendingAds === 1 ? 'Un video completato aspetta la conferma.' : `${snapshot.pendingAds} video completati aspettano la conferma.`}</p>` : ''}</div><div class="reward-actions"><button type="button" class="primary-button" data-hub-open="premi">Apri il deposito</button><button type="button" class="secondary-button" data-hub-open="ricompense">Ruota e ricompense</button><button type="button" class="secondary-button" data-hub-open="traguardi">Traguardi</button></div></section>` : ''}
     <div class="reward-grid">
-      ${card('gold', 'OGNI GIORNO', 'Ricompensa giornaliera', `<div class="reward-daily" data-reward-daily="${esc(daily.state)}"><div class="reward-amount">${snapshot.deposit ? `<strong>${esc(rotationOf(daily.day ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date())).title)}</strong><small>premio di oggi: arriva nel Deposito premi</small>` : `<strong>+${euro(DAILY_REWARD.amount)}</strong><small>ai tuoi fondi personali (non alla tesoreria del partito)</small>`}</div><div class="reward-state"><span class="badge badge-${dailyTone}" data-reward-state>${esc(dailyLabel)}</span>${bar(dailyFraction, 'daily', 'Avanzamento della ricompensa giornaliera')}<span class="reward-meta"><b data-reward-text="daily">${taken ? 'Già riscossa nella giornata' : `${clockText(daily.ms)} di ${daily.minutes}:00`}</b><small>${daily.guest ? 'Senza accesso vale per questo dispositivo.' : 'Una sola volta al giorno per account, su qualunque carriera e dispositivo.'} Il giorno cambia a mezzanotte, ora di Roma.</small></span></div></div>`)}
+      ${card('gold', 'OGNI GIORNO', 'Ricompensa giornaliera', `${dailySection(snapshot, { message: dailyMessage })}<div class="reward-daily" data-reward-daily="${esc(daily.state)}" data-daily-key="${esc(dailyKey(snapshot))}"><div class="reward-amount">${snapshot.deposit ? `<strong>${esc(rotationOf(daily.day ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date())).title)}</strong><small>premio di oggi: arriva nel Deposito premi</small>` : `<strong>+${euro(DAILY_REWARD.amount)}</strong><small>ai tuoi fondi personali (non alla tesoreria del partito)</small>`}</div><div class="reward-state"><span class="badge badge-${dailyTone}" data-reward-state>${esc(dailyLabel)}</span>${bar(dailyFraction, 'daily', 'Avanzamento della ricompensa giornaliera')}<span class="reward-meta"><b data-reward-text="daily">${taken ? 'Già riscossa nella giornata' : `${clockText(daily.ms)} di ${daily.minutes}:00`}</b><small>${daily.guest ? 'Senza accesso vale per questo dispositivo.' : 'Una sola volta al giorno per account, su qualunque carriera e dispositivo.'} Il giorno cambia a mezzanotte, ora di Roma.</small></span></div></div>`)}
       ${card('blue', 'LA TUA CARRIERA', 'Tempo di gioco', `${block(PLAY_REWARDS.capital, play.capital, 'capital', 'Prossimo capitale politico')}${block(PLAY_REWARDS.preparation, play.preparation, 'preparation', 'Prossima preparazione elettorale')}<p class="quiet-copy">Il tempo si somma tra una sessione e l’altra e non si perde. Capitale e preparazione non superano mai 100: se sei già al massimo il premio si ferma lì e lo storico lo dice.</p>${lost?.ms > 0 ? `<p class="quiet-copy" data-reward-lost>${esc(durationText(lost.ms))} di gioco non è stato possibile registrare sul tuo account: il premio locale resta.</p>` : ''}`)}
       ${communities}
       ${(offer => offer ? card('gold', 'VIDEO PREMIATO · FONDI', '1.000 € di fondi personali', offer) : '')(fundsOffer('ricompense'))}
@@ -120,6 +123,7 @@ export function patchRewardsPage(root, snapshot) {
   for (const card of page.querySelectorAll('[data-reward-community]')) { const now = snapshot.community?.[card.dataset.rewardCommunity]; if (now && (card.dataset.communityState !== now.state || card.dataset.communityEnabled !== (now.enabled ? 'yes' : 'no'))) return false; }   // a card changes: the page is drawn again
   const { daily, play } = snapshot;
   const taken = daily.state === 'claimed' || daily.state === 'claimed-elsewhere';
+  if (page.querySelector('[data-daily-key]')?.dataset.dailyKey !== dailyKey(snapshot)) return false;   // a prize became ready or was taken: the page is drawn again
   set('daily', taken ? 1 : daily.ms / (daily.minutes * 60000), taken ? 'Già riscossa nella giornata' : `${clockText(daily.ms)} di ${daily.minutes}:00`);
   set('capital', play.capital.fraction, `${play.capital.minutes} di ${play.capital.everyMinutes} minuti`);
   set('preparation', play.preparation.fraction, `${play.preparation.minutes} di ${play.preparation.everyMinutes} minuti`);

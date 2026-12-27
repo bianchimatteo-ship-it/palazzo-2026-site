@@ -143,7 +143,7 @@ const deliveredBefore = async (db, userId, product, hash) => (product.effect.typ
 const mayGrant = async (env, db, store, userId, product, hash) => saleOpen(env, store, product) || deliveredBefore(db, userId, product, hash);
 
 // Records what Google says and applies it: purchases row, entitlement or funds credit. Called by /verify, /restore and the notifications. Returns { status, ... }.
-export async function applyPurchase(env, db, userId, product, token, hash, google, { now = Date.now(), store = STORE } = {}) {
+export async function applyPurchase(env, db, userId, product, token, hash, google, { now = Date.now(), store = STORE, intent = null } = {}) {
   const at = new Date(now).toISOString();
   const existing = await db.prepare('SELECT user_id AS userId, state, acknowledged, consumed FROM purchases WHERE token_hash = ?').bind(hash).first();
   if (existing && existing.userId !== userId) return { status: 'owned-by-other' };
@@ -156,7 +156,7 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
   let bundle = null;
   if (mega && google.entitled) {
     // «Compra tutto»: the purchase, everything it holds and the permanent rights are ONE transaction (worker-bundle.js): there is no moment in which the purchase is written and a part is missing. Refused, nothing is written.
-    bundle = await deliverMega(env, db, userId, hash, { source: 'negozio', now, purchase: { store, orderId: google.orderId, acknowledged: Boolean(google.acknowledged || existing?.acknowledged) } });
+    bundle = await deliverMega(env, db, userId, hash, { source: 'negozio', now, purchase: { store, orderId: google.orderId, acknowledged: Boolean(google.acknowledged || existing?.acknowledged) }, intent });
     if (!bundle.ok) return { status: bundle.code === 'partial' ? 'already-owned' : 'bundle-closed', state, owned: bundle.owned ?? [] };
   } else if (!existing) {
     // INSERT OR IGNORE: two requests with the same token record one row; the account that got there first owns the token. A single product whose rights «Compra tutto» has already given to this account is not written (see OVERLAP).
@@ -175,7 +175,7 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
   if (product.kind === KIND.CONSUMABLE) {
     if (product.effect.type === 'chest') {
       // a chest: one row for this purchase, written before the app may consume it; a refund closes it only if nobody has opened it
-      if (google.entitled) chest = await buyChest(db, userId, product, hash, at);
+      if (google.entitled) chest = await buyChest(db, userId, product, hash, at, { intent });
       else { if (state === 'CANCELED') await refundChest(db, userId, hash, at); chest = await purchasedChest(db, userId, hash); }
     } else if (product.effect.type === 'wheel-day') {
       // the Premium day of the wheel: it starts now if this is the first time the purchase is seen (the player has just bought it), otherwise (a payment confirmed later) it waits as a token; refunded, it is closed
@@ -355,7 +355,7 @@ async function verifyApple(env, db, account, item) {
   if (fresh.tx.productId !== tx.productId || fresh.tx.originalTransactionId !== tx.originalTransactionId) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
   const { product } = knownStoreProduct(STORE_APPLE, tx.productId), hash = await appleHash(appleKeyOf(fresh.tx));
   if (!(await mayGrant(env, db, STORE_APPLE, account.id, product, hash))) return closedOf(product);
-  const applied = await applyPurchase(env, db, account.id, product, null, hash, normalizeApple(fresh.tx, { renewal: fresh.renewal, status: fresh.status }), { store: STORE_APPLE });
+  const applied = await applyPurchase(env, db, account.id, product, null, hash, normalizeApple(fresh.tx, { renewal: fresh.renewal, status: fresh.status }), { store: STORE_APPLE, intent: item?.intent });
   if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status, ...(applied.owned?.length ? { owned: applied.owned } : {}) } };
   await saveAppleMeta(db, account.id, hash, fresh.tx, Number(fresh.tx.signedDate) || Date.now());
   return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: false, credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: true } };
@@ -376,7 +376,7 @@ async function verifyOne(request, env, db, account, json, item) {
   catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su Google Play.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: error?.code === 'not-configured' ? 'not-configured' : 'unavailable' } }; }
   if (google.sku && google.sku !== product.id) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
   if (testerAccounts(env) && !google.test) return { http: 403, body: { error: 'Acquisti reali non ancora attivi: in questa fase si accettano solo acquisti di prova.', code: 'test-only' } };   // tester phase: a paid purchase is never granted nor acknowledged (Google refunds an unacknowledged one)
-  const applied = await applyPurchase(env, db, account.id, product, token, hash, google);
+  const applied = await applyPurchase(env, db, account.id, product, token, hash, google, { intent: item?.intent });
   if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status, ...(applied.owned?.length ? { owned: applied.owned } : {}) } };
   return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: applied.acknowledged, test: google.test === true } };
 }
