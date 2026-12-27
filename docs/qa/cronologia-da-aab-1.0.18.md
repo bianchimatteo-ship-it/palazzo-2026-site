@@ -1,6 +1,6 @@
 # Che cosa è cambiato dall'AAB Android 1.0.18
 
-Punto di partenza: commit `dec46506`. Punto di arrivo: `d6fac49b` sul ramo `feature/inmobi-integrazione`. 216 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i risultati delle prove sono in `test-finali-pubblicazione.md`.
+Punto di partenza: commit `dec46506`. Punto di arrivo: `6afd9d97` sul ramo `feature/inmobi-integrazione`. 219 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i risultati delle prove sono in `test-finali-pubblicazione.md`.
 
 ## Da quale codice è nato l'AAB
 
@@ -31,12 +31,12 @@ La corrispondenza fra AAB e commit è quindi verificata sul file, non dedotta da
 
 | Parte | Differenza |
 | --- | --- |
-| Gioco (`src/`) | 533 file, 70664 righe aggiunte, 3859 tolte |
-| Worker | 36 file, 6973 righe aggiunte, 77 tolte |
+| Gioco (`src/`) | 533 file, 72592 righe aggiunte, 3881 tolte |
+| Worker | 36 file, 6982 righe aggiunte, 76 tolte |
 | Motore dei duelli (`duel/`) | 10 file, 4960 righe aggiunte |
-| Prove (`scripts/`) | 690 file, 96763 righe aggiunte, 564 tolte |
-| Android | 12 file, 61 righe aggiunte |
-| iOS | 3 file, 20 righe aggiunte, 6 tolte |
+| Prove (`scripts/`) | 692 file, 96807 righe aggiunte, 567 tolte |
+| Android | 13 file, 105 righe aggiunte, 1 tolte |
+| iOS | 7 file, 57 righe aggiunte, 15 tolte |
 | Plugin nativi | 9 file, 360 righe aggiunte, 42 tolte |
 | Sorgenti Blender (`art/`) | 67 file, 1721 righe aggiunte |
 | Database | 25 migrazioni nuove: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplayer_friends.sql`, `0016_push_notifications.sql`, `0017_multiplayer_social.sql`, `0018_multiplayer_tracks.sql`, `0019_session_renewals.sql`, `0020_reward_center_pass.sql`, `0021_pass_save_events.sql`, `0022_multiplayer_searches.sql`, `0023_chests_chat.sql`, `0024_season_one.sql`, `0025_season_history.sql`, `0026_party_logos.sql`, `0027_promo_daily.sql`, `0028_season_one_dates.sql`, `0029_multiplayer_career.sql`, `0030_season_one_final_dates.sql`, `0031_wheel_and_bundle.sql`, `0032_multiplayer_turns.sql`, `0033_recovery_and_jobs.sql`, `0034_campaigns.sql`, `0035_club_seasons.sql`, `0036_chest_quotes.sql`, `0037_club_life.sql` |
@@ -314,3 +314,6 @@ Le prove automatiche sono passate a oltre seicento programmi. Risultati dell'ult
 | 26/12/2026 21:44 | `ebff11cd` | Documentazione | REV6: rapporto di consegna, checklist di pubblicazione e cronologia aggiornata (3 file) | Solo repository |
 | 27/12/2026 01:52 | `0585801e` | Multiplayer, Casse, Ruota, ricompense, Acquisti e Negozio, Interfaccia, Database e altre 5 | REV7 (punto fermo): casse mostrate solo all'apertura e quotate dal server, pagine del Club complete, registro unico delle partite valide, tornei e sfide interne, premi ai primi dieci club. Migrazioni 0036, 0037 (69 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
 | 27/12/2026 02:18 | `d6fac49b` | Interfaccia, Motore di gioco, Multiplayer, Scene, avatar e immagini, Casse, Ruota, ricompense e altre 7 | REV7: apertura con il salone più grande e profondo e la bandiera italiana in tessuto, casse a pagamento chiuse nei Paesi che le vietano, avvio nelle cinque lingue (829 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 27/12/2026 03:22 | `0e1d6caf` | Documenti legali, Lingue, Multiplayer, Scene, avatar e immagini, Interfaccia e altre 3 | REV7: circa 1.800 frasi tradotte a mano in francese, spagnolo e russo (vita personale, attuazione, organizzazione, enti locali), segnalazioni dei club, testi legali, verificatore Google allineato, documenti di pubblicazione (80 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 27/12/2026 04:00 | `ca129c76` | Lingue, Interfaccia | REV7: scheda scelta sempre in vista nelle lingue lunghe, parole con il trattino al posto dei tagli, tappe del referendum e testo del quorum in cinque lingue (15 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 27/12/2026 04:46 | `6afd9d97` | iOS, Pubblicità, Android, Scene, avatar e immagini, Interfaccia | REV7: avvio senza schermi vuoti su Android e iPhone, consenso dopo l'apertura, documento delle prove finali (16 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
