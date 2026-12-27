@@ -79,7 +79,8 @@ h1, h2, h3, h4 { color: var(--ink); }
   .sidebar { width: 70px; padding: 18px 9px 12px; }
   .brand { padding: 0; }
   .side-logo { width: 48px; margin: 0; }
-  .brand-subtitle, .nav-item > span, .nav-caret, .nav-sub, .sidebar-bottom .save-status, .party-identity > span { display: none; }
+  .brand-subtitle, .nav-item > span, .nav-caret, .nav-sub, .sidebar-bottom .save-status, .party-identity > span:not(.emblem) { display: none; }
+  .party-identity { justify-content: center; padding: 6px 0; }
   .nav-item { justify-content: center; padding: 0; gap: 0; }
   .nav-item svg { width: 20px; height: 20px; }
 }

@@ -544,6 +544,10 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 }
 /* up to 1080 px the calendar button takes the place of the week counter (the date and the week are in the calendar), so the title of the page keeps its room */
 @media (min-width: 601px) and (max-width: 1080px) { .top-time .week-chip { display: none; } }
+/* a tablet held upright: the shop keeps its bag only (its name is read aloud) and the title of the page is never under a button */
+@media (min-width: 601px) and (max-width: 1000px) { .top-tools .shop-chip span { display: none; } .top-tools .shop-chip { width: var(--touch-min, 48px); min-width: var(--touch-min, 48px); padding: 0; justify-content: center; } .topbar-title { column-gap: 8px; } .topbar-title > strong { font-size: 14px; } }
+/* narrower still: the logo and the party are in the rail beside, the title takes their place */
+@media (min-width: 601px) and (max-width: 760px) { .topbar-title > .topbar-brands, .top-time .advance-button svg { display: none; } .topbar-title > strong { font-size: 13px; } }
 
 /* Attività settimanali: righe compatte, motivazione delle consigliate, filtri a tendina */
 .hq-filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:0 0 10px}

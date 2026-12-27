@@ -1,4 +1,4 @@
-// The flag that crosses the screen between the opening and the Home (a classic script, asked for by boot-guard.js with the lowest priority). The cloth is real: art/blender/bandiera.py simulated it and computed the light on its folds; here the shape
+// The flag that crosses the screen between the opening and the Home (asked for by boot-guard.js when the hall is already on screen). The cloth is real: art/blender/bandiera.py simulated it and computed the light on its folds; here the shape
 // and that light (src/art/bandiera.bin) become a picture at the size of the screen, with the three colours, the weave of the fabric and its seams. It enters from the right, covers everything, and going away it uncovers the Home that is already there.
 //   window.__bootFlag.ready()            true when it can start at once
 //   window.__bootFlag.failed()           true when it never will
@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var FILE = './src/art/bandiera.bin', LAST = 1420, WIDE = 1.62, data = null, gl = null, canvas = null, kit = null, failed = false, build = '';
-  try { build = new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { /* no stamp */ }
+  build = new URL(import.meta.url).searchParams.get('v') || '';
   function read(buffer) {
     var v = new DataView(buffer); if (v.getUint32(0) !== 0x50464c31) throw new Error('bandiera.bin');
     var cols = v.getUint16(4, true), rows = v.getUint16(6, true), shots = v.getUint16(8, true), fps = v.getUint16(10, true), unit = v.getFloat32(12, true) / 1000, n = cols * rows, at = 16, now = new Float32Array(n * 3), shape = new Float32Array(shots * n * 3), i, f;

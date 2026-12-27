@@ -10429,7 +10429,7 @@ export const PHRASES = [
   ["Le notizie sono cronache del gioco: non sono dati reali.", "The news are chronicles of the game: they are not real data."],
   ["Una promessa scade fra otto settimane: il promemoria te lo ricorda.", "A promise is due in eight weeks: the reminder tells you."],
   ["La partita si salva da sola in questo dispositivo. Con un account puoi salvarla anche online e riprenderla altrove; più slot permettono più carriere. Le ricompense (quella giornaliera, i video premio) hanno una pagina propria.", "The game saves itself on this device. With an account you can also save online and resume elsewhere; more slots allow more careers. Rewards (the daily one, the reward videos) have a page of their own."],
-  ["Dal tasto Home o da Altro: Carica partita, Account, Impostazioni (lingua italiano/inglese, animazioni, voto dello staff).", "From the Home button or from More: Load game, Account, Settings (language Italian/English, animations, staff vote)."],
+  ["Dal tasto Home o da Altro: Carica partita, Account, Impostazioni (lingua, animazioni, voto dello staff).", "From the Home button or from More: Load game, Account, Settings (language, animations, staff vote)."],
   ["L’account è facoltativo.", "The account is optional."],
   ["Ripristinare una versione precedente è sempre possibile dal menu di carica.", "Restoring an earlier version is always possible from the load menu."],
   ["Cambi dispositivo: accedi, carichi l’ultima versione online e continui.", "You change device: you sign in, load the latest online version and carry on."],

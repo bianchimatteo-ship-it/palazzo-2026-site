@@ -1080,7 +1080,7 @@ function joinCamp(world, camp, party, date, reason, { terms = null, due = null, 
   if (alliance.partyIds.length >= 3 && /^(?:Intesa|Alleanza) /.test(alliance.label) && !LED.test(alliance.label)) alliance.label = ledName(alliance, leader.label);
   if (mine && terms?.kind === 'guida' && alliance.partyIds.length >= 3) alliance.label = ledName(alliance, party.label);
   const names = newcomers.map(id => world.parties.find(item => item.id === id)?.label ?? id);
-  logEvent(world, date, { kind: 'alleanza', icon: 'link', scope: 'nazionale', title: `${names.join(' e ')} ${newcomers.length > 1 ? 'entrano' : 'entra'} nella coalizione di ${leader?.label ?? 'un’altra forza'}`, body: `${reason === 'soglia' ? 'Da soli il rischio è restare sotto la soglia di sbarramento' : reason === 'invito' ? 'L’invito del partito più grande è stato accolto' : 'Programmi e rapporti abbastanza vicini'}${terms ? `; accordo raggiunto: ${terms.text.charAt(0).toLocaleLowerCase('it-IT') + terms.text.slice(1)}, gli alleati concedono` : ''}${previous && !stays.length ? `. L’accordo «${previous.label}» confluisce nella coalizione con i suoi impegni` : ''} (simulazione).`, tone: 'neutral' });
+  logEvent(world, date, { kind: 'alleanza', icon: 'link', scope: 'nazionale', title: `${names.join(' e ')} ${newcomers.length > 1 ? 'entrano' : 'entra'} nella coalizione di ${leader?.label ?? 'un’altra forza'}`, body: `${reason === 'soglia' ? 'Da soli il rischio è restare sotto la soglia di sbarramento' : reason === 'invito' ? 'L’invito del partito più grande è stato accolto' : 'Programmi e rapporti abbastanza vicini'}${terms ? `; accordo raggiunto: ${terms.text}, gli alleati concedono` : ''}${previous && !stays.length ? `. L’accordo «${previous.label}» confluisce nella coalizione con i suoi impegni` : ''} (simulazione).`, tone: 'neutral' });
 }
 // The player's party joins a coalition (an invitation accepted), with or without asking for conditions.
 function joinCoalitionCore(input, allianceId, date, { terms = false, due = null } = {}) {
@@ -1296,6 +1296,7 @@ function merge(world, absorber, absorbed, date) {
   world.cooldowns.fusione = world.week;
   world.presenceMoves = [...(world.presenceMoves ?? []), { week: world.week, date, id: absorbed.id, label: absorbed.label, from: evidence.from, to: PRESENCE.NONE, merged: true, player: false, evidence }].slice(-40);
   absorbed.active = false;
+  absorbed.governing = false;   // a force that is no longer there supports no Government
   absorbed.mergedInto = absorber.id;
   absorber.baseline = round2(absorber.baseline + absorbed.baseline * 0.8);
   absorber.anchor = round2(absorber.anchor + absorbed.anchor * 0.6);

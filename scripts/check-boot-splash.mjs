@@ -18,7 +18,7 @@ ok(graph.list.length <= most && graph.total <= raw && graph.compressed <= packed
 const css = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');
 const splashCss = css.slice(css.indexOf('/* the first screen'), css.indexOf('/* Fonts served'));
 ok(!/#f0cf85|240,\s*207,\s*133/i.test(splashCss) && /#C4A66A/i.test(splashCss), 'l’oro della schermata è #C4A66A, non un secondo oro');
-for (const [language, phases] of [['it', { career: 'Carico la tua carriera…', menu: 'Preparo il menu…', ui: 'Preparo l’interfaccia…' }], ['en', { career: 'Loading your career…', menu: 'Preparing the menu…', ui: 'Preparing the interface…' }]]) {
+for (const [language, phases] of [['it', { career: 'Carico la tua carriera…', menu: 'Preparo il menu…', ui: 'Preparo l’interfaccia…' }], ['en', { career: 'Loading your career…', menu: 'Preparing the menu…', ui: 'Preparing the interface…' }], ['fr', { career: 'Je charge ta carrière…', menu: 'Je prépare le menu…', ui: 'Je prépare l’interface…' }], ['es', { career: 'Cargo tu carrera…', menu: 'Preparo el menú…', ui: 'Preparo la interfaz…' }], ['ru', { career: 'Загружаю твою карьеру…', menu: 'Готовлю меню…', ui: 'Готовлю интерфейс…' }]]) {
   await withBrowser(async ({ evaluate, goto, waitFor, pause, viewport, errors, version }) => {
     await createCareerInPage({ evaluate, version }, { weeks: 2 });
     await evaluate(`localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: '${language}', newsPopup: 'off', sceneMotion: 'off', interfaceMotion: 'reduced' })); true`);

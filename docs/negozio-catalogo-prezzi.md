@@ -54,7 +54,7 @@ Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si deci
 - **Pagina** (`src/ui/shop-mega.js`, ZIP61): «Compra tutto» ha una pagina sua nel Negozio, con gli undici contenuti divisi fra «Subito attivo» e «Nel Deposito premi», chi non può comprarlo, le probabilità della Ruota prima del pulsante (quelle delle casse non sono pubblicate: la vendita resta bloccata), lo stato di ogni contenuto dopo la consegna.
 - **Consegna** (`worker-bundle.js`): tutto in un solo gruppo di istruzioni D1, o tutto o niente; ripetuta, non assegna due volte. `GET /api/account/bundle` rilegge ogni contenuto dalle sue tabelle.
 - **Chi possiede già un componente** (o ha il Pass della stagione, o un Ad-Free in corso) non può comprarlo: non paga due volte.
-- **Vendita**: dipende da `MEGA_SALE_AUTHORIZED` nel catalogo e da `MEGA_SALES_ENABLED` sul Worker, entrambe spente. Sono separate da `CHEST_SALE_AUTHORIZED` e `MODES_SALE_AUTHORIZED`, che restano come prima: accendere il pacchetto non mette in vendita le casse o le modalità da sole.
+- **Vendita**: dipende dal prodotto attivo negli store e da `MEGA_SALES_ENABLED` sul Worker, oggi spento. È separato da `CHEST_SALES_ENABLED` e da `MODES_SALE_AUTHORIZED`: accendere il pacchetto non mette in vendita le casse o le modalità da sole.
 - **TEST**: `MEGA_TEST_PURCHASES=1` prova l'intera consegna, senza ricevuta e senza riga d'acquisto.
 
 ## Pass Premium: quale tipo di acquisto
@@ -81,14 +81,10 @@ Il ripristino è già risolto dal gioco: il diritto sta sul server, legato all'a
 5. Togliere `toCreate: true` ai prodotti creati in `src/data/billing-catalog.js`.
 6. Provare acquisto, ripristino e rimborso con un account di prova dello store.
 
-## Casse: restano non in vendita
+## Casse: pronte, non ancora in vendita (27/12/2026)
 
-`CHEST_SALE_AUTHORIZED=false`, `CHEST_SALES_ENABLED` spento, `CHEST_TEST_PURCHASES` solo in TEST. Prima di qualsiasi vendita servono autorizzazione del titolare, prodotti negli store, probabilità dichiarate, questionario sull'età, elenco dei Paesi e verifica legale: vedi [casse-negozio.md](qa/casse-negozio.md).
+Contenuti, probabilità, preventivo del server, Paesi esclusi e condizioni sono in [casse-negozio.md](qa/casse-negozio.md). In breve:
 
-Le modalità Monarchia e Crisi della Repubblica restano acquisti separati, senza ID e senza prezzo.
-
-## Dove compaiono le probabilità (REV6)
-
-Pagine, schede delle casse, animazioni e anteprime del Pass dicono **che cosa** può uscire, mai quanto è probabile. Le probabilità delle **casse** non sono pubblicate da nessuna parte (decisione del titolare, 26/12/2026). Quelle della **Ruota** restano nel riepilogo prima del pagamento (`src/ui/wheel-odds.js`).
-
-**Blocco prima della vendita**: finché `CHEST_ODDS_PUBLIC` è `false` lo store non si apre per casse, «Compra tutto» e Pass Premium a pagamento con la Cassa Argento del livello 18. Le regole degli store lo chiedono: [Google Play, pagamenti](https://support.google.com/googleplay/android-developer/answer/9858738), [App Store, 3.1.1](https://developer.apple.com/app-store/review/guidelines/).
+- Non ci sono più blocchi nel codice: aprono la vendita solo i prodotti attivi negli store e gli interruttori del Worker (`CHEST_SALES_ENABLED`, `MEGA_SALES_ENABLED`), oggi spenti.
+- Le probabilità stanno solo nel pannello «Informazioni e probabilità» e compaiono sempre prima di un pagamento.
+- `billing-verifier/products.json` ora contiene anche le tre casse e «Compra tutto»: il verificatore Google va **ripubblicato**, altrimenti un acquisto vero viene rifiutato.

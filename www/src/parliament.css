@@ -36,7 +36,7 @@
 .parliament-mode-hero h2{margin:5px 0 7px;color:var(--ink-hi);font:700 clamp(23px,3vw,32px)/1.1 Manrope,sans-serif;letter-spacing:-.045em}
 .parliament-mode-hero p{max-width:710px;margin:0;color:var(--ink-soft);font-size:12.5px;line-height:1.6}
 .parliament-mode-hero .section-kicker{color:var(--gold-soft)}
-.parliament-provenance{display:inline-flex;align-items:center;width:max-content;max-width:100%;min-height:24px;padding:2px 8px;border:1px solid var(--line);border-radius:3px;color:var(--sage);font-size:12px;font-weight:750;letter-spacing:.04em;white-space:normal;overflow-wrap:anywhere}
+.parliament-provenance{display:inline-flex;align-items:center;width:max-content;max-width:100%;min-height:24px;padding:2px 8px;border:1px solid var(--line);border-radius:3px;color:var(--sage);font-size:12px;font-weight:750;letter-spacing:.04em;white-space:normal;overflow-wrap:normal}
 .parliament-mode-hero .parliament-provenance{border-color:rgba(44,52,48,0.23);color:var(--ink)}
 .parliament-provenance.real{border-color:#6d7363;background:var(--panel-3);color:#a9d5bc}
 .parliament-provenance.simulated{border-color:#4d3c1a;background:#29200e;color:#d0b478}

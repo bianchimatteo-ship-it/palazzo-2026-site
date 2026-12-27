@@ -74,6 +74,15 @@ export async function saveLogo(db, { club, me, body, at, limit, color }) {
   await db.prepare('INSERT INTO mp_club_images (club_id, print, mime, data, bytes, by_user, hidden, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT(club_id) DO UPDATE SET print = excluded.print, mime = excluded.mime, data = excluded.data, bytes = excluded.bytes, by_user = excluded.by_user, hidden = 0, created_at = excluded.created_at').bind(club, print, pic.mime, found[1], bytes.length, me, at).run();
 }
 export async function pictureOf(db, club) { const row = await db.prepare('SELECT mime, data, print FROM mp_club_images WHERE club_id = ? AND hidden = 0').bind(club).first(); if (!row) fail(404, 'Logo non trovato.', { code: 'logo' }); return { print: row.print, image: `data:${row.mime};base64,${row.data}` }; }
+// REPORTING A CLUB: its name, motto, description, rules or logo. It becomes a report like the others (mp_reports, read by whoever runs the game: nothing is automatic), about the president, who answers for what the club publishes, with the words of that moment in
+// the note. The same person counts once for the same words; the logo keeps its own rule (three people hide it at once).
+export async function flagClub(db, club, me, at, reason) {
+  await flagPicture(db, club.id, me, at); const chief = await db.prepare("SELECT user_id FROM mp_club_members WHERE club_id = ? AND role = 'capitano'").bind(club.id).first(); if (!chief || chief.user_id === me) return;
+  const words = [club.name, club.motto, await aboutOf(db, club.id), (await rulesOf(db, club.id, false)).text].filter(Boolean).join(' | ').replace(/\s+/g, ' ');
+  const print = `testo:${[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(words)))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('')}`;
+  if (!changed(await db.prepare('INSERT OR IGNORE INTO mp_club_flags (club_id, print, user_id, at) VALUES (?, ?, ?, ?)').bind(club.id, print, me, at).run())) return;
+  await db.prepare('INSERT INTO mp_reports (id, reporter, reported, match_id, reason, note, at) VALUES (?, ?, ?, NULL, ?, ?, ?)').bind([...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join(''), me, chief.user_id, reason, `CLUB: ${words}`.slice(0, 700), at).run();
+}
 export async function flagPicture(db, club, me, at) {
   const row = await db.prepare('SELECT print FROM mp_club_images WHERE club_id = ? AND hidden = 0').bind(club).first(); if (!row) return;
   await db.batch([db.prepare('INSERT OR IGNORE INTO mp_club_flags (club_id, print, user_id, at) VALUES (?, ?, ?, ?)').bind(club, row.print, me, at), db.prepare('UPDATE mp_club_images SET hidden = 1 WHERE club_id = ?1 AND print = ?2 AND (SELECT COUNT(*) FROM mp_club_flags WHERE club_id = ?1 AND print = ?2) >= ?3').bind(club, row.print, CLUB_IMAGE.flags)]);

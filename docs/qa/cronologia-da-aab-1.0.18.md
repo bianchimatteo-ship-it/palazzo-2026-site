@@ -1,6 +1,6 @@
 # Che cosa è cambiato dall'AAB Android 1.0.18
 
-Punto di partenza: commit `dec46506`. Punto di arrivo: `3e88cfeb` sul ramo `feature/inmobi-integrazione`. 213 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i lavori della REV6 non ancora in un commit sono nel rapporto `consegna-rev6.md`.
+Punto di partenza: commit `dec46506`. Punto di arrivo: `d6fac49b` sul ramo `feature/inmobi-integrazione`. 216 commit. La tabella si rigenera con `node scripts/cronologia.mjs`; i risultati delle prove sono in `test-finali-pubblicazione.md`.
 
 ## Da quale codice è nato l'AAB
 
@@ -31,34 +31,66 @@ La corrispondenza fra AAB e commit è quindi verificata sul file, non dedotta da
 
 | Parte | Differenza |
 | --- | --- |
-| Gioco (`src/`) | 527 file, 69674 righe aggiunte, 3850 tolte |
-| Worker | 32 file, 6416 righe aggiunte, 73 tolte |
+| Gioco (`src/`) | 533 file, 70664 righe aggiunte, 3859 tolte |
+| Worker | 36 file, 6973 righe aggiunte, 77 tolte |
 | Motore dei duelli (`duel/`) | 10 file, 4960 righe aggiunte |
-| Prove (`scripts/`) | 690 file, 96625 righe aggiunte, 564 tolte |
+| Prove (`scripts/`) | 690 file, 96763 righe aggiunte, 564 tolte |
 | Android | 12 file, 61 righe aggiunte |
 | iOS | 3 file, 20 righe aggiunte, 6 tolte |
 | Plugin nativi | 9 file, 360 righe aggiunte, 42 tolte |
-| Sorgenti Blender (`art/`) | 64 file, 1661 righe aggiunte |
-| Database | 23 migrazioni nuove: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplayer_friends.sql`, `0016_push_notifications.sql`, `0017_multiplayer_social.sql`, `0018_multiplayer_tracks.sql`, `0019_session_renewals.sql`, `0020_reward_center_pass.sql`, `0021_pass_save_events.sql`, `0022_multiplayer_searches.sql`, `0023_chests_chat.sql`, `0024_season_one.sql`, `0025_season_history.sql`, `0026_party_logos.sql`, `0027_promo_daily.sql`, `0028_season_one_dates.sql`, `0029_multiplayer_career.sql`, `0030_season_one_final_dates.sql`, `0031_wheel_and_bundle.sql`, `0032_multiplayer_turns.sql`, `0033_recovery_and_jobs.sql`, `0034_campaigns.sql`, `0035_club_seasons.sql` |
+| Sorgenti Blender (`art/`) | 67 file, 1721 righe aggiunte |
+| Database | 25 migrazioni nuove: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplayer_friends.sql`, `0016_push_notifications.sql`, `0017_multiplayer_social.sql`, `0018_multiplayer_tracks.sql`, `0019_session_renewals.sql`, `0020_reward_center_pass.sql`, `0021_pass_save_events.sql`, `0022_multiplayer_searches.sql`, `0023_chests_chat.sql`, `0024_season_one.sql`, `0025_season_history.sql`, `0026_party_logos.sql`, `0027_promo_daily.sql`, `0028_season_one_dates.sql`, `0029_multiplayer_career.sql`, `0030_season_one_final_dates.sql`, `0031_wheel_and_bundle.sql`, `0032_multiplayer_turns.sql`, `0033_recovery_and_jobs.sql`, `0034_campaigns.sql`, `0035_club_seasons.sql`, `0036_chest_quotes.sql`, `0037_club_life.sql` |
 
-## Funzioni del tutto nuove rispetto alla 1.0.18
+## Che cosa è cambiato, area per area
 
-- Multiplayer: duelli «Partito contro partito» e «Corsa a Palazzo Chigi», asincroni e Live; carriera completa in due o a squadre; amici, chat, reazioni, tornei, club, coppe, classifiche di stagione e mondiale, storico.
-- Politicando Pass con missioni, stagioni, premi gratuiti e Premium.
-- Deposito, casse, Ruota, campagne, promozione del giorno.
-- Profilo pubblico con stanze, cornici, titoli, medaglie e ingressi.
-- Modalità alternative: monarchie, regimi, crisi, rivoluzione, con pagine, attività e scene proprie.
-- Social Politigram e Facepolis, scene del Paese e delle istituzioni.
-- Notifiche push, sessione nel deposito sicuro del telefono, area riservata `/admin`.
-- Francese, spagnolo e russo per i testi essenziali.
+### Funzioni nuove
+- **Multiplayer** (non esisteva nella 1.0.18): partite asincrone e Live, contro persone o contro l'IA, a due o due contro due; carriera completa con lo stesso motore; amici, chat, reazioni, tornei, classifiche, statistiche, spettatori.
+- **Club**: ruoli, inviti, ricerca, sfide interne, tornei, regolamento, logo, stagioni con premi ai primi dieci club.
+- **Politicando Pass**: 30 livelli, percorso gratuito e Premium, missioni, stagioni con storico.
+- **Deposito premi, casse, Ruota della Fortuna**, promozione del giorno.
+- **Profilo pubblico** con stanze, cornici, titoli, medaglie, ingressi e scene di vittoria.
+- **Politigram e Facepolis**, scene del Paese e delle istituzioni, notte elettorale rinnovata.
+- **Francese, spagnolo e russo**, oltre all'inglese completato.
+- Area riservata `/admin` e sito di prova con Test Lab.
 
-## Funzioni già presenti, modificate o corrette
+### Funzioni eliminate o sostituite
+- Il vecchio duello separato: il Multiplayer ha due sole modalità, con le pagine della carriera. Le partite già iniziate si finiscono con le loro regole.
+- Riquadro «In breve» e grande cerchio nelle pagine; fotografie di sfondo della Home, dell'Account e dei Salvataggi.
+- Premio per il profilo Instagram, spento per le regole di Meta; premio TikTok ancora spento.
+- Oggetti «Palazzo» della Cassa Presidenziale: non si trovano più, chi li ha li tiene.
 
-Home, Attività, Elezioni, Sondaggi, Partito, Persone, Leggi, Governo, Territori, Diplomazia, Referendum, Informazione, notte elettorale, scene delle attività, Finanze, Carriera, Negozio, salvataggi, account, impostazioni, tutorial, inglese, documenti legali, pubblicità (cicli dei formati e nuove pagine con banner).
+### Gioco e modalità
+- Leggi con tutto l'iter (commissione, emendamenti, Aula, attuazione), promesse che diventano leggi, primarie, congressi, coalizioni per tipo di voto, percorso da indipendente, mandati e calendario reali.
+- Sondaggi per tipo di elezione, anche comunali; campagna con sala operativa; trattative con controproposte.
+- Modalità alternative (monarchie, regimi, crisi, rivoluzione) con regole, pagine e scene proprie.
+- Finanze, Organizzazione, Segreteria, Persone, Territori, Diplomazia, Vita personale ridisegnate e ampliate.
 
-## Prodotti a pagamento
+### Negozio, acquisti, pubblicità
+- Negozio ridisegnato con prova dell'avatar. Prodotti aggiunti nel codice: `politicando_complete_bundle`, `politicando_reactions_pack`, `politicando_wheel_day`, `politicando_mega_bundle` e le tre casse. **I prezzi non sono mai nel codice.** Le vendite nuove sono spente: [negozio-catalogo-prezzi.md](../negozio-catalogo-prezzi.md), [casse-negozio.md](casse-negozio.md).
+- Ogni acquisto si accredita a una sola carriera e una volta sola; rimborsi e ripristino su tutti i diritti.
+- Annunci: caricamento anticipato, banner e MREC mai insieme, nessun annuncio automatico durante partite, scene e casse; Ad-Free spegne tutti i formati automatici, i video volontari restano.
 
-Nella 1.0.18 il catalogo aveva 12 prodotti. Da allora si sono aggiunti nel codice `politicando_complete_bundle`, `politicando_reactions_pack`, `politicando_wheel_day` e `politicando_mega_bundle`, oltre a casse e Pass Premium. Le vendite nuove sono spente dove manca la configurazione degli store: vedi `docs/negozio-catalogo-prezzi.md`.
+### Grafica, avvio e navigazione
+- Tavolozza originale (antracite, oro, verde istituzionale), schede e grafici interattivi, dialoghi una battuta alla volta, immagini e scene fatte con Blender.
+- Schermata iniziale: salone con le colonne e, dalla REV7, la bandiera italiana in tessuto che scopre la Home. Nessun lampo bianco nell'app.
+- Tutorial a 22 passi, guida in 14 capitoli, Impostazioni a gruppi. Tocco che risponde in un fotogramma, solo la pagina aperta viene costruita.
+
+### Dati, server, compatibilità
+- Migrazioni da 0013 in poi, solo aggiunte: nessuna tabella o colonna tolta. Percorso unico con backup in [d1-migrazioni.md](../d1-migrazioni.md).
+- Salvataggi con cronologia di recupero, copie online e nomi; carriere di trent'anni più leggere; le carriere vecchie si aprono e ricevono i campi nuovi.
+- Due giri automatici in più (ogni 15 minuti e ogni minuto), oggi attivi solo su TEST.
+
+### Sicurezza, privacy, regole
+- Sessione nel deposito sicuro del telefono (Keychain, Keystore), con rotazione e revoca. Diritti, premi, estrazioni e progressi decisi dal server.
+- Chat e club con filtro, blocco, segnalazione e ore di silenzio; loghi e immagini controllati dal server.
+- Informativa e termini aggiornati per Multiplayer, chat, club, casse e notifiche. Casse a pagamento chiuse in Brasile e Belgio, probabilità dichiarate prima di ogni pagamento.
+
+### Android e iOS
+- Android: `versionCode` e `versionName` non sono stati cambiati (20, 1.0.18). Dopo l'AAB: regole di backup, colore di avvio, plugin degli annunci e degli acquisti.
+- iOS: 1.0.6 (8), sessione nel Keychain, StoreKit 2 con aggiornamenti in arrivo.
+
+### Prove introdotte
+Le prove automatiche sono passate a oltre seicento programmi. Risultati dell'ultima corsa: [test-finali-pubblicazione.md](test-finali-pubblicazione.md). Quelle precedenti sono nei rapporti `consegna-*.md`.
 
 ## Tutti i commit
 
@@ -279,3 +311,6 @@ Nella 1.0.18 il catalogo aveva 12 prodotti. Da allora si sono aggiunti nel codic
 | 26/12/2026 20:37 | `803f0419` | Interfaccia, Motore di gioco, Multiplayer, Scene, avatar e immagini, Casse, Ruota, ricompense e altre 9 | REV6: casse senza doppioni e nuova apertura, classifiche e statistiche Multiplayer, Social e riquadri ordinati, grafici dei sondaggi, scena d'apertura, testi legali, Live allungato, prove e documenti (874 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
 | 26/12/2026 20:53 | `01a4547d` | Android, Worker e configurazione, Scene, avatar e immagini | REV6: avvio dell'app senza lampo bianco (fondo della scena già nella schermata di sistema e sotto la pagina), con controllo (4 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
 | 26/12/2026 21:41 | `3e88cfeb` | Interfaccia, Motore di gioco, Multiplayer, Scene, avatar e immagini, Casse, Ruota, ricompense e altre 7 | REV6: elenco dei sondaggi intero sul telefono, frase inglese sui collegi, versione dei file (684 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 26/12/2026 21:44 | `ebff11cd` | Documentazione | REV6: rapporto di consegna, checklist di pubblicazione e cronologia aggiornata (3 file) | Solo repository |
+| 27/12/2026 01:52 | `0585801e` | Multiplayer, Casse, Ruota, ricompense, Acquisti e Negozio, Interfaccia, Database e altre 5 | REV7 (punto fermo): casse mostrate solo all'apertura e quotate dal server, pagine del Club complete, registro unico delle partite valide, tornei e sfide interne, premi ai primi dieci club. Migrazioni 0036, 0037 (69 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |
+| 27/12/2026 02:18 | `d6fac49b` | Interfaccia, Motore di gioco, Multiplayer, Scene, avatar e immagini, Casse, Ruota, ricompense e altre 7 | REV7: apertura con il salone più grande e profondo e la bandiera italiana in tessuto, casse a pagamento chiuse nei Paesi che le vietano, avvio nelle cinque lingue (829 file) | Ramo di lavoro e TEST. Non è nell’AAB 1.0.18 |

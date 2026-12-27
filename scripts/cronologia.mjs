@@ -12,7 +12,7 @@ const stat = path => git('diff', '--shortstat', `${FROM}..HEAD`, '--', ...[].con
 const head = git('rev-parse', '--short', 'HEAD').trim(), news = git('diff', '--name-status', `${FROM}..HEAD`, '--', 'migrations').trim().split('\n').map(l => l.split('\t')[1].slice(11));
 writeFileSync(new URL('../docs/qa/cronologia-da-aab-1.0.18.md', import.meta.url), `# Che cosa è cambiato dall'AAB Android 1.0.18
 
-Punto di partenza: commit \`${FROM}\`. Punto di arrivo: \`${head}\` sul ramo \`feature/inmobi-integrazione\`. ${list.length} commit. La tabella si rigenera con \`node scripts/cronologia.mjs\`; i lavori della REV6 non ancora in un commit sono nel rapporto \`consegna-rev6.md\`.
+Punto di partenza: commit \`${FROM}\`. Punto di arrivo: \`${head}\` sul ramo \`feature/inmobi-integrazione\`. ${list.length} commit. La tabella si rigenera con \`node scripts/cronologia.mjs\`; i risultati delle prove sono in \`test-finali-pubblicazione.md\`.
 
 ## Da quale codice è nato l'AAB
 
@@ -53,24 +53,56 @@ La corrispondenza fra AAB e commit è quindi verificata sul file, non dedotta da
 | Sorgenti Blender (\`art/\`) | ${short('art')} |
 | Database | ${news.length} migrazioni nuove: ${news.map(n => `\`${n}\``).join(', ')} |
 
-## Funzioni del tutto nuove rispetto alla 1.0.18
+## Che cosa è cambiato, area per area
 
-- Multiplayer: duelli «Partito contro partito» e «Corsa a Palazzo Chigi», asincroni e Live; carriera completa in due o a squadre; amici, chat, reazioni, tornei, club, coppe, classifiche di stagione e mondiale, storico.
-- Politicando Pass con missioni, stagioni, premi gratuiti e Premium.
-- Deposito, casse, Ruota, campagne, promozione del giorno.
-- Profilo pubblico con stanze, cornici, titoli, medaglie e ingressi.
-- Modalità alternative: monarchie, regimi, crisi, rivoluzione, con pagine, attività e scene proprie.
-- Social Politigram e Facepolis, scene del Paese e delle istituzioni.
-- Notifiche push, sessione nel deposito sicuro del telefono, area riservata \`/admin\`.
-- Francese, spagnolo e russo per i testi essenziali.
+### Funzioni nuove
+- **Multiplayer** (non esisteva nella 1.0.18): partite asincrone e Live, contro persone o contro l'IA, a due o due contro due; carriera completa con lo stesso motore; amici, chat, reazioni, tornei, classifiche, statistiche, spettatori.
+- **Club**: ruoli, inviti, ricerca, sfide interne, tornei, regolamento, logo, stagioni con premi ai primi dieci club.
+- **Politicando Pass**: 30 livelli, percorso gratuito e Premium, missioni, stagioni con storico.
+- **Deposito premi, casse, Ruota della Fortuna**, promozione del giorno.
+- **Profilo pubblico** con stanze, cornici, titoli, medaglie, ingressi e scene di vittoria.
+- **Politigram e Facepolis**, scene del Paese e delle istituzioni, notte elettorale rinnovata.
+- **Francese, spagnolo e russo**, oltre all'inglese completato.
+- Area riservata \`/admin\` e sito di prova con Test Lab.
 
-## Funzioni già presenti, modificate o corrette
+### Funzioni eliminate o sostituite
+- Il vecchio duello separato: il Multiplayer ha due sole modalità, con le pagine della carriera. Le partite già iniziate si finiscono con le loro regole.
+- Riquadro «In breve» e grande cerchio nelle pagine; fotografie di sfondo della Home, dell'Account e dei Salvataggi.
+- Premio per il profilo Instagram, spento per le regole di Meta; premio TikTok ancora spento.
+- Oggetti «Palazzo» della Cassa Presidenziale: non si trovano più, chi li ha li tiene.
 
-Home, Attività, Elezioni, Sondaggi, Partito, Persone, Leggi, Governo, Territori, Diplomazia, Referendum, Informazione, notte elettorale, scene delle attività, Finanze, Carriera, Negozio, salvataggi, account, impostazioni, tutorial, inglese, documenti legali, pubblicità (cicli dei formati e nuove pagine con banner).
+### Gioco e modalità
+- Leggi con tutto l'iter (commissione, emendamenti, Aula, attuazione), promesse che diventano leggi, primarie, congressi, coalizioni per tipo di voto, percorso da indipendente, mandati e calendario reali.
+- Sondaggi per tipo di elezione, anche comunali; campagna con sala operativa; trattative con controproposte.
+- Modalità alternative (monarchie, regimi, crisi, rivoluzione) con regole, pagine e scene proprie.
+- Finanze, Organizzazione, Segreteria, Persone, Territori, Diplomazia, Vita personale ridisegnate e ampliate.
 
-## Prodotti a pagamento
+### Negozio, acquisti, pubblicità
+- Negozio ridisegnato con prova dell'avatar. Prodotti aggiunti nel codice: \`politicando_complete_bundle\`, \`politicando_reactions_pack\`, \`politicando_wheel_day\`, \`politicando_mega_bundle\` e le tre casse. **I prezzi non sono mai nel codice.** Le vendite nuove sono spente: [negozio-catalogo-prezzi.md](../negozio-catalogo-prezzi.md), [casse-negozio.md](casse-negozio.md).
+- Ogni acquisto si accredita a una sola carriera e una volta sola; rimborsi e ripristino su tutti i diritti.
+- Annunci: caricamento anticipato, banner e MREC mai insieme, nessun annuncio automatico durante partite, scene e casse; Ad-Free spegne tutti i formati automatici, i video volontari restano.
 
-Nella 1.0.18 il catalogo aveva 12 prodotti. Da allora si sono aggiunti nel codice \`politicando_complete_bundle\`, \`politicando_reactions_pack\`, \`politicando_wheel_day\` e \`politicando_mega_bundle\`, oltre a casse e Pass Premium. Le vendite nuove sono spente dove manca la configurazione degli store: vedi \`docs/negozio-catalogo-prezzi.md\`.
+### Grafica, avvio e navigazione
+- Tavolozza originale (antracite, oro, verde istituzionale), schede e grafici interattivi, dialoghi una battuta alla volta, immagini e scene fatte con Blender.
+- Schermata iniziale: salone con le colonne e, dalla REV7, la bandiera italiana in tessuto che scopre la Home. Nessun lampo bianco nell'app.
+- Tutorial a 22 passi, guida in 14 capitoli, Impostazioni a gruppi. Tocco che risponde in un fotogramma, solo la pagina aperta viene costruita.
+
+### Dati, server, compatibilità
+- Migrazioni da 0013 in poi, solo aggiunte: nessuna tabella o colonna tolta. Percorso unico con backup in [d1-migrazioni.md](../d1-migrazioni.md).
+- Salvataggi con cronologia di recupero, copie online e nomi; carriere di trent'anni più leggere; le carriere vecchie si aprono e ricevono i campi nuovi.
+- Due giri automatici in più (ogni 15 minuti e ogni minuto), oggi attivi solo su TEST.
+
+### Sicurezza, privacy, regole
+- Sessione nel deposito sicuro del telefono (Keychain, Keystore), con rotazione e revoca. Diritti, premi, estrazioni e progressi decisi dal server.
+- Chat e club con filtro, blocco, segnalazione e ore di silenzio; loghi e immagini controllati dal server.
+- Informativa e termini aggiornati per Multiplayer, chat, club, casse e notifiche. Casse a pagamento chiuse in Brasile e Belgio, probabilità dichiarate prima di ogni pagamento.
+
+### Android e iOS
+- Android: \`versionCode\` e \`versionName\` non sono stati cambiati (20, 1.0.18). Dopo l'AAB: regole di backup, colore di avvio, plugin degli annunci e degli acquisti.
+- iOS: 1.0.6 (8), sessione nel Keychain, StoreKit 2 con aggiornamenti in arrivo.
+
+### Prove introdotte
+Le prove automatiche sono passate a oltre seicento programmi. Risultati dell'ultima corsa: [test-finali-pubblicazione.md](test-finali-pubblicazione.md). Quelle precedenti sono nei rapporti \`consegna-*.md\`.
 
 ## Tutti i commit
 

@@ -66,7 +66,7 @@
         stage.appendChild(hall); hall.getBoundingClientRect(); hall.classList.add('is-on'); stage.classList.add('is-near'); seenAt = performance.now();   // (the box is read so that the fade starts from nothing)
         return Promise.all(['verde', 'bianca', 'rossa', 'oro', 'logo'].map(function (lamp) { return picture('apertura-' + lamp, 'boot-lamp is-' + lamp); })).then(function (lamps) { if (!stage.isConnected) return; lamps.forEach(function (img) { stage.appendChild(img); }); stage.classList.add('is-lit'); stage.litAt = performance.now(); });
       }).catch(function () { /* the logo stays by itself */ }).then(function () {
-        if (!moving() || inside || !stage.isConnected) { coming = false; return; } var s = document.createElement('script'); s.src = './src/boot-flag.js' + stamp; s.async = true; s.fetchPriority = 'low'; s.onerror = function () { coming = false; }; document.head.appendChild(s);
+        if (!moving() || inside || !stage.isConnected) { coming = false; return; } import('./boot-flag.js?v=20261227-1' + stamp).catch(function () { coming = false; });
       });
     }
   } catch (e) { /* an ornament never stops the start */ }

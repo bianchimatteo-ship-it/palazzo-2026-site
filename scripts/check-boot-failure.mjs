@@ -25,6 +25,10 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, screensho
   const en = await evaluate(`document.querySelector('.boot-error').textContent`);
   assert.match(en, /The game could not load/); assert.match(en, /Retry/); assert.ok(!/Riprova|non è riuscito/.test(en), 'Nessun italiano nel messaggio inglese.');
   if (process.env.QA_SHOT_DIR) await screenshot(`${process.env.QA_SHOT_DIR}/errore-caricamento-en.png`);
+  for (const [language, title, retry] of [['fr', 'Le jeu n’a pas pu se charger', 'Réessayer'], ['es', 'El juego no ha podido cargarse', 'Reintentar'], ['ru', 'Не удалось загрузить игру', 'Повторить']]) {
+    await evaluate(`localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: '${language}' })); true`); await goto(); await wait(() => evaluate('Boolean(document.querySelector("[data-boot-retry]"))'), 15000);
+    const text = await evaluate(`document.querySelector('.boot-error').textContent`); assert.ok(text.includes(title) && text.includes(retry) && !/Riprova|non è riuscito|could not load/.test(text), `${language}: il messaggio è tutto nella sua lingua (${text.slice(0, 80)}).`);
+  }
   // 4. the connection is back: «Retry» starts the game (saved games untouched)
   await evaluate(`localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' })); true`);
   await block(false);

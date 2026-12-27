@@ -47,10 +47,10 @@ function abstractNumbers(text) {
 }
 function compileTemplate(it, en) {
   const parts = it.split(/(\{\})/).map(piece => piece === '{}' ? null : piece);
-  // a free part is a short stretch of text (a name, a label), so a long text never goes through a costly match (the list of the parties that support a government from outside is the one long free part: up to 400)
+  // a free part is a short stretch of text (a name, a label), so a long text never goes through a costly match (the list of the parties that support a government from outside is and the lists handed in for an election are the long free parts: up to 400)
   // two free parts side by side («{}{}»: a title and what may follow it): the first takes all it can up to the fixed text, the second may be empty — never one letter and the rest
   const adjacent = parts.map((piece, i) => piece === null && ((parts[i + 1] === '' && parts[i + 2] === null) ? 'first' : (parts[i - 1] === '' && parts[i - 2] === null) ? 'second' : null));
-  const source = parts.map((piece, i) => piece === null ? (adjacent[i] === 'first' ? '(.{1,120})' : adjacent[i] === 'second' ? '(.{0,120}?)' : it.includes(', senza ministri') ? '(.{1,400}?)' : '(.{1,120}?)') : piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/#/g, '(\\d[\\d.]*(?:,\\d+)?)')).join('');
+  const source = parts.map((piece, i) => piece === null ? (adjacent[i] === 'first' ? '(.{1,120})' : adjacent[i] === 'second' ? '(.{0,120}?)' : it.includes(', senza ministri') || it.startsWith('Depositate le liste') || it.includes('uno per persona') || it.endsWith('; maggioranza #') ? '(.{1,400}?)' : '(.{1,120}?)') : piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/#/g, '(\\d[\\d.]*(?:,\\d+)?)')).join('');
   const literals = parts.filter(piece => piece !== null).flatMap(piece => piece.split('#')).filter(piece => piece.length > 1);
   // the text before the first free part or number: templates are looked up by it (and the most specific one, the one with most fixed text, is tried first)
   const lead = (parts[0] ?? '').split('#')[0];

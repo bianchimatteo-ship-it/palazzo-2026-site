@@ -1,4 +1,19 @@
-# Casse: valore dei premi, prima e dopo (26/12/2026)
+# Casse: valore dei premi, prima e dopo
+
+> **Aggiornamento del 27/12/2026 (REV7).** Argento e Tricolore sono rimaste uguali. È cambiata solo la **Presidenziale**, come chiesto dal titolare:
+>
+> | Premio | 26/12 | 27/12 |
+> | --- | ---: | ---: |
+> | Capitale politico | 35 | 40–60 |
+> | Preparazione | 30 | 30–50 |
+> | Tesoreria | 10.000 € | 15.000–25.000 € |
+> | Fondi | 20.000 € | 30.000–50.000 € |
+> | Oggetti | quattro «Palazzo» fissi e un «Colle» | due «Colle» diversi fra quelli che mancano |
+> | A collezione completa | 7.500 € | 10.000 € e 15 di capitale |
+>
+> Ogni risorsa minima della Presidenziale supera il massimo della Tricolore. Due casse completano la collezione «Colle». Le simulazioni qui sotto sono quelle del 26/12 e riguardano solo le casse gratuite (Argento e Tricolore del Pass), che non sono cambiate.
+
+Quello che segue è del 26/12/2026.
 
 Nessun prezzo è stato toccato o discusso. Le vendite restano spente. Tutto quello che segue riguarda soltanto **che cosa c'è dentro** una cassa.
 

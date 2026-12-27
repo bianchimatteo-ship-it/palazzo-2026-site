@@ -7,11 +7,11 @@
 //   · its page, logo, rules, organisers, challenges between members and its end: worker-mp-club-life.js; its tournaments: worker-mp-club-tours.js; the register of the valid matches, which count for the player and for the club together: worker-mp-plays.js;
 //   · who enters and who leaves is written (mp_club_history) in the same transaction as the change; who leaves by choice waits a day before another club; the season of the clubs and its prizes: worker-mp-club-season.js.
 import { modeOfScenario } from './src/data/mode-access.js';
-import { fail, isBlocked, playDone, seasonOf } from './worker-mp-social.js';
+import { fail, isBlocked, playDone, REPORT_REASONS, seasonOf } from './worker-mp-social.js';
 import { secureRandom } from './worker-chests.js';
 import { clubPlays, clubSeasonView, CLUB_SEASON_SCHEMA, forgetInClubSeasons, prizeStanding } from './worker-mp-club-season.js';
 import { clubsAt, PLAYS_SCHEMA } from './worker-mp-plays.js';
-import { aboutOf, activityOf, CLUB_LIFE_SCHEMA, clearClub, dropDuels, duelsOf, flagPicture, forgetInClubLife, longText, looksOf, nameOrganiser, organisersOf, pictureOf, rulesOf, saveAbout, saveLogo, saveRules, textProblem } from './worker-mp-club-life.js';
+import { aboutOf, activityOf, CLUB_LIFE_SCHEMA, clearClub, dropDuels, duelsOf, flagClub, flagPicture, forgetInClubLife, longText, looksOf, nameOrganiser, organisersOf, pictureOf, rulesOf, saveAbout, saveLogo, saveRules, textProblem } from './worker-mp-club-life.js';
 import { cancelClubTours, clubTourRoutes, CLUB_TOUR_SCHEMA, clubToursView, leaveClubTours, mayOrganise, sweepClubTours } from './worker-mp-club-tours.js';
 import { clubGoalView, payClubGoal } from './worker-mp-club-goal.js';
 import { accessName, CLUB_ACCESS, CLUB_TEXT } from './src/data/club-rules.js';
@@ -303,6 +303,7 @@ export async function clubRoutes({ db, account, path, method, body, at, query = 
     for (const guide of guides) await notify?.(guide.user_id, 'club_request', `club-ask:${row.id}:${me}:${at}`).catch(() => null);
     return home();
   }
+  if (rest[0] === 'flag') { const row = await clubRow(db, body.club); if (!row) fail(404, 'Club non trovato.'); if (row.id === club?.id && mine?.role === 'capitano') fail(409, 'È il tuo club: puoi cambiare quello che pubblica.'); await limit('club-flag', 10, 86400); await flagClub(db, row, me, at, REPORT_REASONS[body.reason] ? body.reason : 'offensivo'); return ok({ flagged: true }); }
   if (rest[0] === 'logo' && rest[1] === 'flag') { const row = await clubRow(db, body.club); if (!row) fail(404, 'Club non trovato.'); if (row.id === club?.id && mine?.role === 'capitano') fail(409, 'È il logo del tuo club: puoi cambiarlo quando vuoi.'); await limit('club-flag', 10, 86400); await flagPicture(db, row.id, me, at); return ok({ flagged: true }); }
   need();
   if (rest[0] === 'leave') {

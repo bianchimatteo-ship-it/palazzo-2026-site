@@ -5108,4 +5108,11 @@ export const PHRASES = [
 ["Sulla proposta è stata posta la fiducia: il testo non si può più emendare.","По предложению поставлен вопрос о доверии: текст больше нельзя изменять."],
 ["Trattativa sul programma di governo: gli alleati avanzano {} richieste (misure, ministeri, linee rosse).","Переговоры по программе правительства: союзники выдвигают {} требований (меры, министерства, красные линии)."],
 ["Troppi decreti ravvicinati: il prossimo è possibile dal {}.","Слишком много указов подряд: следующий возможен с {}."],
-["Un decreto-legge lo adotta solo un governo nella pienezza dei poteri.","Указ-закон принимает только правительство в полноте полномочий."]];
+["Un decreto-legge lo adotta solo un governo nella pienezza dei poteri.","Указ-закон принимает только правительство в полноте полномочий."],
+["Accetta: mano libera sul territorio","Согласиться: свобода рук на местах"],
+["{} pone il veto su {}.","{} накладывает вето: {}."],
+["{} valuta la rottura","{} думает о разрыве"],
+["{} è eletto Presidente della Repubblica al {}º scrutinio con {} voti su {} (maggioranza assoluta, soglia {}).","{} — избрание Президентом Республики в {}-м туре: {} голосов из {} (абсолютное большинство, порог {})."],
+["Finiscono gli scrutini a maggioranza dei due terzi: da ora basta la maggioranza assoluta.","Туры с большинством в две трети закончились: теперь достаточно абсолютного большинства."],
+["Il dirigente del comitato di {} vuole decidere da solo su sede, volontari e candidati locali. Dargli mano libera rafforza la lealtà ma la coesione ne soffre.","Руководитель комитета ({}) хочет сам решать вопросы помещения, волонтёров и местных кандидатов. Свобода рук укрепляет верность, но вредит сплочённости."],
+["Toto-Quirinale: in testa tra i nomi che circolano c’è {}, accettabile per circa {}% dell’assemblea.","Гонка за Квиринал: среди обсуждаемых имён впереди {} — приемлемо примерно для {}% собрания."]];

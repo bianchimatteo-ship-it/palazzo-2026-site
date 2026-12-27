@@ -51,6 +51,8 @@ export function composeHeadline(recent = [], kind, context = {}, tone = 'good') 
   return { text: fill(chosen.text, context), recent: [...recent, chosen.text].slice(-RECENT) };
 }
 
+// A title goes after «Accordo politico: …» in lower case only when it opens with an ordinary word: the name of a party keeps its capital («Alleanza Verdi e Sinistra entra…»).
+const OPENING_WORD = /^(?:Coalizione per|Compromesso|Congresso|Contatti|Intesa|Nessun|Nasce|Rottura|Scissione|Si rompe|Trattativa|La coalizione|Il |Lo |L’accordo|L’alleanza)/;
 // The news of the week, linked to the career: polls of the player's party, government, economy, territory, elections,
 // alliances and party evolution. Each item: { kind, headline, tone, outletId }.
 export function weeklyNews({ recent = [], week, party = null, pollRow = null, government = null, finance = null, region = null, worstIndicator = null, electionWeeks = null, worldEvents = [], macro = null }) {
@@ -68,7 +70,7 @@ export function weeklyNews({ recent = [], week, party = null, pollRow = null, go
   if (Number.isFinite(electionWeeks) && electionWeeks > 0 && electionWeeks <= 8 && items.length < 3) add('election', { countdown: electionWeeks === 1 ? 'Manca una settimana' : `Mancano ${electionWeeks} settimane`, weeksText: electionWeeks === 1 ? 'una settimana' : `${electionWeeks} settimane` }, 'neutral', 'tv-nazionale');
   for (const event of worldEvents.slice(0, 2)) {
     const kind = event.kind === 'alleanza' ? 'alliance' : event.kind === 'rottura' ? 'rupture' : ['congresso', 'scissione', 'fusione', 'nuova-forza'].includes(event.kind) ? 'evolution' : null;
-    if (kind && items.length < 3) add(kind, { detail: event.title.charAt(0).toLowerCase() + event.title.slice(1) }, kind === 'rupture' ? 'bad' : 'neutral', 'quotidiani');
+    if (kind && items.length < 3) add(kind, { detail: OPENING_WORD.test(event.title) ? event.title.charAt(0).toLowerCase() + event.title.slice(1) : event.title }, kind === 'rupture' ? 'bad' : 'neutral', 'quotidiani');
   }
   return { items, recent: window };
 }

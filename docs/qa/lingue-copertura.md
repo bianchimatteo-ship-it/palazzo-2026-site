@@ -49,3 +49,11 @@ Aggiunte circa 300 frasi in inglese, francese, spagnolo e russo: Ruota, casse, c
 | Probabilità e condizioni delle casse, che gli store leggono | frasi di `shop-chests.js` e `prize-view.js` |
 
 Restano su richiesta circa 110 frasi rare della carriera giocata dentro il Multiplayer: senza rete si leggono intere in italiano.
+
+## REV7 (27/12/2026)
+
+- Nuova passata sulle pagine che la misura precedente non apriva: vita personale (accesa), attuazione delle leggi, organizzazione del partito, iniziative, campagna, guida, Comune, Provincia, Regione, ufficio del sindaco.
+- Aggiunte a mano circa 1.800 frasi per lingua in `src/data/i18n/essential-zip56.js`; inglese completo (42.711 su 42.711).
+- Dopo la passata, su 8.333 testi raccolti a video restano in italiano solo nomi propri, testate e titoli ufficiali delle leggi, in francese, spagnolo e russo.
+- Non coperto: le combinazioni generate giocando a lungo e mai incontrate. Restano su richiesta al servizio di traduzione, e in italiano senza rete.
+- Nessuna rilettura di madrelingua: consigliata prima di pubblicare le schede degli store nelle lingue straniere.

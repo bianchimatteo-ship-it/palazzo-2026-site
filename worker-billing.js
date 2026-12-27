@@ -416,7 +416,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
     return json(request, { ok: true, delivered: true, firstTime: done?.meta?.changes > 0, careerId: row.careerId });
   }
   // everything below grants something: closed unless the owner has switched purchases on, on the server
-  if (!purchasesOpenFor(env, account), request.cf?.country) return json(request, { error: 'Gli acquisti non sono ancora disponibili.', code: 'disabled' }, 503);
+  if (!purchasesOpenFor(env, account)) return json(request, { error: 'Gli acquisti non sono ancora disponibili.', code: 'disabled' }, 503);
   if (path === '/api/billing/verify' && request.method === 'POST') {
     const out = await verifyOne(request, env, db, account, json, body);
     return json(request, out.body, out.http);

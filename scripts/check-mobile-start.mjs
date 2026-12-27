@@ -63,6 +63,7 @@ try {
   const has = selector => evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`);
   // A real tap: the element must be on screen and be the one found at its centre (nothing covering it).
   const tap = async (selector, { scroll = false } = {}) => {
+    await waitFor(() => evaluate(`!document.querySelector('.boot-out, .boot-flag')`), 4000);   // the opening (2.3 s at most) goes away by itself: a first touch would only end it
     const box = await evaluate(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return { missing: true };
