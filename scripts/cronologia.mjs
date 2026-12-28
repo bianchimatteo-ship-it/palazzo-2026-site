@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) ?? 'dec46506', git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 
 // ---- what cannot be read from the repository: to update by hand at every delivery
-const TEST = { version: 'vedi il rapporto REV9', date: '28/12/2026' };
+const TEST = { version: '248ef10e-b493-4444-b322-0d7254b6e059 (commit `bf234223`)', date: '28/12/2026' };
 const PRODUCTION = { version: '393bff42-ef48-46f4-9b7d-da75aa9cae0a', date: '7/12/2026' };
 
 // ---- the commits
@@ -20,7 +20,7 @@ const AREAS = [
     'Famiglie Classica e Alternativa (monarchie, regimi, crisi, rivoluzione), motore dei regimi, Director Mode e Test Lab; livello civico e Cruscotto delle conseguenze; percorso da indipendente; incarichi, staff e persone con memoria.',
     'Finanze, Organizzazione, Segreteria, Persone e liste, Territori, Diplomazia e Vita personale ridisegnate e ampliate; attività con rischi, costi e limiti settimanali; carriere di trent’anni più leggere.',
     'Valori bloccati al massimo, incarichi che restavano dopo l’uscita dal partito, attività del Quirinale che nessuno poteva svolgere, Quirinale presente sotto la Corona, partita in corso che spariva.',
-    'Completo nel repository e coperto dalle prove automatiche in locale. In più, non committato: da una carriera classica si arriva giocando alla monarchia (assoluta o costituzionale, con editti e successione) e alla crisi di regime con una congiura propria fino al colpo di Stato.', ['c33b39ef', '1f398caa', '22510898', 'aa3cff85', 'b76c7c97', '971e81bd']],
+    'REV9: da una carriera classica si arriva giocando alla monarchia (assoluta o costituzionale, con editti e successione) e alla crisi di regime con una congiura propria fino al colpo di Stato. Completo nel repository, coperto dalle prove automatiche in locale.', ['c33b39ef', '1f398caa', '22510898', 'aa3cff85', 'b76c7c97', '971e81bd']],
   ['Elezioni, Parlamento e Governo', /election|poll|parliament|govern|law|referend|campaign|primar|coalition|alliance|quirinal|mandate/,
     'Primarie giocabili, congressi, coalizioni per tipo di voto con controproposte, iter delle leggi (commissione, emendamenti, Aula, attuazione), promesse che diventano programma e leggi, registro dei mandati, sondaggi per tipo di elezione, sala operativa della campagna.',
     'Calendario reale di voti e mandati, quadro nazionale con la provenienza dei dati, mappa d’Italia nella nuova partita, «Avanza fino alle candidature» con lo stile dei pulsanti principali.',
@@ -35,7 +35,7 @@ const AREAS = [
     'Pass di 30 livelli con percorso gratuito e Premium, missioni giornaliere e settimanali, bonus oltre il 30, storico delle stagioni e delle classifiche.',
     'Percorso sotto il titolo della stagione, barra argento o oro riempita di verde, bianco e rosso in tre terzi uguali, più spazio fra numeri e premi (REV8, controllato di nuovo in REV9).',
     'Stesso salvataggio contato più volte (migrazione 0021); date della stagione spostate fino a quelle attuali: dal 28/12/2026 alle 23:59 al 27/01/2027 alle 23:59, ora di Roma (30 giorni).',
-    'Non committato: stagione di 31 giorni (fino al 28/01/2027), stagioni successive, prodotto `politicando_pass_premium` nel catalogo (vendita spenta, da creare nelle Console).', ['e1184d45', '843cc19c', '9d257165', 'd09deb16', 'd0fd733d']],
+    'REV9: stagione di 31 giorni (fino al 28/01/2027), stagioni successive (la 2 senza premi e non in vendita), «Stagioni precedenti» con riscatto verificato dal server al posto del deposito automatico, invito al Pass che a volte non compariva, prodotto `politicando_pass_premium` nel catalogo (vendita spenta, da creare nelle Console).', ['e1184d45', '843cc19c', '9d257165', 'd09deb16', 'd0fd733d']],
   ['Ricompense, deposito, casse e Ruota', /worker-(chest|rewards|wheel)|chest|wheel|reward|deposit/,
     'Premio del giorno e sette giorni, deposito premi sul server, tre casse con probabilità dichiarate, Ruota della Fortuna, premi ai primi dieci della stagione e ai club, Trofeo della Prima Repubblica.',
     'Apertura delle casse rifatta, niente doppioni, premio del giorno da riscattare con raddoppio facoltativo con video, deposito in cinque stati.',
@@ -45,7 +45,7 @@ const AREAS = [
     'Negozio con prova dell’avatar, «Compra tutto», Pacchetto Completo (`politicando_complete_bundle`), Reazioni (`politicando_reactions_pack`), Ruota Premium (`politicando_wheel_day`), `politicando_mega_bundle`, tre casse, promozione del giorno.',
     'Ogni acquisto si accredita a una sola carriera e una volta sola; rimborso, revoca e ripristino su tutti i diritti; verificatore Google (nel repository, non distribuito). I prezzi non sono mai nel codice.',
     'Probabilità che si potevano aggirare o si ripetevano: ora un solo pannello prima di ogni pagamento con premi casuali.',
-    'Vendite nuove spente. Acquisti mai provati con un pagamento reale. Prodotti da creare nelle Console: vedi [catalogo e prezzi](../negozio-catalogo-prezzi.md). Non committato: Pass, due modalità e bundle «Consigliato» in catalogo, Worker e verificatore.', ['0e6a6842', '6053e2f9', 'f26b7c22', 'de5c94c3']],
+    'Vendite nuove spente. Acquisti mai provati con un pagamento reale. Prodotti da creare nelle Console: vedi [catalogo e prezzi](../negozio-catalogo-prezzi.md). REV9: Pass, due modalità e bundle «Consigliato» in catalogo, Worker, verificatore e StoreKit; [elenco per le Console](../negozio-console-2026-12-28.md).', ['0e6a6842', '6053e2f9', 'f26b7c22', 'de5c94c3']],
   ['Pubblicità e consenso', /\/ads?[-/.]|appodeal|inmobi|mrec|rewarded/i,
     'Appodeal su Android e iOS: banner, MREC, interstitial e video premiati; consenso richiesto dopo l’apertura.',
     'Caricamento anticipato, banner e MREC mai insieme, nessun annuncio automatico durante partite, scene, casse e Carriera Multiplayer; Ad-Free spegne tutti i formati automatici, i video volontari restano.',
@@ -63,9 +63,9 @@ const AREAS = [
     'Completo nel repository; verificato in Chrome.', ['34969830', '13354e0f', '2ea69bb6', 'a8bb6c8a', '1a1e08d5', 'e062a201']],
   ['Avvio e schermata iniziale', /boot-|apertura|bandiera|opening|LaunchScreen|splash/i,
     'Schermata con il salone delle colonne e le luci; dalla REV7 la bandiera italiana in tessuto tridimensionale che scopre la Home; messaggio in cinque lingue se il gioco non si carica.',
-    'REV9: la stoffa è chiesta subito, insieme a tutto il resto, e parte appena è pronta, senza durata minima; un tocco apre il gioco in ogni momento.',
+    'REV9: bandiera rimossa, logo più leggibile sopra il monumento animato (camera, colonne in primo piano, raggi, polvere); un tocco apre il gioco in ogni momento.',
     'Lampo bianco nell’app, schermata di avvio vuota o nera su iPhone e Android, bandiera piatta sugli avvii veloci (REV8 e REV9), due passaggi dello shader con estremi invertiti.',
-    'Bandiera vera su ogni dispositivo compatibile; quella piatta solo se la grafica 3D non è disponibile, un file o gli shader falliscono, il contesto si perde o la richiesta non finisce. Da provare su telefoni reali.', ['01a4547d', 'd6fac49b', '6afd9d97', 'd0fd733d']],
+    'La bandiera delle versioni intermedie non c’è più. Da provare su telefoni reali.', ['01a4547d', 'd6fac49b', '6afd9d97', 'd0fd733d']],
   ['Lingue e traduzioni', /i18n/,
     'Francese, spagnolo e russo, oltre all’inglese completato; scelta della lingua nelle impostazioni.',
     'Ricerca delle traduzioni più veloce, testi composti a parti intere, circa 1.800 frasi rifatte a mano (REV7).',
@@ -90,7 +90,7 @@ const AREAS = [
     'Oltre seicento controlli automatici (motore, pagine in Chrome, Worker su database locale), simulazioni dell’economia, rapporti di consegna e di rilascio.',
     'Risposta al tocco in un fotogramma, solo la pagina aperta viene costruita, menu più pronto sui telefoni lenti, limiti di tempo per ogni prova.',
     'Controlli rimasti indietro rispetto a decisioni nuove, porte condivise fra browser, prove che si bloccavano.',
-    'Risultati aggiornati nel [rapporto REV9](audit-rilascio-rev9-2026-12-28.md). Restano esterne le prove su telefoni, acquisti e annunci veri.', ['83380c1f', '97f40fcd', '3a412cdb']],
+    'Risultati aggiornati nel [rapporto REV9](rapporto-rev9-bundle-pass-2026-12-28.md). Restano esterne le prove su telefoni, acquisti e annunci veri.', ['83380c1f', '97f40fcd', '3a412cdb']],
 ];
 
 // ---- the milestones, in order
@@ -102,7 +102,24 @@ const MILESTONES = [
   ['e062a201', 'Avvio, Pass e premio del giorno'], ['d0fd733d', 'REV8: barra del Pass, stagione dal 28/12, pulsanti principali'],
 ];
 const rev9 = [...all].reverse().find(c => c.title.startsWith('REV9:'));
-if (rev9) MILESTONES.push([rev9.sha, 'REV9: avvio della bandiera, verifica del Pass, suite completa e cronologia per aree']);
+if (rev9) MILESTONES.push([rev9.sha, 'REV9: bundle delle modalità, apertura senza bandiera, Pass Stagione 2 e stagioni precedenti']);
+
+// ---- every commit once, under the area that holds most of its files (the changelog's own updates are only counted)
+const listed = AREAS.map(() => []), own = [];
+const TOPICS = [
+  [2, /multiplayer|duell|club|chat|social|politigram|facepolis|amici|torne/], [3, /\bpass\b|stagion|\bxp\b|classific/], [4, /ruota|cass[ae]\b|ricompens|premi[o]?\b|deposito premi/],
+  [5, /negozio|acquist|billing|bundle|pagament|prezz|abbonament|compra tutto/], [6, /annunc|pubblicit|appodeal|inmobi|consenso|rewarded|ad-free|banner|mrec/], [7, /account|salvatagg|sessione|profilo/],
+  [8, /grafica|avatar|scena|scene|tavolozza|colori|ui\b|ux\b|animazion|blender|video|grafici|impaginazion|pagine/], [9, /avvio|apertura|bandiera|splash/], [10, /traduz|lingu|frances|i18n/],
+  [11, /worker|database|migraz|\bd1\b|server|deploy|api\b/], [12, /android|\bios\b|aab|xcode|versioncode|plugin/], [13, /privacy|sicurezza|termini|legal/], [14, /^test|\bqa\b|\btest\b|prov[ae]\b|controll|suite|prestazion|rapporto|document/],
+  [1, /elezion|parlament|governo|legg[ei]|referendum|campagna|primarie|coalizion|alleanz|sondagg|quirinale|congress/], [0, /modalità|regime|monarchi|persone|partito|finanz|territor|diplomazi|carrier/]];
+for (const c of all) {
+  if (/^(REV\d+: )?cronologia/i.test(c.title)) { own.push(c); continue; }
+  // the subject says what the work was about better than the files (almost every delivery touches the engine): first words win
+  const title = c.title.toLowerCase(), hits = TOPICS.map(([i, words]) => [title.search(words), i]).filter(([at]) => at >= 0).sort((x, y) => x[0] - y[0]);
+  const score = AREAS.map(([, test], i) => (i ? (real(c).length ? real(c) : c.files).filter(f => test.test(f)).length : 0)), top = Math.max(...score);
+  listed[hits.length ? hits[0][1] : top ? score.indexOf(top) : 0].push(c);
+}
+const appendix = AREAS.map(([title], i) => listed[i].length ? `### ${i + 1}. ${title} (${listed[i].length})\n\n${listed[i].map(c => `- \`${c.sha}\` ${c.day} · ${c.title.replace(/\|/g, '/')}`).join('\n')}` : '').filter(Boolean).join('\n\n');
 
 // ---- numbers read from git
 const head = git('rev-parse', '--short=8', 'HEAD'), migrations = git('diff', '--name-status', `${FROM}..HEAD`, '--', 'migrations').split('\n').filter(Boolean).map(l => l.split('\t')[1].slice(11)).filter(f => f.endsWith('.sql'));
@@ -161,12 +178,9 @@ Non si può stabilire da qui: se la 1.0.18 (20) sia stata distribuita e a chi (s
 
 Migrazioni: ${migrations.map(n => `\`${n}\``).join(', ')}.
 
-## Lavoro non ancora committato
-
-Billing del Pass e delle due modalità, trasformazione del gioco in monarchia e crisi di regime, bundle nel Negozio, correzioni REV9: è nel ramo di lavoro, senza commit né deploy, quindi non entra nei conteggi qui sopra.
-
 ## Funzioni eliminate o sostituite
 
+- La bandiera italiana all’apertura (introdotta e poi tolta) e il deposito automatico dei premi del Pass a fine stagione.
 - Il vecchio duello separato: il Multiplayer ha due sole modalità, con le pagine della carriera; le partite già iniziate si finiscono con le loro regole.
 - Riquadro «In breve» e grande cerchio nelle pagine; fotografie di sfondo di Home, Account e Salvataggi.
 - Premio per il profilo Instagram, spento per le regole di Meta; premio TikTok ancora spento.
@@ -187,5 +201,11 @@ ${MILESTONES.map(([sha, what]) => { const c = bySha.get(sha) ?? all.find(x => x.
 | Data | Commit | Dal | Al | Lavori |
 | --- | --- | --- | --- | --- |
 ${days.map(([day, list]) => `| ${day} | ${list.length} | \`${list[0].sha}\` | \`${list.at(-1).sha}\` | ${rounds(list)} |`).join('\n')}
+
+## Tutte le modifiche, commit per commit
+
+Ogni commit compare una volta sola, nell’area indicata dal suo titolo (assegnazione automatica: un commit che tocca più temi sta sotto il primo nominato); ${own.length} aggiornamenti di questo documento sono solo contati.
+
+${appendix}
 `);
 console.log(`${all.length} commit raggruppati in ${AREAS.length} aree.`);
