@@ -43,7 +43,7 @@ const helpers = ({ evaluate, waitFor, pause, version }) => {
     await click('[data-menu="nuova"]:not([disabled])'); await wait(() => has('.career-wizard')); await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await new Promise(resolve => setTimeout(resolve, 500)); await wait(() => has('.career-wizard') || has('[data-confirm="ok"]'));
     if (await has('[data-confirm="ok"]')) { await click('[data-confirm="ok"]'); await wait(() => has('.career-wizard')); }
     await setField('.career-wizard [name="firstName"]', first); await setField('.career-wizard [name="lastName"]', last);
-    await setField('.career-wizard [name="birthDate"]', '1985-04-12', 'change'); await setField('.career-wizard [name="previousProfession"]', 'Insegnante');
+    await setField('.career-wizard [name="birthDay"]', '12'); await setField('.career-wizard [name="birthMonth"]', await evaluate(`document.querySelector('.career-wizard [name="birthMonth"]').options[4].value`), 'change'); await setField('.career-wizard [name="birthYear"]', '1985'); await setField('.career-wizard [name="previousProfession"]', 'Insegnante');
     await next(); await wait(() => has('[data-wizard-region]'));
     await setField('[data-wizard-region]', 'Toscana', 'change');
     await wait(() => has('[data-wizard-municipality-search]'));

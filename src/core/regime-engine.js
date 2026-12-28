@@ -4,16 +4,18 @@
 // is not taken is taken by the staff after a few weeks (the default option), so the game never stops. A form of State can change (a constitution is granted, a coup succeeds, the order
 // is restored, a referendum ends the Crown): every change is written in `transitions` and in the log. Nothing here is decoration: every meter moves the society, the stability of the
 // Government or the next episode.
-import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261227-2';
-import { BALLOT, HEAD_DECIDES_AFTER, PUSH_COST, advanceBallot, ballotStage, ensureBallot, goalsOf, headChoice, holdsConsultations, isHead, settleGoals } from './regime-course.js?v=20261227-2';
-import { FORM_ACCESS, coupRoad, formActions, formMeter, formWeek, plotGuard } from './regime-forms.js?v=20261227-2';
-import { ensureLands, landsWeek } from './regime-lands.js?v=20261227-2';
-import { priceOf, priceProblem, priceText } from './price.js?v=20261227-2';
+import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261228-1';
+import { BALLOT, HEAD_DECIDES_AFTER, PUSH_COST, advanceBallot, ballotStage, ensureBallot, goalsOf, headChoice, holdsConsultations, isHead, settleGoals } from './regime-course.js?v=20261228-1';
+import { moveOwn, FORM_ACCESS, coupRoad, formActions, formMeter, formWeek, plotGuard } from './regime-forms.js?v=20261228-1';
+import { EDICTS, PLOT_FACTIONS, SPECIAL_ACCESS, SUCCESSIONS, kingdomActions, plotActions, plotActive, plotChance, plotSupport, specialDecisions, specialWeek } from './regime-special.js?v=20261228-1';
+export { actRise, advanceRise, createRise, riseView } from './regime-rise.js?v=20261228-1';
+import { ensureLands, landsWeek } from './regime-lands.js?v=20261228-1';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261228-1';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round = value => Math.round(value * 10) / 10;
 const pick = (list, rand) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
-export { actOnLand, landsView } from './regime-lands.js?v=20261227-2';
+export { actOnLand, landsView } from './regime-lands.js?v=20261228-1';
 export const REGIME_VERSION = 1;
 export const DECISION_DEADLINE_WEEKS = 4;
 const SOVEREIGNS = ['Vittorio', 'Umberto', 'Carlo Alberto', 'Emanuele', 'Amedeo', 'Ferdinando', 'Alberto', 'Ludovico'];
@@ -176,6 +178,8 @@ D.riordino = {
     opt('mantenere', 'Mantieni la linea', 'Nulla cambia.', 0, (r) => ({ regime: withMeters(r, { legitimacy: 1 }), fx: {}, line: 'Il regime mantiene la linea.' }), { default: true })
   ]
 };
+const KIT = { setForm, sceneOf, withMeters, log, moveOwn, restored: (...args) => restored(...args) };
+Object.assign(D, specialDecisions({ opt, withMeters, kit: KIT, everyRole: Object.keys(REGIME_ROLES) }));
 // The ordinary matters of each form: they come every few months to whoever is at the top, and no option is free. (Without them a quiet Crown or a quiet regime asked nothing for years.)
 D['governo-corona'] = {
   title: 'La Corona e il nuovo Governo', text: r => `I partiti non trovano un accordo e guardano a ${r.head.title.toLowerCase() === 'sovrano' ? 'chi porta la Corona' : r.head.name}: chi riceve l’incarico?`, options: [
@@ -324,7 +328,9 @@ export function settleRole(before, after, date) {
   if (!role || !REGIME_ROLES[role]) return after;
   let next = after, changed = null;
   // the crown (or the command of the regime) passed to the player
-  if (role === 'erede' && after.head?.player && monarchic(after.form)) changed = 'sovrano';
+  if (after.plot?.outcome === 'riuscito' && before?.plot?.outcome !== 'riuscito') changed = 'vertice';   // the conspiracy of the player took the power
+  else if (after.plot?.outcome === 'fallito' && before?.plot?.outcome !== 'fallito') changed = 'oppositore';
+  else if (role === 'erede' && after.head?.player && monarchic(after.form)) changed = 'sovrano';
   else if (['gerarca', 'dirigente-regime'].includes(role) && after.head?.player && !before?.head?.player) changed = 'vertice';
   // the player lost the head (a coup or a purge replaced them)
   else if (REGIME_ROLES[role].head && before?.head?.player && !after.head?.player) changed = 'oppositore';
@@ -445,7 +451,7 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
   // ---- the crisis scenario: the coup matures; it is a dynamic, not a form of State
   if (form === 'repubblica-in-crisi' && !event) {
     const c = next.coup;
-    if (c.stage === 'plotting') {
+    if (c.stage === 'plotting' && !c.player) {
       const support = clamp(c.support + 0.9 + plotGuard(next) + (60 - m().stability) * 0.07 + (55 - m().loyalty) * 0.06 + noise() * 1.6);
       next = { ...next, coup: { ...c, support } };
       if (support < 9) { next = restored(next, date, week, 'La congiura si dissolve: ordine costituzionale ripristinato'); next = withMeters(next, { legitimacy: 6, stability: 10 }); next = sceneOf(next, 'ripristino', date, 'La congiura si dissolve'); emit('I congiurati restano senza appoggi: l’ordine costituzionale è ripristinato.', next.lastScene); } else
@@ -470,6 +476,7 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
     if (since >= 26 && m().stability >= 52 && m().legitimacy >= 48) { next = setForm({ ...next, ended: true }, 'repubblica', date, 'La crisi è chiusa: la Repubblica torna alla vita ordinaria'); emit('La crisi è chiusa: la Repubblica torna alla vita ordinaria.'); }
     else if (since >= 12 && m().stability < 28 && m().loyalty < 40 && rand() < 0.06) { next = setForm({ ...next, coup: { stage: 'plotting', week, support: 30 + rand() * 10, leader: `Generale ${pick(LEADERS, rand)}` }, phase: 'tensione' }, 'repubblica-in-crisi', date, 'Le istituzioni cedono di nuovo'); emit('Le istituzioni cedono di nuovo: nei comandi si torna a parlare di una svolta.'); }
   }
+  { const special = specialWeek(next, { week, date, rand }, KIT); next = special.regime; fx = addFx(fx, special.fx); for (const line of special.lines) { lines.push(line); next = log(next, date, line); } }
   if (m().stability < 25 && rand() < 0.04) fx = addFx(fx, { governmentCrisis: true, stability: -2 });
   next = ensureBallot(settleRole(regime, next, date), week);
   const done = settleGoals(regime, next, date, { weekly: true });
@@ -527,9 +534,9 @@ export const ACTIONS = Object.freeze([
   act('rapporti-internazionali', 'istituzioni', AUTH, 'Cerca riconoscimento internazionale', 'Missioni e accordi con altri Paesi: più legittimità e stabilità, qualche concessione in cambio.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 3, stability: 2, loyalty: -1 }), fx: { stability: 1 }, line: 'Gli accordi internazionali danno al regime un po’ di respiro.' })),
   // the crisis: the coup is something the player can play
   act('tavolo-istituzionale', 'attori', CRISIS, 'Convoca il tavolo delle istituzioni', 'Governo, Parlamento, Quirinale e vertici militari: si ricompone la fiducia tra gli attori.', 3, (r) => ({ regime: withMeters(r, { stability: 4, legitimacy: 2, loyalty: 1 }), fx: { stability: 1.5 }, line: 'Il tavolo tra le istituzioni ricompone la fiducia tra gli attori della crisi.' })),
-  act('sorveglianza-ufficiali', 'tentativi', CRISIS, 'Fai sorvegliare gli ufficiali sospetti', 'Intelligence e controlli: riduce l’appoggio ai congiurati, ma aumenta la tensione con l’esercito.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 2 - r.coup.support * 0.12) } : r.coup }, { loyalty: -1, repression: 3 }), fx: {}, line: r.coup?.stage === 'plotting' ? 'La sorveglianza sugli ufficiali sospetti riduce gli appoggi ai congiurati.' : 'La sorveglianza non trova congiurati attivi.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
-  act('dialogo-militari', 'tentativi', CRISIS, 'Tratta con i vertici militari', 'Concessioni e garanzie ai comandi: la congiura perde terreno, i comandi pesano di più.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 2 - r.coup.support * 0.08) } : r.coup }, { loyalty: 4, legitimacy: -2 }), flag: { backedCoup: false }, fx: { stability: 1 }, line: 'La trattativa con i vertici militari rallenta la congiura.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
-  act('sostieni-congiura', 'tentativi', CRISIS, 'Sostieni la congiura', 'Scegli la svolta: gli appoggi dei congiurati crescono e la stabilità precipita. Il colpo può riuscire o fallire.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support + 12) } : r.coup }, { stability: -4, legitimacy: -3, loyalty: -2 }), flag: { backedCoup: true }, fx: { stability: -2 }, line: 'Dai il tuo appoggio ai congiurati: la svolta è più vicina.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
+  act('sorveglianza-ufficiali', 'tentativi', CRISIS, 'Fai sorvegliare gli ufficiali sospetti', 'Intelligence e controlli: riduce l’appoggio ai congiurati, ma aumenta la tensione con l’esercito.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 2 - r.coup.support * 0.12) } : r.coup }, { loyalty: -1, repression: 3 }), fx: {}, line: r.coup?.stage === 'plotting' ? 'La sorveglianza sugli ufficiali sospetti riduce gli appoggi ai congiurati.' : 'La sorveglianza non trova congiurati attivi.' }), { needs: r => r.coup?.stage === 'plotting' && !r.coup.player, needsLabel: 'Serve una congiura in corso.' }),
+  act('dialogo-militari', 'tentativi', CRISIS, 'Tratta con i vertici militari', 'Concessioni e garanzie ai comandi: la congiura perde terreno, i comandi pesano di più.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 2 - r.coup.support * 0.08) } : r.coup }, { loyalty: 4, legitimacy: -2 }), flag: { backedCoup: false }, fx: { stability: 1 }, line: 'La trattativa con i vertici militari rallenta la congiura.' }), { needs: r => r.coup?.stage === 'plotting' && !r.coup.player, needsLabel: 'Serve una congiura in corso.' }),
+  act('sostieni-congiura', 'tentativi', CRISIS, 'Sostieni la congiura', 'Scegli la svolta: gli appoggi dei congiurati crescono e la stabilità precipita. Il colpo può riuscire o fallire.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support + 12) } : r.coup }, { stability: -4, legitimacy: -3, loyalty: -2 }), flag: { backedCoup: true }, fx: { stability: -2 }, line: 'Dai il tuo appoggio ai congiurati: la svolta è più vicina.' }), { needs: r => r.coup?.stage === 'plotting' && !r.coup.player, needsLabel: 'Serve una congiura in corso.' }),
   act('appello-nazione', 'esiti', CRISIS, 'Lancia un appello alla Nazione', 'Un discorso di unità: più legittimità, meno dissenso.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 4, dissent: -3, resentment: -1 }), fx: { trust: 1.5 }, line: 'L’appello alla Nazione ricompatta una parte dell’opinione pubblica.' })),
   // the actions of the roles that are not the head: the court proposes, the heir builds a following, the apparatus reports, the opposition organises and denounces
   act('proponi-nomina', 'nomine', ['monarchia-assoluta', 'monarchia-costituzionale'], 'Proponi una nomina al Sovrano', 'Suggerisci un nome fedele per un incarico: se il Sovrano accetta, la tua fazione cresce a corte.', 1, (r, c) => { const ok = (c.rand ?? Math.random)() < 0.6; return { regime: withMeters({ ...r, courtFactions: clamp((r.courtFactions ?? 30) + (ok ? 2 : -1)) }, ok ? { loyalty: 2 } : { resentment: 1 }), fx: {}, line: ok ? 'Il Sovrano accoglie la tua proposta: un tuo uomo entra nell’amministrazione.' : 'Il Sovrano respinge la proposta: a corte se ne parla.' }; }),
@@ -552,16 +559,19 @@ export const ACTIONS = Object.freeze([
   act('chiedi-abdicazione', 'dinastia', MONARCHY, 'Proponi al Sovrano l’abdicazione', 'Con un erede amato e un Sovrano anziano la Corona può passare di mano secondo le regole.', 4, (r, c) => { const ok = (c.rand ?? Math.random)() * 100 < (r.heir.approval - 50) * 1.2 + (r.head.age - 60) * 2 + (50 - r.head.approval) * 0.4; if (!ok) return { regime: withMeters({ ...r, courtFactions: clamp((r.courtFactions ?? 40) + 4), heir: { ...r.heir, approval: clamp(r.heir.approval - 5) } }, { stability: -2 }), fx: {}, line: 'Il Sovrano non lascia: la proposta divide la corte.' }; let next = inherit(r, c); next = sceneOf(next, 'successione', c.date, `${r.head.name} abdica in favore dell’erede`); return { regime: log(next, c.date, `${r.head.name} abdica: la Corona passa a ${next.head.name}.`, 'svolta'), fx: { trust: 2, stability: 1 }, line: 'Il Sovrano abdica secondo le regole della dinastia: la Corona è tua.' }; }, { cooldown: 12, needs: r => (r.heir?.approval ?? 0) >= 65 && (r.head?.age ?? 0) >= 62, needsLabel: 'Servono un gradimento dell’erede di almeno 65 e un Sovrano di almeno 62 anni.' }),
   // the officers: between the plot and the institutions
   act('ispezione-reparti', 'attori', ['repubblica-in-crisi', 'ordine-ripristinato'], 'Visita i reparti', 'Parli con chi comanda davvero: la catena di comando resta unita e tu sai che aria tira.', 0, (r) => ({ regime: withMeters(r, { loyalty: 3, stability: 1 }), fx: {}, line: 'La visita ai reparti rinsalda la catena di comando.' }), { ap: 1, cooldown: 2 }),
-  act('informa-istituzioni', 'tentativi', CRISIS, 'Informa le istituzioni della congiura', 'Nomi e luoghi a chi può fermarla: i congiurati perdono appoggi, ma nei comandi qualcuno non te lo perdona.', 0, (r) => ({ regime: withMeters({ ...r, coup: { ...r.coup, support: clamp(r.coup.support - 2 - r.coup.support * 0.12) } }, { resentment: 2, loyalty: -1 }), flag: { backedCoup: false }, fx: { stability: 1 }, line: 'Il tuo rapporto riservato toglie appoggi ai congiurati.' }), { ap: 2, cooldown: 2, needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
+  act('informa-istituzioni', 'tentativi', CRISIS, 'Informa le istituzioni della congiura', 'Nomi e luoghi a chi può fermarla: i congiurati perdono appoggi, ma nei comandi qualcuno non te lo perdona.', 0, (r) => ({ regime: withMeters({ ...r, coup: { ...r.coup, support: clamp(r.coup.support - 2 - r.coup.support * 0.12) } }, { resentment: 2, loyalty: -1 }), flag: { backedCoup: false }, fx: { stability: 1 }, line: 'Il tuo rapporto riservato toglie appoggi ai congiurati.' }), { ap: 2, cooldown: 2, needs: r => r.coup?.stage === 'plotting' && !r.coup.player, needsLabel: 'Serve una congiura in corso.' }),
   // the republic after the crisis
   act('patto-istituzionale', 'esiti', ['ordine-ripristinato'], 'Lavora a un patto tra le istituzioni', 'Regole comuni tra Governo, Parlamento e Quirinale: la fiducia torna un pezzo alla volta.', 0, (r) => ({ regime: withMeters(r, { legitimacy: 2, dissent: -2 }), fx: { trust: 0.8 }, line: 'Il patto tra le istituzioni raccoglie nuove firme.' }), { ap: 1, cooldown: 2 }),
   ...formActions({ act, withMeters }),
+  ...plotActions({ act, withMeters, kit: KIT }),
+  ...kingdomActions({ act, withMeters, moveOwn }),
   act('riforma-comandi', 'esiti', ['ordine-ripristinato'], 'Sostieni la riforma dei comandi', 'Controllo civile, nomine trasparenti, responsabilità: la crisi non deve ripetersi.', 3, (r) => ({ regime: withMeters(r, { loyalty: 3, stability: 3, legitimacy: 2 }), fx: { stability: 1 }, line: 'La riforma dei comandi rafforza il controllo delle istituzioni civili.' }))
 ]);
 // WHO can do each action (the capabilities of the player's role, game-modes REGIME_ROLES) and the cost review: days for what takes time, capital only for the exercise of power.
 // An action of the head (decrees, purges, the Council of the Crown) is not in the list of a court councillor; asking the Sovereign for an audience is not in the list of the Sovereign.
 const ACCESS = Object.freeze({
   ...FORM_ACCESS,
+  ...SPECIAL_ACCESS,
   'udienza-sovrano': { caps: ['regime-heir', 'regime-court', 'regime-party', 'regime-opposition'], cost: 0, ap: 1 },
   'discorso-corona': { caps: ['regime-head', 'regime-court', 'regime-heir'] },
   'presenta-erede': { caps: ['regime-head', 'regime-heir'] },
@@ -608,7 +618,7 @@ export const REGIME_ACTION_COOLDOWN_WEEKS = 3;
 // the actions of the area open now, with whether they can be paid and when they are available again
 export function regimeActionsView(regime, { capital = 0, ap = Infinity, funds = Infinity, week = regime?.week ?? 0 } = {}) {
   if (!regime || regime.ended) return [];
-  return ACTIONS.filter(item => item.forms.includes(regime.form) && actionAllowed(regime, item)).map(accessOf).map(item => {
+  return ACTIONS.filter(item => item.forms.includes(regime.form) && actionAllowed(regime, item) && !(item.hideWhenBlocked && item.needs && !item.needs(regime))).map(accessOf).map(item => {
     const last = regime.flags?.acts?.[item.id];
     const wait = last == null ? 0 : Math.max(0, item.cooldown - (week - last));
     const missing = item.needs && !item.needs(regime) ? item.needsLabel : null;
@@ -645,5 +655,7 @@ export function regimeView(regime, { capital = 0, ap = Infinity, funds = Infinit
   if (regime.form === 'dittatura' || regime.form === 'regime-autoritario') institutions.push({ id: 'stampa', label: 'Stampa e informazione', value: Math.round(100 - regime.meters.repression), note: 'Libertà di informazione' });
   const coup = regime.coup?.stage === 'plotting' ? { support: Math.round(regime.coup.support), leader: regime.coup.leader } : null;
   const ballot = regime.ballot && holdsConsultations(regime) ? { ...regime.ballot, stage: ballotStage(regime.ballot, regime.week ?? 0), weeksLeft: Math.max(0, regime.ballot.week - (regime.week ?? 0)), filingLeft: Math.max(0, regime.ballot.week - BALLOT.filing - (regime.week ?? 0)) } : null;
-  return { own: regime.ended ? null : formMeter(regime), road: regime.ended || !regime.coup ? null : coupRoad(regime), ballot, ballots: regime.ballots ?? [], assembly: regime.assembly ?? null, goals: goalsOf(regime), outcomes: regime.outcomes ?? [], faction: regime.flags?.faction ?? 0, scenario: spec?.label, formId: regime.form, actions: regimeActionsView(regime, { capital, ap, funds }), playerRole: playerRoleOf(regime), roleLabel: REGIME_ROLES[playerRoleOf(regime)] ? (REGIME_ROLES[playerRoleOf(regime)].head ? regime.head?.title : REGIME_ROLES[playerRoleOf(regime)].label) : null, heir: regime.heir ?? null, house: regime.house ?? null, republicanism: regime.republicanism ?? null, courtFactions: regime.courtFactions ?? null, scenarioId: regime.scenario, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
+  const laws = !regime.ended && regime.form === 'monarchia-assoluta' ? { edicts: Object.keys(regime.edicts ?? {}).filter(id => EDICTS[id]).map(id => ({ id, label: EDICTS[id].label, detail: EDICTS[id].detail })), succession: SUCCESSIONS[regime.succession] ? { id: regime.succession, label: SUCCESSIONS[regime.succession].label, detail: SUCCESSIONS[regime.succession].detail } : null } : null;
+  const plot = plotActive(regime) ? { factions: Object.entries(PLOT_FACTIONS).map(([id, spec]) => ({ id, label: spec.label, value: Math.round(regime.plot.factions[id] ?? 0) })), support: plotSupport(regime.plot), chance: plotChance(regime), exposure: Math.round(regime.plot.exposure) } : null;
+  return { laws, plot, own: regime.ended ? null : formMeter(regime), road: regime.ended || !regime.coup || regime.coup.player ? null : coupRoad(regime), ballot, ballots: regime.ballots ?? [], assembly: regime.assembly ?? null, goals: goalsOf(regime), outcomes: regime.outcomes ?? [], faction: regime.flags?.faction ?? 0, scenario: spec?.label, formId: regime.form, actions: regimeActionsView(regime, { capital, ap, funds }), playerRole: playerRoleOf(regime), roleLabel: REGIME_ROLES[playerRoleOf(regime)] ? (REGIME_ROLES[playerRoleOf(regime)].head ? regime.head?.title : REGIME_ROLES[playerRoleOf(regime)].label) : null, heir: regime.heir ?? null, house: regime.house ?? null, republicanism: regime.republicanism ?? null, courtFactions: regime.courtFactions ?? null, scenarioId: regime.scenario, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
 }

@@ -4,17 +4,17 @@
 //   · concurrent callers share one load; after a failure the next call tries again (the module that failed to load is requested again under a retry stamp);
 //   · in a Node script (the test suites, no page) the module waits for them while it evaluates, so a script can import the store and use it at once.
 const LOADERS = {
-  news: () => import('./news-engine.js?v=20261227-2'),
-  regime: () => import('./regime-engine.js?v=20261227-2'),
-  scene: () => import('./scene-engine.js?v=20261227-2'),
-  referendum: () => import('./referendum-engine.js?v=20261227-2'),
-  lab: () => import('./test-lab.js?v=20261227-2'),
-  office: () => import('./party-office.js?v=20261227-2'),
-  plan: () => import('./campaign-plan.js?v=20261227-2'),
-  talks: () => import('./talks-engine.js?v=20261227-2'),
-  social: () => import('./social-engine.js?v=20261227-2'),
-  radical: () => import('./radical-change.js?v=20261227-2'),
-  eu: () => import('./eu-engine.js?v=20261227-2')
+  news: () => import('./news-engine.js?v=20261228-1'),
+  regime: () => import('./regime-engine.js?v=20261228-1'),
+  scene: () => import('./scene-engine.js?v=20261228-1'),
+  referendum: () => import('./referendum-engine.js?v=20261228-1'),
+  lab: () => import('./test-lab.js?v=20261228-1'),
+  office: () => import('./party-office.js?v=20261228-1'),
+  plan: () => import('./campaign-plan.js?v=20261228-1'),
+  talks: () => import('./talks-engine.js?v=20261228-1'),
+  social: () => import('./social-engine.js?v=20261228-1'),
+  radical: () => import('./radical-change.js?v=20261228-1'),
+  eu: () => import('./eu-engine.js?v=20261228-1')
 };
 const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js', office: './party-office.js', plan: './campaign-plan.js', talks: './talks-engine.js', social: './social-engine.js', radical: './radical-change.js', eu: './eu-engine.js' };
 const loaded = {};
@@ -82,6 +82,10 @@ export const createRegime = call('regime', 'createRegime');
 export const decideRegime = call('regime', 'decideRegime');
 export const pushRegime = call('regime', 'pushRegime');
 export const regimeView = call('regime', 'regimeView');
+export const actRise = call('regime', 'actRise');
+export const advanceRise = call('regime', 'advanceRise');
+export const createRise = call('regime', 'createRise');
+export const riseViewOf = call('regime', 'riseView');
 
 export const abandonKindScene = call('scene', 'abandonKindScene');
 export const autoPlay = call('scene', 'autoPlay');

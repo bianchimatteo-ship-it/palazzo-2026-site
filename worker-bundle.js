@@ -18,6 +18,8 @@ export const BUNDLE_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS bundle_deliveries_user ON bundle_deliveries (user_id, state)'
 ];
 export const BUNDLE_TABLES = ['bundle_deliveries'];
+// What it holds was approved for the first season only: the seasons that follow it do not reopen the sale.
+const megaSeason = season => season.number === 1 && season.state === 'in-corso';
 export const megaSalesOpen = env => env?.MEGA_SALES_ENABLED === '1';
 const RIGHTS = entitlementsOfProduct(MEGA_PRODUCT), FX = MEGA_PRODUCT.effect;
 const parse = text => { try { return JSON.parse(text ?? 'null'); } catch { return null; } };
@@ -68,7 +70,7 @@ export async function megaState(env, db, userId, now = Date.now()) {
   // a delivery written by an older version could have stopped before its last rights: whoever reads it finishes it, and only a delivery with every part in place is called delivered
   let contents = row ? await verified(db, row) : null;
   if (had && contents.some(item => !item.ok)) { await db.batch(closing(db, userId, row.id, { source: row.source }, new Date(now).toISOString())); contents = await verified(db, row); }
-  const reason = had ? 'owned' : owned.length ? 'partial' : season.state !== 'in-corso' && !test ? 'season' : !megaSalesOpen(env) && !test ? 'closed' : 'available';
+  const reason = had ? 'owned' : owned.length ? 'partial' : !megaSeason(season) && !test ? 'season' : !megaSalesOpen(env) && !test ? 'closed' : 'available';
   return { ok: true, product: MEGA_PRODUCT.id, reason, owned, test, season: { id: season.id, state: season.state }, delivery: row ? { state: had && contents.some(item => !item.ok) ? 'in-corso' : row.state, at: row.created_at, source: row.source, contents } : null };
 }
 
@@ -78,7 +80,7 @@ export async function deliverMega(env, db, userId, ref, { source = 'negozio', no
   const answer = async (row, repeated) => { await drawBundle(db, userId, MEGA_PRODUCT.id, CHESTS(ref), ref, at, { intent }); const contents = await verified(db, row); if (contents.some(item => !item.ok)) throw Object.assign(new Error('Consegna incompleta.'), { code: 'bundle-incomplete' }); return { ok: true, repeated, contents }; };   // never said to be delivered while a part is missing: the store is not answered, and the next request finishes it
   if (before) { if (before.user_id !== userId || before.state !== 'consegnato') return { ok: false, code: 'closed' }; await db.batch(closing(db, userId, ref, { source, purchase }, at)); return answer(before, true); }
   const { season, owned } = await ownedOf(env, db, userId, now), when = delivered(userId, ref), may = eligible(userId, ref, season.id, now);
-  if (source === 'negozio' && season.state !== 'in-corso') return { ok: false, code: 'season' };
+  if (source === 'negozio' && !megaSeason(season)) return { ok: false, code: 'season' };
   if (owned.length) return { ok: false, code: 'partial', owned };
   const funds = await issueStatements(db, userId, FUNDS(ref), { at, when });
   // the receipt is written only if the account still owns none of the parts; everything after it only if the receipt is there

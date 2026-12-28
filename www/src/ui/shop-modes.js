@@ -1,8 +1,10 @@
-// The two special modes in the shop: a page for each, with a drawn scene, what the career holds and whether it is owned. No product exists for them in the stores (data/mode-access.js): nothing to buy, nothing promised.
-import { MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261227-2';
-import { glyph } from './visuals.js?v=20261227-2';
-import { esc } from './charts.js?v=20261227-2';
-import { photoOver } from '../data/assets.js?v=20261227-2';
+// The two special modes in the shop: the bundle of the two first (the one advised, to who owns neither), then a page for each with its scene and what changes. Prices are the store's (never written here); a button buys only
+// when the service says the product can be bought (the Worker's switch is closed today, so none can).
+import { MODE_BUNDLE, MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261228-1';
+import { glyph } from './visuals.js?v=20261228-1';
+import { esc } from './charts.js?v=20261228-1';
+import { photoOver } from '../data/assets.js?v=20261228-1';
+import { buyButton, priceBlock, priceOf, whyLine } from './shop-kit.js?v=20261228-1';
 
 const wrap = (id, body) => `<svg class="sm-scene is-${id}" viewBox="0 0 480 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${photoOver(`modo-${id}`, 0, 0, 480, 265, body)}</svg>`;
 const column = (x, fill, dark) => `<path d="M${x} 52h30v8h-30zM${x + 3} 60h24v142h-24zM${x - 2} 202h34v10h-34z" fill="${fill}"/><path d="M${x + 9} 62v138M${x + 16} 62v138" stroke="${dark}" stroke-width="2" opacity=".5"/>`;
@@ -20,15 +22,29 @@ const SCENE = {
     <path d="M0 212h480v48H0z" fill="#101318"/><g fill="none" stroke="#c0654f" stroke-width="5"><path d="M92 226h96M292 226h96"/></g><g stroke="#ece5d5" stroke-width="5" stroke-dasharray="12 12"><path d="M92 226h96M292 226h96"/></g><g stroke="#8a8f96" stroke-width="4"><path d="M100 216v30M180 216v30M300 216v30M380 216v30"/></g>
     ${[208, 272].map(x => `<g transform="translate(${x} 188)"><circle cy="-6" r="5.5" fill="#c99a78"/><path d="M-7-9h14l-2-5H-5z" fill="#2b3a33"/><path d="M-8 2h16l2 24H-10z" fill="#33463c"/><path d="M-7 26h6v20h-6zM1 26h6v20H1z" fill="#222b27"/></g>`).join('')}`)
 };
+const PEDESTAL = () => wrap('insieme', '<path d="M0 0h480v260H0z" fill="#10271e"/><ellipse cx="240" cy="222" rx="196" ry="34" fill="#e4dac2"/><ellipse cx="240" cy="222" rx="196" ry="34" fill="none" stroke="#c4a66a" stroke-width="3"/><path d="M120 150l12 34h46l12-34-22 16-13-26-13 26z" fill="#c4a66a"/><path d="M300 168h96v10h-96zM300 188h96v10h-96zM310 160v60M386 160v60" stroke="#ece5d5" stroke-width="6" fill="none"/><circle cx="348" cy="156" r="7" fill="#c0392b"/><path d="M238 54v130" stroke="#c4a66a" stroke-width="3"/><path d="M240 58h18v30h-18z" fill="#2f7d5a"/><path d="M258 58h18v30h-18z" fill="#efe9d8"/><path d="M276 58h18v30h-18z" fill="#a63a32"/>');
+function bundleCard(snap, service) {
+  const why = service.reason(MODE_BUNDLE.sku);
+  return `<article class="shop-bundle-modes is-recommended" data-shop-product="${MODE_BUNDLE.sku}"><span class="shop-badge">Consigliato</span><div class="sm-art">${PEDESTAL()}</div><div class="sm-text"><h3>Le due modalità insieme</h3><p>Monarchia assoluta e Crisi di regime e colpo di Stato, con un acquisto solo. Restano tue per sempre.</p>${priceBlock(priceOf(snap, MODE_BUNDLE.sku), 'una tantum')}<div class="shop-cta">${buyButton(MODE_BUNDLE.sku, why)}</div>${whyLine(why)}</div></article>`;
+}
 const MORE = Object.freeze({
   monarchia: { role: ['Sei la persona sovrana di un regno', 'La corte e il consiglio della Corona ti consigliano', 'La successione si prepara: il regno continua dopo di te'], play: ['Udienze, decreti e grandi opere, con costi e conseguenze', 'Scene proprie: incoronazione, successione, discorso dal balcone', 'Obiettivi e finali diversi dalla Repubblica'] },
   crisi: { role: ['Scegli da che parte stare: istituzioni, opposizione, apparati', 'Ogni ruolo ha compiti e rischi suoi'], play: ['Le istituzioni reggono o cadono secondo le tue scelte', 'La forma di Stato può cambiare durante la carriera', 'Scene proprie: il colpo di Stato, le proteste di massa, il ripristino dell’ordine'] }
 });
 const LOCK = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const list = items => `<ul class="shop-list">${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
-export function modesSection(snap) {
+// The same offer on the first page of the shop: the bundle to who owns neither mode, the missing one to who owns the other, nothing to who has both.
+export function modesHighlight(snap, service) {
+  const offer = modeOffer({ entitlements: snap.entitlements });
+  if (!offer.owned.length) return `<div class="shop-block"><header class="shop-block-h"><h3>Modalità alternative</h3><button type="button" class="shop-link" data-shop-tab="modalita">Che cosa cambia</button></header>${bundleCard(snap, service)}</div>`;
+  const item = MODE_PRODUCTS.find(entry => !offer.owned.includes(entry.id)); if (!item) return '';
+  const why = service.reason(item.sku);
+  return `<div class="shop-block"><header class="shop-block-h"><h3>Modalità alternative</h3><button type="button" class="shop-link" data-shop-tab="modalita">Che cosa cambia</button></header><article class="shop-bundle-modes is-missing" data-shop-product="${item.sku}"><div class="sm-art">${SCENE[item.id]()}</div><div class="sm-text"><h3>Ti manca solo una modalità</h3><p>${esc(item.title)}</p>${priceBlock(priceOf(snap, item.sku), 'una tantum')}<div class="shop-cta">${buyButton(item.sku, why)}</div>${whyLine(why)}</div></article></div>`;
+}
+export function modesSection(snap, service) {
   const offer = modeOffer({ entitlements: snap.entitlements });
   return `<section class="shop-section" aria-labelledby="shop-modes-h"><header class="shop-lede"><div><h3 id="shop-modes-h">Modalità alternative</h3><p>Due carriere fuori dalla Repubblica di oggi, ognuna con regole, scene e finali suoi. Sono separate dal Politicando Pass.</p></div></header>
-    ${MODE_PRODUCTS.map(item => { const have = offer.owned.includes(item.id); return `<article class="shop-mode is-${item.id}${have ? ' is-owned' : ''}"><div class="sm-art">${SCENE[item.id]()}<span class="sm-state">${have ? glyph('shield', 14) : LOCK}<span>${have ? 'Posseduta' : 'Bloccata'}</span></span></div><div class="sm-text"><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p><div class="sm-cols"><section><h4>Chi sei</h4>${list(MORE[item.id].role)}</section><section><h4>Che cosa cambia</h4>${list(MORE[item.id].play)}</section></div><p class="sm-how">${have ? 'La scegli da «Nuova partita», nel riquadro delle modalità.' : 'Non ancora disponibile all’acquisto. Una nuova carriera in questa modalità parte solo con lo sblocco sul tuo account.'}</p></div></article>`; }).join('')}
+    ${offer.owned.length ? '' : bundleCard(snap, service)}
+    ${MODE_PRODUCTS.map(item => { const have = offer.owned.includes(item.id); return `<article class="shop-mode is-${item.id}${have ? ' is-owned' : ''}"><div class="sm-art">${SCENE[item.id]()}<span class="sm-state">${have ? glyph('shield', 14) : LOCK}<span>${have ? 'Posseduta' : 'Bloccata'}</span></span></div><div class="sm-text"><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p><div class="sm-cols"><section><h4>Chi sei</h4>${list(MORE[item.id].role)}</section><section><h4>Che cosa cambia</h4>${list(MORE[item.id].play)}</section></div>${have ? '' : `${priceBlock(priceOf(snap, item.sku), 'una tantum')}<div class="shop-cta">${buyButton(item.sku, service.reason(item.sku))}</div>${whyLine(service.reason(item.sku))}`}<p class="sm-how">${have ? 'La scegli da «Nuova partita», o apri la trasformazione dalla pagina Ordinamento di una carriera.' : 'Con lo sblocco puoi iniziare una carriera in questa modalità o trasformare quella che hai dalla pagina Ordinamento.'}</p></div></article>`; }).join('')}
     <p class="shop-fine">Le carriere già iniziate restano sempre apribili, qualunque cosa cambi in futuro.</p></section>`;
 }

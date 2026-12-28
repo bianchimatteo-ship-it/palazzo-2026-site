@@ -1575,3 +1575,16 @@ html:not([lang="it"]) .terr-routes dl>div{flex:0 0 auto}
 }
 /* The text of a window receives the focus so that it can be scrolled from the keyboard: it is not a control, and on the iPhone its ring drew two thick lines across the page. */
 body .menu-popup-body[tabindex="-1"]:focus,body .menu-popup-body[tabindex="-1"]:focus-visible{outline:none}
+/* A classic career facing the two special modes: the two roads and the monarchist project */
+.rg-ways { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+.rg-way { display: grid; gap: 10px; align-content: start; padding: 18px; border-radius: 12px; border: 1px solid var(--line-strong); border-top: 3px solid var(--gold, #c4a66a); background: rgba(255, 255, 255, .02); }
+.rg-way[data-way="crisi"] { border-top-color: #b4483c; }
+.rg-way h3 { margin: 0; font: 700 20px/1.2 var(--font-display, Newsreader, serif); color: var(--ink-hi); }
+.rg-way p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; max-width: 62ch; }
+.rg-way .primary-button, .rg-way .secondary-button { min-height: 44px; justify-self: start; margin: 0; }
+.rg-way-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rg-way-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 13.5px; }
+.rg-way-part .rg-bar, .rg-way-part small { grid-column: 1 / -1; }
+.rg-way-part small { color: var(--ink-2); font-size: 12px; }
+.rg-way-part.is-ready b { color: #8fd4a8; }
+.rg-rise > .secondary-button { min-height: 44px; justify-self: start; }

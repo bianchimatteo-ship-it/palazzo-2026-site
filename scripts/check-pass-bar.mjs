@@ -23,6 +23,7 @@ try {
     const state = async (name, base, full, part) => {
       await open(); const s = await read(); ok(s.edges, `${name}: ogni tratto colorato sta tutto fra i due numeri, con i tre terzi in vista.`); ok(s.numbers, `${name}: i trenta numeri stanno sopra la barra.`);
       eq([s.base, s.top], [[base], base], `${name}: fondo ${base === GOLD ? 'oro' : 'argento'}, nel percorso e sopra.`);
+      { const t = await evaluate(`(() => { const b = document.querySelector('.hb-level .xp-bar'), i = b.querySelector('i'); return { got: i.getBoundingClientRect().width / b.getBoundingClientRect().width, want: Number(b.getAttribute('aria-valuenow')) / Number(b.getAttribute('aria-valuemax')), image: getComputedStyle(i).backgroundImage }; })()`); ok(Math.abs(t.got - t.want) < 0.015 && FLAG.test(t.image), `${name}: barra XP in alto proporzionale agli XP (${t.got.toFixed(3)} su ${t.want.toFixed(3)}).`); }
       eq(s.fills.filter(v => v > 99.4).length, full, `${name}: ${full} tratti completi.`);
       if (part == null) eq(s.fills.filter(v => v > 0 && v <= 99.4).length, 0, `${name}: nessun tratto a metà.`); else ok(Math.abs(s.fills[full] - part) < 1.5 && s.fills.slice(full + 1).every(v => v === 0), `${name}: il tratto successivo al ${part}% (${s.fills[full]}).`);
       if (full || part) ok(FLAG.test(s.flag), `${name}: tre terzi uguali, verde, bianco e rosso (${s.flag}).`); else eq(s.flag, '', `${name}: nessun tricolore.`);
@@ -36,12 +37,18 @@ try {
     const need = xpAt(13) - xpAt(12), mid = xpAt(12) + Math.round(need * 0.6), part = Math.round(need * 0.6) / need * 100;
     await viewport(1280, 900); await goto(''); await evaluate(`${account}.then(a => a.register('barra.gratis', 'PasswordDiProva1')).then(() => true)`); const free = id('barra.gratis');
     await state('gratis iniziale', SILVER, 0, null);
-    xp(free, mid); await state('gratis intermedio', SILVER, 12, part);
-    xp(free, xpAt(30) - mid); await state('gratis completato', SILVER, 30, null);
+    xp(free, xpAt(1)); await state('gratis livello 1', SILVER, 1, null);
+    xp(free, mid - xpAt(1)); await state('gratis intermedio', SILVER, 12, part);
+    xp(free, xpAt(29) - mid); await state('gratis livello 29', SILVER, 29, null);
+    xp(free, xpAt(30) - xpAt(29)); await state('gratis completato', SILVER, 30, null);
     await evaluate(`localStorage.clear(); sessionStorage.clear(); true`); await goto(''); await evaluate(`${account}.then(a => a.register('barra.premium', 'PasswordDiProva1')).then(() => true)`); const paid = id('barra.premium'); premium(paid);
     await state('premium iniziale', GOLD, 0, null);
-    xp(paid, mid); await state('premium intermedio', GOLD, 12, part);
-    xp(paid, xpAt(30) - mid); await state('premium completato', GOLD, 30, null);
+    xp(paid, xpAt(1)); await state('premium livello 1', GOLD, 1, null);
+    xp(paid, mid - xpAt(1)); await state('premium intermedio', GOLD, 12, part);
+    xp(paid, xpAt(29) - mid); await state('premium livello 29', GOLD, 29, null);
+    xp(paid, xpAt(30) - xpAt(29)); await state('premium completato', GOLD, 30, null);
+    // on a phone: the road is right under the season, the numbers stay readable between the two rows of prizes, nothing leaves the screen
+    for (const w of [320, 360, 390, 430, 768, 1024, 1280]) { await viewport(w, 844, w < 800); await open(); const p = await evaluate(`(() => { const hero = document.querySelector('.hb-pass'), wrap = document.querySelector('.hb-track-wrap'), cols = [...wrap.querySelectorAll('.hb-col')], r = e => e.getBoundingClientRect(); return { after: hero.nextElementSibling === wrap, wide: document.documentElement.scrollWidth - innerWidth, over: cols.filter(c => { const [up, rung, down] = c.children, n = r(rung.querySelector('b')); return r(up).bottom > n.top - 6 || (!down.classList.contains('is-empty') && r(down).top < n.bottom + 6); }).length, size: parseFloat(getComputedStyle(cols[0].querySelector('.hb-rung b')).fontSize) }; })()`); ok(p.after && p.wide <= 1 && p.over === 0 && p.size >= 12, `${w} px: percorso sotto la stagione, numeri leggibili, nessuna sovrapposizione (${JSON.stringify(p)}).`); }
     eq(errors.filter(e => /pass|hub/i.test(e)), [], 'Nessun errore nella pagina.');
   }, { serverPort: port, language: 'it' });
 } finally { await local.close?.(); }

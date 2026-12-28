@@ -3,13 +3,14 @@
 import assert from 'node:assert/strict';
 const { createBillingService } = await import('../src/data/repositories/billing-service.js'), { PRODUCTS, CHEST_PRODUCTS, MEGA_PRODUCT, getProduct, hasRandomPrizes } = await import('../src/data/billing-catalog.js');
 let n = 0; const eq = (a, b, label) => { assert.deepEqual(a, b, label); n++; };
-const RANDOM = [...CHEST_PRODUCTS.map(item => item.id), 'politicando_wheel_day', MEGA_PRODUCT.id];
+const SWITCHED = ['politicando_pass_premium', 'politicando_mode_monarchia', 'politicando_mode_crisi', 'politicando_modes_bundle'];
+const RANDOM = [...CHEST_PRODUCTS.map(item => item.id), 'politicando_pass_premium', 'politicando_wheel_day', MEGA_PRODUCT.id];
 eq([...PRODUCTS, ...CHEST_PRODUCTS, MEGA_PRODUCT].filter(hasRandomPrizes).map(item => item.id).sort(), [...RANDOM].sort(), 'Il catalogo dice quali prodotti hanno premi casuali: tre casse, la giornata della ruota, «Compra tutto».');
 eq(hasRandomPrizes({ effect: { type: 'pass' } }), true, 'Un futuro prodotto del Pass Premium, che contiene una Cassa Argento, è già compreso.');
-function world(storeName, disclose, next = () => ({ state: 'PURCHASED' }), sales = { chests: true, mega: true }) {
+function world(storeName, disclose, next = () => ({ state: 'PURCHASED' }), sales = { chests: true, mega: true, pass: true, modes: true }) {
   const log = [], plugin = { connect: async () => ({ ok: true }), queryProducts: async ({ products }) => ({ products: products.map(p => ({ id: p.id, type: p.type, title: 't', formattedPrice: `prezzo-${p.id}` })) }), queryPurchases: async () => ({ purchases: [] }), consume: async () => ({ ok: true }), acknowledge: async () => ({ ok: true }), sync: async () => ({ ok: true }), addListener: async () => ({ remove() {} }),
     purchase: async ({ productId }) => { log.push(`store:${productId}`); const out = next(); return { ...out, purchases: out.state === 'PURCHASED' ? [{ productId, purchaseToken: `gettone-${log.length}-aaaaaaaaaaaaaaaa`, transactionId: String(log.length), state: 'PURCHASED' }] : [] }; } };
-  const api = { billingOverview: async () => ({ ok: true, purchasesEnabled: true, sales, accountRef: 'r', appleAccountToken: 'a', entitlements: {}, credits: [], deliveries: [], purchases: [] }), billingVerify: async () => ({ ok: true, granted: true, chest: { id: 'c' }, wheel: { state: 'attivo' }, acknowledged: true }) };
+  const api = { billingOverview: async () => ({ ok: true, purchasesEnabled: true, sales, accountRef: 'r', appleAccountToken: 'a', passSeason: { id: 's1-istituzioni', number: 1, state: 'in-corso', owned: false }, entitlements: {}, credits: [], deliveries: [], purchases: [] }), billingVerify: async () => ({ ok: true, granted: true, chest: { id: 'c' }, wheel: { state: 'attivo' }, acknowledged: true }) };
   const service = createBillingService({ plugin, api, storeName, native: true, account: () => ({ username: 'prova', token: 'x' }), store: { getState: () => ({}) }, entitlements: { snapshot: () => ({ entitlements: {} }), has: () => false, set() {}, clear() {}, hasItem: () => false }, ...(disclose ? { disclose: (product, options) => { log.push(`probabilità:${product.id}:${options.price}`); return disclose(product); } } : {}) });
   return { service, log };
 }

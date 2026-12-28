@@ -19,7 +19,7 @@ const fail = (message, code) => Object.assign(new Error(message), { code });
 // ---------- identifiers ----------
 export const appleHash = id => sha256Hex(`apple|${id}`);   // never equal to a Google hash (different prefix)
 // The key that identifies a purchase: a subscription or a non-consumable is ONE purchase for its original transaction; every consumable transaction is its own.
-export const appleKeyOf = tx => (tx.type === 'Consumable' ? tx.transactionId : tx.originalTransactionId ?? tx.transactionId);
+export const appleKeyOf = tx => (['Consumable', 'Non-Renewing Subscription'].includes(tx.type) ? tx.transactionId : tx.originalTransactionId ?? tx.transactionId);
 // The reference the game gives StoreKit as appAccountToken (a UUID): derived from the account, not reversible, never the account id.
 export async function appleAccountToken(userId) {
   const b = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(`apple-account|${userId}`))).slice(0, 16);
@@ -119,7 +119,7 @@ export function normalizeApple(tx, { renewal = null, status = null, notification
     else if (code === 'EXPIRED' || notificationType === 'EXPIRED' || (expiresAt && expiresAt <= now)) state = 'EXPIRED';
     else { state = 'PURCHASED'; entitled = Boolean(!expiresAt || expiresAt > now); if (!entitled) state = 'EXPIRED'; }
   }
-  return { state, entitled, grace, acknowledged: true, consumed: false, orderId: String(tx.transactionId ?? '').slice(0, 64) || null, accountRef: tx.appAccountToken ? String(tx.appAccountToken).toLowerCase() : null, expiresAt: sub ? expiresAt : null, autoRenewing: sub ? renewal?.autoRenewStatus === 1 : null, basePlan: hit?.basePlan ?? null, sku: tx.productId };
+  return { state, entitled, grace, acknowledged: true, consumed: false, orderId: String(tx.transactionId ?? '').slice(0, 64) || null, accountRef: tx.appAccountToken ? String(tx.appAccountToken).toLowerCase() : null, expiresAt: sub ? expiresAt : null, purchasedAt: Number(tx.purchaseDate) || null, autoRenewing: sub ? renewal?.autoRenewStatus === 1 : null, basePlan: hit?.basePlan ?? null, sku: tx.productId };
 }
 
 // Checks a signed transaction against what this app sells and returns it (decoded) or throws. `expected` = { productId }.

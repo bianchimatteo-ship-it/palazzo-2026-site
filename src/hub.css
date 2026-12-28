@@ -24,6 +24,22 @@
 .hb-panel h3, .hb-panel h4, .hb-goal h4 { margin: 0; color: var(--hb-ink); }
 .hb-panel h3 { font: 700 19px/1.25 var(--font-head); }
 .hb-panel p { margin: 6px 0 0; color: var(--hb-ink-2); font-size: 14px; line-height: 1.5; max-width: 62ch; }
+.hb-past .hb-old { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hb-line); display: grid; gap: 10px; }
+.hb-old header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hb-old h4 { font: 700 16px/1.25 var(--font-head); }
+.hb-old header p span { display: inline-block; margin-right: 14px; }
+.hb-old > .hb-button { justify-self: start; }
+.hb-old-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hb-old-levels li { display: grid; grid-template-columns: 32px 1fr 1fr; gap: 8px; align-items: stretch; }
+.hb-old-n { display: grid; place-items: center; border: 1px solid var(--hb-line); border-radius: 8px; color: var(--hb-ink-2); font-weight: 700; }
+.hb-old-levels li.is-reached .hb-old-n { border-color: #c4a66a; color: var(--hb-ink); }
+.hb-old-prize { display: grid; gap: 3px; align-content: start; min-width: 0; padding: 8px 10px; border: 1px solid var(--hb-line); border-radius: 8px; }
+.hb-old-prize.is-empty { border-style: dashed; opacity: .4; }
+.hb-old-prize small, .hb-old-prize em { color: var(--hb-ink-2); font-size: 12px; font-style: normal; }
+.hb-old-prize b { font-size: 13px; color: var(--hb-ink); overflow-wrap: anywhere; }
+.hb-old-prize.is-ready { border-color: #c4a66a; }
+.hb-old-prize .hb-button, .hb-past .hb-button { min-height: 44px; }
+.hb-old-bonus { display: flex; gap: 12px; align-items: center; }
 .hb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .hb-head small { color: var(--hb-ink-3); }
 .hb-count { color: var(--hb-gold); font-variant-numeric: tabular-nums; }

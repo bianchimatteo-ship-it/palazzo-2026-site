@@ -1,115 +1,191 @@
-// The list of the changes since the last Android package (docs/qa/cronologia-da-aab-1.0.18.md): one line for each commit after the one whose files are in the package, with the areas read from the files it really touched.
-// The words around the table live here; run it again when there are new commits.       node scripts/cronologia.mjs [--from=dec46506]
+// The history of the changes since the last Android package (docs/qa/cronologia-da-aab-1.0.18.md), grouped by area instead of one line per commit: for every area what was introduced, improved and fixed, where it
+// stands now and the commits that matter. The words live here; the numbers (commits, files, migrations, sizes, dates) are read from git at every run.       node scripts/cronologia.mjs [--from=dec46506]
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) ?? 'dec46506', git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28 });
-const AREAS = [['Database', /^migrations\//], ['Multiplayer', /worker-(mp|multi)|^duel\/|src\/ui\/(mp-|multiplayer|duel)|src\/multiplayer\.css|src\/match\.css|match-(rules|guest|debate)|club-rules/], ['Acquisti e Negozio', /worker-(billing|bundle|promo)|billing|src\/ui\/shop|src\/shop|payment-provider/], ['Casse, Ruota, ricompense', /worker-(chest|rewards|wheel)|chest|wheel|reward|deposit/], ['Pass e stagioni', /worker-pass|pass-season|hub-pass|season/], ['Pubblicità', /\/ads?[-/.]|appodeal|inmobi|mrec|rewarded/i], ['Account e salvataggi', /account|session|cloud|save|worker-profile|src\/saves/], ['Notifiche', /push|notif/], ['Lingue', /i18n/], ['Social', /politigram|facepolis|social/], ['Scene, avatar e immagini', /src\/art\/|^art\/|scene|avatar|portrait/], ['Android', /^android\//], ['iOS', /^ios\//], ['Plugin nativi', /^plugins\//], ['Documenti legali', /privacy|termini|terms|legale/], ['Worker e configurazione', /^worker|wrangler|capacitor\.config|^sw\.js/], ['Motore di gioco', /^src\/(core|data)\//], ['Interfaccia', /^src\/(ui|.*\.css)|^src\/main|^index\.html/], ['Prove', /^scripts\//], ['Documentazione', /^docs\//], ['Pacchetto web generato', /^(www|portal)\//]];
-const areasOf = files => { const count = new Map(); for (const f of files) { const hit = AREAS.find(([, test]) => test.test(f)); if (hit) count.set(hit[0], (count.get(hit[0]) ?? 0) + 1); } const all = [...count].sort((a, b) => b[1] - a[1]).map(([name]) => name), real = all.filter(name => !['Pacchetto web generato', 'Prove', 'Documentazione'].includes(name)); return (real.length ? real : all); };
-const list = git('log', '--reverse', '--format=%h%x09%ad%x09%s', '--date=format:%d/%m/%Y %H:%M', `${FROM}..HEAD`).trim().split('\n').map(line => line.split('\t')), cell = s => s.replace(/\|/g, '/');
-const rows = list.map(([hash, when, title]) => { const files = git('show', '--name-only', '--format=', hash).trim().split('\n').filter(Boolean), db = files.filter(f => f.startsWith('migrations/') && f.endsWith('.sql')).map(f => f.slice(11, 15)), areas = areasOf(files);
-  return `| ${when} | \`${hash}\` | ${areas.slice(0, 5).join(', ')}${areas.length > 5 ? ` e altre ${areas.length - 5}` : ''} | ${cell(title)}${db.length ? `. Migrazioni ${db.join(', ')}` : ''} (${files.length} file) | ${/^iOS/.test(title) ? 'Codice della versione iOS 1.0.6 (8): se sia stata inviata o approvata non risulta dal repository' : /docs|rapporto|Document|cronologia/i.test(title) && areas[0] === 'Documentazione' ? 'Solo repository' : /^Video TikTok/.test(title) || areas.every(a => a === 'Scene, avatar e immagini') && files.every(f => /^(art|docs)\//.test(f)) ? 'Solo repository: non fa parte del gioco' : 'Ramo di lavoro e TEST. Non è nell’AAB 1.0.18' } |`; });
-const stat = path => git('diff', '--shortstat', `${FROM}..HEAD`, '--', ...[].concat(path)).trim() || 'nessuna modifica', short = path => stat(path).replace(/ files? changed/, ' file').replace(/ insertions?\(\+\)/, ' righe aggiunte').replace(/ deletions?\(-\)/, ' tolte');
-const head = git('rev-parse', '--short', 'HEAD').trim(), news = git('diff', '--name-status', `${FROM}..HEAD`, '--', 'migrations').trim().split('\n').map(l => l.split('\t')[1].slice(11));
-writeFileSync(new URL('../docs/qa/cronologia-da-aab-1.0.18.md', import.meta.url), `# Che cosa è cambiato dall'AAB Android 1.0.18
+const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) ?? 'dec46506', git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 
-Punto di partenza: commit \`${FROM}\`. Punto di arrivo: \`${head}\` sul ramo \`feature/inmobi-integrazione\`. ${list.length} commit. La tabella si rigenera con \`node scripts/cronologia.mjs\`; i risultati delle prove sono in \`test-finali-pubblicazione.md\`.
+// ---- what cannot be read from the repository: to update by hand at every delivery
+const TEST = { version: 'vedi il rapporto REV9', date: '28/12/2026' };
+const PRODUCTION = { version: '393bff42-ef48-46f4-9b7d-da75aa9cae0a', date: '7/12/2026' };
 
-## Da quale codice è nato l'AAB
+// ---- the commits
+const all = git('log', '--reverse', '--format=%x01%h%x09%ad%x09%s', '--date=format:%d/%m', '--name-only', `${FROM}..HEAD`).split('\x01').filter(Boolean).map(block => { const [head, ...files] = block.trim().split('\n'), [sha, day, title] = head.split('\t'); return { sha, day, title, files: files.filter(Boolean) }; });
+const bySha = new Map(all.map(c => [c.sha, c]));
+const stone = sha => { const found = bySha.get(sha.slice(0, 8)) ?? all.find(c => c.sha.startsWith(sha)); if (!found) throw new Error(`Commit ${sha} non trovato fra ${FROM} e HEAD`); return `\`${found.sha}\` (${found.day})`; };
+const real = c => c.files.filter(f => !/^(www|portal|docs|scripts)\//.test(f));
+
+// ---- the fifteen areas: [title, files, introduced, improved, fixed, state, milestones]
+const AREAS = [
+  ['Motore di gioco e modalità', /^src\/(core|data)\/|^src\/ui\/(career|party|finance|territor|diplomacy|person|people|regime|society)/,
+    'Famiglie Classica e Alternativa (monarchie, regimi, crisi, rivoluzione), motore dei regimi, Director Mode e Test Lab; livello civico e Cruscotto delle conseguenze; percorso da indipendente; incarichi, staff e persone con memoria.',
+    'Finanze, Organizzazione, Segreteria, Persone e liste, Territori, Diplomazia e Vita personale ridisegnate e ampliate; attività con rischi, costi e limiti settimanali; carriere di trent’anni più leggere.',
+    'Valori bloccati al massimo, incarichi che restavano dopo l’uscita dal partito, attività del Quirinale che nessuno poteva svolgere, Quirinale presente sotto la Corona, partita in corso che spariva.',
+    'Completo nel repository e coperto dalle prove automatiche in locale. In più, non committato: da una carriera classica si arriva giocando alla monarchia (assoluta o costituzionale, con editti e successione) e alla crisi di regime con una congiura propria fino al colpo di Stato.', ['c33b39ef', '1f398caa', '22510898', 'aa3cff85', 'b76c7c97', '971e81bd']],
+  ['Elezioni, Parlamento e Governo', /election|poll|parliament|govern|law|referend|campaign|primar|coalition|alliance|quirinal|mandate/,
+    'Primarie giocabili, congressi, coalizioni per tipo di voto con controproposte, iter delle leggi (commissione, emendamenti, Aula, attuazione), promesse che diventano programma e leggi, registro dei mandati, sondaggi per tipo di elezione, sala operativa della campagna.',
+    'Calendario reale di voti e mandati, quadro nazionale con la provenienza dei dati, mappa d’Italia nella nuova partita, «Avanza fino alle candidature» con lo stile dei pulsanti principali.',
+    'Seggi chiusi prima del voto, mandati che non finivano, percentuali arrotondate nei sondaggi, scadenze delle candidature.',
+    'Completo nel repository; verificato in locale.', ['6da5024c', '070f5025', 'd19009d2', 'c4a57970', '3df13536', 'c9be32d9']],
+  ['Multiplayer, duelli, Social e Club', /worker-(mp|multi|club)|^duel\/|src\/ui\/(mp-|multiplayer|duel|club|social)|multiplayer\.css|match[-.]|club-|politigram|facepolis|social/,
+    'Multiplayer (non esisteva nella 1.0.18): duelli rapidi e Carriera Multiplayer con il motore della carriera sul server, asincrono e Live, contro persone o IA, 1 contro 1 e 2 contro 2, amici, chat, reazioni, spettatori, pause, tornei, classifiche, club e coppe; Politigram e Facepolis.',
+    'Due sole modalità con le pagine della carriera, lobby con ricerche vere, durata illimitata con legislature, turni di 7 giorni, avvio e fine partita in una sola scrittura, barra più distanziata (REV8).',
+    'Ricerca che non trovava avversari, settimane senza scrittura, partenza Live diversa per i giocatori, partite non valide in classifica (registro unico delle partite valide).',
+    'Completo nel repository, attivo sul sito di prova; spento sul sito pubblico. Mai collaudato con molte persone e dispositivi reali.', ['d20c2789', 'f3c8f7fb', '39939dc3', 'ce6762cc', 'e886525f', '5f7988a4']],
+  ['Politicando Pass, XP e stagioni', /worker-pass|pass-season|hub-pass|season/,
+    'Pass di 30 livelli con percorso gratuito e Premium, missioni giornaliere e settimanali, bonus oltre il 30, storico delle stagioni e delle classifiche.',
+    'Percorso sotto il titolo della stagione, barra argento o oro riempita di verde, bianco e rosso in tre terzi uguali, più spazio fra numeri e premi (REV8, controllato di nuovo in REV9).',
+    'Stesso salvataggio contato più volte (migrazione 0021); date della stagione spostate fino a quelle attuali: dal 28/12/2026 alle 23:59 al 27/01/2027 alle 23:59, ora di Roma (30 giorni).',
+    'Non committato: stagione di 31 giorni (fino al 28/01/2027), stagioni successive, prodotto `politicando_pass_premium` nel catalogo (vendita spenta, da creare nelle Console).', ['e1184d45', '843cc19c', '9d257165', 'd09deb16', 'd0fd733d']],
+  ['Ricompense, deposito, casse e Ruota', /worker-(chest|rewards|wheel)|chest|wheel|reward|deposit/,
+    'Premio del giorno e sette giorni, deposito premi sul server, tre casse con probabilità dichiarate, Ruota della Fortuna, premi ai primi dieci della stagione e ai club, Trofeo della Prima Repubblica.',
+    'Apertura delle casse rifatta, niente doppioni, premio del giorno da riscattare con raddoppio facoltativo con video, deposito in cinque stati.',
+    'Casse mostrate prima dell’apertura, gettoni della Ruota non legati alla richiesta, accrediti doppi.',
+    'Completo nel repository; estrazioni decise dal server. La vendita delle casse a pagamento è spenta.', ['037d2539', '07a09230', '97f0418f', '9b314dde', '0585801e']],
+  ['Negozio, acquisti e pagamenti', /worker-(billing|bundle|promo)|billing|src\/ui\/shop|src\/shop|payment-provider|^plugins\/.*billing|play-verifier/,
+    'Negozio con prova dell’avatar, «Compra tutto», Pacchetto Completo (`politicando_complete_bundle`), Reazioni (`politicando_reactions_pack`), Ruota Premium (`politicando_wheel_day`), `politicando_mega_bundle`, tre casse, promozione del giorno.',
+    'Ogni acquisto si accredita a una sola carriera e una volta sola; rimborso, revoca e ripristino su tutti i diritti; verificatore Google (nel repository, non distribuito). I prezzi non sono mai nel codice.',
+    'Probabilità che si potevano aggirare o si ripetevano: ora un solo pannello prima di ogni pagamento con premi casuali.',
+    'Vendite nuove spente. Acquisti mai provati con un pagamento reale. Prodotti da creare nelle Console: vedi [catalogo e prezzi](../negozio-catalogo-prezzi.md). Non committato: Pass, due modalità e bundle «Consigliato» in catalogo, Worker e verificatore.', ['0e6a6842', '6053e2f9', 'f26b7c22', 'de5c94c3']],
+  ['Pubblicità e consenso', /\/ads?[-/.]|appodeal|inmobi|mrec|rewarded/i,
+    'Appodeal su Android e iOS: banner, MREC, interstitial e video premiati; consenso richiesto dopo l’apertura.',
+    'Caricamento anticipato, banner e MREC mai insieme, nessun annuncio automatico durante partite, scene, casse e Carriera Multiplayer; Ad-Free spegne tutti i formati automatici, i video volontari restano.',
+    'Annunci su due pagine vicine, premio senza video completato, richiesta del consenso sopra l’animazione di apertura.',
+    'Verificato solo con un plugin finto. Annunci e consenso reali da provare su telefono. InMobi resta nel codice ma non è il fornitore attivo.', ['5b752bd1', '5bad090f', '6afd9d97']],
+  ['Account, profili e salvataggi', /account|session|cloud|save|worker-profile|src\/saves|profile/,
+    'Sessione nel deposito sicuro del telefono (Keychain, Keystore) con rotazione e revoca, copie online con nome e nota, cronologia di recupero, profilo pubblico separato dal nome di accesso, pagina di cancellazione.',
+    'Collegamento dell’account veritiero con archivio pieno, «Carica partita» e «Account» separati, revoche anche senza rete, controllo completo dei backup.',
+    'Sessioni rinnovate in parallelo, partita che spariva, salvataggi lenti.',
+    'Completo; le carriere vecchie si aprono e ricevono i campi nuovi. Cambio di dispositivo reale non provato.', ['922f817d', 'ce74af0a', '906499ae', 'f1a81041', '0e6a6842']],
+  ['Grafica, UI/UX, animazioni e asset', /^src\/art\/|^art\/|\.css$|scene|avatar|portrait|^icons\//,
+    'Tavolozza originale antracite, oro e verde istituzionale; grafici interattivi; dialoghi una battuta alla volta; scene del Paese; avatar, stanze, cornici, medaglie e immagini fatte con Blender; video promozionali (fuori dal gioco).',
+    'Home e pagine ridisegnate e poi riportate dove richiesto (Home iniziale nel layout precedente), movimento dell’interfaccia con impostazione ridotto o spento, da 320 a 1440 px.',
+    'Testi tagliati, teste fuori inquadratura, braccia e mani dei personaggi, grande cerchio e riquadro «In breve» rimossi, fondi marroni tolti.',
+    'Completo nel repository; verificato in Chrome.', ['34969830', '13354e0f', '2ea69bb6', 'a8bb6c8a', '1a1e08d5', 'e062a201']],
+  ['Avvio e schermata iniziale', /boot-|apertura|bandiera|opening|LaunchScreen|splash/i,
+    'Schermata con il salone delle colonne e le luci; dalla REV7 la bandiera italiana in tessuto tridimensionale che scopre la Home; messaggio in cinque lingue se il gioco non si carica.',
+    'REV9: la stoffa è chiesta subito, insieme a tutto il resto, e parte appena è pronta, senza durata minima; un tocco apre il gioco in ogni momento.',
+    'Lampo bianco nell’app, schermata di avvio vuota o nera su iPhone e Android, bandiera piatta sugli avvii veloci (REV8 e REV9), due passaggi dello shader con estremi invertiti.',
+    'Bandiera vera su ogni dispositivo compatibile; quella piatta solo se la grafica 3D non è disponibile, un file o gli shader falliscono, il contesto si perde o la richiesta non finisce. Da provare su telefoni reali.', ['01a4547d', 'd6fac49b', '6afd9d97', 'd0fd733d']],
+  ['Lingue e traduzioni', /i18n/,
+    'Francese, spagnolo e russo, oltre all’inglese completato; scelta della lingua nelle impostazioni.',
+    'Ricerca delle traduzioni più veloce, testi composti a parti intere, circa 1.800 frasi rifatte a mano (REV7).',
+    'Testi italiani rimasti nelle altre lingue, parole tagliate nelle lingue lunghe, lingua persa se mancava un file del dizionario.',
+    'Cinque lingue controllate in automatico; francese, spagnolo e russo non riletti da madrelingua.', ['4649d2ae', '6f5bd78f', 'b33ac336', '0e1d6caf']],
+  ['Backend, Worker, API e database', /^worker|wrangler|^migrations\/|^server|^sw\.js/,
+    'Rotte per Multiplayer, Pass, premi, casse, Ruota, club, acquisti e area riservata `/admin`; due giri automatici (ogni 15 minuti e ogni minuto, oggi solo su TEST).',
+    'Scritture atomiche e idempotenti, percorso unico delle migrazioni con backup ([d1-migrazioni.md](../d1-migrazioni.md)).',
+    'Parametri numerati diversi su D1, richieste doppie, riconciliazione che chiedeva tabelle assenti.',
+    'Migrazioni solo additive; applicate al database di TEST, non a quello di Production da questo ramo.', ['07a09230', 'e9740f9a', 'e4d1c1d1', '36110cc1']],
+  ['Android, iOS e plugin nativi', /^android\/|^ios\/|^plugins\/|capacitor\.config|cap-sync/,
+    'iOS 1.0.6 (8); deposito sicuro della sessione, StoreKit 2 con aggiornamenti in arrivo, notifiche, regole di backup Android.',
+    'Colore e immagine di avvio coerenti con la schermata iniziale; l’identità iOS non viene più sovrascritta dalla copia (`npm run cap:sync:ios`).',
+    'Schermata di avvio nera su iPhone, controllo di rilascio di Android sulle regole di backup.',
+    'Codice nel repository. Android resta 1.0.18 (20): nessun AAB o IPA creato dopo quelli di partenza.', ['85fca0c0', '922f817d', '01a4547d', '6afd9d97']],
+  ['Sicurezza, privacy e conformità', /privacy|termini|terms|legal|legale|secure|security|delete-account/i,
+    'Diritti, premi, estrazioni e progressi decisi dal server; filtro, blocco, segnalazione e ore di silenzio in chat e club; controllo dei loghi caricati.',
+    'Informativa e termini aggiornati per Multiplayer, chat, club, casse e notifiche; casse a pagamento chiuse in Brasile e Belgio.',
+    'Accessi e rotte del sito di prova ristretti, segnalazioni illeggibili nell’area riservata.',
+    'Testi legali e classificazione d’età da decidere e far controllare dal titolare.', ['ae4a5e6b', '80a7c699', 'd6fac49b']],
+  ['QA, prestazioni e test', /^scripts\//,
+    'Oltre seicento controlli automatici (motore, pagine in Chrome, Worker su database locale), simulazioni dell’economia, rapporti di consegna e di rilascio.',
+    'Risposta al tocco in un fotogramma, solo la pagina aperta viene costruita, menu più pronto sui telefoni lenti, limiti di tempo per ogni prova.',
+    'Controlli rimasti indietro rispetto a decisioni nuove, porte condivise fra browser, prove che si bloccavano.',
+    'Risultati aggiornati nel [rapporto REV9](audit-rilascio-rev9-2026-12-28.md). Restano esterne le prove su telefoni, acquisti e annunci veri.', ['83380c1f', '97f40fcd', '3a412cdb']],
+];
+
+// ---- the milestones, in order
+const MILESTONES = [
+  ['85fca0c0', 'iOS 1.0.6 (8)'], ['c33b39ef', 'Modalità classiche e alternative, motore dei regimi'], ['b5ea74ec', 'Unione europea, leggi, ministeri, scene'], ['d20c2789', 'Primo Multiplayer «Partito contro partito»'], ['f3c8f7fb', 'Multiplayer 2.0, asincrono e Live'],
+  ['ce74af0a', 'Sessione nel deposito sicuro'], ['22510898', 'Carriere alternative con cariche reali'], ['e1184d45', 'Profilo pubblico e Politicando Pass sul server'], ['39939dc3', 'Multiplayer senza limite di durata'], ['07a09230', 'Casse, chat tra amici, segnalazioni'],
+  ['e9740f9a', 'Stagione 1, area /admin, percorso delle migrazioni'], ['6f5bd78f', 'Francese, spagnolo e russo in tutte le pagine'], ['ce6762cc', 'Carriera Multiplayer con il motore vero sul server'], ['e886525f', 'Club e coppe a squadre'], ['f26b7c22', 'Ruota, ricompense, «Compra tutto»'],
+  ['e4d1c1d1', 'Scritture uniche per le partite e giri ripetibili'], ['de5c94c3', 'REV4: acquisti, casse, club, social'], ['bd34c484', 'REV5: ingresso delle pagine, Ruota, sondaggi'], ['803f0419', 'REV6: casse senza doppioni, classifiche, apertura'], ['d6fac49b', 'REV7: bandiera in tessuto, Paesi senza casse a pagamento'],
+  ['e062a201', 'Avvio, Pass e premio del giorno'], ['d0fd733d', 'REV8: barra del Pass, stagione dal 28/12, pulsanti principali'],
+];
+const rev9 = [...all].reverse().find(c => c.title.startsWith('REV9:'));
+if (rev9) MILESTONES.push([rev9.sha, 'REV9: avvio della bandiera, verifica del Pass, suite completa e cronologia per aree']);
+
+// ---- numbers read from git
+const head = git('rev-parse', '--short=8', 'HEAD'), migrations = git('diff', '--name-status', `${FROM}..HEAD`, '--', 'migrations').split('\n').filter(Boolean).map(l => l.split('\t')[1].slice(11)).filter(f => f.endsWith('.sql'));
+const short = paths => (git('diff', '--shortstat', `${FROM}..HEAD`, '--', ...paths) || 'nessuna modifica').replace(/ files? changed/, ' file').replace(/ insertions?\(\+\)/, ' righe aggiunte').replace(/ deletions?\(-\)/, ' tolte').trim();
+const touched = test => all.filter(c => (test.source === '^scripts\\/' ? c.files : real(c)).some(f => test.test(f))).length;
+const days = [...all.reduce((map, c) => map.set(c.day, [...(map.get(c.day) ?? []), c]), new Map())];
+const rounds = list => [...new Set(list.map(c => c.title.match(/^(ZIP\d+|REV\d+|Fase \d|Prompt \d+|Master (?:Upgrade|Evolution)|Multiplayer|Video TikTok)/)?.[1]).filter(Boolean))].join(', ') || 'interventi mirati';
+
+const areaText = AREAS.map(([title, test, added, better, fixed, state, stones], i) => `### ${i + 1}. ${title}
+
+- **Introdotto:** ${added}
+- **Migliorato:** ${better}
+- **Risolto:** ${fixed}
+- **Stato:** ${state}
+- **Tappe:** ${stones.map(stone).join(', ')}. Commit che toccano l’area: ${touched(test)}.`).join('\n\n');
+
+writeFileSync(new URL('../docs/qa/cronologia-da-aab-1.0.18.md', import.meta.url), `# Che cosa è cambiato dall’AAB Android 1.0.18
+
+Punto di partenza: commit \`${FROM}\`. Punto di arrivo: \`${head}\` sul ramo \`feature/inmobi-integrazione\`. ${all.length} commit. Il documento si rigenera con \`node scripts/cronologia.mjs\`; l’elenco completo riga per riga resta in Git (\`git log ${FROM}..${head}\`).
+
+## Dove si trova ogni cosa
+
+| Dove | Che cosa contiene |
+| --- | --- |
+| Repository (ramo di lavoro) | tutto ciò che è descritto qui |
+| Sito TEST (\`politicando-test\`) | le consegne del ramo, l’ultima del ${TEST.date}: ${TEST.version} |
+| Production (sito e Worker) | la versione del ${PRODUCTION.date} (\`${PRODUCTION.version}\`): **nulla di quanto segue** |
+| AAB Android distribuibile | 1.0.18 (20), creato dal commit \`${FROM}\`: **nulla di quanto segue** |
+| IPA iOS | 1.0.6 (8), codice del commit ${stone('85fca0c0')}: le modifiche successive non ci sono |
+
+## L’AAB di partenza
 
 | Prova | Valore |
 | --- | --- |
 | File | \`android/app/build/outputs/bundle/release/politicando-1.0.18-20-PRODUCTION.aab\`, 21.041.099 byte, creato il 7/12/2026 alle 12:18 |
 | Impronta SHA-256 | \`7e8614cb37cade715d2204d8281c6d31e72db61876fe8debbe772fe3c3c5705f\` |
-| Versione dentro il pacchetto | \`versionName 1.0.18\` letto dal manifesto dell'AAB; \`versionCode 20\` nel nome del file e in \`build.gradle\` |
-| Contenuto web | I file del gioco nell'AAB sono uguali byte per byte alla cartella \`www/\` del commit \`dec46506\` (7/12/2026 12:18:24, «Android: versionCode 20, versionName 1.0.18»). In più ci sono solo \`cordova.js\` e \`cordova_plugins.js\`, aggiunti da Capacitor |
+| Versione dentro il pacchetto | \`versionName 1.0.18\` letto dal manifesto dell’AAB; \`versionCode 20\` nel nome del file e in \`build.gradle\` |
+| Contenuto web | i file del gioco nell’AAB sono uguali byte per byte alla cartella \`www/\` del commit \`${FROM}\`; in più solo \`cordova.js\` e \`cordova_plugins.js\`, aggiunti da Capacitor |
 | Timbro del gioco | \`20261207-2\`, 384 file |
 
-La corrispondenza fra AAB e commit è quindi verificata sul file, non dedotta dalle date.
-
-## Che cosa non si può stabilire da qui
-
-- Se la 1.0.18 (20) sia stata davvero distribuita, a chi e in quale data: serve la Play Console. Il commit dice che il codice 19 risultava già usato su Google Play; è l'unica traccia.
-- Il \`versionCode\` più alto già caricato: va letto nella Play Console prima del prossimo AAB.
-- Se la build iOS 1.0.6 (8) sia stata inviata o approvata: serve App Store Connect.
-- Il repository non ha tag di versione, quindi nessuna pubblicazione è segnata in Git.
-
-## Stato di pubblicazione
-
-- **Production** (sito e Worker): l'ultima versione risulta del 7/12/2026 (\`393bff42-ef48-46f4-9b7d-da75aa9cae0a\`). Nessun commit successivo vi è stato pubblicato da questo ramo.
-- **TEST** (\`politicando-test\`): riceve le consegne del ramo; ogni rapporto \`consegna-*.md\` riporta la versione pubblicata.
-- **App Android e iOS**: nessun pacchetto creato dopo la 1.0.18 e la 1.0.6. Tutto ciò che segue non è nelle app dei giocatori.
+Non si può stabilire da qui: se la 1.0.18 (20) sia stata distribuita e a chi (serve la Play Console, dove va letto anche il \`versionCode\` più alto caricato); se la iOS 1.0.6 (8) sia stata inviata o approvata (serve App Store Connect). Il repository non ha tag di versione.
 
 ## Quanto è cambiato
 
 | Parte | Differenza |
 | --- | --- |
-| Gioco (\`src/\`) | ${short('src')} |
-| Worker | ${short(git('ls-files', 'worker*.js').trim().split('\n'))} |
-| Motore dei duelli (\`duel/\`) | ${short('duel')} |
-| Prove (\`scripts/\`) | ${short('scripts')} |
-| Android | ${short('android')} |
-| iOS | ${short('ios')} |
-| Plugin nativi | ${short('plugins')} |
-| Sorgenti Blender (\`art/\`) | ${short('art')} |
-| Database | ${news.length} migrazioni nuove: ${news.map(n => `\`${n}\``).join(', ')} |
+| Gioco (\`src/\`) | ${short(['src'])} |
+| Worker | ${short(git('ls-files', 'worker*.js').split('\n'))} |
+| Motore dei duelli (\`duel/\`) | ${short(['duel'])} |
+| Prove (\`scripts/\`) | ${short(['scripts'])} |
+| Android | ${short(['android'])} |
+| iOS | ${short(['ios'])} |
+| Plugin nativi | ${short(['plugins'])} |
+| Sorgenti Blender (\`art/\`) | ${short(['art'])} |
+| Database | ${migrations.length} migrazioni nuove, solo additive |
 
-## Che cosa è cambiato, area per area
+Migrazioni: ${migrations.map(n => `\`${n}\``).join(', ')}.
 
-### Funzioni nuove
-- **Multiplayer** (non esisteva nella 1.0.18): partite asincrone e Live, contro persone o contro l'IA, a due o due contro due; carriera completa con lo stesso motore; amici, chat, reazioni, tornei, classifiche, statistiche, spettatori.
-- **Club**: ruoli, inviti, ricerca, sfide interne, tornei, regolamento, logo, stagioni con premi ai primi dieci club.
-- **Politicando Pass**: 30 livelli, percorso gratuito e Premium, missioni, stagioni con storico.
-- **Deposito premi, casse, Ruota della Fortuna**, promozione del giorno.
-- **Profilo pubblico** con stanze, cornici, titoli, medaglie, ingressi e scene di vittoria.
-- **Politigram e Facepolis**, scene del Paese e delle istituzioni, notte elettorale rinnovata.
-- **Francese, spagnolo e russo**, oltre all'inglese completato.
-- Area riservata \`/admin\` e sito di prova con Test Lab.
+## Lavoro non ancora committato
 
-### Funzioni eliminate o sostituite
-- Il vecchio duello separato: il Multiplayer ha due sole modalità, con le pagine della carriera. Le partite già iniziate si finiscono con le loro regole.
-- Riquadro «In breve» e grande cerchio nelle pagine; fotografie di sfondo della Home, dell'Account e dei Salvataggi.
+Billing del Pass e delle due modalità, trasformazione del gioco in monarchia e crisi di regime, bundle nel Negozio, correzioni REV9: è nel ramo di lavoro, senza commit né deploy, quindi non entra nei conteggi qui sopra.
+
+## Funzioni eliminate o sostituite
+
+- Il vecchio duello separato: il Multiplayer ha due sole modalità, con le pagine della carriera; le partite già iniziate si finiscono con le loro regole.
+- Riquadro «In breve» e grande cerchio nelle pagine; fotografie di sfondo di Home, Account e Salvataggi.
 - Premio per il profilo Instagram, spento per le regole di Meta; premio TikTok ancora spento.
 - Oggetti «Palazzo» della Cassa Presidenziale: non si trovano più, chi li ha li tiene.
 
-### Gioco e modalità
-- Leggi con tutto l'iter (commissione, emendamenti, Aula, attuazione), promesse che diventano leggi, primarie, congressi, coalizioni per tipo di voto, percorso da indipendente, mandati e calendario reali.
-- Sondaggi per tipo di elezione, anche comunali; campagna con sala operativa; trattative con controproposte.
-- Modalità alternative (monarchie, regimi, crisi, rivoluzione) con regole, pagine e scene proprie.
-- Finanze, Organizzazione, Segreteria, Persone, Territori, Diplomazia, Vita personale ridisegnate e ampliate.
+## Area per area
 
-### Negozio, acquisti, pubblicità
-- Negozio ridisegnato con prova dell'avatar. Prodotti aggiunti nel codice: \`politicando_complete_bundle\`, \`politicando_reactions_pack\`, \`politicando_wheel_day\`, \`politicando_mega_bundle\` e le tre casse. **I prezzi non sono mai nel codice.** Le vendite nuove sono spente: [negozio-catalogo-prezzi.md](../negozio-catalogo-prezzi.md), [casse-negozio.md](casse-negozio.md).
-- Ogni acquisto si accredita a una sola carriera e una volta sola; rimborsi e ripristino su tutti i diritti.
-- Annunci: caricamento anticipato, banner e MREC mai insieme, nessun annuncio automatico durante partite, scene e casse; Ad-Free spegne tutti i formati automatici, i video volontari restano.
+${areaText}
 
-### Grafica, avvio e navigazione
-- Tavolozza originale (antracite, oro, verde istituzionale), schede e grafici interattivi, dialoghi una battuta alla volta, immagini e scene fatte con Blender.
-- Schermata iniziale: salone con le colonne e, dalla REV7, la bandiera italiana in tessuto che scopre la Home. Nessun lampo bianco nell'app.
-- Tutorial a 22 passi, guida in 14 capitoli, Impostazioni a gruppi. Tocco che risponde in un fotogramma, solo la pagina aperta viene costruita.
+## Tappe principali
 
-### Dati, server, compatibilità
-- Migrazioni da 0013 in poi, solo aggiunte: nessuna tabella o colonna tolta. Percorso unico con backup in [d1-migrazioni.md](../d1-migrazioni.md).
-- Salvataggi con cronologia di recupero, copie online e nomi; carriere di trent'anni più leggere; le carriere vecchie si aprono e ricevono i campi nuovi.
-- Due giri automatici in più (ogni 15 minuti e ogni minuto), oggi attivi solo su TEST.
+| Data | Commit | Tappa |
+| --- | --- | --- |
+${MILESTONES.map(([sha, what]) => { const c = bySha.get(sha) ?? all.find(x => x.sha.startsWith(sha)); if (!c) throw new Error(`Tappa ${sha} non trovata`); return `| ${c.day} | \`${c.sha}\` | ${what} |`; }).join('\n')}
 
-### Sicurezza, privacy, regole
-- Sessione nel deposito sicuro del telefono (Keychain, Keystore), con rotazione e revoca. Diritti, premi, estrazioni e progressi decisi dal server.
-- Chat e club con filtro, blocco, segnalazione e ore di silenzio; loghi e immagini controllati dal server.
-- Informativa e termini aggiornati per Multiplayer, chat, club, casse e notifiche. Casse a pagamento chiuse in Brasile e Belgio, probabilità dichiarate prima di ogni pagamento.
+## Giorno per giorno
 
-### Android e iOS
-- Android: \`versionCode\` e \`versionName\` non sono stati cambiati (20, 1.0.18). Dopo l'AAB: regole di backup, colore di avvio, plugin degli annunci e degli acquisti.
-- iOS: 1.0.6 (8), sessione nel Keychain, StoreKit 2 con aggiornamenti in arrivo.
-
-### Prove introdotte
-Le prove automatiche sono passate a oltre seicento programmi. Risultati dell'ultima corsa: [test-finali-pubblicazione.md](test-finali-pubblicazione.md). Quelle precedenti sono nei rapporti \`consegna-*.md\`.
-
-## Tutti i commit
-
-«Area» viene dai file toccati, dalla più alla meno coinvolta. I commit «www rigenerata» contengono solo il pacchetto web prodotto dalle sorgenti.
-
-| Data | Commit | Area | Modifiche apportate | Stato di pubblicazione |
-| ---- | ------ | ---- | ------------------- | ---------------------- |
-${rows.join('\n')}
+| Data | Commit | Dal | Al | Lavori |
+| --- | --- | --- | --- | --- |
+${days.map(([day, list]) => `| ${day} | ${list.length} | \`${list[0].sha}\` | \`${list.at(-1).sha}\` | ${rounds(list)} |`).join('\n')}
 `);
-console.log(`${list.length} commit scritti.`);
+console.log(`${all.length} commit raggruppati in ${AREAS.length} aree.`);

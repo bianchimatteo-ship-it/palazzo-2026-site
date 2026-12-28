@@ -5,7 +5,9 @@ import * as I18N from '../src/core/i18n.js';
 import { createIndependentDetector } from './lib/i18n-independent.mjs';
 import * as M from '../src/core/game-modes.js';
 import { DECISIONS, advanceRegime, createRegime, decideRegime, pushRegime, actRegime, regimeActionsView, regimeView } from '../src/core/regime-engine.js';
-import { ballotPanel, decisionPrice, decisionText, goalsPanel } from '../src/ui/regime-view.js';
+import { ballotPanel, decisionPrice, decisionText, goalsPanel, plotPanel, risePanel } from '../src/ui/regime-view.js';
+import { actRise, advanceRise, createRise, riseView } from '../src/core/regime-rise.js';
+import { EDICTS, SUCCESSIONS } from '../src/core/regime-special.js';
 
 const texts = new Set(), names = new Set();
 const add = value => { if (typeof value === 'string' && /[a-zà-ù]{3}/i.test(value)) texts.add(value.trim()); };
@@ -47,6 +49,27 @@ for (const text of ['La decisione spetta al vertice: puoi spingere per una linea
   'Il partito che dirigi nel Regno', 'Scegli il partito', 'Nessun partito', 'Gruppo alla Camera', 'Gruppo misto', 'Parti con un seggio alla Camera dei deputati, nel gruppo che scegli.', 'Nel Regno si vota e ci si candida con il calendario ordinario delle elezioni.', 'Scegli il partito che dirigi nel Regno.', 'Chi porta la Corona non può candidarsi.', 'Chi è erede al trono non può candidarsi.', 'Il Presidente della Repubblica in carica non può candidarsi.', 'Un ufficiale in servizio non può candidarsi.',
   'Chi porta la Corona non può avere la tessera di un partito.', 'Un ufficiale in servizio non può avere la tessera di un partito.', 'Chi è erede al trono non può avere la tessera di un partito.', 'Il Presidente della Repubblica in carica non può avere la tessera di un partito.', 'Sotto la forma «Dittatura» non ci sono partiti liberi.', 'Le elezioni sono sospese', 'Le elezioni libere sono annullate: si vota solo nelle consultazioni del regime', 'Elezioni politiche della transizione', 'Inizia la carriera: Capo del regime', 'consultazioni controllate',
   'Fedeltà dell’apparato a 41: sotto 55 il rischio di una congiura cresce ogni settimana.', 'Movimento repubblicano a 58: sopra 62, con il Paese in fermento, chiederà un referendum.', 'Consultazione del regime tra 14 settimane: le liste si aprono tra 2.', 'Consultazione del regime tra 8 settimane: le liste sono aperte.', 'Consultazione del regime tra 5 settimane: l’opposizione è ammessa.', 'Consultazione del regime tra 5 settimane: l’opposizione è esclusa.', 'Il vertice risponde entro 3 settimane.', 'DECISIONE · 3 SETTIMANE', 'Esponente politico']) add(text);
+
+// the two roads of a classic career, the monarchist project played to every end, the laws of the Kingdom and the plot of the player (regime-rise.js, regime-special.js)
+const open = { 'monarchia-assoluta': { ok: true }, 'crisi-di-regime': { ok: true } }, shut = { 'monarchia-assoluta': { ok: false }, 'crisi-di-regime': { ok: false } };
+html(risePanel({ access: open, project: null })); html(risePanel({ access: shut, project: null }));
+for (let i = 0; i < 60; i++) {
+  const rand = rng(`rise${i}`); let rise = createRise({ week: 1, date: dateOf(1) });
+  for (let week = 2; week < 80; week++) {
+    const wallet = { week, capital: i % 3 ? 100 : 2, ap: i % 5 ? 30 : 0, funds: i % 2 ? 1e5 : 100, reputation: 40 + (i % 40) };
+    const view = riseView(rise, wallet); html(risePanel({ access: open, project: view })); for (const item of [...view.moves, ...view.proclaim]) add(item.reason);
+    const can = [...view.moves, ...view.proclaim].filter(item => item.available); if (!can.length) continue;
+    const done = actRise(rise, can[Math.floor(rand() * can.length)].id, { ...wallet, date: dateOf(week), rand }); rise = done.rise; add(done.line);
+    const step = advanceRise(rise, { date: dateOf(week), rand }); rise = step.rise; for (const line of step.lines) add(line);
+    if (done.proclaimed) break;
+  }
+}
+html(plotPanel({ factions: [{ id: 'comandi', label: 'Comandi militari', value: 40 }, { id: 'apparati', label: 'Prefetture e polizia', value: 30 }, { id: 'palazzo', label: 'Parlamento e palazzi', value: 20 }, { id: 'piazza', label: 'Piazza', value: 10 }], support: 30, chance: 25, exposure: 40 }));
+for (const item of [...Object.values(EDICTS), ...Object.values(SUCCESSIONS)]) { add(item.label); add(item.detail); }
+for (const text of ['In vigore', 'Editti del Regno', 'Le leggi le firma il Sovrano: ogni editto in vigore pesa sul Paese e sulla cassa, settimana dopo settimana.', 'Legge di successione', 'Chi erediterà la Corona, e quanto la corte si agita per deciderlo.', 'La tua congiura', 'Quattro appoggi da costruire senza farsi scoprire; poi si decide se agire.',
+  'Confermi? La crisi non si richiude', 'Il progetto monarchico comincia.', 'La crisi di regime è aperta.', 'Il progetto monarchico è abbandonato.', 'Il progetto monarchico · simulazione.', 'Si apre la crisi di regime', 'La Repubblica diventa un Regno', 'Il nuovo Sovrano sale al trono', 'Il progetto monarchico è già in corso.', 'La carriera è già in un regime.', 'Nessun progetto monarchico in corso.',
+  'Le due modalità insieme', 'Monarchia assoluta e Crisi di regime e colpo di Stato, con un acquisto solo. Restano tue per sempre.', 'Con lo sblocco puoi iniziare una carriera in questa modalità o trasformare quella che hai dalla pagina Ordinamento.', 'La scegli da «Nuova partita», o apri la trasformazione dalla pagina Ordinamento di una carriera.', 'Vedi la Monarchia assoluta', 'Vedi la Crisi di regime',
+  'Acquisto verificato: il Pass Premium di questa stagione è attivo.', 'Possiedi già questo prodotto: non c’è nulla da pagare.']) add(text);
 
 await I18N.setLanguage('en');
 assert.ok(I18N.bookSize() > 1000, 'Il frasario inglese è caricato.');

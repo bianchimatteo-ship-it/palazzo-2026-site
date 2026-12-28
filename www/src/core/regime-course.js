@@ -1,6 +1,6 @@
 // The course of a regime (used by core/regime-engine.js only): who decides and who can only push, the consultations a «regime autoritario» calls and counts, the goals of each role
 // with their victories and defeats. Pure functions of the regime: the same seed gives the same history.
-import { REGIME_ROLES, knownForm, regimeRoleCaps } from './game-modes.js?v=20261227-2';
+import { REGIME_ROLES, knownForm, regimeRoleCaps } from './game-modes.js?v=20261228-1';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
@@ -101,6 +101,7 @@ const G = Object.freeze({
   privato: []
 });
 const END_TEXT = Object.freeze({
+  potere: 'Obiettivo raggiunto: la tua congiura conquista il potere.', unita: 'Obiettivo raggiunto: esci dalla congiura con un posto nel governo di unità nazionale.', arresto: 'Sconfitta: la tua congiura fallisce e finisci agli arresti.',
   trono: 'Obiettivo raggiunto: sali al trono con una successione legittima.', vertice: 'Obiettivo raggiunto: conquisti il vertice del regime.', giunta: 'Obiettivo raggiunto: i comandi che hai sostenuto prendono il potere.', apertura: 'Obiettivo raggiunto: guidi il Paese fuori dal regime.',
   deposto: 'Sconfitta: perdi il vertice dello Stato.', epurato: 'Sconfitta: la tua cordata è scoperta e perdi la carica.', processato: 'Sconfitta: la congiura che hai sostenuto fallisce e perdi il comando.', istituzioni: 'Sconfitta: le istituzioni che difendevi cadono.'
 });
@@ -114,6 +115,10 @@ export function goalsOf(regime) {
 }
 export function endingOf(before, after) {
   const from = roleOf(before), to = roleOf(after), endedNow = after.ended && !before.ended;
+  const plotted = after.plot?.outcome !== before.plot?.outcome ? after.plot?.outcome : null;
+  if (plotted === 'riuscito') return ['potere', 'vittoria'];
+  if (plotted === 'compromesso') return ['unita', 'vittoria'];
+  if (plotted === 'fallito') return ['arresto', 'sconfitta'];
   if (from === 'erede' && to === 'sovrano') return ['trono', 'vittoria'];
   if (from === 'gerarca' && to === 'vertice') return ['vertice', 'vittoria'];
   if (from === 'ufficiale' && after.form === 'giunta-militare' && before.form !== after.form && before.flags?.backedCoup) return ['giunta', 'vittoria'];

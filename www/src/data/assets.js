@@ -10,7 +10,7 @@ export const ASSETS = Object.freeze({
   // the three chests: closed and open for the lists, and the strip with the seven moments of the opening (ui/chest-scene.js)
   ...Object.fromEntries([['argento', 'Cassa Argento'], ['tricolore', 'Cassa Tricolore'], ['presidenziale', 'Cassa Presidenziale']].flatMap(([id, name]) => [[`cassa-${id}`, A(`cassa-${id}`, 480, 400, 'drawn', name)], [`cassa-${id}-aperta`, A(`cassa-${id}-aperta`, 480, 400, 'drawn', `${name} aperta`)], [`cassa-${id}-apre`, A(`cassa-${id}-apre`, 3360, 400, 'drawn', `${name}: i sette momenti dell’apertura`)]])),
   // the two special modes in the shop
-  'modo-monarchia': A('modo-monarchia', 960, 531, 'drawn', 'La sala del trono di un regno, di giorno'), 'modo-crisi': A('modo-crisi', 960, 531, 'drawn', 'Il palazzo nella notte in cui le istituzioni vacillano'),
+  'modo-monarchia': A('modo-monarchia', 960, 531, 'drawn', 'La sala del trono di un regno, di giorno'), 'modo-insieme': A('modo-insieme', 960, 531, 'drawn', 'La corona e la barriera sullo stesso palco, con il tricolore'), 'modo-crisi': A('modo-crisi', 960, 531, 'drawn', 'Il palazzo nella notte in cui le istituzioni vacillano'),
   // backgrounds, rooms, entrances and victories of the profile (ids of data/cosmetics.js); the last four are layers moved by the game
   'card-palazzo': A('card-palazzo', 960, 360, 'drawn', 'Palazzo'), 'card-servizio-pubblico': A('card-servizio-pubblico', 960, 360, 'drawn', 'Servizio Pubblico'), 'card-sala-istituzioni': A('card-sala-istituzioni', 960, 360, 'drawn', 'Sala delle Istituzioni'), 'card-quirinale': A('card-quirinale', 960, 360, 'drawn', 'Colle al crepuscolo'), 'card-tricolore': A('card-tricolore', 960, 360, 'drawn', 'Drappo tricolore'),
   'card-marmo': A('card-marmo', 960, 360, 'drawn', 'Marmo'), 'card-notte-repubblica': A('card-notte-repubblica', 960, 360, 'drawn', 'Notte della Repubblica'),
@@ -28,6 +28,7 @@ export const ASSETS = Object.freeze({
   // the marks of the two social networks, at the size of the page head
   'social-politigram': A('social-politigram', 192, 192, 'drawn', 'Marchio di Politigram'), 'social-facepolis': A('social-facepolis', 192, 192, 'drawn', 'Marchio di Facepolis'),
   // the first seconds of the game (index.html): the hall behind the logo and what each of its four lamps adds to it (src/boot-guard.js). The start never waits for them
+  'apertura-primo': A('apertura-primo', 240, 960, 'drawn', 'Schermata iniziale: la colonna in primo piano'),
   'apertura': A('apertura', 1080, 1080, null, 'Schermata iniziale: la sala dietro al logo, a luci spente'), ...Object.fromEntries(['verde', 'bianca', 'rossa', 'oro'].map(id => [`apertura-${id}`, A(`apertura-${id}`, 540, 540, null, `Schermata iniziale: la luce ${id}`)])), 'apertura-logo': A('apertura-logo', 580, 578, null, 'Schermata iniziale: la luce delle quattro lampade sul logo')
 });
 // the versions of the files change with the stamp of the build

@@ -1,5 +1,5 @@
-# Politicando 2026: the two scenes of the special modes in the shop (src/ui/shop-modes.js). Same light, same gold, two worlds: the throne room of a kingdom by day, the palace on the night the institutions shake.
-#   Blender -b --factory-startup -P art/blender/modi.py -- <output folder> [modo-monarchia|modo-crisi]
+# Politicando 2026: the scenes of the special modes and of their bundle in the shop (src/ui/shop-modes.js). Same light, same gold, two worlds: the throne room of a kingdom by day, the palace on the night the institutions shake.
+#   Blender -b --factory-startup -P art/blender/modi.py -- <output folder> [modo-monarchia|modo-crisi|modo-insieme]
 import os, sys, math, bpy
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from comune import *
@@ -67,4 +67,34 @@ def crisi():
     for x, y, e in ((-3.2, 1.0, 95), (3.3, .9, 105), (0, -3.2, 45)): d = bpy.data.lights.new('fumogeno', 'POINT'); d.energy = e; d.color = (1, .22, .1); d.shadow_soft_size = .4; o = bpy.data.objects.new('fumogeno', d); bpy.context.collection.objects.link(o); o.location = (x, y, 1.1)
     world('#4c5a54', .6); rig((0, 4, 2), 1200, 560, 420, 9, (.86, .95, .9), (.8, .92, .88)); light((0, 3.4, .3), 260, 5, (1, .8, .56), (0, 6.4, 3), 'facciata')
     camera((0, -9.2, 2.75), (0, 4, 2.75), 43, shift=.035); shoot('modo-crisi', 1120, 620)
-run({'modo-monarchia': monarchia, 'modo-crisi': crisi})
+# the bundle: one stage, two worlds — what a Crown hands down and what a night of crisis leaves, the flag of the Country between them
+def modo_insieme():
+    opaque(); g = gold(.24); velvet = noise('#1a4634', '#123526', 30, .92); iv = noise('#e9dfc6', '#cdbf9f', 2.2, .28)
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 9, 4), rotation=(math.radians(90), 0, 0)); o = bpy.context.object; o.scale = (40, 18, 1); put(o, sky('#08130f', '#1f4536', .9), smooth=False)
+    box((30, 14, .2), (0, 2, -.9), mat('#0d1814', .1, .22), 0)
+    cyl(3.7, .5, (0, 0, -.55), velvet, .08); ring(3.72, .06, (0, 0, -.32), g); ring(3.72, .04, (0, 0, -.8), g); cyl(3.1, .2, (0, 0, -.22), iv, .05); ring(3.1, .045, (0, 0, -.1), g)
+    # the Crown: a red cushion on a short column, the sceptre leaning on it
+    red = mat('#8d1f2c', 0, .72); column((-1.55, .1, -.12), .82, .46, iv, g); box((1.35, 1.25, .26), (-1.55, .1, .86), red, .13)
+    for sx in (-1, 1):
+        for sy in (-1, 1): ball(.075, (-1.55 + sx * .66, .1 + sy * .6, .86), g); cyl(.02, .22, (-1.55 + sx * .66, .1 + sy * .6, .74), g, 0, v=10)
+    crown((-1.55, .1, .97), 1.05); cyl(.05, 1.75, (-1.55, -.66, 1.02), g, .01, (math.radians(8), math.radians(90), 0), v=20); ball(.12, (-.66, -.66, 1.02), g); ball(.08, (-2.43, -.66, 1.02), g)
+    # the crisis: the barrier across, the red lamp on it, the sealed decree
+    conc = mat('#8d8a80', 0, .85); box((1.55, .5, .2), (1.6, .1, -.02), conc, .04)
+    for x in (1.0, 2.2): box((.12, .12, 1.0), (x, .1, .55), mat('#4b5250', .6, .4), .02)
+    for z in (.62, 1.02):
+        box((1.75, .1, .24), (1.6, .02, z), mat(IVORY, .1, .5), .03)
+        for k in range(4): box((.2, .115, .245), (.93 + k * .45, .02, z), mat(RED, .1, .45), .01, (0, math.radians(30), 0))
+    cyl(.13, .14, (1.6, .02, 1.22), mat('#262c28', .5, .4), .02); ball(.13, (1.6, .02, 1.35), glow('#ff4a2a', 9))
+    paper = mat('#e9dfc6', 0, .75); box((.85, 1.1, .03), (1.35, -1.15, -.08), paper, .005, (0, 0, math.radians(-14)))
+    for k in range(5): box((.56, .045, .006), (1.38 - .01 * k, -.82 - k * .14, -.06), mat('#4a4438', 0, .9), 0, (0, 0, math.radians(-14)))
+    cyl(.17, .05, (1.42, -1.55, -.05), mat('#8d1f2c', .2, .35), .015)
+    # between the two, the flag of the Country, and the gold laurel of who reaches the top
+    flag((0, 1.25, 1.55), 1.15, .72, amp=.11, pole=1.8, foot=None)
+    for side in (-1, 1):
+        for k in range(9):
+            a = math.radians(-78 + k * 15); x = side * (.35 + math.cos(a) * .95); z = .72 + math.sin(a) * .62
+            o = ball(.13, (x * .72, -1.35, z * .5 - .06), gold(.3)); o.scale = (.42, .3, 1.15); o.rotation_euler = (0, -side * a * .75 + side * math.radians(20), 0)
+    world('#3d5248', .55); rig((0, 0, .9), 760, 300, 520, 7.5, (1, .9, .74), (.82, .95, .9))
+    light((-3.2, -1.2, 3.4), 90, 1.2, (1, .86, .62), (-1.55, .1, 1.2), 'corona'); light((3.4, 1.4, 2.6), 110, 1.0, (1, .35, .2), (1.6, .1, .9), 'allarme')
+    camera((0, -10.8, 4.6), (0, 0, .95), 54); shoot('modo-insieme', 1120, 620)
+run({'modo-monarchia': monarchia, 'modo-crisi': crisi, 'modo-insieme': modo_insieme})

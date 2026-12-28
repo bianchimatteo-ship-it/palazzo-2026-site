@@ -13,7 +13,8 @@
 // Tokens: a purchase token is NEVER stored or logged: only its SHA-256 hash is (it identifies the purchase and cannot be used to call Google). A token belongs to ONE account.
 // Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
-import { adFreeDays } from './worker-pass.js';
+import { adFreeDays, applyPassPurchase, passTarget, seasonPassOwned, currentSeason } from './worker-pass.js';
+import { roadOf } from './src/data/pass-season.js';
 import { buyWheelDay, purchasedWheelDay, refundWheelDay } from './worker-wheel.js';
 import { deliverMega, megaDelivered, megaSalesOpen, refundMega } from './worker-bundle.js';
 import { buyChest, chestCountryClosed, chestSalesOpen, purchasedChest, refundChest } from './worker-chests.js';
@@ -96,7 +97,7 @@ export const playApi = env => env.PLAY_API ?? realApi(env);
 // PURCHASED (entitled), and EXPIRED | ON_HOLD | PAUSED (not entitled, no refund).
 export function readProduct(data) {
   const state = data?.purchaseState === 0 ? 'PURCHASED' : data?.purchaseState === 2 ? 'PENDING' : 'CANCELED';
-  return { state, entitled: state === 'PURCHASED', acknowledged: data?.acknowledgementState === 1, consumed: data?.consumptionState === 1, orderId: String(data?.orderId ?? '').slice(0, 64) || null, test: data?.purchaseType === 0, accountRef: data?.obfuscatedExternalAccountId ?? null, expiresAt: null, autoRenewing: null, basePlan: null, sku: null };
+  return { purchasedAt: Number(data?.purchaseTimeMillis) || null, state, entitled: state === 'PURCHASED', acknowledged: data?.acknowledgementState === 1, consumed: data?.consumptionState === 1, orderId: String(data?.orderId ?? '').slice(0, 64) || null, test: data?.purchaseType === 0, accountRef: data?.obfuscatedExternalAccountId ?? null, expiresAt: null, autoRenewing: null, basePlan: null, sku: null };
 }
 export function readSubscription(data) {
   const line = data?.lineItems?.[0] ?? {};
@@ -133,13 +134,16 @@ const OVERLAP = product => { const keys = entitlementsOfProduct(product), mega =
 // Is an entitlement still valid? (one that has an expiry and is past it is not, whatever a late notification says)
 export const entitlementLive = (row, now = Date.now()) => Boolean(row?.active) && (row.expires_at == null || row.expires_at > now || row.state === 'IN_GRACE_PERIOD');
 
+// The Pass and the two modes have switches of their own, closed unless "1". The Pass is sold only where the Pass itself is on.
+export const passSalesOpen = env => env?.PASS_SALES_ENABLED === '1' && env?.PASS_ENABLED === '1';
+export const modeSalesOpen = env => env?.MODES_SALES_ENABLED === '1';
 // MAY THIS PRODUCT BE GRANTED NOW? Two locks, both needed, the same for the two stores: the list of what can be sold written in the catalogue (resolveStoreProduct knows nothing else) and, for the
 // chests and «Compra tutto», the switch of the server. Asked before anything is written, by every road that can grant (verify, restore, notifications). What was ALREADY delivered passes: a closed sale takes nothing back and stops no refund.
 export function saleOpen(env, store, product) {
   if (product.id !== PRODUCTS[0].id && !resolveStoreProduct(store, product.id)) return false;
-  return product.effect.type === 'chest' ? chestSalesOpen(env) : product.effect.type === 'mega-bundle' ? megaSalesOpen(env) : true;
+  return product.effect.type === 'chest' ? chestSalesOpen(env) : product.effect.type === 'mega-bundle' ? megaSalesOpen(env) : product.effect.type === 'pass' ? passSalesOpen(env) : product.effect.type === 'game-mode' ? modeSalesOpen(env) : true;
 }
-const deliveredBefore = async (db, userId, product, hash) => (product.effect.type === 'chest' ? Boolean(await purchasedChest(db, userId, hash)) : product.effect.type === 'mega-bundle' ? megaDelivered(db, userId, hash) : false);
+const deliveredBefore = async (db, userId, product, hash) => (product.effect.type === 'chest' ? Boolean(await purchasedChest(db, userId, hash)) : product.effect.type === 'mega-bundle' ? megaDelivered(db, userId, hash) : ['pass', 'game-mode'].includes(product.effect.type) ? Boolean(await db.prepare('SELECT 1 AS yes FROM purchases WHERE token_hash = ? AND user_id = ? AND state = \'PURCHASED\'').bind(hash, userId).first()) : false);
 const mayGrant = async (env, db, store, userId, product, hash) => saleOpen(env, store, product) || deliveredBefore(db, userId, product, hash);
 
 // Records what Google says and applies it: purchases row, entitlement or funds credit. Called by /verify, /restore and the notifications. Returns { status, ... }.
@@ -152,6 +156,8 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
   const state = google.state;
   const expiresAt = google.expiresAt ?? null;
   if ((google.entitled || state === 'PENDING') && !(await mayGrant(env, db, store, userId, product, hash))) return { status: 'sale-closed', state };
+  // a Pass is taken only if there is a season, with its prizes, to give it to: refused, nothing is written and nothing is acknowledged
+  if (product.effect.type === 'pass' && google.entitled && !existing && !await passTarget(db, userId, google.purchasedAt ?? now)) return { status: 'pass-closed', state };
   const mega = product.effect.type === 'mega-bundle';
   let bundle = null;
   if (mega && google.entitled) {
@@ -171,9 +177,12 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
       .bind(state, google.acknowledged || existing.acknowledged ? 1 : 0, google.consumed || existing.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, google.orderId, at, hash, userId).run();
   }
   if (state === 'PENDING') return { status: 'pending' };
-  let credit = null, chest = null, wheel = null;
+  let credit = null, chest = null, wheel = null, pass = null;
   if (product.kind === KIND.CONSUMABLE) {
-    if (product.effect.type === 'chest') {
+    if (product.effect.type === 'pass') {
+      // the Pass of one season: the right is written before the app may consume the purchase; a refund closes it, what was claimed stays
+      pass = await applyPassPurchase(db, userId, hash, { entitled: google.entitled, canceled: state === 'CANCELED', purchasedAt: google.purchasedAt ?? null }, now);
+    } else if (product.effect.type === 'chest') {
       // a chest: one row for this purchase, written before the app may consume it; a refund closes it only if nobody has opened it
       if (google.entitled) chest = await buyChest(db, userId, product, hash, at, { intent });
       else { if (state === 'CANCELED') await refundChest(db, userId, hash, at); chest = await purchasedChest(db, userId, hash); }
@@ -204,10 +213,10 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
       await db.prepare('UPDATE purchases SET acknowledged = 1 WHERE token_hash = ?').bind(hash).run();
     } catch { /* the app can acknowledge it as well; the next verification retries */ }
   }
-  return { status: google.entitled ? 'granted' : state.toLowerCase(), state, credit, ...(chest ? { chest } : {}), ...(wheel ? { wheel } : {}), ...(bundle ? { bundle } : {}), acknowledged };
+  return { status: google.entitled ? 'granted' : state.toLowerCase(), state, credit, ...(chest ? { chest } : {}), ...(wheel ? { wheel } : {}), ...(pass ? { pass } : {}), ...(bundle ? { bundle } : {}), acknowledged };
 }
 
-async function entitlementsOf(db, userId, now = Date.now()) {
+export async function entitlementsOf(db, userId, now = Date.now()) {
   const rows = (await db.prepare('SELECT entitlement, active, expires_at, state, source_token_hash FROM entitlements WHERE user_id = ?').bind(userId).all()).results ?? [];
   const out = {};
   for (const row of rows) out[row.entitlement] = { active: entitlementLive(row, now), expiresAt: row.expires_at ?? null, state: row.state ?? null };
@@ -225,7 +234,7 @@ async function overview(env, db, userId, now = Date.now(), open = purchasesEnabl
     db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND source = \'iap\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
     db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
   ]);
-  return { ok: true, purchasesEnabled: open, sales: { chests: open && chestSalesOpen(env) && !chestCountryClosed(env, country), mega: open && megaSalesOpen(env) && !chestCountryClosed(env, country), ...(chestCountryClosed(env, country) ? { country: true } : {}) }, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), items: await grantsOf(db, userId), pass: env.PASS_ENABLED === '1', credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
+  return { ok: true, purchasesEnabled: open, sales: { chests: open && chestSalesOpen(env) && !chestCountryClosed(env, country), mega: open && megaSalesOpen(env) && !chestCountryClosed(env, country), pass: open && passSalesOpen(env) && Boolean(await passTargetOpen(env)) && !chestCountryClosed(env, country), modes: open && modeSalesOpen(env), ...(chestCountryClosed(env, country) ? { country: true } : {}) }, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), items: await grantsOf(db, userId), pass: env.PASS_ENABLED === '1', ...(env.PASS_ENABLED === '1' ? { passSeason: await passSeasonOf(env, db, userId, now) } : {}), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
 }
 
 // ---------- RTDN: the OIDC token of the Pub/Sub push subscription ----------
@@ -337,9 +346,11 @@ async function handleAppleNotification(request, env, db, json) {
   }
 }
 
+const passTargetOpen = async env => roadOf(currentSeason(env).number);   // the Pass of a season is offered only when its prizes exist
+const passSeasonOf = async (env, db, userId, now) => { const { season, owned } = await seasonPassOwned(env, db, userId, now); return { id: season.id, number: season.number, state: season.state, endsAt: season.endsAt, owned }; };
 // ---------- routes ----------
 // Refused and never confirmed to the store. Google gives back by itself what is not confirmed within three days; Apple does not: there the refund has to be asked.
-const FAIL = { 'bundle-closed': [409, 'Il pacchetto non è disponibile in questo momento. L’acquisto non è stato confermato: Google Play restituisce l’importo entro tre giorni, su App Store va chiesto il rimborso.'], 'already-owned': [409, 'Hai già una parte di ciò che contiene: non è stato consegnato nulla. L’acquisto non è stato confermato: Google Play restituisce l’importo entro tre giorni, su App Store va chiesto il rimborso.'],
+const FAIL = { 'pass-closed': [409, 'Il Pass di questa stagione non è in vendita. L’acquisto non è stato confermato: Google Play restituisce l’importo entro tre giorni, su App Store va chiesto il rimborso.'], 'bundle-closed': [409, 'Il pacchetto non è disponibile in questo momento. L’acquisto non è stato confermato: Google Play restituisce l’importo entro tre giorni, su App Store va chiesto il rimborso.'], 'already-owned': [409, 'Hai già una parte di ciò che contiene: non è stato consegnato nulla. L’acquisto non è stato confermato: Google Play restituisce l’importo entro tre giorni, su App Store va chiesto il rimborso.'],
   'sale-closed': [503, 'Questo prodotto non è ancora in vendita.'], 'owned-by-other': [409, 'Questo acquisto appartiene a un altro account.'], 'account-mismatch': [409, 'Questo acquisto è stato fatto con un altro account.'] };
 // fail closed: a chest bought before the sale is open is never granted and never acknowledged (the store gives the money back)
 const CHESTS_CLOSED = Object.freeze({ http: 503, body: Object.freeze({ error: 'Le casse non sono ancora in vendita.', code: 'disabled' }) });
@@ -358,7 +369,7 @@ async function verifyApple(env, db, account, item) {
   const applied = await applyPurchase(env, db, account.id, product, null, hash, normalizeApple(fresh.tx, { renewal: fresh.renewal, status: fresh.status }), { store: STORE_APPLE, intent: item?.intent });
   if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status, ...(applied.owned?.length ? { owned: applied.owned } : {}) } };
   await saveAppleMeta(db, account.id, hash, fresh.tx, Number(fresh.tx.signedDate) || Date.now());
-  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: false, credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: true } };
+  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: false, credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.pass ? { pass: applied.pass } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: true } };
 }
 async function saveAppleMeta(db, userId, hash, tx, signedAt) {
   await db.prepare('INSERT INTO purchase_apple (token_hash, user_id, original_transaction_id, transaction_id, environment, product_id, last_signed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(token_hash) DO UPDATE SET transaction_id = excluded.transaction_id, last_signed_at = MAX(COALESCE(purchase_apple.last_signed_at, 0), COALESCE(excluded.last_signed_at, 0)), updated_at = excluded.updated_at WHERE purchase_apple.user_id = excluded.user_id')
@@ -378,7 +389,7 @@ async function verifyOne(request, env, db, account, json, item) {
   if (testerAccounts(env) && !google.test) return { http: 403, body: { error: 'Acquisti reali non ancora attivi: in questa fase si accettano solo acquisti di prova.', code: 'test-only' } };   // tester phase: a paid purchase is never granted nor acknowledged (Google refunds an unacknowledged one)
   const applied = await applyPurchase(env, db, account.id, product, token, hash, google, { intent: item?.intent });
   if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status, ...(applied.owned?.length ? { owned: applied.owned } : {}) } };
-  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: applied.acknowledged, test: google.test === true } };
+  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), ...(applied.wheel ? { wheel: applied.wheel } : {}), ...(applied.pass ? { pass: applied.pass } : {}), ...(applied.bundle ? { bundle: applied.bundle } : {}), acknowledged: applied.acknowledged, test: google.test === true } };
 }
 
 export async function handleBilling(request, env, url, { json, accountOf, ensureSchema }) {
@@ -424,7 +435,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
   if (path === '/api/billing/restore' && request.method === 'POST') {
     const list = Array.isArray(body?.purchases) ? body.purchases.slice(0, 30) : [];
     const results = [];
-    for (const item of list) { const out = await verifyOne(request, env, db, account, json, item); results.push({ productId: String(item?.productId ?? ''), http: out.http, status: out.body.status ?? out.body.code ?? 'error', credit: out.body.credit ? { ledgerId: out.body.credit.ledgerId, state: out.body.credit.state } : null, ...(out.body.chest ? { chest: out.body.chest } : {}), ...(out.body.wheel ? { wheel: out.body.wheel } : {}), ...(out.body.bundle ? { bundle: out.body.bundle } : {}), acknowledged: out.body.acknowledged ?? null }); }
+    for (const item of list) { const out = await verifyOne(request, env, db, account, json, item); results.push({ productId: String(item?.productId ?? ''), http: out.http, status: out.body.status ?? out.body.code ?? 'error', credit: out.body.credit ? { ledgerId: out.body.credit.ledgerId, state: out.body.credit.state } : null, ...(out.body.chest ? { chest: out.body.chest } : {}), ...(out.body.wheel ? { wheel: out.body.wheel } : {}), ...(out.body.pass ? { pass: out.body.pass } : {}), ...(out.body.bundle ? { bundle: out.body.bundle } : {}), acknowledged: out.body.acknowledged ?? null }); }
     return json(request, { ok: true, results, ...(await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account), request.cf?.country)) });
   }
   return json(request, { error: 'Non trovato.' }, 404);

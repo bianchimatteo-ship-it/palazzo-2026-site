@@ -708,7 +708,7 @@ export const PHRASES = [
   ['Riscatta i premi ({})', 'Claim rewards ({})'],
   ['Accedi al tuo account per salire di livello e riscattare i premi.', 'Sign in to your account to level up and claim rewards.'],
   ['Il look «Legislatura», premio del livello 30 Premium, sul tuo avatar', 'The “Legislature” look, the level 30 Premium reward, on your avatar'],
-  ['Trenta livelli di premi in una stagione di trenta giorni. Sali giocando le tue carriere: il percorso gratuito è già tuo, con Premium hai un premio a ogni livello.', 'Thirty levels of rewards in a thirty-day season. You level up by playing your careers: the free track is already yours, with Premium you get a reward at every level.'],
+  ['Trenta livelli di premi in una stagione di trentun giorni. Sali giocando le tue carriere: il percorso gratuito è già tuo, con Premium hai un premio a ogni livello.', 'Thirty levels of rewards in a 31-day season. You level up by playing your careers: the free track is already yours, with Premium you get a reward at every level.'],
   ['e il look completo del livello 30', 'and the full level 30 look'],
   ['{} premi, uno ogni due livelli', '{} rewards, one every two levels'],
   ['Fondi, capitale politico, preparazione e tesoreria per le tue carriere', 'Funds, political capital, preparation and treasury for your careers'],

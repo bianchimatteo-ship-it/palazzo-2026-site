@@ -31,7 +31,7 @@ export const SCREEN = words('navigate setElectionNightLive setRewardsAuthoritati
 export const BARRED = words(`
   advance advanceToDateInner advanceTurnInner advanceToStart save saveStatus whenSaved slotConfirmed cloudSnapshot listSlots slotCareerId preserveCheck preserveCurrent saveToSlot loadSlot exportSlot slotInfo localVersions restoreLocalVersion
   exportLocalVersion deleteSlot loadGame importGame canImport exportSave creditWelcomeReward careerIdsOnDevice detachCareer resumeLastCareer clearAllSaves creditDailyReward creditCommunityReward claimAdReward claimFundsAdReward
-  claimTreasuryAdReward claimPrepAdReward claimPurchasedFunds applyVoucher reconcileRewards removeHallEntry labState labApply labRun labUndo labUndoDepth labDescribe labAdvance reset createCareer changeMember queueCinematic openMatch matchEvent`);
+  claimTreasuryAdReward claimPrepAdReward claimPurchasedFunds applyVoucher reconcileRewards removeHallEntry labState labApply labRun labUndo labUndoDepth labDescribe labAdvance reset createCareer changeMember queueCinematic openMatch matchEvent riseStart riseAbandon riseAct`);
 const SETS = { play: new Set([...PLAY, ...SEEN]), week: new Set(WEEK), world: new Set(WORLD), screen: new Set(SCREEN), barred: new Set(BARRED) };
 export const classOf = name => Object.keys(SETS).find(key => SETS[key].has(name)) ?? null;   // null: a command that only reads
 

@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, missingInstead, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, hasRandomPrizes, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261227-2';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, missingInstead, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, hasRandomPrizes, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261228-1';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -40,7 +40,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
   const apple = storeName === STORE_APPLE;
   const words = text => (apple ? text.replace('questo account Google Play', 'questo Apple ID').replace('Google Play', 'App Store') : text);
   const listeners = new Set();
-  let state = { native, store: storeName, appleAccountToken: null, loggedIn: false, loaded: false, loading: false, purchasesEnabled: false, sales: {}, accountRef: null, products: {}, unavailable: [], credits: [], deliveries: [], purchases: [], busy: null, message: null };
+  let state = { passSeason: null, native, store: storeName, appleAccountToken: null, loggedIn: false, loaded: false, loading: false, purchasesEnabled: false, sales: {}, accountRef: null, products: {}, unavailable: [], credits: [], deliveries: [], purchases: [], busy: null, message: null };
   const emit = () => { for (const fn of listeners) { try { fn(snapshot()); } catch { /* a view never breaks the service */ } } };
   const patch = next => { state = { ...state, ...next }; emit(); };
   const say = (kind, text) => patch({ message: text ? { kind, text: words(text), at: now() } : null });
@@ -76,11 +76,11 @@ export function createBillingService({ plugin, api, entitlements, store, account
     patch({ products, unavailable: PRODUCT_IDS.filter(id => !products[id]) });
   }
   async function loadOverview() {
-    if (!loggedIn()) { entitlements.clear(); patch({ loggedIn: false, credits: [], deliveries: [], purchases: [], purchasesEnabled: false, sales: {} }); return false; }
+    if (!loggedIn()) { entitlements.clear(); patch({ loggedIn: false, passSeason: null, credits: [], deliveries: [], purchases: [], purchasesEnabled: false, sales: {} }); return false; }
     try {
       const overview = await api.billingOverview();
       entitlements.set(account().username, overview.entitlements, Date.now(), overview.items ?? null, overview.pass === true);
-      patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, sales: overview.sales ?? {}, accountRef: overview.accountRef ?? null, appleAccountToken: overview.appleAccountToken ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
+      patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, sales: overview.sales ?? {}, accountRef: overview.accountRef ?? null, appleAccountToken: overview.appleAccountToken ?? null, passSeason: overview.passSeason ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
       return true;
     } catch { patch({ loggedIn: true }); return false; }   // offline: what is cached stays
   }
@@ -91,12 +91,14 @@ export function createBillingService({ plugin, api, entitlements, store, account
     return snapshot();
   }
   // The chests and «Compra tutto» have a switch of their own on the server: closed, or not told by an older server, nobody can pay for them (the Worker would refuse the purchase).
-  const saleOn = product => (product.effect?.type === 'chest' ? state.sales.chests === true : product.effect?.type === 'mega-bundle' ? state.sales.mega === true : true);
+  const saleOn = product => (product.effect?.type === 'chest' ? state.sales.chests === true : product.effect?.type === 'mega-bundle' ? state.sales.mega === true : product.effect?.type === 'pass' ? state.sales.pass === true && state.passSeason?.state === 'in-corso' : product.effect?.type === 'game-mode' ? state.sales.modes === true : true);
+  // Already owned: every right of a permanent product; for the Pass, the season running now (the next one can be bought when it opens).
+  const ownedAlready = product => (product.effect?.type === 'pass' ? state.passSeason?.owned === true : product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length > 0 && entitlementsOfProduct(product).every(key => entitlements.has(key)));
   // 'available' | 'soon' (not on sale: purchases closed on the server, no store, or a product Google Play did not return) | 'owned'
   function availability(id) {
     const product = getProduct(id);
     if (!product) return 'soon';
-    if (product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length && entitlementsOfProduct(product).every(key => entitlements.has(key))) return 'owned';
+    if (ownedAlready(product)) return 'owned';
     if (missingInstead(product, key => entitlements.has(key))) return 'partial';
     if (!native || !state.purchasesEnabled || !saleOn(product) || !state.products[id]) return 'soon';
     if (product.kind === KIND.SUBSCRIPTION) return (state.products[id].offers ?? []).some(validOffer) ? 'available' : 'soon';
@@ -107,7 +109,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
   function reason(id) {
     const product = getProduct(id);
     if (!product) return 'soon';
-    if (product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length && entitlementsOfProduct(product).every(key => entitlements.has(key))) return 'owned';
+    if (ownedAlready(product)) return 'owned';
     if (missingInstead(product, key => entitlements.has(key))) return 'partial';   // a part is already owned: the shop leads to what is missing, never to the whole again
     if (!native) return product.toCreate ? 'soon' : 'web';
     if (!loggedIn()) return 'login';
@@ -118,7 +120,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
   // ---- verification, funds delivery ----
   const logical = item => resolveStoreProduct(storeName, item.productId)?.product ?? null;
   async function verifyPurchases(list) {
-    let granted = 0, pending = 0, failed = 0, chest = null, wheel = null;
+    let granted = 0, pending = 0, failed = 0, chest = null, wheel = null, pass = null;
     for (const item of list) {
       const product = logical(item);
       if (!product) continue;
@@ -130,6 +132,8 @@ export function createBillingService({ plugin, api, entitlements, store, account
           granted++;
           // a chest is consumed as soon as the Worker says it is in the deposit: the opening comes later, whenever the player wants
           if (product.effect?.type === 'chest') { chest = out.chest ?? null; if (chest) await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null); }
+          // the Pass: consumed (Google) / finished (Apple) as soon as the Worker has written the right of the season, so that it can be bought again in a later one
+          else if (product.effect?.type === 'pass') { pass = out.pass ?? null; if (pass) await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null); }
           else if (product.effect?.type === 'wheel-day') { wheel = out.wheel ?? null; if (wheel) await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null); }   // in the account of the player: it can be bought again another day
           else if (product.kind !== KIND.CONSUMABLE) {
             // Google: a permanent product or subscription the server could not acknowledge — the app does it (within three days or Google Play refunds it).
@@ -140,7 +144,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
         }
       } catch (error) { failed++; if (error?.status === 409) say('error', error.message); }
     }
-    return { granted, pending, failed, chest, wheel };
+    return { granted, pending, failed, chest, wheel, pass };
   }
 
   async function consumeDelivered(ledgerId) {
@@ -186,6 +190,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!product) return { ok: false };
     if (!loggedIn()) { say('warn', MESSAGES.login); return { ok: false, needLogin: true }; }
     if (state.busy) { say('warn', MESSAGES.busy); return { ok: false }; }
+    if (availability(id) === 'owned') { say('warn', 'Possiedi già questo prodotto: non c’è nulla da pagare.'); return { ok: false, owned: true }; }
     if (availability(id) === 'partial') { say('warn', 'Possiedi già una parte di questo pacchetto: ti basta quello che manca.'); return { ok: false, partial: true }; }
     if (availability(id) !== 'available') { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }
     const storeId = apple ? (id === AD_FREE.id ? offerToken : id) : id;   // (Apple: the offer of Ad-Free IS the id of the App Store product)
@@ -210,6 +215,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
       if (!verified.granted) { say('warn', MESSAGES.unverified); return { ok: false, unverified: true }; }
       if (product.effect?.type === 'chest') { say('ok', 'Acquisto verificato: la cassa è nel tuo Deposito premi.'); return { ok: true, chest: verified.chest }; }
       if (product.effect?.type === 'wheel-day') { say('ok', verified.wheel?.state === 'attivo' ? 'Acquisto verificato: hai quattro giri Premium fino a mezzanotte.' : 'Acquisto verificato: la giornata Premium è nella pagina della ruota. Attivala quando vuoi.'); return { ok: true, wheel: verified.wheel }; }
+      if (product.effect?.type === 'pass') { say('ok', 'Acquisto verificato: il Pass Premium di questa stagione è attivo.'); return { ok: true, pass: verified.pass }; }
       if (product.effect?.type === 'mega-bundle') { say('ok', 'Acquisto verificato: tutti i contenuti sono nel tuo account.'); return { ok: true, bundle: true }; }
       say('ok', product.kind === KIND.CONSUMABLE ? 'Acquisto verificato. Scegli quando accreditare i fondi alla tua carriera.' : MESSAGES.granted);
       return { ok: true };
@@ -241,7 +247,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
           const result = out?.results?.[index];
           const kind = logical(item).kind;
           // a funds purchase whose credit was already delivered (the app stopped before consuming it): it is consumed now; on Apple a permanent purchase the Worker granted is finished
-          if (kind === KIND.CONSUMABLE && (result?.credit?.state === 'delivered' || result?.chest || result?.wheel)) await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null);
+          if (kind === KIND.CONSUMABLE && (result?.credit?.state === 'delivered' || result?.chest || result?.wheel || result?.pass)) await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null);
           else if (apple && kind !== KIND.CONSUMABLE && result?.status === 'granted') await plugin.consume({ transactionId: item.transactionId }).catch(() => null);
         }
       }

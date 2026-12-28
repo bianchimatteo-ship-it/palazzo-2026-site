@@ -78,6 +78,13 @@ export const PRODUCTS = freeze([
     id: 'politicando_reactions_pack', kind: KIND.PERMANENT, toCreate: true, entitlement: 'reactions_pack',
     effect: freeze({ type: 'reactions', count: 15 })
   }),
+  // THE PASS OF THE SEASON: one purchase = the Premium road of ONE season (31 days), bought again in the seasons after it. Google Play: a consumable (consumed once the Worker has written the right). App Store: a non-renewing
+  // subscription. The right is a row of the season (worker-pass.js, pass_rights), never an entitlement that lasts. NOT yet created in the stores.
+  product({ id: 'politicando_pass_premium', kind: KIND.CONSUMABLE, toCreate: true, effect: freeze({ type: 'pass', scope: 'season' }) }),
+  // The two special modes (data/mode-access.js): permanent rights, each with its own product, and the two together. NOT yet created in the stores.
+  product({ id: 'politicando_mode_monarchia', kind: KIND.PERMANENT, toCreate: true, entitlement: 'mode_monarchia', effect: freeze({ type: 'game-mode', modes: freeze(['monarchia']) }) }),
+  product({ id: 'politicando_mode_crisi', kind: KIND.PERMANENT, toCreate: true, entitlement: 'mode_crisi', effect: freeze({ type: 'game-mode', modes: freeze(['crisi']) }) }),
+  product({ id: 'politicando_modes_bundle', kind: KIND.PERMANENT, toCreate: true, entitlement: 'mode_monarchia', entitlements: freeze(['mode_monarchia', 'mode_crisi']), effect: freeze({ type: 'game-mode', modes: freeze(['monarchia', 'crisi']) }) }),
   // The Premium day of the wheel (data/wheel.js, worker-wheel.js): four more spins on the same day, once a day for each account. The same product from the shop and from the page of the prizes. NOT yet created in the stores.
   product({
     id: 'politicando_wheel_day', kind: KIND.CONSUMABLE, toCreate: true,
@@ -91,7 +98,7 @@ export const entitlementsOfProduct = item => item ? freeze(item.entitlements ? [
 export function missingInstead(item, has) {
   const keys = entitlementsOfProduct(item), missing = keys.filter(key => !has(key)); if (keys.length < 2 || !missing.length || missing.length === keys.length) return null;
   const exact = PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === missing.length && own.every(key => missing.includes(key)); });
-  return exact ? [exact.id] : missing.map(key => PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === 1 && own[0] === key; })?.id).filter(Boolean);   // (a right without a product of its own — the two modes — has nothing to lead to)
+  return exact ? [exact.id] : missing.map(key => PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === 1 && own[0] === key; })?.id).filter(Boolean);
 }
 
 // THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
@@ -120,6 +127,8 @@ export const hasRandomPrizes = item => ['chest', 'wheel-day', 'mega-bundle', 'pa
 export const getProduct = id => BY_ID.get(String(id)) ?? null;
 export const isKnownProduct = id => BY_ID.has(String(id));
 export const productsOfKind = kind => PRODUCTS.filter(item => item.kind === kind);
+export const PASS_PRODUCT_ID = 'politicando_pass_premium';
+export const MODES_BUNDLE_ID = 'politicando_modes_bundle';
 export const fundsAmount = id => { const item = getProduct(id); return item?.effect.type === 'personal-funds' ? item.effect.amount : 0; };
 // The single id of a funds credit, derived from the hash of the purchase token (never the token itself): the same purchase always gives the same id, so the credit can be applied only once.
 export const fundsLedgerId = purchaseTokenHash => {

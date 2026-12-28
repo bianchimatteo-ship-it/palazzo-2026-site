@@ -57,8 +57,13 @@ try {
     await click('[data-hub-pass-claim="all"]'); await until(`document.querySelectorAll('.hb-cell.is-got').length === 45`, 'tutto riscattato'); eq(owned().filter(id => id === 'avatar-outfit-legislatura').length, 1, 'Il premio del livello 30 una volta sola.'); eq(local.sqlite.prepare('SELECT COUNT(*) AS n FROM adfree_grants WHERE user_id = ?').get(uid).n, 1, 'I 30 giorni di Ad-Free una volta sola.');
     // every width
     for (const [w, h] of [[320, 640], [360, 740], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1440, 900]]) { await viewport(w, h); await pause(150); eq(await overflow(), '', `Pass a ${w} px senza sbordare.`); eq(await small(), [], `Pass a ${w} px: pulsanti di almeno 44 px.`); if ([390, 768].includes(w)) { await show('.hb-pass'); await shot(`pass-${w}`); await show('.hb-missions'); await shot(`pass-missioni-${w}`); } }
-    // the season is over: no more XP, what was won stays
-    await viewport(1280, 900); local.env.PASS_STARTS_AT = startedAgo(32); await open(); ok(/conclusa|finita|terminata/i.test(await text('.hb-pass')), 'La stagione finita lo dice.'); await shot('pass-stagione-finita-1280'); ok(owned().includes('avatar-outfit-legislatura'), 'Quello che si è vinto resta.');
+    // the season is over: the next one has no prizes yet; what was reached in the first one is in «Stagioni precedenti», also a prize left there
+    local.sqlite.prepare("DELETE FROM pass_claims WHERE user_id = ? AND season_id = 's1-istituzioni' AND track = 'free' AND level = 2").run(uid);
+    await viewport(1280, 900); local.env.PASS_STARTS_AT = startedAgo(32); await goto(''); await pause(500); await openHub(); await until(`document.querySelector('[data-hub-tab="pass"]')`, 'la scheda del Pass'); await click('[data-hub-tab="pass"]'); await until(`document.querySelector('.hb-past')`, 'le stagioni precedenti');
+    eq(local.sqlite.prepare("SELECT COUNT(*) AS n FROM pass_rights WHERE user_id = ? AND season_id = 's2-istituzioni' AND state = 'attivo'").get(uid).n, 0, 'La stagione dopo comincia senza Premium.'); ok(/saranno annunciati/.test(await text('.hb-awaited')) && !(await evaluate(`!!document.querySelector('.hb-track, [data-hub-test]')`)), 'Stagione 2: nessun percorso e niente in vendita.');
+    await click('[data-hub-past="1"]'); await until(`document.querySelectorAll('.hb-old-levels li').length === 30`, 'i trenta livelli della Stagione 1'); ok(/Premium di questa stagione/.test(await text('.hb-old')), 'Il Premium di allora è ricordato.'); await show('.hb-past'); await shot('pass-stagioni-precedenti-1280');
+    for (const [w, h] of [[320, 640], [390, 844], [768, 1024], [1280, 800]]) { await viewport(w, h); await pause(150); eq(await overflow(), '', `Stagioni precedenti a ${w} px senza sbordare.`); eq(await small(), [], `Stagioni precedenti a ${w} px: pulsanti di almeno 44 px.`); if (w === 390) { await show('.hb-past'); await shot('pass-stagioni-precedenti-390'); } }
+    await viewport(1280, 900); await click('[data-hub-pass-claim="1|free|2"]'); await until(`!document.querySelector('[data-hub-pass-claim="1|free|2"]') && document.querySelectorAll('.hb-old-prize.is-got').length === 45`, 'il premio lasciato si riscatta'); ok(owned().includes('avatar-outfit-legislatura'), 'Quello che si è vinto resta.');
     // before it starts
     local.env.PASS_STARTS_AT = startedAgo(-5); await open(); ok(/Comincia|Inizia/i.test(await text('.hb-pass')), 'La stagione che deve cominciare lo dice.'); await shot('pass-prima-1280');
     // switched off: the tab is not there
@@ -66,5 +71,5 @@ try {
     eq(errors, [], 'Nessun errore nella pagina.');
   }, { serverPort: port, language: 'it' });
 } finally { await local.close?.(); }
-console.log(`Politicando Pass nel browser: ${checks} controlli superati (percorso, riscatti, anteprime, Premium in prova, bonus, stagione finita, tutte le larghezze).`);
+console.log(`Politicando Pass nel browser: ${checks} controlli superati (percorso, riscatti, anteprime, Premium in prova, bonus, stagione successiva, tutte le larghezze).`);
 process.exit(0);

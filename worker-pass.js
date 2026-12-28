@@ -11,8 +11,8 @@
 // up to where that life was already counted; the row «_rev» of the missions changes at every step, and a request that read an older one starts again from what is there now. The same revision twice, a retry after a lost answer, an old copy
 // after a new one, two devices together: nothing is added. A save whose step was lost on the way is caught up by the next one, which counts from the last line written.
 // RESIDUAL RISK: careers are played on the device; the Worker reads the copy it holds. The caps (a day, a season, a kind) bound what an edited save could gain, and nothing here touches ratings, matchmaking or the Multiplayer.
-import { SEASON_ONE } from './src/data/season-clock.js';
-import { configOf, conditionFor, dailyMissions, bonusOf, LEVELS, levelOf, PREMIUM, FREE, rewardAt, roleFamily, SEASON, seasonGoals, seasonNow, weeklyMissions } from './src/data/pass-season.js';
+import { SEASON_ONE, seasonNumberAt } from './src/data/season-clock.js';
+import { configOf, conditionFor, dailyMissions, bonusOf, LEVELS, levelOf, passSeasonId, rewardAt, roadOf, roleFamily, SEASON, seasonGoals, seasonNow, weeklyMissions } from './src/data/pass-season.js';
 import { METRICS } from './src/data/achievements.js';
 import { grantStatement, issueStatements, romeDayOf } from './worker-rewards.js';
 import { chestStatement, passChestsDue } from './worker-chests.js';
@@ -168,6 +168,26 @@ async function rightsOf(db, userId, season, cfg, now) {
 }
 export const hasPremium = async (env, db, userId, now = Date.now()) => passEnabled(env) && (await rightsOf(db, userId, currentSeason(env, now), configOf(env.PASS_CONFIG), now)).active;
 // Writes a right that was paid for. The ONE door for whoever verifies a purchase (a store, once a product exists; today only the simulation of TEST). `ref` is the id of the transaction: the same purchase twice is one right.
+// ---------- the Pass bought in a store ----------
+// One verified purchase = the right to ONE season: the one running when it was paid (the first one, if paid before it opened). A second payment for a season already held goes to the first season after it that is still free and has its prizes.
+// The same purchase twice writes nothing; a refund closes only the right that purchase gave. `ref` is the hash of the purchase.
+// The season a payment made at `at` goes to: the one running then or, if already held, the first one after it that is free; only among the seasons whose prizes exist. null: there is none, nothing is sold.
+export async function passTarget(db, userId, at) {
+  for (let number = Math.max(1, seasonNumberAt(at)); roadOf(number); number++) if (!await db.prepare("SELECT 1 AS yes FROM pass_rights WHERE user_id = ? AND season_id = ? AND kind <> 'abbonamento' AND state = 'attivo'").bind(userId, passSeasonId(number)).first()) return number;
+  return null;
+}
+export async function applyPassPurchase(db, userId, ref, { entitled, canceled = false, purchasedAt = null }, now = Date.now()) {
+  const id = `stagione:negozio:${ref}`, read = () => db.prepare('SELECT season_id AS seasonId, state, user_id AS userId FROM pass_rights WHERE id = ?').bind(id).first();
+  let row = await read();
+  if (row && row.userId !== userId) return null;
+  if (canceled) { if (row) await db.prepare("UPDATE pass_rights SET state = 'rimborsato', updated_at = ? WHERE id = ?").bind(iso(now), id).run(); }
+  else if (entitled && !row) {
+    const number = await passTarget(db, userId, purchasedAt ?? now);
+    if (number) await passRightStatement(db, userId, passSeasonId(number), { id, kind: 'stagione', source: 'negozio' }, now).run();
+  }
+  row = await read();
+  return row ? { seasonId: row.seasonId, state: row.state } : null;
+}
 // The right to the whole season, once: written only if the account has no right to this season yet (never paid twice). For the batch of what gives it.
 export const passRightStatement = (db, userId, seasonId, { id, kind, source }, now, when = null) => db.prepare(`INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')${when ? ` AND ${when.sql}` : ''}`)
   .bind(id, userId, kind, seasonId, source, now, iso(now), iso(now), userId, seasonId, ...(when?.params ?? []));
@@ -176,6 +196,7 @@ export async function grantPass(env, db, userId, { kind, ref, endsAt = null, sou
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG), at = iso(now), id = `${kind}:${ref}`;
   if (!['stagione', 'abbonamento', 'bundle'].includes(kind) || !/^[\w:.-]{4,100}$/.test(String(ref ?? ''))) return { ok: false, code: 'invalid' };
   if (season.state !== 'in-corso') return { ok: false, code: season.state === 'futura' ? 'season-soon' : 'season' };   // nothing of a season is sold before it opens or after it closed
+  if (!roadOf(season.number)) return { ok: false, code: 'season-undefined' };
   if (await db.prepare('SELECT 1 AS yes FROM pass_rights WHERE id = ?').bind(id).first()) return { ok: true, repeated: true };
   if (kind === 'abbonamento') { await db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) VALUES (?, ?, 'abbonamento', NULL, ?, 'attivo', ?, ?, NULL, ?, ?)").bind(id, userId, source, now, endsAt ?? now + SEASON_ONE.days * DAY, at, at).run(); return { ok: true }; }
   if ((await rightsOf(db, userId, season, cfg, now)).active) return { ok: false, code: 'owned' };   // never paid twice
@@ -204,9 +225,9 @@ export async function adFreeDays(db, userId, subscribed, now = Date.now()) {
 
 // ---------- claims ----------
 async function claimed(db, userId, seasonId) { const out = { free: new Set(), premium: new Set(), bonus: new Set() }; for (const row of await all(db.prepare('SELECT track, level FROM pass_claims WHERE user_id = ? AND season_id = ?').bind(userId, seasonId))) out[row.track]?.add(row.level); return out; }
-async function claimStatements(db, userId, season, cfg, track, level, now, auto) {
-  const at = iso(now), reward = track === 'bonus' ? { voucher: cfg.bonus } : rewardAt(track, level), when = { sql: 'EXISTS (SELECT 1 FROM pass_claims WHERE user_id = ? AND season_id = ? AND track = ? AND level = ?)', params: [userId, season.id, track, level] };
-  const out = [db.prepare('INSERT OR IGNORE INTO pass_claims (user_id, season_id, track, level, claimed_at, auto) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, season.id, track, level, at, auto ? 1 : 0)];
+async function claimStatements(db, userId, season, cfg, track, level, now) {
+  const at = iso(now), reward = track === 'bonus' ? { voucher: cfg.bonus } : rewardAt(track, level, season.number), when = { sql: 'EXISTS (SELECT 1 FROM pass_claims WHERE user_id = ? AND season_id = ? AND track = ? AND level = ?)', params: [userId, season.id, track, level] };
+  const out = [db.prepare('INSERT OR IGNORE INTO pass_claims (user_id, season_id, track, level, claimed_at, auto) VALUES (?, ?, ?, ?, ?, 0)').bind(userId, season.id, track, level, at)];
   for (const item of reward.items ?? []) out.push(grantStatement(db, userId, item, 'pass', season.id, at));
   if (reward.voucher) out.push(...(await issueStatements(db, userId, track === 'bonus' ? { source: 'bonus', sourceId: season.id, seasonId: season.id, cycle: level, payload: { options: [{ ...reward.voucher }] } } : { source: 'pass', sourceId: `${track}:${level}`, seasonId: season.id, payload: { options: [{ ...reward.voucher }] } }, { at, when })).statements);
   if (reward.chest) out.push(await chestStatement(db, userId, { kind: reward.chest, edition: reward.edition ?? null, source: 'pass', sourceId: `${track}:${level}`, seasonId: season.id }, { at, when }));
@@ -214,48 +235,82 @@ async function claimStatements(db, userId, season, cfg, track, level, now, auto)
   return out;
 }
 // What can be claimed now, in order. The bonus opens only after every prize of level 30 this player can have was claimed.
-function claimables({ xp, cfg, rights, done }) {
+function claimables({ xp, cfg, rights, done, road }) {
   const level = levelOf(xp, cfg), out = [];
-  for (const reward of FREE) if (reward.level <= level && !done.free.has(reward.level)) out.push(['free', reward.level]);
-  for (const reward of PREMIUM) if (reward.level <= Math.min(level, rights.cap) && !done.premium.has(reward.level)) out.push(['premium', reward.level]);
+  if (!road) return { list: out, level, bonus: { ...bonusOf(xp, done.bonus.size, cfg), open: false } };   // the prizes of this season are not decided yet
+  for (const reward of road.free) if (reward.level <= level && !done.free.has(reward.level)) out.push(['free', reward.level]);
+  for (const reward of road.premium) if (reward.level <= Math.min(level, rights.cap) && !done.premium.has(reward.level)) out.push(['premium', reward.level]);
   const open = level >= LEVELS && done.free.has(LEVELS) && (rights.cap < LEVELS || done.premium.has(LEVELS)), bonus = bonusOf(xp, done.bonus.size, cfg);
   if (open) for (let cycle = 1; cycle <= bonus.reached; cycle++) if (!done.bonus.has(cycle)) out.push(['bonus', cycle]);
   return { list: out, level, bonus: { ...bonus, open } };
 }
-async function snapshot(db, userId, season, cfg, now) { const [xp, rights, done] = await Promise.all([xpOf(db, userId, season.id), rightsOf(db, userId, season, cfg, now), claimed(db, userId, season.id)]); return { xp, cfg, rights, done, ...claimables({ xp, cfg, rights, done }) }; }
-export async function claimPass(env, db, userId, body, now = Date.now(), auto = false) {
-  const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG); let state = await snapshot(db, userId, season, cfg, now);
-  const track = String(body?.track ?? ''), level = Number(body?.level);
-  // [start, end): before the start nothing can be taken; from the end on nothing is claimed by hand, and what was reached has already gone to the deposit by itself (settlePass, `auto`)
-  if (!auto && season.state === 'futura') return [409, { error: 'La Stagione non è ancora cominciata.', code: 'season-soon', season }];
-  if (!auto && season.state === 'finita') { await settlePass(env, db, now, userId); return [409, { error: 'La Stagione è conclusa: i premi raggiunti sono già nel tuo deposito.', code: 'season', season }]; }
+async function snapshot(db, userId, season, cfg, now) { const [xp, rights, done] = await Promise.all([xpOf(db, userId, season.id), rightsOf(db, userId, season, cfg, now), claimed(db, userId, season.id)]); return { xp, cfg, rights, done, ...claimables({ xp, cfg, rights, done, road: roadOf(season.number) }) }; }
+// The season with this number, seen from `now`: the one running, or one that is over (walked back from the running one).
+function seasonNumbered(env, number, now) {
+  let season = currentSeason(env, now);
+  while (season.number > number) season = { ...currentSeason(env, Date.parse(season.startsAt) - 1), state: 'finita' };
+  return season;
+}
+// The seasons that are over, oldest first.
+function pastSeasons(env, now) {
+  const out = []; let season = currentSeason(env, now);
+  if (season.state === 'finita') out.unshift(season);
+  while (season.number > 1) { season = { ...currentSeason(env, Date.parse(season.startsAt) - 1), state: 'finita' }; out.unshift(season); }
+  return out;
+}
+// The time of play and the achievements of the season just closed are counted for whoever comes back after the end.
+async function syncClosed(db, userId, season, cfg, family, now) { if (season?.state !== 'finita') return; await syncPlay(db, userId, season, cfg, family, now); await syncTiers(db, userId, season, cfg, now); }
+// A prize is taken by hand, at any time: in the season running and in every season that is over, for what was reached IN that season. Premium only with the right of that very season (rightsOf): a Pass bought
+// later opens nothing of the past. One row of pass_claims for each prize: asked twice, or by two devices, it is given once.
+async function claimSeason(env, db, userId, body, season, now) {
+  const cfg = configOf(env.PASS_CONFIG), track = String(body?.track ?? ''), level = Number(body?.level);
+  if (!body?.all && !roadOf(season.number)) return [409, { error: 'I premi di questa stagione non sono ancora definiti.', code: 'season-undefined' }];
+  let state = await snapshot(db, userId, season, cfg, now);
   if (!body?.all) {
-    if (!['free', 'premium', 'bonus'].includes(track) || !Number.isInteger(level) || level < 1 || (track !== 'bonus' && !rewardAt(track, level))) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
+    if (!['free', 'premium', 'bonus'].includes(track) || !Number.isInteger(level) || level < 1 || (track !== 'bonus' && !rewardAt(track, level, season.number))) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
     if (state.done[track].has(level)) { await passChestsDue(db, userId, iso(now)); return [200, { ok: true, claimed: [], repeated: true }]; }   // a lost answer asked again (or a level claimed before its chest was added)
     if (!state.list.some(([t, l]) => t === track && l === level)) return [409, { error: track === 'premium' && level <= state.level ? 'Questo premio è del Pass Premium.' : track === 'bonus' && level <= state.bonus.reached ? 'Prima riscatta i premi del livello 30.' : 'Livello non ancora raggiunto.', code: 'locked' }];
   }
   const wanted = body?.all ? null : [[track, level]], out = [];
   for (let round = 0; round < 3; round++) {   // (claiming level 30 opens the bonus)
     const list = wanted ?? state.list; if (!list.length) break;
-    for (const [t, l] of list) { const [first] = await db.batch(await claimStatements(db, userId, season, cfg, t, l, now, auto)); if (first?.meta?.changes > 0) out.push({ track: t, level: l }); }
+    for (const [t, l] of list) { const [first] = await db.batch(await claimStatements(db, userId, season, cfg, t, l, now)); if (first?.meta?.changes > 0) out.push({ season: season.number, track: t, level: l }); }
     if (wanted) break;
     state = await snapshot(db, userId, season, cfg, now);
   }
   return [200, { ok: true, claimed: out }];
 }
-// The season is over: what was reached and never claimed goes by itself to the deposit and to the profile; what was never reached is not given; the XP left over ends with the season.
-export async function settlePass(env, db, now = Date.now(), userId = null, limit = 200) {
-  const season = currentSeason(env, now); if (!passEnabled(env) || season.state !== 'finita') return 0;
-  const users = userId ? [{ userId }] : await all(db.prepare("SELECT DISTINCT user_id AS userId FROM pass_xp_events WHERE season_id = ? AND user_id NOT IN (SELECT user_id FROM pass_missions WHERE season_id = ? AND mission_key = '_chiusa') LIMIT ?").bind(season.id, season.id, limit));
-  for (const row of users) { await claimPass(env, db, row.userId, { all: true }, now, true); await db.prepare("INSERT OR IGNORE INTO pass_missions (user_id, season_id, mission_key, updated_at) VALUES (?, ?, '_chiusa', ?)").bind(row.userId, season.id, iso(now)).run(); }
-  return users.length;
+// `season`: the number of a season (the running one when absent), or 'all' with `all: true` for everything available in every season.
+export async function claimPass(env, db, userId, body, now = Date.now()) {
+  const current = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG);
+  if (body?.season === 'all' && body?.all) {
+    const claimed = [];
+    for (const season of [...pastSeasons(env, now), ...(current.state === 'in-corso' ? [current] : [])]) { await syncClosed(db, userId, season, cfg, roleFamily(null), now); claimed.push(...(await claimSeason(env, db, userId, { all: true }, season, now))[1].claimed); }
+    return [200, { ok: true, claimed }];
+  }
+  const number = body?.season === undefined || body?.season === null ? current.number : Number(body.season);
+  if (!Number.isInteger(number) || number < 1 || number > current.number) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
+  const season = number === current.number ? current : seasonNumbered(env, number, now);
+  if (season.state === 'futura') return [409, { error: 'La Stagione non è ancora cominciata.', code: 'season-soon', season }];
+  await syncClosed(db, userId, season, cfg, roleFamily(null), now);
+  return claimSeason(env, db, userId, body, season, now);
+}
+// The list «Stagioni precedenti»: for each season that is over, how far the player got and what of it is still there to take.
+async function history(env, db, userId, cfg, now) {
+  const out = [];
+  for (const season of pastSeasons(env, now)) {
+    const state = await snapshot(db, userId, season, cfg, now);
+    out.push({ number: season.number, id: season.id, title: season.title, startsAt: season.startsAt, endsAt: season.endsAt, road: Boolean(roadOf(season.number)), xp: state.xp, level: state.level, premium: { active: state.rights.cap > 0, cap: state.rights.cap },
+      claimed: { free: [...state.done.free], premium: [...state.done.premium], bonus: state.done.bonus.size }, claimable: state.list.map(([track, level]) => ({ track, level })) });
+  }
+  return out;
 }
 
 // ---------- what the page needs ----------
 export async function passState(env, db, userId, { facts = null, now = Date.now() } = {}) {
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG), family = roleFamily(facts);
   await syncPlay(db, userId, season, cfg, family, now); await syncTiers(db, userId, season, cfg, now);
-  if (season.state === 'finita') await settlePass(env, db, now, userId);
+  for (const closed of pastSeasons(env, now).slice(-1)) await syncClosed(db, userId, closed, cfg, family, now);
   const [state, open, sources, left, adfree] = [await snapshot(db, userId, season, cfg, now), await openMissions(db, userId, season, cfg, now), await all(db.prepare('SELECT source, SUM(xp) AS xp FROM pass_xp_events WHERE user_id = ? AND season_id = ? GROUP BY source').bind(userId, season.id)), await videosLeft(db, userId, season, cfg, now), await all(db.prepare("SELECT days, state, ends_at AS endsAt FROM adfree_grants WHERE user_id = ? AND state IN ('in-coda','attivo')").bind(userId))];
   // the levels reached with a subscription are written down while it is valid
   if (state.rights.live && state.level > Number(state.rights.live.cap ?? 0)) await db.prepare('UPDATE pass_rights SET level_cap = MAX(COALESCE(level_cap, 0), ?), updated_at = ? WHERE id = ?').bind(state.level, iso(now), state.rights.live.id).run();
@@ -263,7 +318,7 @@ export async function passState(env, db, userId, { facts = null, now = Date.now(
   const group = (list, xp, max) => { const paid = list.filter(item => open.rows.get(item.key)?.xp > 0).length; return { paid, max, list: list.map(item => view(item, xp)) }; };
   const midnight = (() => { const day = romeDayOf(now); let t = now; while (romeDayOf(t) === day) t += 15 * 60_000; return iso(Math.floor(t / 900_000) * 900_000); })();
   return {
-    ok: true, enabled: true, season: { ...season, now: iso(now) }, role: family, rules: { levelFirst: cfg.levelFirst, levelStep: cfg.levelStep, minutesPerXp: cfg.minutesPerXp, playCapDay: cfg.playCapDay, video: cfg.video, tier: cfg.tier, tierMax: cfg.tierMax, events: cfg.events, eventsMax: cfg.eventsMax },
+    ok: true, enabled: true, season: { ...season, road: Boolean(roadOf(season.number)), now: iso(now) }, past: await history(env, db, userId, cfg, now), role: family, rules: { levelFirst: cfg.levelFirst, levelStep: cfg.levelStep, minutesPerXp: cfg.minutesPerXp, playCapDay: cfg.playCapDay, video: cfg.video, tier: cfg.tier, tierMax: cfg.tierMax, events: cfg.events, eventsMax: cfg.eventsMax },
     xp: state.xp, level: state.level, sources: Object.fromEntries(sources.map(row => [row.source, Number(row.xp)])),
     claimed: { free: [...state.done.free], premium: [...state.done.premium], bonus: state.done.bonus.size }, claimable: season.state === 'in-corso' ? state.list.map(([track, level]) => ({ track, level })) : [],
     premium: { active: state.rights.active, kind: state.rights.kind, endsAt: state.rights.endsAt, cap: state.rights.cap }, bonus: { ...state.bonus, prize: cfg.bonus },

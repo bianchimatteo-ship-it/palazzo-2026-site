@@ -25,7 +25,9 @@ import { moduleGraph } from './lib/module-graph.mjs';
 // phrase engine of five languages (+~90 KB raw). The scenes, sheets, previews, the books of the languages and the pages stay lazy chunks and are not counted.
 // raw 5.95 → 6.00 MB (25/12/2026; modules 184 of 185, compressed 1.48 of 1.50 MB and depth are inside the old limits): the scenes of society with their decisions, the movements of the radical change, the start that is the same for
 // everybody in a match and the register of the pictures (+~60 KB raw). Shop, wheel, chests, social networks and lobby stay lazy chunks and are not counted.
-const BUDGET = { modules: 185, raw: 6_000_000, compressed: 1_500_000, depth: 18 };
+// raw 6.00 → 6.05 MB (28/12/2026; modules and compressed bytes are inside the old limits): the two special modes reached from a classic career, and the Pass and the modes in the billing catalogue. The engine of
+// the monarchist project is loaded with the other career engines, not at start; the old limit had less than 1 KB left.
+const BUDGET = { modules: 185, raw: 6_050_000, compressed: 1_500_000, depth: 18 };
 const graph = await moduleGraph();
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const stamp = html.match(/main\.js\?v=([^"']+)/)?.[1];

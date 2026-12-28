@@ -1,8 +1,9 @@
 // The essential screens in French, Spanish and Russian: the texts of the menu, the settings, the account, the main navigation and the first pages of a career that the phrase books of the interface (<lang>-ui-book.js)
 // do not have. One row for each text, [italiano, français, español, русский], written and read by hand; `#` a number, `{}` a free part, as in the other books. What is not here is translated on request (core/i18n-auto.js).
-import { glossaryFor } from './glossary.js?v=20261227-2';
-import { ZIP56 } from './essential-zip56.js?v=20261227-2';
-import { CREATOR } from './essential-creator.js?v=20261227-2';
+import { glossaryFor } from './glossary.js?v=20261228-1';
+import { ZIP56 } from './essential-zip56.js?v=20261228-1';
+import { MODES } from './essential-modes.js?v=20261228-1';
+import { CREATOR } from './essential-creator.js?v=20261228-1';
 export const LANGS = Object.freeze(['it', 'fr', 'es', 'ru']);
 export const ESSENTIAL = [
   // ---- main menu ----
@@ -86,6 +87,8 @@ export const ESSENTIAL = [
   ['Le strade che puoi percorrere', 'Les voies possibles', 'Los caminos que puedes seguir', 'Возможные пути'], ['Qui vedi dove sei su ciascuna e che cosa viene dopo.', 'Tu vois ici où tu en es sur chacune et ce qui vient ensuite.', 'Aquí ves dónde estás en cada uno y qué viene después.', 'Здесь видно, где ты на каждом из них и что дальше.'], ['Il prossimo traguardo', 'Le prochain objectif', 'El próximo objetivo', 'Следующая цель'], ['probabilità stimata', 'probabilité estimée', 'probabilidad estimada', 'оценка вероятности'], ['Che cosa pesa di meno', 'Ce qui pèse le moins', 'Lo que menos pesa', 'Что весит меньше всего'], ['Che cosa lo ostacola', 'Ce qui fait obstacle', 'Qué lo obstaculiza', 'Что мешает'], ['Nessun ostacolo formale in questo momento.', 'Aucun obstacle formel pour le moment.', 'Ningún obstáculo formal en este momento.', 'Сейчас формальных препятствий нет.'], ['Ultime tappe', 'Dernières étapes', 'Últimas etapas', 'Последние этапы'], ['Tutta la cronologia', 'Toute la chronologie', 'Toda la cronología', 'Вся хронология'], ['ora', 'maintenant', 'ahora', 'сейчас'],
   ['MANDATI E RISULTATI', 'MANDATS ET RÉSULTATS', 'MANDATOS Y RESULTADOS', 'МАНДАТЫ И РЕЗУЛЬТАТЫ'], ['Che cosa è successo in ogni incarico', 'Ce qui s’est passé dans chaque fonction', 'Qué ha pasado en cada cargo', 'Что произошло на каждой должности'], ['Avatar di {}', 'Avatar de {}', 'Avatar de {}', 'Аватар: {}'], ['Crea da una foto', 'Créer à partir d’une photo', 'Crear desde una foto', 'Создать по фото'], ['Profilo del politico', 'Profil du personnage', 'Perfil del político', 'Профиль политика'],
   // ---- the December 2026 redesign (its own file) ----
-  ...ZIP56
+  ...ZIP56,
+  // ---- the special modes (its own file) ----
+  ...MODES
 ];
 export const pairsOf = lang => { const at = LANGS.indexOf(lang); return at < 1 ? [] : [...glossaryFor(lang), ...[...ESSENTIAL, ...CREATOR].map(row => [row[0], row[at]])]; };

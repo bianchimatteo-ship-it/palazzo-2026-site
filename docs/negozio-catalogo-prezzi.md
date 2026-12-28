@@ -18,7 +18,10 @@ I prezzi già registrati nelle Console (tabella del 6/12/2026 in [acquisti-in-ap
 | 15.000 fondi | `politicando_funds_15000` | consumabile | no | 1,99 € | 1,99 € |
 | 40.000 fondi | `politicando_funds_40000` | consumabile | no | 3,99 € | 4,99 € |
 | 100.000 fondi | `politicando_funds_100000` | consumabile | no | 6,99 € | 9,99 € |
-| Pass Premium della stagione (30 giorni) | nessuno: da decidere, vedi sotto | acquisto per una sola stagione | sì, dall'account | da creare | 3,99 € |
+| Pass Premium della stagione (31 giorni) | `politicando_pass_premium` (Google consumabile; Apple abbonamento senza rinnovo) | una sola stagione, ricomprabile | sì, dall'account | **da creare** | 3,99 € |
+| **Monarchia assoluta** | `politicando_mode_monarchia` | permanente | sì, dall'account | **da creare** | 1,49 € |
+| **Crisi di regime e colpo di Stato** | `politicando_mode_crisi` | permanente | sì, dall'account | **da creare** | 1,49 € |
+| **Le due modalità** («Consigliato») | `politicando_modes_bundle` | permanente, concede entrambi i diritti | sì, dall'account | **da creare** | 2,49 € |
 | Ad-Free settimanale | Google `politicando_adfree`/`weekly-vs`; Apple `politicando_adfree_weekly` | abbonamento | sì | 0,69 € | 0,69 € |
 | Ad-Free mensile | `monthly`; `politicando_adfree_monthly` | abbonamento | sì | 1,49 € | 1,99 € |
 | Ad-Free semestrale | `six-months`; `politicando_adfree_six_months` | abbonamento | sì | 4,99 € | 6,49 € |
@@ -31,7 +34,7 @@ I prezzi già registrati nelle Console (tabella del 6/12/2026 in [acquisti-in-ap
 
 **Da cambiare nelle Console, prodotti già esistenti**: Accessori 0,99 → 1,49 €; Archivio Plus 1,49 → 1,99 €; fondi 40.000 3,99 → 4,99 €; fondi 100.000 6,99 → 9,99 €; Ad-Free mensile 1,49 → 1,99 €, semestrale 4,99 → 6,49 €, annuale 8,99 → 11,49 €. Restano uguali Guardaroba, Pacchetto Avatar, fondi 6.000 e 15.000, Ad-Free settimanale.
 
-**Da creare**: Pacchetto Completo, Reazioni, Ruota Premium, Pass Premium. **Da creare solo se il titolare autorizza la vendita**: le tre casse e «Compra tutto».
+**Da creare**: Pacchetto Completo, Reazioni, Ruota Premium, Pass Premium, le due modalità e il loro bundle. Le vendite restano chiuse sul Worker finché `PASS_SALES_ENABLED` (con `PASS_ENABLED`) e `MODES_SALES_ENABLED` non valgono `1`. **Da creare solo se il titolare autorizza la vendita**: le tre casse e «Compra tutto».
 
 Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si decide se mantenere il vecchio prezzo per loro o chiedere il consenso previsto dallo store.
 
@@ -50,7 +53,7 @@ Un aumento di Ad-Free riguarda anche chi è già abbonato: nelle Console si deci
 `politicando_mega_bundle` è diverso da `politicando_complete_bundle`. Contiene: Pass Premium della Stagione 1, un gettone per una giornata di Ruota Premium, 100.000 € di fondi personali, un anno di Ad-Free, Guardaroba e Accessori, Pacchetto Reazioni, una cassa Argento, una Tricolore e una Presidenziale, Archivio Plus, Monarchia assoluta, Crisi di regime.
 
 - **Prezzo del listino: 29,99 €.** Non è un numero nel codice: il gioco mostra solo il prezzo restituito dallo store; se lo store non restituisce il prodotto si legge «Non ancora disponibile» e non si può comprare.
-- **Confronto**: con il listino, i componenti che hanno un prezzo fanno 41,39 € (Pass 3,99 · giornata Ruota 0,99 · 100.000 fondi 9,99 · un anno Ad-Free 11,49 · Guardaroba 1,99 · Accessori 1,49 · Reazioni 2,99 · casse 0,99 + 1,99 + 3,49 · Archivio Plus 1,99); le due modalità non hanno un prezzo. Nel gioco non compaiono né prezzo barrato né risparmio: si potrà mostrare un confronto solo quando ogni componente sarà davvero in vendita a quel prezzo.
+- **Confronto**: con il listino, i componenti che hanno un prezzo fanno 41,39 € (Pass 3,99 · giornata Ruota 0,99 · 100.000 fondi 9,99 · un anno Ad-Free 11,49 · Guardaroba 1,99 · Accessori 1,49 · Reazioni 2,99 · casse 0,99 + 1,99 + 3,49 · Archivio Plus 1,99); le due modalità si contano al prezzo del loro bundle (2,49 €), per 43,88 € in tutto. Nel gioco non compaiono né prezzo barrato né risparmio: si potrà mostrare un confronto solo quando ogni componente sarà davvero in vendita a quel prezzo.
 - **Pagina** (`src/ui/shop-mega.js`, ZIP61): «Compra tutto» ha una pagina sua nel Negozio, con gli undici contenuti divisi fra «Subito attivo» e «Nel Deposito premi», chi non può comprarlo, le probabilità della Ruota prima del pulsante (quelle delle casse non sono pubblicate: la vendita resta bloccata), lo stato di ogni contenuto dopo la consegna.
 - **Consegna** (`worker-bundle.js`): tutto in un solo gruppo di istruzioni D1, o tutto o niente; ripetuta, non assegna due volte. `GET /api/account/bundle` rilegge ogni contenuto dalle sue tabelle.
 - **Chi possiede già un componente** (o ha il Pass della stagione, o un Ad-Free in corso) non può comprarlo: non paga due volte.

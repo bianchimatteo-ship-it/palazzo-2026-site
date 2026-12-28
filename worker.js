@@ -10,7 +10,7 @@ import { JOBS_SCHEMA, runJob } from './worker-jobs.js';
 import { WHEEL_SCHEMA, WHEEL_TABLES, handleWheel, wheelEnabled } from './worker-wheel.js';
 import { BUNDLE_SCHEMA, BUNDLE_TABLES, handleBundle } from './worker-bundle.js';
 import { PROMO_SCHEMA, PROMO_TABLES, handlePromo, purgePromos } from './worker-promo.js';
-import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, settlePass, videoXp } from './worker-pass.js';
+import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, videoXp } from './worker-pass.js';
 import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, chosenVoucher, recentDays, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
 import { handleQa } from './worker-qa.js';
@@ -1482,7 +1482,6 @@ export default {
     ctx.waitUntil((async () => {
       await ensureSchema(db);
       if (!often) await job('pulizie', async () => { await cleanupExpired(db); await runRetention(env); return {}; });
-      await job('pass', async () => { await settlePass(env, db); return {}; });
       if (multiplayerEnabled(env)) {
         await job('ricerche', async () => { await ensureMultiplayerSchema(db); const out = await sweepMultiplayer(db, now(), { force: true, pairing: searchPairing }); return { seen: out.lobbies + out.ready + out.queue + (out.paired ?? 0), moved: out.lobbies + out.ready + out.queue + (out.paired ?? 0), errors: out.errors }; });
         for (const part of ['turni', 'club', 'duelli']) await job(part, () => sweepRunningMatches(env, db, now(), null, part));

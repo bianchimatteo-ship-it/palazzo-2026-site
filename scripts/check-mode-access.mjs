@@ -6,7 +6,7 @@ import { startCareer } from './lib/long-run.mjs';
 const stamp = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/main\.js\?v=([^"']+)/)[1];
 const A = await import(`../src/data/mode-access.js?v=${stamp}`), { MODE_BUNDLE, MODE_PRODUCTS, MODES_SALE_AUTHORIZED, canStartMode, modeAccess, modeOffer, setModeRights } = A;
 let checks = 0; const eq = (a, b, label) => { assert.deepEqual(a, b, label); checks++; };
-eq(MODES_SALE_AUTHORIZED, false, 'La vendita non è autorizzata.'); eq([...MODE_PRODUCTS.map(item => item.sku), MODE_BUNDLE.sku], [null, null, null], 'Nessun codice dello store.');
+eq(MODES_SALE_AUTHORIZED, false, 'La vendita non è autorizzata.'); eq([...MODE_PRODUCTS.map(item => item.sku), MODE_BUNDLE.sku], ['politicando_mode_monarchia', 'politicando_mode_crisi', 'politicando_modes_bundle'], 'I codici del catalogo (non ancora creati negli store).');
 for (const mode of ['monarchia', 'crisi', 'monarchia-assoluta', 'crisi-di-regime']) { const access = modeAccess(mode); eq([access.ok, access.reason], [false, 'non-in-vendita'], `Senza diritto resta chiusa: ${mode}`); eq(/non è ancora in vendita/.test(access.message) && !/acquista|compra/i.test(access.message), true, 'Il messaggio non promette un acquisto.'); eq(modeAccess(mode, { authorized: true }).ok, false, 'Anche a vendita autorizzata serve il diritto.'); }
 for (const mode of ['monarchia-costituzionale', 'dittatura', 'regime-autoritario', 'semipresidenziale', null, undefined]) eq(modeAccess(mode), { ok: true }, `Resta libera: ${mode}`);
 eq(modeAccess('monarchia-assoluta', { legacy: true }).ok, true, 'Una carriera già iniziata si apre sempre.');

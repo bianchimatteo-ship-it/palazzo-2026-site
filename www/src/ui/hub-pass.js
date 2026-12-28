@@ -1,16 +1,16 @@
 // «Politicando Pass»: the season, the track of the 30 levels with its real rewards (worn by the player's own figure), the missions, where the experience comes from, the bonus that repeats after level 30. A drawing from
 // GET /api/account/pass: nothing is counted here, and no price is written (none is approved).
-import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261227-2';
-import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261227-2';
-import { itemOf } from '../core/avatar.js?v=20261227-2';
-import { avatarFullSvg } from './stage-art.js?v=20261227-2';
-import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261227-2';
-import { chestSvg } from './prize-art.js?v=20261227-2';
-import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261227-2';
-import { WHERE } from './item-where.js?v=20261227-2';
-import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261227-2';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261227-2';
-import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261227-2';
+import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261228-1';
+import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261228-1';
+import { itemOf } from '../core/avatar.js?v=20261228-1';
+import { avatarFullSvg } from './stage-art.js?v=20261228-1';
+import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261228-1';
+import { chestSvg } from './prize-art.js?v=20261228-1';
+import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261228-1';
+import { WHERE } from './item-where.js?v=20261228-1';
+import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261228-1';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261228-1';
+import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261228-1';
 
 const HOUR = 3_600_000;
 // the look of a set of rewards on a figure
@@ -22,8 +22,8 @@ const kindOf = id => { const piece = avatarItemOf(id); return piece ? FIELD[piec
 // how far the player is inside the level: the levels do not all cost the same (data/pass-season.js). An answer kept from an older version has no such rules: the ones of the game are read.
 const rulesOf = pass => (Number.isFinite(pass.rules?.levelFirst) ? pass.rules : XP);
 export function levelProgress(pass) { const rules = rulesOf(pass), next = Math.min(LEVELS, pass.level + 1), need = levelCost(next, rules); return { next, need, into: pass.level >= LEVELS ? need : Math.max(0, Math.min(need, pass.xp - xpAt(pass.level, rules))) }; }
-// THE BAR OF THE LEVELS of the Pass: a base of silver (free track only) or gold (Premium), filled by the Italian flag as far as the XP really reached. The three thirds belong to the whole bar, not to the part filled:
-// at 75 of 100 the green and the white are whole and the red is a quarter short. Only the fill moves (style sheet); with the motion reduced or off it is drawn at once.
+// THE BAR OF THE LEVELS of the Pass: a base of silver (free track only) or gold (Premium), filled by the Italian flag as far as the XP really reached. What is filled is always one third green, one third white, one third red,
+// as on the road below: the proportion never changes while the XP arrive. Only the fill moves (style sheet); with the motion reduced or off it is drawn at once.
 export const xpBar = (into, need, premium, label) => { const part = need > 0 ? Math.max(0, Math.min(1, into / need)) : 0; return `<span class="xp-bar is-${premium ? 'gold' : 'silver'}" role="progressbar" aria-valuemin="0" aria-valuemax="${esc(need)}" aria-valuenow="${esc(Math.max(0, Math.min(into, need)))}" aria-label="${esc(label)}"><i style="--xp:${+(part * 100).toFixed(2)}%"></i></span>`; };
 export const levelTotal = (pass, level) => xpAt(level, rulesOf(pass));
 // EVERYTHING a level gives, one entry for each thing, in the order they are said: the objects, the voucher, the chest, the days without ads
@@ -117,17 +117,43 @@ export function railPart(pass, level) {
 }
 const rung = (pass, level, grow) => { const part = railPart(pass, level); return `<span class="hb-rung"><span class="hb-rail" aria-hidden="true">${part > 0 ? `<i style="--part:${+part.toFixed(4)}${grow ? `;--wait:${Math.max(0, level - Math.max(1, pass.level - 2)) * 110}ms` : ''}"></i>` : ''}</span><b>${level}</b></span>`; };
 
+// «STAGIONI PRECEDENTI»: what was reached in a season that is over stays to be taken, at any time. Each season has its own thirty levels and its own claims; the list of one season opens on request.
+const pastState = (season, track, level) => (season.claimed[track].includes(level) ? 'got' : season.claimable.some(item => item.track === track && item.level === level) ? 'ready' : season.level >= level ? 'premium' : 'closed');
+const PAST_SAID = Object.freeze({ got: 'Riscattato', ready: 'Da riscattare', premium: 'Serve Premium', closed: 'Non raggiunto' });
+function pastPrize(season, track, level, busy) {
+  const row = rewardAt(track, level, season.number); if (!row) return `<div class="hb-old-prize is-empty" aria-hidden="true"></div>`;
+  const state = pastState(season, track, level);
+  return `<div class="hb-old-prize is-${track} is-${state}"><small>${track === 'free' ? 'Gratis' : 'Premium'}</small><b>${esc(row.voucher && !row.chest ? `${amountOf(row.voucher)} · ${resourceName(row.voucher.type)}` : row.name)}</b>${state === 'ready' ? `<button type="button" class="hb-button is-small" data-hub-pass-claim="${season.number}|${track}|${level}"${busy ? ' disabled aria-busy="true"' : ''}>Riscatta</button>` : `<em>${PAST_SAID[state]}</em>`}</div>`;
+}
+export function pastSection(pass, snap, view) {
+  const seasons = [...(pass.past ?? [])].reverse(); if (!seasons.length) return '';
+  const busy = Boolean(snap.busy), waiting = seasons.reduce((sum, season) => sum + season.claimable.length, 0) + pass.claimable.length;
+  const one = season => {
+    const ready = season.claimable.length, open = view.pastOpen === season.number, bonus = season.claimable.filter(item => item.track === 'bonus');
+    return `<article class="hb-old" data-hub-old="${season.number}"><header><div><h4>Stagione ${season.number}</h4><p><span>Livello ${season.level} di ${LEVELS}</span><span>${number(season.xp)} XP</span><span>${season.premium.active ? 'Premium di questa stagione' : 'Senza Premium'}</span><span>${!season.road ? 'Premi da definire' : ready ? (ready === 1 ? 'Un premio da riscattare' : `${ready} premi da riscattare`) : 'Niente da riscattare'}</span></p></div>
+      ${season.road ? `<button type="button" class="hb-button is-quiet is-small" data-hub-past="${season.number}" aria-expanded="${open}">${open ? 'Nascondi i livelli' : 'Mostra i livelli'}</button>` : ''}</header>
+      ${ready ? `<button type="button" class="hb-button is-main is-small" data-hub-pass-claim="${season.number}|all"${busy ? ' disabled aria-busy="true"' : ''}>Riscatta i premi di questa stagione (${ready})</button>` : ''}
+      ${!open ? '' : `<ol class="hb-old-levels">${Array.from({ length: LEVELS }, (_, k) => `<li class="${season.level > k ? 'is-reached' : ''}"><span class="hb-old-n">${k + 1}</span>${pastPrize(season, 'free', k + 1, busy)}${pastPrize(season, 'premium', k + 1, busy)}</li>`).join('')}</ol>${bonus.length ? `<p class="hb-old-bonus"><span>Ricompense bonus</span><button type="button" class="hb-button is-small" data-hub-pass-claim="${season.number}|bonus|${bonus[0].level}"${busy ? ' disabled aria-busy="true"' : ''}>Riscatta</button></p>` : ''}`}</article>`;
+  };
+  return `<section class="hb-panel hb-past"><div class="hb-head"><h3>Stagioni precedenti</h3>${waiting ? `<button type="button" class="hb-button is-main is-small" data-hub-pass-claim="all|all"${busy ? ' disabled aria-busy="true"' : ''}>Riscatta tutti i premi disponibili (${waiting})</button>` : ''}</div><p>Quello che hai raggiunto in una stagione resta tuo: lo riscatti quando vuoi.</p>${seasons.map(one).join('')}</section>`;
+}
+// A season whose prizes are not decided yet: the XP and the missions go on, nothing is given and nothing is sold.
+function awaited(snap, rewards, view, pass, season, now, hero) {
+  return `${notice(snap.message)}${snap.stale || snap.error === 'offline' ? notice({ tone: 'warn', text: 'Dati dell’ultimo collegamento: gli XP si aggiornano quando torna la rete.' }) : ''}${hero}<section class="hb-panel hb-awaited"><h3>I premi di questa stagione saranno annunciati</h3><p>Gli XP che raccogli restano. Il Pass Premium di questa stagione non è ancora in vendita.</p></section>${pastSection(pass, snap, view)}<div class="hb-two hb-half">${missions(pass, now, view)}<div class="hb-stack">${sources(pass, rewards, snap)}</div></div>`;
+}
+
 export function renderPass(snap, rewards, view) {
   const pass = snap.pass; if (!pass) return empty('route', 'Il Politicando Pass non è ancora aperto', 'La prossima stagione comparirà qui. Intanto premi del giorno e traguardi restano attivi.');
   const now = seasonNowOf(pass.season.now, pass.receivedAt), season = { ...pass.season, state: seasonPhase(pass.season, seasonNowOf(pass.season.now, pass.receivedAt)) }, avatar = snap.profile?.avatar ?? {}, selected = view.cell ?? (view.cell = firstSelection(pass)), { next, need, into } = levelProgress(pass);
   const ready = pass.claimable.length, busy = Boolean(snap.busy);
-  const when = seasonWhen(season, now), dates = seasonDates(season), soon = season.state === 'futura' ? `Livelli, missioni e premi si aprono il ${romeMoment(season.startsAt)}. Intanto puoi guardare tutte le ricompense.` : season.state === 'finita' ? 'I premi raggiunti sono nel deposito e nel profilo.' : '';
+  const when = seasonWhen(season, now), dates = seasonDates(season), soon = season.state === 'futura' ? `Livelli, missioni e premi si aprono il ${romeMoment(season.startsAt)}. Intanto puoi guardare tutte le ricompense.` : season.state === 'finita' ? 'Quello che hai raggiunto lo riscatti quando vuoi.' : '';
   const hero = `<section class="hb-pass"><div class="hb-pass-bg">${cardSvg('card-sala-istituzioni')}</div><div class="hb-pass-text"><span class="hb-kicker">STAGIONE ${season.number}</span><h3>${esc(season.title)}</h3><p class="hb-pass-when"><b data-hub-season>${esc(when)}</b><small>${esc(dates)}, ora italiana</small>${soon ? `<small>${esc(soon)}</small>` : ''}</p>
       <div class="hb-level"><span class="hb-level-n"><small>Livello</small><b>${pass.level}</b></span><div><div class="hb-level-row"><span>${pass.level >= LEVELS ? 'Hai completato i 30 livelli' : `${number(into)} di ${number(need)} XP per il livello ${next}`}</span><b>${number(pass.xp)} XP</b></div>${xpBar(into, need, pass.premium.active, 'Esperienza del livello')}</div></div>
       <div class="hb-form-foot">${ready ? `<button type="button" class="hb-button is-main" data-hub-pass-claim="all"${busy ? ' disabled aria-busy="true"' : ''}>Riscatta tutto (${ready})</button>` : ''}${pass.premium.active ? chip('Premium attivo', 'gold') : `<button type="button" class="hb-button${ready ? ' is-quiet' : ''}" data-hub-premium>Scopri Premium</button>`}</div></div>
       <div class="hb-pass-figure">${avatarFullSvg(wear(avatar, rewardAt('premium', 30).items.slice(0, 3)), { size: 300, preview: true, label: 'Il look del livello 30 sul tuo avatar' })}<span class="hb-pass-chest">${chestSvg('tricolore', { size: 150 })}</span><small>Livello 30 Premium</small></div></section>`;
+  if (season.road === false) return awaited(snap, rewards, view, pass, season, now, `<section class="hb-pass is-awaited"><div class="hb-pass-bg">${cardSvg('card-sala-istituzioni')}</div><div class="hb-pass-text"><span class="hb-kicker">STAGIONE ${season.number}</span><h3>${esc(season.title)}</h3><p class="hb-pass-when"><b data-hub-season>${esc(when)}</b><small>${esc(dates)}, ora italiana</small></p><div class="hb-level"><span class="hb-level-n"><small>Livello</small><b>${pass.level}</b></span><div><div class="hb-level-row"><span>${pass.level >= LEVELS ? 'Hai completato i 30 livelli' : `${number(into)} di ${number(need)} XP per il livello ${next}`}</span><b>${number(pass.xp)} XP</b></div>${xpBar(into, need, false, 'Esperienza del livello')}</div></div></div></section>`);
   const grow = !view.railShown; view.railShown = true;   // the fill runs in once, when the road is first drawn: a redraw never starts it again
   const columns = Array.from({ length: LEVELS }, (_, k) => { const level = k + 1; return `<div class="hb-col${level <= pass.level ? ' is-reached' : ''}${level === next && pass.level < LEVELS ? ' is-next' : ''}" data-level="${level}">${cell(pass, 'premium', level, avatar, selected, view.just)}${rung(pass, level, grow)}${cell(pass, 'free', level, avatar, selected, view.just)}</div>`; }).join('');
   const track = `<section class="hb-track-wrap" aria-label="Percorso delle ricompense"><span class="hb-lane-tag is-premium" aria-hidden="true">Premium</span><span class="hb-lane-tag is-free" aria-hidden="true">Gratis</span><div class="hb-lanes" aria-hidden="true"><span>Premium</span><i></i><span>Gratis</span></div><span class="hb-sr" role="progressbar" aria-label="Avanzamento nei trenta livelli" aria-valuemin="0" aria-valuemax="${LEVELS}" aria-valuenow="${Math.min(LEVELS, pass.level)}"></span><div class="hb-track is-${pass.premium.active ? 'gold' : 'silver'}${grow ? ' is-grow' : ''}" data-hub-track tabindex="0" role="group" aria-label="Livelli da 1 a 30">${columns}</div><div class="hb-track-nav"><button type="button" class="hb-button is-quiet is-small" data-hub-scroll="-1" aria-label="Livelli precedenti">‹</button><small class="hb-legend"><span><i></i>${FREE.length} gratuite, ${chestLevels('free').length} casse</span><span class="is-premium"><i></i>${PREMIUM.length} Premium, ${chestLevels('premium').length} casse</span><span class="is-ready"><i></i>Da riscattare</span></small><button type="button" class="hb-button is-quiet is-small" data-hub-scroll="1" aria-label="Livelli successivi">›</button></div></section>`;
-  return `${notice(snap.message)}${snap.stale || snap.error === 'offline' ? notice({ tone: 'warn', text: 'Dati dell’ultimo collegamento: gli XP si aggiornano quando torna la rete.' }) : ''}${hero}${track}${detail(pass, snap, selected, avatar, view.just)}${road(pass, avatar)}${pass.premium.active ? '' : premium(pass, snap)}<div class="hb-two hb-half">${missions(pass, now, view)}<div class="hb-stack">${bonus(pass, snap)}${sources(pass, rewards, snap)}</div></div>${pass.premium.active ? premium(pass, snap) : ''}`;
+  return `${notice(snap.message)}${snap.stale || snap.error === 'offline' ? notice({ tone: 'warn', text: 'Dati dell’ultimo collegamento: gli XP si aggiornano quando torna la rete.' }) : ''}${hero}${track}${detail(pass, snap, selected, avatar, view.just)}${road(pass, avatar)}${pass.premium.active ? '' : premium(pass, snap)}${pastSection(pass, snap, view)}<div class="hb-two hb-half">${missions(pass, now, view)}<div class="hb-stack">${bonus(pass, snap)}${sources(pass, rewards, snap)}</div></div>${pass.premium.active ? premium(pass, snap) : ''}`;
 }

@@ -157,3 +157,11 @@
 @media (max-width: 420px) { .sc-items:is(.is-5, .is-6, .is-7, .is-8, .is-9) .sc-item > div b.is-amount { font-size: 15px; } .sc-items.is-4:not(:has(button)) { grid-template-columns: minmax(0, 1fr); } .sc-items.is-4:not(:has(button)) .sc-item > div { grid-template-columns: 52px minmax(0, 1fr); justify-items: start; text-align: left; padding: 8px 12px; } .sc-items.is-4:not(:has(button)) .sc-item > div .sc-pic { grid-row: 1 / 3; } }
 /* 320 px: the column of a level is at its narrowest, the «2 premi» mark stays inside its box */
 @media (max-width: 374px) { .sp-col { padding: 0 2px; } .sp-prize .hb-cell-many { left: 2px; top: 2px; padding: 2px 3px; font-size: 11px; letter-spacing: -0.01em; } }
+/* The bundle of the two special modes: the same page as each mode, framed in the gold of the game and named «Consigliato» */
+.shop-overlay .shop-bundle-modes { position: relative; display: grid; grid-template-columns: minmax(280px, 1.1fr) minmax(0, .9fr); margin: 12px 0 18px; border: 2px solid var(--sh-gold, #c4a66a); border-radius: 16px; background: linear-gradient(160deg, rgba(31, 106, 74, .24), rgba(196, 166, 106, .07) 70%); }
+.shop-bundle-modes > .sm-art { position: relative; display: block; min-height: 260px; overflow: hidden; border-radius: 14px 0 0 14px; }
+.shop-bundle-modes > .sm-text { display: grid; align-content: center; gap: 12px; padding: 24px; }
+.shop-bundle-modes h3 { margin: 0; font: 500 30px/1.1 var(--font-display); }
+.shop-bundle-modes > .shop-badge { z-index: 1; left: 18px; background: var(--sh-gold, #c4a66a); }
+@media (max-width: 760px) { .shop-overlay .shop-bundle-modes { grid-template-columns: minmax(0, 1fr); } .shop-bundle-modes > .sm-art { min-height: 200px; border-radius: 14px 14px 0 0; } .shop-bundle-modes > .sm-text { padding: 18px 16px; } }
+@media (forced-colors: active) { .shop-overlay .shop-bundle-modes { border-color: CanvasText; background: Canvas; } }

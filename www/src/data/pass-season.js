@@ -1,9 +1,9 @@
 // THE POLITICANDO PASS: one season (dates, levels, prizes), the missions, where the experience (XP) comes from and how much, the repeatable bonus after level 30. The dates are in season-clock.js; the game and the Worker read the same tables.
 // The Worker decides everything (worker-pass.js); PASS_CONFIG (a JSON variable) can change the numbers of XP and of the bonus without a new version, never the prizes already given.
 // The amounts were calibrated with scripts/sim-pass.mjs (docs/qa/pass-simulazione.json): they are parameters of TEST, not approved prices.
-import { SEASON_ONE, phaseOf, romeInstant } from './season-clock.js?v=20261227-2';
+import { SEASON_ONE, phaseOf, seasonNumberAt, seasonWindow } from './season-clock.js?v=20261228-1';
 export const LEVELS = 30;
-export const SEASON = Object.freeze({ id: 's1-istituzioni', number: 1, title: 'La vita delle Istituzioni', text: 'Dall’apertura dell’anno politico al lavoro in Aula: trenta giorni di cerimonie, territorio e servizio pubblico.', startsAt: SEASON_ONE.startsAt, days: SEASON_ONE.days });
+export const SEASON = Object.freeze({ id: 's1-istituzioni', number: 1, title: 'La vita delle Istituzioni', text: 'Dall’apertura dell’anno politico al lavoro in Aula: trentun giorni di cerimonie, territorio e servizio pubblico.', startsAt: SEASON_ONE.startsAt, days: SEASON_ONE.days });
 
 const F = amount => ({ type: 'funds', amount }), T = amount => ({ type: 'treasury', amount }), C = amount => ({ type: 'capital', amount }), P = amount => ({ type: 'prep', amount });
 const row = (level, name, extra) => Object.freeze({ level, name, ...extra });
@@ -33,7 +33,19 @@ export const PREMIUM = Object.freeze([
   row(30, 'Look «Legislatura» con stile oro, festa e 30 giorni di Ad-Free', { items: ['avatar-outfit-legislatura', 'avatar-trousers-legislatura', 'avatar-shoes-legislatura', 'avatar-outfit-legislatura-oro', 'win-legislatura'], adFreeDays: 30, top: true })
 ]);
 export const TRACKS = Object.freeze({ free: FREE, premium: PREMIUM });
-export const rewardAt = (track, level) => TRACKS[track]?.find(item => item.level === level) ?? null;
+// THE ROAD OF EACH SEASON: thirty levels, free prizes at some and a Premium prize at each. Only the first one is defined. The road of a next season is added here, when the owner has decided its prizes:
+//   2: Object.freeze({ free: FREE_2, premium: PREMIUM_2 })
+// A season without a road counts XP and missions, gives no prize and its Pass is not sold (never the prizes of another season, never provisional ones). `roadProblems` says what a new road lacks (check-pass-seasons.mjs).
+export const SEASON_ROADS = Object.freeze({ 1: TRACKS });
+export const roadOf = number => SEASON_ROADS[number] ?? null;
+export function roadProblems(road) {
+  const out = [], levels = track => (road?.[track] ?? []).map(item => item.level);
+  if (levels('premium').join() !== Array.from({ length: LEVELS }, (_, k) => k + 1).join()) out.push('premium-incompleto');
+  if (!levels('free').length || levels('free').some((level, i, all) => !Number.isInteger(level) || level < 1 || level > LEVELS || (i && level <= all[i - 1]))) out.push('gratuito-disordinato');
+  if (['free', 'premium'].some(track => (road?.[track] ?? []).some(item => !item.name || !(item.items?.length || item.voucher || item.chest || item.adFreeDays)))) out.push('livello-senza-premio');
+  return out;
+}
+export const rewardAt = (track, level, number = 1) => roadOf(number)?.[track]?.find(item => item.level === level) ?? null;
 // Everything the season can give, once each (what the shop must never sell and the free player must never find open).
 export const chestLevels = track => TRACKS[track].filter(item => item.chest);
 export const seasonItems = track => TRACKS[track].flatMap(item => [...(item.items ?? []), ...(item.holds ?? [])]);
@@ -114,8 +126,13 @@ export const seasonGoals = () => GOALS.map(item => ({ ...item, key: `g:${item.id
 
 // ---------- the calendar (UTC inside, Europe/Rome for whoever reads) ----------
 const DAY = 86_400_000;
+// The id of the season with this number: the rights, the XP, the missions and the claims of one season never touch those of another. The seasons after the first reuse its road until they have one of their own.
+export const passSeasonId = number => number <= 1 ? SEASON.id : `s${number}-istituzioni`;
 export function seasonNow(now = Date.now(), { startsAt = SEASON.startsAt, days = SEASON.days } = {}) {
-  // the last day is counted on the calendar of Rome, so that the season closes at the hour it opened at even across the change of the clocks
-  const start = Date.parse(startsAt), end = startsAt === SEASON.startsAt ? romeInstant(SEASON_ONE.year, SEASON_ONE.month, SEASON_ONE.day + days) : start + days * DAY;
-  return { id: SEASON.id, number: SEASON.number, title: SEASON.title, startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), days, state: phaseOf(now, { startsAt: start, endsAt: end }), day: Math.max(0, Math.min(days - 1, Math.floor((now - start) / DAY))), week: Math.max(0, Math.min(Math.ceil(days / 7) - 1, Math.floor((now - start) / (7 * DAY)))) };
+  // the days are counted on the calendar of Rome, so that a season closes at the hour it opened at even across the change of the clocks
+  const calendar = startsAt === SEASON.startsAt && days === SEASON.days, first = Date.parse(startsAt);
+  const number = calendar ? Math.max(1, seasonNumberAt(now)) : Math.max(1, Math.floor((now - first) / (days * DAY)) + 1);
+  const window = calendar ? seasonWindow(number) : { startsAt: first + (number - 1) * days * DAY, endsAt: first + number * days * DAY };
+  const start = window.startsAt, end = window.endsAt;
+  return { id: passSeasonId(number), number, title: number === 1 ? SEASON.title : 'Nuova stagione', startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), days, state: phaseOf(now, { startsAt: start, endsAt: end }), day: Math.max(0, Math.min(days - 1, Math.floor((now - start) / DAY))), week: Math.max(0, Math.min(Math.ceil(days / 7) - 1, Math.floor((now - start) / (7 * DAY)))) };
 }

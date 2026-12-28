@@ -1,6 +1,6 @@
 # Catalogo degli asset e delle icone
 
-Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 70 voci, 1515 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 23,3 MB, nel repository e non pubblicate col gioco.
+Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 72 voci, 1546 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 24,1 MB, nel repository e non pubblicate col gioco.
 
 Per rifare un'immagine (Blender 5.3): `Blender -b --factory-startup -P art/blender/<script> -- <cartella> <scena>`, poi il comando di esportazione del gruppo (serve Pillow, solo qui). I pezzi comuni sono in `art/blender/comune.py` e `art/blender/pezzi.py`. Il gioco non dipende da Blender.
 
@@ -61,6 +61,7 @@ Sorgente: `art/blender/modi.py`. Dove si vede: Negozio, Modalità speciali. Comp
 | ID | Nome | Scena e sorgente | File | Misure | Peso |
 | --- | --- | --- | --- | --- | --- |
 | `modo-monarchia` | La sala del trono di un regno, di giorno | `modo-monarchia` (`modo-monarchia.blend`) | `src/art/modo-monarchia.webp` | 960×531 | 31,0 KB |
+| `modo-insieme` | La corona e la barriera sullo stesso palco, con il tricolore | `modo-insieme` (`modo-insieme.blend`) | `src/art/modo-insieme.webp` | 960×531 | 23,0 KB |
 | `modo-crisi` | Il palazzo nella notte in cui le istituzioni vacillano | `modo-crisi` (`modo-crisi.blend`) | `src/art/modo-crisi.webp` | 960×531 | 20,8 KB |
 
 ## Sfondi del profilo
@@ -160,6 +161,14 @@ Sorgente: `art/blender/social.py`. Dove si vede: testata di Politigram e di Face
 | --- | --- | --- | --- | --- | --- |
 | `social-politigram` | Marchio di Politigram | `social-politigram` (`social-politigram.blend`) | `src/art/social-politigram.webp` | 192×192 | 5,3 KB |
 | `social-facepolis` | Marchio di Facepolis | `social-facepolis` (`social-facepolis.blend`) | `src/art/social-facepolis.webp` | 192×192 | 6,0 KB |
+
+## Schermata iniziale: il primo piano
+
+Sorgente: `art/blender/apertura-primo.py`. Dove si vede: apertura, le due colonne in primo piano. Componenti: `src/boot-guard.js`, `src/styles.css`. Senza il file: la sola sala. Movimento: un lento avanzare della camera; fermo con movimento ridotto. Esportazione: `Blender --background --python art/blender/apertura-primo.py -- <cartella dei PNG>`.
+
+| ID | Nome | Scena e sorgente | File | Misure | Peso |
+| --- | --- | --- | --- | --- | --- |
+| `apertura-primo` | Schermata iniziale: la colonna in primo piano | `apertura-primo` (`apertura-primo.blend`) | `src/art/apertura-primo.webp` | 240×960 | 7,7 KB |
 
 ## Schermata iniziale
 

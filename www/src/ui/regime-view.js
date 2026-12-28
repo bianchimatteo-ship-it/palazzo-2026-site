@@ -1,13 +1,13 @@
 // The page of the regime (alternative scenarios), composed as a palace: the seal with the form of State and who holds the power, the balance of powers (legitimacy against dissent, the apparatus against the
 // opposition, stability against resentment), the institutions as an organisation chart under the head, the decision the regime asks for as a dispatch, the coup that matures, the changes of regime and the log.
 // Everything shown comes from core/regime-engine.js (regimeView); the buttons only call the store.
-import { resText } from './visuals.js?v=20261227-2';
-import { ringTone } from './rings.js?v=20261227-2';
-import { esc } from './charts.js?v=20261227-2';
-import { sectionHero } from './sections-kit.js?v=20261227-2';
-import { playerOf } from './candidacy-cards.js?v=20261227-2';
-import { face, facePlate, titleFor } from './regime-faces.js?v=20261227-2';
-import { FORM_INSTITUTIONS, electoralModeOf, modeProfile } from '../core/game-modes.js?v=20261227-2';
+import { resText } from './visuals.js?v=20261228-1';
+import { ringTone } from './rings.js?v=20261228-1';
+import { esc } from './charts.js?v=20261228-1';
+import { sectionHero } from './sections-kit.js?v=20261228-1';
+import { playerOf } from './candidacy-cards.js?v=20261228-1';
+import { face, facePlate, titleFor } from './regime-faces.js?v=20261228-1';
+import { FORM_INSTITUTIONS, electoralModeOf, modeProfile } from '../core/game-modes.js?v=20261228-1';
 
 const tone = item => ringTone(item.value, { invert: item.good === 'low', good: item.good === 'low' ? 45 : 60, bad: item.good === 'low' ? 65 : 35 });
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
@@ -49,6 +49,26 @@ export function goalsPanel({ goals = [], outcomes = [] }) {
 const ownPanel = own => own ? `<section class="rg-own" data-tone="${ringTone(own.value)}"><div><h3>${esc(own.label)}</h3><p>${esc(own.hint)}</p></div><b>${own.value}</b>${bar(own.value)}</section>` : '';
 // Where a plot has arrived: the steps with what each one asks, the sides, and the chance the engine would give it today.
 export const roadPanel = road => road ? `<section class="rg-road"><ol>${road.steps.map(step => `<li class="${step.ok ? 'is-ok' : ''}"><i aria-hidden="true"></i><b>${esc(step.label)}</b><small>${esc(step.need)}</small></li>`).join('')}</ol><ul class="rg-sides">${road.sides.map(side => `<li data-side="${esc(side.id)}"><span>${esc(side.label)}</span>${bar(side.value)}<b>${side.value}</b><small>${esc(side.note)}</small></li>`).join('')}</ul>${road.chance === null ? '' : `<p class="rg-chance">Se tentassero oggi riuscirebbero ${road.chance} volte su 100. Sono in moto da ${weeksText(road.weeks)}.</p>`}</section>` : '';
+const priceLine = price => [price.funds ? `${price.funds} fondi` : '', price.capital ? `${price.capital} capitale politico` : '', price.ap ? `${price.ap} ${price.ap === 1 ? 'giorno' : 'giorni'}` : ''].filter(Boolean).join(' · ');
+const moveButton = (attr, item, chance = null) => `<button type="button" class="rg-action${item.available ? '' : ' is-wait'}" ${attr}${item.available ? '' : ' disabled'}><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small>${chance === null ? '' : `<small>Riesce ${chance} volte su 100</small>`}<em>${item.available ? resText(priceLine(item.price)) : esc(item.reason)}</em></button>`;
+// A classic career before either special mode: the two roads, the monarchist project when it has started, and what is needed to open them.
+export function risePanel(rise) {
+  if (!rise) return '<section class="hq-panel"><p class="quiet-copy">Questa carriera appartiene alla famiglia Classica: non ha un regime alternativo.</p></section>';
+  const locked = '<p class="rg-note">Si apre con la modalità acquistata nel Negozio.</p><button type="button" class="secondary-button" data-action="shop">Vai al Negozio</button>';
+  const road = (scenario, kind, title, text, label) => `<article class="rg-way" data-way="${kind}" data-locked="${rise.access[scenario].ok ? 'false' : 'true'}"><h3>${title}</h3><p>${text}</p>${rise.access[scenario].ok ? `<button type="button" class="primary-button" data-rise-start="${kind}">${label}</button>` : locked}</article>`;
+  const project = rise.project;
+  if (project) {
+    const parts = project.parts.map(part => `<li class="rg-way-part${part.value >= part.absolute ? ' is-ready' : ''}"><span>${esc(part.label)}</span><b>${part.value}</b>${bar(part.value)}<small>Monarchia assoluta ${part.absolute} · costituzionale ${part.constitutional}</small></li>`).join('');
+    return `<section class="rg-page rg-rise"><section class="rg-dossier" data-area="appoggi"><header><h3>Il progetto monarchico</h3><p class="rg-intro">Gli appoggi si costruiscono settimana dopo settimana e, se trascurati, si consumano.</p></header><ul class="rg-way-parts">${parts}</ul><div class="rg-actions">${project.moves.map(item => moveButton(`data-rise-act="${esc(item.id)}"`, item)).join('')}</div></section>
+      <section class="rg-dossier" data-area="proclama"><header><h3>La proclamazione</h3><p class="rg-intro">È un passo senza ritorno. Se fallisce, gli appoggi si dimezzano e per un periodo non si può ritentare.</p></header><div class="rg-actions">${project.proclaim.map(item => moveButton(`data-rise-act="${esc(item.id)}"`, item, item.chance)).join('')}</div></section>
+      ${project.log.length ? `<section class="rg-dossier"><header><h3>Che cosa è accaduto</h3></header><ul class="rg-log">${project.log.slice(0, 8).map(item => `<li><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('')}</ul></section>` : ''}
+      <button type="button" class="secondary-button" data-rise-abandon>Abbandona il progetto</button></section>`;
+  }
+  return `<section class="rg-page rg-rise"><div class="rg-ways">${road('monarchia-assoluta', 'monarchia', 'Verso la monarchia', 'Costruisci gli appoggi e proclama il Regno. Cambiano istituzioni, ruoli, leggi, successione e obiettivi: partiti ed elezioni possono sparire.', 'Avvia il progetto monarchico')}${road('crisi-di-regime', 'crisi', 'Crisi di regime', 'Le istituzioni entrano in conflitto. Puoi difenderle, o guidare una congiura fino al colpo di Stato. La crisi non si richiude a comando.', 'Apri la crisi')}</div></section>`;
+}
+// The player's own plot: the four sides, the support they add up to, the chance today and how much of it is already suspected.
+export const plotPanel = plot => plot ? `<ul class="rg-sides">${plot.factions.map(item => `<li data-side="${esc(item.id)}"><span>${esc(item.label)}</span>${bar(item.value)}<b>${item.value}</b></li>`).join('')}<li data-side="sospetti"><span>Sospetti</span>${bar(plot.exposure)}<b>${plot.exposure}</b></li></ul><p class="rg-chance">Appoggio complessivo ${plot.support} su 100. Se agissi oggi riusciresti ${plot.chance} volte su 100.</p>` : '';
+const inForce = list => list.length ? `<ul class="rg-log">${list.map(item => `<li><time>In vigore</time><span><b>${esc(item.label)}</b> — ${esc(item.detail)}</span></li>`).join('')}</ul>` : '';
 // The regions: the map coloured by how much each one holds to the power, the region picked with who governs it and the moves of the office held, the list from the farthest to the nearest.
 const HOLDS = [[60, 'salda', '#2f8a5f'], [45, 'tiepida', '#8f9a4c'], [32, 'incerta', '#c08a35'], [20, 'lontana', '#b8563a'], [-1, 'perduta', '#7d2430']];
 const holdOf = value => HOLDS.find(([min]) => value >= min);
@@ -68,9 +88,9 @@ export function officeAct(button, { store }) {
   if (button.dataset.office === 'regime-land') return store.regimeLand(region, move);
   return null;
 }
-export function renderRegimePage(state, view, { lands = null, boundaries = null, views = {} } = {}) {
+export function renderRegimePage(state, view, { lands = null, boundaries = null, views = {}, rise = null } = {}) {
   if (!state?.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere il regime.</p></section>';
-  if (!view) return '<section class="hq-panel"><p class="quiet-copy">Questa carriera appartiene alla famiglia Classica: non ha un regime alternativo.</p></section>';
+  if (!view) return risePanel(rise);
   const profile = modeProfile(state.career);
   const byId = Object.fromEntries(view.meters.map(item => [item.id, item]));
   const pairs = DUELS.filter(([a, b]) => byId[a] && byId[b]);
@@ -94,7 +114,8 @@ export function renderRegimePage(state, view, { lands = null, boundaries = null,
   const actionsOf = area => { const list = (view.actions ?? []).filter(item => item.area === area); return list.length ? `<div class="rg-actions" data-area="${esc(area)}">${list.map(item => `<button type="button" class="rg-action${item.available ? '' : ' is-wait'}" data-regime-act="${esc(item.id)}"${item.available ? '' : ' disabled'}><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small><em>${item.available ? resText(item.priceText ?? `${item.cost} capitale politico`) : esc(item.reason)}</em></button>`).join('')}</div>` : ''; };
   const dynasty = () => view.heir ? `<p class="rg-dyn"><b>${esc(view.house ?? 'La dinastia')}</b> · <span>Erede</span> ${esc(view.heir.name)} · ${Math.floor(view.heir.age)} <span>anni</span> · <span>Gradimento</span> ${Math.round(view.heir.approval)}%${view.republicanism != null ? ` · <span>Consenso repubblicano</span> ${Math.round(view.republicanism)}%` : ''}</p>` : '';
   const coupBlock = () => lensKey !== 'crisi' ? '' : view.coup ? (view.road ? '' : coup) : '<p class="quiet-copy">Nessuna congiura attiva: gli appoggi dei congiurati sono sotto controllo.</p>';
-  const BLOCKS = { ballot: () => ballotPanel(view), decision: () => lensKey === 'crisi' ? decision : '', transitions: () => transitions, log: () => log, coup: coupBlock, dynasty, replay: () => replay };
+  const BLOCKS = { ballot: () => ballotPanel(view), decision: () => lensKey === 'crisi' ? decision : '', transitions: () => transitions, log: () => log, coup: coupBlock, dynasty, replay: () => replay,
+    plot: () => plotPanel(view.plot), laws: () => inForce(view.laws?.edicts ?? []), succession: () => inForce(view.laws?.succession ? [view.laws.succession] : []) };
   const LENSES = {
     'monarchia-costituzionale': [
       ['corona', 'Corona e Sovrano', 'Chi regna, quanto è amato e che cosa può fare la Corona senza uscire dal suo ruolo.', ['inst:corona', 'act:corona']],
@@ -109,6 +130,8 @@ export function renderRegimePage(state, view, { lands = null, boundaries = null,
       ['corte', 'Corte e Consiglio reale', 'Consiglieri e cortigiani che orientano le decisioni.', ['inst:corte', 'inst:governo', 'act:consiglio']],
       ['nomine', 'Nomine e decreti', 'Con i decreti e le nomine il Sovrano tiene l’apparato fedele.', ['inst:apparato', 'act:nomine']],
       ['fazioni', 'Fazioni e successione', 'Le fazioni di corte si contendono l’erede e il futuro della dinastia.', ['dynasty', 'inst:erede', 'act:dinastia', 'act:fazioni']],
+      ['leggi', 'Editti del Regno', 'Le leggi le firma il Sovrano: ogni editto in vigore pesa sul Paese e sulla cassa, settimana dopo settimana.', ['laws', 'act:leggi']],
+      ['successione', 'Legge di successione', 'Chi erediterà la Corona, e quanto la corte si agita per deciderlo.', ['succession', 'act:successione']],
       ['dissenso', 'Dissenso e stabilità', 'Il dissenso, i repubblicani e la richiesta di una Costituzione.', ['duel:legitimacy:dissent', 'duel:stability:resentment', 'inst:repubblicani', 'inst:opposizione', 'decision', 'act:rapporti']]
     ],
     dittatura: [
@@ -127,6 +150,7 @@ export function renderRegimePage(state, view, { lands = null, boundaries = null,
       ['istituzioni', 'Controllo istituzionale e rapporti internazionali', 'Informazione, controllo delle istituzioni e riconoscimento degli altri Paesi.', ['inst:stampa', 'act:istituzioni']]
     ],
     crisi: [
+      ['congiura', 'La tua congiura', 'Quattro appoggi da costruire senza farsi scoprire; poi si decide se agire.', ['plot', 'act:congiura']],
       ['stato', 'Stato della crisi', 'Quanto è grave la crisi e quanto è vicina una svolta.', ['duel:stability:resentment', 'duel:legitimacy:dissent', 'coup']],
       ['attori', 'Attori e istituzioni coinvolte', 'Chi può fermare o spingere la svolta: Governo, apparato militare, opposizione.', ['inst:capo', 'inst:governo', 'inst:apparato', 'inst:opposizione', 'act:attori']],
       ['tentativi', 'Tentativi, fallimenti e transizioni', 'Che cosa è stato tentato e come è andata; cosa puoi fare adesso.', ['act:tentativi']],

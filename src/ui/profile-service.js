@@ -49,7 +49,7 @@ export function createProfileService({ api, username = () => null, onChange = ()
   }
   // A change made while another device had already changed the profile is not written: the page shows what is there now, and what was being written stays in the form.
   const save = (changes, done = 'Profilo salvato.') => act('profilo', async user => { const out = await api('/api/account/profile', { method: 'PUT', body: { baseRev: state.profile?.rev ?? 0, ...changes } }); accept(user, { profile: out.profile }); say('ok', done); globalThis.dispatchEvent?.(new Event('politicando:profile')); return { ok: true }; });
-  const claim = request => act(request.all ? 'tutto' : `${request.track}:${request.level}`, async user => {
+  const claim = request => act(request.all ? 'tutto' : `${request.season ?? ''}${request.track}:${request.level}`, async user => {
     const out = await api('/api/account/pass/claim', { method: 'POST', body: request });
     // both parts together: the page must not say «riscattato» while it is still busy (the next press would be lost)
     const got = out.given ?? out.claimed ?? [], profile = await api('/api/account/profile').catch(() => null); state = { ...state, busy: null }; accept(user, { pass: out.pass, ...(profile ? { profile: profile.profile } : {}) });
