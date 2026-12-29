@@ -163,7 +163,8 @@ const BIRTH = '1975-04-03';
   const run = await startCareer({ seed: 'ordinaria', level: 'deputato', draft: { birthDate: BIRTH } });
   const { store } = run;
   let s = store.getState();
-  assert.equal(s.career.start, null, 'Nessuna condizione di partenza');
+  // since the starting situations (b5ea74ec) the ordinary start is recorded as such: situation «ordinaria», no requested date and nothing else (no seat, office or condition)
+  assert.ok(s.career.start === null || JSON.stringify(s.career.start) === JSON.stringify({ situation: 'ordinaria', requestedDate: null }), `Nessuna condizione di partenza (${JSON.stringify(s.career.start)})`);
   assert.equal(s.career.startProfile, 'ordinaria');
   assert.equal(s.game.start, undefined, 'Nessuno stato di partenza nella partita');
   assert.deepEqual(S.startMods(s.game), S.NO_MODS, 'Nessun effetto sugli altri motori');

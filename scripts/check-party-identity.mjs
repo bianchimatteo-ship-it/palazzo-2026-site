@@ -52,8 +52,8 @@ for (const name of ['--party-accent:', '--party-accent-text:', '--party-accent-i
 assert.ok(partyChip(fn, 'Coordinatore locale').includes('<img') && partyChip(fn, 'Coordinatore locale').includes('Futuro Nazionale') && partyChip(fn, 'Coordinatore locale').includes('Coordinatore locale'), 'Il riquadro del partito ha logo, nome e ruolo.');
 assert.ok(partyChip(fn).includes('colore del logo ufficiale'), 'L’origine del colore è nel titolo del riquadro.');
 // Party, coalition, group and institution are four things with four glyphs and tones (never colour alone); the party is the only one that takes the accent of the career.
-assert.deepEqual(Object.keys(KIND_TONES), ['partito', 'coalizione', 'gruppo', 'istituzione', 'indipendente']);
-assert.equal(new Set(Object.values(KIND_TONES).map(item => item.icon)).size, 5, 'Cinque glifi diversi.');
+assert.deepEqual(Object.keys(KIND_TONES), ['partito', 'coalizione', 'gruppo', 'istituzione', 'scenario', 'indipendente']);
+assert.equal(new Set(Object.values(KIND_TONES).map(item => item.icon)).size, 6, 'Sei glifi diversi.');
 assert.equal(new Set(Object.values(KIND_TONES).filter(item => item.tone !== 'var(--party-accent)').map(item => item.tone)).size, 4, 'Toni propri per coalizione, gruppo, istituzione e indipendente.');
 for (const kind of ['partito', 'coalizione', 'gruppo', 'istituzione']) assert.ok(kindChip(kind, 'X').includes(`kind-${kind}`) && kindChip(kind, 'X').includes('<svg'), `Etichetta ${kind} con glifo.`);
 assert.ok(kindChip('sconosciuto', 'X').includes('kind-istituzione'), 'Un tipo sconosciuto non produce una classe inventata.');
@@ -94,7 +94,7 @@ if (!chromeAvailable) { console.log('Identità del partito nel browser saltata: 
 let failure = null;
 await withBrowser(async browser => {
   const { evaluate, viewport, waitFor, pause, errors, version } = browser;
-  const state = () => evaluate(`(() => { const shell = document.querySelector('.app-shell'); if (!shell) return null; const css = getComputedStyle(shell); const chip = document.querySelector('.party-identity'); const top = document.querySelector('.topbar-party'); return { kind: shell.dataset.identity, source: shell.dataset.identitySource, accent: css.getPropertyValue('--party-accent').trim(), ink: css.getPropertyValue('--party-accent-ink').trim(), chip: chip ? { text: chip.textContent.trim().replace(/\\s+/g, ' '), img: chip.querySelector('img')?.getAttribute('src') ?? null, kind: chip.dataset.kind } : null, top: top ? { shown: getComputedStyle(top).display !== 'none', img: top.querySelector('img')?.getAttribute('src') ?? null, label: top.getAttribute('aria-label') } : null, navActive: getComputedStyle(document.querySelector('.nav-item.active') ?? document.body).boxShadow }; })()`);
+  const state = () => evaluate(`(() => { const shell = document.querySelector('.app-shell'); if (!shell) return null; const css = getComputedStyle(shell); const chip = document.querySelector('.party-identity'); const top = document.querySelector('.topbar-party'); return { kind: shell.dataset.identity, source: shell.dataset.identitySource, accent: css.getPropertyValue('--party-accent').trim(), ink: css.getPropertyValue('--party-accent-ink').trim(), chip: chip ? { text: chip.textContent.trim().replace(/\\s+/g, ' '), img: chip.querySelector('img')?.getAttribute('src') ?? null, kind: chip.dataset.kind } : null, top: top ? { shown: getComputedStyle(top).display !== 'none', img: top.querySelector('img')?.getAttribute('src') ?? null, label: top.getAttribute('aria-label') } : null, navActive: (() => { const html = document.documentElement, season = html.dataset.season; delete html.dataset.season; const value = getComputedStyle(document.querySelector('.nav-item.active') ?? document.body).boxShadow; if (season) html.dataset.season = season; return value; })() }; })()`);
   const rerender = () => pause(500);
   // Another career's colour must not leak in: a first career with Lega is created, then Futuro Nazionale replaces it (one career per browser profile, as in the game).
   await createCareerInPage(browser, { party: FN, group: 'cam-xix-12', weeks: 2 });
@@ -105,6 +105,7 @@ await withBrowser(async browser => {
   assert.equal(now.kind, 'partito'); assert.equal(now.source, 'logo', 'Futuro Nazionale: colore di rappresentazione dichiarato.');
   assert.equal(now.accent, fn.accent, `L’accento della pagina è quello calcolato (${now.accent}).`);
   assert.ok(!now.chip.img && /Futuro Nazionale/.test(now.chip.text), `Il riquadro del partito mostra il segno generato dal gioco (nessun logo di terzi) e il nome (${JSON.stringify(now.chip)}).`);
+  // read outside the seasonal layer (5 Dec – 6 Jan the Christmas theme draws the active item in gold by design: check-christmas-theme); the party colour is the rule of the rest of the year
   assert.ok(now.navActive.includes('34, 84, 200') || now.navActive.includes(hexToRgb(fn.accent)), 'La voce attiva del menu usa il colore del partito.');
   // Since the top-bar redesign (src/sections.css, «computer e tablet: barra alta con i due loghi affiancati») the top bar shows the party's sign next to the POLITICANDO logo on every width: the test follows the design that is in force.
   assert.equal(now.top.shown, true, 'Sul computer la barra alta mostra il segno del partito accanto al logo del gioco.');

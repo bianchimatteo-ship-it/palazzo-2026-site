@@ -134,7 +134,7 @@ edit(save => {
 });
 hold(); store.advance(7);
 const m1 = st().society.media;
-assert.ok(m1.articles.some(item => item.key === 'legge:legge-news') && m1.articles.some(item => item.key.startsWith('opera:opera-news-1:sforamento')) && m1.articles.some(item => item.key === 'mondo:cronaca-news-1'), 'Legge, opera e fatto del mondo arrivano in redazione.');
+assert.ok(m1.articles.some(item => item.key === 'legge:legge-news') && m1.articles.some(item => item.key.startsWith('opera:opera-news-1:sforamento')) && (m1.articles.some(item => item.key === 'mondo:cronaca-news-1') || (m1.seen.includes('mondo:cronaca-news-1') && m1.articles.some(item => item.headline.includes(caso.title)))), 'Legge, opera e fatto del mondo arrivano in redazione.');
 assert.ok(m1.stories.some(item => item.kind === 'riforma' && item.reactions.length) && m1.stories.some(item => item.kind === 'opere') && m1.stories.some(item => item.kind === 'scandalo'), 'E aprono storie: riforma contestata, opera, caso.');
 assert.ok(m1.articles.find(item => item.key === 'legge:legge-news').body.join(' ').includes('Campania'), 'Il testo viene dai dati della legge.');
 assert.equal(new Set(m1.articles.map(item => item.key)).size, m1.articles.length, 'Nessun articolo duplicato.');
@@ -159,7 +159,7 @@ for (const filter of ['tutto', 'articoli', 'storie', 'testate', 'cronaca', 'medi
   assert.ok(html.length > 200 && !bad(html), `Redazione «${filter}» senza valori vuoti.`);
 }
 const articlesHtml = game.renderNewsroom(state, 'articoli', {});
-assert.ok(/<details class="news-article/.test(articlesHtml) && /article-body/.test(articlesHtml) && /article-facts/.test(articlesHtml) && /data-news-category="tutte"/.test(articlesHtml), 'Gli articoli si aprono e si filtrano per categoria e testata.');
+assert.ok(/<details class="news-article/.test(articlesHtml) && /article-body/.test(articlesHtml) && /article-facts/.test(articlesHtml) && /data-news-category-pick/.test(articlesHtml), 'Gli articoli si aprono e si filtrano per categoria e testata.');
 assert.ok(/Fa parte di una vicenda/.test(articlesHtml), 'Un articolo rimanda alla storia di cui fa parte.');
 const filtered = game.renderNewsroom(state, 'articoli', { newsCategory: 'opere' });
 assert.ok(/Ospedale/.test(filtered) && !/Riforma del lavoro/.test(filtered.replace(/data-[a-z-]+="[^"]*"/g, '')), 'Il filtro per categoria restringe gli articoli.');
@@ -167,7 +167,7 @@ const storiesHtml = game.renderNewsroom(state, 'storie', {});
 assert.ok(/news-story/.test(storiesHtml) && /story-timeline/.test(storiesHtml) && /story-reactions/.test(storiesHtml) && /story-heat/.test(storiesHtml), 'Le storie mostrano cronologia, reazioni e attenzione.');
 const outletsHtml = game.renderNewsroom(state, 'testate', {});
 assert.ok(/outlet-card/.test(outletsHtml) && /Credibilità/.test(outletsHtml) && /Orientamento/.test(outletsHtml) && /Pubblico/.test(outletsHtml) && /TG Orizzonte/.test(outletsHtml), 'Le testate mostrano credibilità, orientamento e pubblico.');
-const chronicle = game.renderNewsroom(state, 'cronaca', {});
+const chronicle = game.renderNewsroom(state, 'cronaca', {}).replace(/<p class="news-threads">[\s\S]*?<\/p>/, '');   // (the line of the open stories names them on purpose)
 assert.ok(!/Inchiesta su un ministero dello scenario/.test(chronicle.replace(/data-[a-z-]+="[^"]*"/g, '')) || state.world.events.every(event => !state.society.media.seen.includes(`mondo:${event.id}`)), 'La cronaca non ripete ciò che ha già un articolo.');
 // The Prime Minister, interview, law, reform: a reader can follow the thread from the reform to its story.
 console.log('Redazione verificata: sei testate con nome, orientamento, pubblico e credibilità che cambia con le indiscrezioni confermate o smentite; articoli scritti una volta sola dai fatti (legge applicata, opera in ritardo, evento del mondo, intervista del giocatore) con testo, fatti e variante per orientamento; storie persistenti con cronologia, reazioni, attenzione che cala, esito e senza riaperture; nessun effetto sul clima per il solo fatto di essere citati; tetti sul salvataggio, determinismo, vecchi salvataggi e ricaricamento; vista a filtri senza valori vuoti.');

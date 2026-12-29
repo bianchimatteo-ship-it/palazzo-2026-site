@@ -107,24 +107,26 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   let p = await popup();
   assert.equal(p.count, 1, 'Una sola scheda.');
   assert.equal(p.tone, 'win');
-  assert.ok(/\d+(,\d)?% dei voti\s*risultato/i.test(p.text) && /Mandato conquistato/.test(p.text) && /Posizione: /.test(p.text), `La scheda dice percentuale, posizione e mandato (${p.text}).`);
+  assert.ok(/\d+(,\d)?% dei voti/i.test(p.text) && /Mandato conquistato/.test(p.text) && /Posizione: /.test(p.text), `La scheda dice percentuale, posizione e mandato (${p.text}).`);
   assert.ok(!p.banner, 'Il banner discreto non compare accanto alla scheda dello stesso risultato.');
   // centre of the page, inside the screen
   assert.ok(Math.abs((p.left + p.right) / 2 - p.vw / 2) < 4 && p.left >= 0 && p.right <= p.vw && p.top >= 0 && p.bottom <= p.vh, `Al centro e dentro lo schermo: ${JSON.stringify(p)}`);
   assert.ok(Math.abs((p.top + p.bottom) / 2 - p.vh / 2) < 6, 'Al centro anche in verticale (desktop).');
   // a large card on a dark, blurred backdrop: the page behind is veiled (the card is a modal), the card is big and green for a victory with confetti (a victory only), crimson for a defeat without
-  const look = await evaluate(`(() => { const overlay = document.querySelector('[data-outcome-overlay]'); const popup = document.querySelector('.outcome-popup'); const o = getComputedStyle(overlay); const pc = getComputedStyle(popup); const r = popup.getBoundingClientRect(); return { overlay: Boolean(overlay), blur: (o.backdropFilter || o.webkitBackdropFilter || ''), bg: o.backgroundColor + '|' + o.backgroundImage, covers: overlay.getBoundingClientRect().width === innerWidth && overlay.getBoundingClientRect().height === innerHeight, tone: pc.getPropertyValue('--outcome-tone').trim(), width: Math.round(r.width), height: Math.round(r.height), confetti: document.querySelectorAll('.outcome-confetti i').length, headline: popup.querySelector('.outcome-headline')?.textContent, stat: popup.querySelector('.outcome-stat b')?.textContent, role: popup.getAttribute('aria-modal') }; })()`);
+  const look = await evaluate(`(() => { const overlay = document.querySelector('[data-outcome-overlay]'); const popup = document.querySelector('.outcome-popup'); const o = getComputedStyle(overlay); const pc = getComputedStyle(popup); const r = popup.getBoundingClientRect(); return { overlay: Boolean(overlay), blur: (o.backdropFilter || o.webkitBackdropFilter || ''), bg: o.backgroundColor + '|' + o.backgroundImage, covers: (b => b.left <= 0.5 && b.top <= 0.5 && b.right >= innerWidth - 0.5 && b.bottom >= innerHeight - 0.5)(overlay.getBoundingClientRect()), tone: pc.getPropertyValue('--outcome-tone').trim(), width: Math.round(r.width), height: Math.round(r.height), confetti: Number(document.querySelector('.outcome-confetti canvas')?.dataset.pieces ?? 0), headline: popup.querySelector('.outcome-headline')?.textContent, stat: popup.querySelector('.outcome-stat b')?.textContent, role: popup.getAttribute('aria-modal') }; })()`);
   assert.ok(look.overlay && look.covers && /blur\(/.test(look.blur), `Sfondo scuro e sfocato su tutta la pagina: ${JSON.stringify(look)}`);
   assert.ok(look.width >= 560 && look.height >= 330 && look.role === 'true', `Scheda grande e modale (${look.width}×${look.height}).`);
-  assert.equal(look.tone, '#6fe0a6', 'Vittoria: palette verde.');
+  assert.equal(look.tone, '#7fc09c', 'Vittoria: verde istituzionale.');
   assert.ok(look.confetti >= 30, `Vittoria: coriandoli (${look.confetti}).`);
   assert.ok(/\d+(,\d)?%/.test(look.stat ?? ''), `La percentuale è il numero grande (${look.stat}).`);
   // the confetti are a one-off effect, not an endless one: every piece animates once
-  const iterations = await evaluate(`getComputedStyle(document.querySelector('.outcome-confetti i')).animationIterationCount`);
-  assert.ok(iterations === '1' || iterations === '', `Coriandoli una volta sola, mai in loop (${iterations}).`);
+  const rain = await evaluate(`(async () => { const c = await import('/src/ui/confetti.js?v=' + document.querySelector('script[type=module][src*="main.js"]').src.split('v=')[1]); const on = c.confettiState(); const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 80 && c.confettiState().running; i++) await wait(100); const off = c.confettiState(), left = document.querySelectorAll('canvas.confetti-rain').length; const button = document.querySelector('[data-confetti-again]'); button.click(); const again = c.confettiState().running, word = button.textContent; button.click(); return { on: on.running, off, left, again, word, stopped: !c.confettiState().running, after: button.textContent }; })()`);
+  assert.ok(rain.on && !rain.off.running && rain.left === 0, `Coriandoli una volta sola, mai in loop (${JSON.stringify(rain)}).`);
+  assert.ok(rain.again && rain.word === 'Ferma l’animazione' && rain.stopped && rain.after === 'Rivedi l’animazione', `Rivedi e ferma: ${JSON.stringify(rain)}`);
+  assert.ok(rain.off.last.frames / (rain.off.last.ms / 1000) > 30, `Fluidi: ${rain.off.last.frames} fotogrammi in ${rain.off.last.ms} ms.`);
   // a defeat is crimson and has no confetti (the same card with the tone of a defeat)
   const lossLook = await evaluate(`(() => { const overlay = document.createElement('div'); overlay.className = 'outcome-overlay is-loss'; overlay.innerHTML = '<aside class="outcome-popup is-loss"><h2 class="outcome-headline">x</h2></aside>'; document.body.append(overlay); const c = getComputedStyle(overlay.firstChild); const out = { tone: c.getPropertyValue('--outcome-tone').trim(), deep: c.getPropertyValue('--outcome-deep').trim(), confetti: overlay.querySelectorAll('.outcome-confetti').length }; overlay.remove(); return out; })()`);
-  assert.equal(lossLook.tone, '#ff6b7a', 'Sconfitta: palette rossa/cremisi.'); assert.equal(lossLook.confetti, 0, 'Sconfitta: nessun coriandolo.');
+  assert.equal(lossLook.tone, '#e08a78', 'Sconfitta: corallo.'); assert.equal(lossLook.confetti, 0, 'Sconfitta: nessun coriandolo.');
   // it is a modal: the card is told first, closed with the button or Escape
   const covered = await evaluate(`(() => { const el = document.elementFromPoint(8, innerHeight - 8); return Boolean(el && el.closest('[data-outcome-overlay]')); })()`);
   assert.ok(covered, 'Il resto della pagina è sotto il velo finché non si chiude la scheda.');
@@ -148,4 +150,4 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   await pause(600);
   assert.ok(!(await popup()), 'Dopo il ricaricamento non torna.');
 });
-console.log('Esito ufficiale verificato: una scheda per risultato (sconfitta, vittoria), con percentuale, posizione e mandato; chiusa non torna dopo salvataggio e ricaricamento; nel browser è grande al centro su sfondo scuro e sfocato (verde con coriandoli per la vittoria, cremisi per la sconfitta), si chiude con il pulsante e con Esc, sta nel telefono.');
+console.log('Esito ufficiale verificato: una scheda per risultato (sconfitta, vittoria), con percentuale, posizione e mandato; chiusa non torna dopo salvataggio e ricaricamento; nel browser è grande al centro su sfondo scuro e sfocato (verde con coriandoli per la vittoria, corallo per la sconfitta), si chiude con il pulsante e con Esc, sta nel telefono.');

@@ -1,0 +1,322 @@
+[
+ {
+  "it": "Apri il profilo di {}",
+  "en": "Open the profile of {}"
+ },
+ {
+  "it": "# componenti nel dato reale · #-#-# · Capogruppo documentato: {}",
+  "en": "# members in the real data · #-#-# · Documented group leader: {}"
+ },
+ {
+  "it": "{} ({}) · {}, margine # punti",
+  "en": "{} ({}) · {}, margin # points"
+ },
+ {
+  "it": "{} · fiducia #",
+  "en": "{} · confidence #"
+ },
+ {
+  "it": "{} · pari tra più schieramenti",
+  "en": "{} · tie between several camps"
+ },
+ {
+  "it": "{} · rilancia la sezione",
+  "en": "{} · relaunches the branch"
+ },
+ {
+  "it": "{}: Soddisfazione #/#",
+  "en": "{}: Satisfaction #/#"
+ },
+ {
+  "it": "{}: pari tra più schieramenti. Centrodestra #, Centrosinistra # (su # collegi)",
+  "en": "{}: tie between several camps. Centre-right #, Centre-left # (out of # constituencies)"
+ },
+ {
+  "it": "{}: {}. Centrosinistra # (su # collegi)",
+  "en": "{}: {}. Centre-left # (out of # constituencies)"
+ },
+ {
+  "it": "{}: {}. Centrodestra # (su # collegi)",
+  "en": "{}: {}. Centre-right # (out of # constituencies)"
+ },
+ {
+  "it": "{} · Centrosinistra",
+  "en": "{} · Centre-left"
+ },
+ {
+  "it": "{} · Centrodestra",
+  "en": "{} · Centre-right"
+ },
+ {
+  "it": "COMITATO COMUNALE · {}",
+  "en": "MUNICIPAL COMMITTEE · {}"
+ },
+ {
+  "it": "COMITATO PROVINCIALE · CITTÀ METROPOLITANA · {}",
+  "en": "PROVINCIAL COMMITTEE · METROPOLITAN CITY · {}"
+ },
+ {
+  "it": "COMITATO PROVINCIALE · PROVINCIA · {}",
+  "en": "PROVINCIAL COMMITTEE · PROVINCE · {}"
+ },
+ {
+  "it": "Comitato provinciale · {} · consolidamento",
+  "en": "Provincial committee · {} · consolidation"
+ },
+ {
+  "it": "Comitato provinciale · {} · crescita",
+  "en": "Provincial committee · {} · growth"
+ },
+ {
+  "it": "Comitato regionale · {} · crescita",
+  "en": "Regional committee · {} · growth"
+ },
+ {
+  "it": "Comitato regionale · {} · consolidamento",
+  "en": "Regional committee · {} · consolidation"
+ },
+ {
+  "it": "Controllo del territorio · {}",
+  "en": "Control of the territory · {}"
+ },
+ {
+  "it": "Deputato (scenario di simulazione) · {} · Coordinatore locale. Responsabile regionale: probabilità stimata #%.",
+  "en": "Deputy (simulation scenario) · {} · Local coordinator. Regional head: estimated probability #%."
+ },
+ {
+  "it": "COMITATO REGIONALE · {}",
+  "en": "REGIONAL COMMITTEE · {}"
+ },
+ {
+  "it": "Fonda il comitato provinciale di {}",
+  "en": "Found the provincial committee of {}"
+ },
+ {
+  "it": "Giovane militante · {}, Toscana · Lega per Salvini Premier",
+  "en": "Young activist · {} · Lega per Salvini Premier"
+ },
+ {
+  "it": "{}: {}. Centrosinistra #, Centrodestra # (su # collegi)",
+  "en": "{}: {}. Centre-left #, Centre-right # (out of # constituencies)"
+ },
+ {
+  "it": "{}: {}. Centrodestra #, Centrosinistra # (su # collegi)",
+  "en": "{}: {}. Centre-right #, Centre-left # (out of # constituencies)"
+ },
+ {
+  "it": "Il partito ha già il comitato provinciale di {}.",
+  "en": "The party already has the provincial committee of {}."
+ },
+ {
+  "it": "Il partito sceglie i candidati: Comunali · {}",
+  "en": "The party chooses the candidates: Municipal elections · {}"
+ },
+ {
+  "it": "Il partito sceglie i candidati: Provinciali · {}",
+  "en": "The party chooses the candidates: Provincial elections · {}"
+ },
+ {
+  "it": "Il tuo partito: {}",
+  "en": "Your party: {}"
+ },
+ {
+  "it": "Il tuo seggio · {}",
+  "en": "Your seat · {}"
+ },
+ {
+  "it": "Insegnante · residente a {}, Toscana",
+  "en": "Teacher · resident in {}"
+ },
+ {
+  "it": "Lasci {} (o parti da indipendente) e ne fondi uno tuo: porti con te le aree che scegli, i comitati che guidi, una parte di iscritti, volontari e cassa. Nel Parlamento una parte del gruppo ti segue.",
+  "en": "You leave {} (or start as an independent) and found one of your own: you take with you the areas you choose, the committees you lead, part of the members, volunteers and funds. In Parliament part of the group follows you."
+ },
+ {
+  "it": "Parti consigliere a {}, diventi segretario regionale, poi candidato alle politiche.",
+  "en": "You start as a councillor in {}, become regional secretary, then a candidate in the general election."
+ },
+ {
+  "it": "Provinciali · {}",
+  "en": "Provincial elections · {}"
+ },
+ {
+  "it": "Regionale · {}",
+  "en": "Regional · {}"
+ },
+ {
+  "it": "Regionali · {}",
+  "en": "Regional elections · {}"
+ },
+ {
+  "it": "Si aprono le candidature: Comunali · {}",
+  "en": "Candidacies open: Municipal elections · {}"
+ },
+ {
+  "it": "Si aprono le candidature: Provinciali · {}",
+  "en": "Candidacies open: Provincial elections · {}"
+ },
+ {
+  "it": "Si vota: Comunali · {}",
+  "en": "Vote: Municipal elections · {}"
+ },
+ {
+  "it": "Si vota: Provinciali · {}",
+  "en": "Vote: Provincial elections · {}"
+ },
+ {
+  "it": "{}, {} · {}",
+  "en": "{}, {} · {}"
+ },
+ {
+  "it": "{} · casa tua",
+  "en": "{} · your home"
+ },
+ {
+  "it": "Apri {}",
+  "en": "Open {}"
+ },
+ {
+  "it": "Disegno di legge del governo ({}); copertura: {}.",
+  "en": "Government bill ({}); funding: {}."
+ },
+ {
+  "it": "Proposta di {} ({}); copertura: {}.",
+  "en": "Proposal by {} ({}); funding: {}."
+ },
+ {
+  "it": "Entro fine settimana · senza scelta: “{}”",
+  "en": "By the end of the week · without a choice: “{}”"
+ },
+ {
+  "it": "Entro fine settimana, altrimenti: “{}”.",
+  "en": "By the end of the week, otherwise: “{}”."
+ },
+ {
+  "it": "Segui la linea del gruppo ({})",
+  "en": "Follow the group line ({})"
+ },
+ {
+  "it": "Il ministro {} prende in carico un dossier: riforma: {}, da chiudere entro il #-#-#",
+  "en": "The {} minister takes charge of a dossier: reform: {}, to be closed by #-#-#"
+ },
+ {
+  "it": "In Aula: “{}”",
+  "en": "On the floor: “{}”"
+ },
+ {
+  "it": "Ministero {} · Riforma",
+  "en": "Ministry of {} · Reform"
+ },
+ {
+  "it": "Nessun provvedimento su {}",
+  "en": "No measure on {}"
+ },
+ {
+  "it": "Nessuna misura finanziata con {}",
+  "en": "No measure funded by {}"
+ },
+ {
+  "it": "Presentata da {}.",
+  "en": "Submitted by {}."
+ },
+ {
+  "it": "Riforma: {}",
+  "en": "Reform: {}"
+ },
+ {
+  "it": "Un disegno di legge del governo arriva al voto. Prima votazione alla Camera: # {} # Il tuo gruppo è orientato a votare a favore; previsione: passa con circa # voti (soglia #). Votare in dissenso ti rende visibile, ma il gruppo e il partito se ne ricordano.",
+  "en": "A government bill comes to the vote. First vote in the Chamber: # {} # Your group is inclined to vote in favour; forecast: it passes with about # votes (threshold #). Voting against the group makes you visible, but the group and the party remember it."
+ },
+ {
+  "it": "Voto in Aula: {} — {} (senza decisione)",
+  "en": "Vote on the floor: {} — {} (no decision)"
+ },
+ {
+  "it": "Presentata da {}",
+  "en": "Submitted by {}"
+ },
+ {
+  "it": "Comune di {} · dal # Oct # al # Apr # · non rieletto",
+  "en": "Municipality of {} · from # Oct # to # Apr # · not re-elected"
+ },
+ {
+  "it": "Da: Protesta dei residenti a {} · Popularity -# · Associazioni e comitati -#",
+  "en": "From: Residents' protest in {} · Popularity -# · Associations and committees -#"
+ },
+ {
+  "it": "Dopo il voto: Municipal elections · {}",
+  "en": "After the vote: Municipal elections · {}"
+ },
+ {
+  "it": "Fondi trasferiti alla campagna: Municipal elections · {}",
+  "en": "Funds transferred to the campaign: Municipal elections · {}"
+ },
+ {
+  "it": "Municipal councillor · {} · Iscritto. Sei in campagna: ogni giorno conta per il risultato.",
+  "en": "Municipal councillor · {} · Member. You are in the campaign: every day counts for the result."
+ },
+ {
+  "it": "Municipal elections · {}: #% · Escluso dalla candidatura",
+  "en": "Municipal elections · {}: #% · Excluded from the candidacy"
+ },
+ {
+  "it": "Municipal elections · {}: Escluso dalla candidatura",
+  "en": "Municipal elections · {}: Excluded from the candidacy"
+ },
+ {
+  "it": "Nessun incarico · {} · Iscritto. Local coordinator: probabilità stimata #%.",
+  "en": "No post · {} · Member. Local coordinator: estimated probability #%."
+ },
+ {
+  "it": "Più forte: {} #% · # area",
+  "en": "Strongest: {} #% · # area"
+ },
+ {
+  "it": "Si apre la finestra delle candidature: Municipal elections · {} (fino al #-#-#).",
+  "en": "The candidacy window opens: Municipal elections · {} (until #-#-#)."
+ },
+ {
+  "it": "Camera dei deputati · MoVimento # Stelle · {}",
+  "en": "Chamber of Deputies · MoVimento # Stelle · {}"
+ },
+ {
+  "it": "Senza una tua decisione: {}",
+  "en": "Without a decision from you: {}"
+ },
+ {
+  "it": "Nuova decisione: {}",
+  "en": "New decision: {}"
+ },
+ {
+  "it": "Nessuna risposta a {}: {}",
+  "en": "No answer to {}: {}"
+ },
+ {
+  "it": "{} — {} (senza decisione)",
+  "en": "{} — {} (no decision)"
+ },
+ {
+  "it": "Ministero {}",
+  "en": "Ministry of {}"
+ },
+ {
+  "it": "Successo al ministero {}: riforma: {}",
+  "en": "Success at the Ministry of {}: reform: {}"
+ },
+ {
+  "it": "Elezioni politiche del # {} #: vince {}.",
+  "en": "General election of # {} #: {} wins."
+ },
+ {
+  "it": "Gli elettori degli esclusi si dividono: {}",
+  "en": "The voters of the excluded candidates split: {}"
+ },
+ {
+  "it": "Governo {} · XX legislatura ha la fiducia di # gruppi; la stabilità è a #/# e il margine nella Camera più stretta è di +# seggi.",
+  "en": "{} Government · XX legislature has the confidence of # groups; stability is at #/# and the margin in the narrower Chamber is +# seats."
+ },
+ {
+  "it": "Governo {} · XX legislatura: giura e chiede la fiducia alle Camere.",
+  "en": "{} Government · XX legislature: swears in and asks for the confidence of the Chambers."
+ }
+]

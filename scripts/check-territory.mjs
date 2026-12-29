@@ -37,7 +37,7 @@ const siena = org.committees.find(item => item.level === 'comune');
 assert.ok(siena && siena.name === 'Siena' && siena.unitCode === toscana.find(unit => unit.name === 'Siena').code, 'Il comune del giocatore è collegato alla sua provincia ISTAT (anche per carriere senza codice).');
 assert.ok(siena.leader.player, 'Da coordinatore locale guidi il comitato del tuo comune.');
 assert.ok(org.committees.every(item => item.source === 'simulation' && COMMITTEE_STATES[item.status] && committeeStrength(item) >= 0 && committeeStrength(item) <= 100), 'Comitati simulati con stato e forza validi.');
-assert.ok(org.committees.filter(item => item.level !== 'comune' && !item.leader.player).every(item => /figura simulata/.test(item.leader.label)), 'I responsabili sono figure simulate, mai persone reali.');
+assert.ok(org.committees.filter(item => item.level !== 'comune' && !item.leader.player).every(item => /^\S+(\s+\S+)+$/.test(item.leader.label) && !/simulat/i.test(item.leader.label)), 'I responsabili hanno nome e cognome inventati, senza etichette tecniche.');
 assert.equal(JSON.stringify(units), unitsSnapshot, 'I dati ISTAT non cambiano.');
 
 // ---------- 2. a year of territorial life, and every state reachable ----------

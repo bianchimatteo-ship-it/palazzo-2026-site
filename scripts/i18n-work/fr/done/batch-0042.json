@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Delibera della giunta",
+  "en": "Resolution of the executive committee"
+ },
+ {
+  "it": "Emendamento di un gruppo",
+  "en": "Amendment by a group"
+ },
+ {
+  "it": "Europa delle nazioni sovrane",
+  "en": "Europe of sovereign nations"
+ },
+ {
+  "it": "Guidi già la tua commissione.",
+  "en": "You already chair your committee."
+ },
+ {
+  "it": "Hai già fatto una concessione a questo gruppo.",
+  "en": "You have already made a concession to this group."
+ },
+ {
+  "it": "Hai già un atto di questo tipo su questo tema in discussione: presenta un altro tema o aspetta il voto.",
+  "en": "You already have an act of this kind on this subject under discussion: present another subject or wait for the vote."
+ },
+ {
+  "it": "Hai già una delega.",
+  "en": "You already have a delegation."
+ },
+ {
+  "it": "Hai tentato da poco: riprova tra qualche settimana.",
+  "en": "You tried recently: try again in a few weeks."
+ },
+ {
+  "it": "Il dossier ha già lasciato la commissione: ora decide la plenaria.",
+  "en": "The dossier has already left committee: now the plenary decides."
+ },
+ {
+  "it": "Il dossier ha già un relatore.",
+  "en": "The dossier already has a rapporteur."
+ },
+ {
+  "it": "Il dossier non è più in discussione.",
+  "en": "The dossier is no longer under discussion."
+ },
+ {
+  "it": "Il gruppo ha già discusso la tua richiesta: riprova tra qualche mese.",
+  "en": "The group has already discussed your request: try again in a few months."
+ },
+ {
+  "it": "Il gruppo respinge la richiesta di passare alla commissione {}.",
+  "en": "The group rejects the request to move to the {} committee."
+ },
+ {
+  "it": "Impegno non rispettato: la mozione “{}” è rimasta senza seguito.",
+  "en": "Commitment not honoured: the motion “{}” was left without follow-up."
+ },
+ {
+  "it": "Impegno rispettato: “{}” dà seguito alla mozione “{}”.",
+  "en": "Commitment honoured: “{}” follows up the motion “{}”."
+ },
+ {
+  "it": "La Provincia non ha tributi propri di peso: le aliquote le decidono i Comuni e la Regione.",
+  "en": "The Province has no significant taxes of its own: the rates are decided by the Municipalities and the Region."
+ },
+ {
+  "it": "La tua delega ({}) riguarda {}: gli altri temi li governa la giunta.",
+  "en": "Your delegation ({}) concerns {}: the other subjects are run by the executive committee."
+ },
+ {
+  "it": "Legge di bilancio regionale",
+  "en": "Regional budget law"
+ },
+ {
+  "it": "Legge di bilancio respinta: esercizio provvisorio, niente nuove spese finché non passa.",
+  "en": "Budget law rejected: provisional budgeting, no new spending until it passes."
+ },
+ {
+  "it": "Livello non valido.",
+  "en": "Invalid level."
+ },
+ {
+  "it": "L’assessorato è già di quel gruppo.",
+  "en": "The department already belongs to that group."
+ },
+ {
+  "it": "L’atto non è più in discussione.",
+  "en": "The act is no longer under discussion."
+ },
+ {
+  "it": "Mercato interno e protezione dei consumatori",
+  "en": "Internal market and consumer protection"
+ },
+ {
+  "it": "Mozione della maggioranza",
+  "en": "Majority motion"
+ },
+ {
+  "it": "Mozione di sfiducia: {}",
+  "en": "No-confidence motion: {}"
+ },
+ {
+  "it": "Nessuna giunta in cui ricevere una delega.",
+  "en": "There is no executive committee to receive a delegation in."
+ },
+ {
+  "it": "Non eletto {}: la commissione sceglie un altro nome.",
+  "en": "Not elected {}: the committee chooses another name."
+ },
+ {
+  "it": "Parlamento europeo — seggi per gruppo politico, sessione costitutiva 2024",
+  "en": "European Parliament — seats by political group, constituent session 2024"
+ },
+ {
+  "it": "Passi alla commissione {} ({}).",
+  "en": "You move to the {} committee ({})."
+ },
+ {
+  "it": "Per {} serve più lavoro in commissione ({} su {}: relazioni ed emendamenti approvati).",
+  "en": "For {} more work is needed in committee ({} of {}: reports and amendments approved)."
+ },
+ {
+  "it": "Perdi la delega {}: {}.",
+  "en": "You lose the {} delegation: {}."
+ },
+ {
+  "it": "Pianificazione del territorio",
+  "en": "Land-use planning"
+ },
+ {
+  "it": "Presidente della Regione",
+  "en": "President of the Region"
+ },
+ {
+  "it": "Presidente della commissione {}",
+  "en": "Chair of the {} committee"
+ },
+ {
+  "it": "Proposta della Commissione",
+  "en": "Proposal of the Commission"
+ },
+ {
+  "it": "Proposta di legge della giunta",
+  "en": "Bill of the executive committee"
+ },
+ {
+  "it": "Proposta di legge della maggioranza",
+  "en": "Bill of the majority"
+ },
+ {
+  "it": "Proposta di regolamento: {}",
+  "en": "Proposal for a regulation: {}"
+ },
+ {
+  "it": "Puoi chiedere le relazioni solo nella commissione di cui sei membro titolare.",
+  "en": "You can ask for reports only in the committee where you are a full member."
+ },
+ {
+  "it": "Puoi emendare solo i dossier delle tue commissioni.",
+  "en": "You can amend only the dossiers of your committees."
+ },
+ {
+  "it": "Puoi ritirare solo un atto tuo ancora in discussione.",
+  "en": "You can withdraw only an act of your own still under discussion."
+ },
+ {
+  "it": "Questo atto lo adotta la Giunta: il consiglio non lo vota.",
+  "en": "This act is adopted by the executive committee: the council does not vote on it."
+ },
+ {
+  "it": "Ricevi la delega su {} (consigliere delegato).",
+  "en": "You receive the delegation on {} (delegated councillor)."
+ },
+ {
+  "it": "Scegli un assessorato e un gruppo della maggioranza.",
+  "en": "Choose a department and a majority group."
+ },
+ {
+  "it": "Scegli un tema.",
+  "en": "Choose a subject."
+ },
+ {
+  "it": "Scegli una commissione diversa dalla tua.",
+  "en": "Choose a committee other than your own."
+ },
+ {
+  "it": "Serve un seggio al Parlamento europeo.",
+  "en": "A seat in the European Parliament is needed."
+ },
+ {
+  "it": "Sfiducia approvata: {} sciolto, arriva un commissario; si torna al voto.",
+  "en": "No confidence approved: {} dissolved, a commissioner arrives; it is back to the vote."
+ },
+ {
+  "it": "Trattativa non disponibile.",
+  "en": "Negotiation not available."
+ },
+ {
+  "it": "Tua proposta di delibera",
+  "en": "Your draft resolution"
+ },
+ {
+  "it": "Tua proposta di deliberazione provinciale",
+  "en": "Your draft provincial resolution"
+ },
+ {
+  "it": "Tua proposta di legge regionale",
+  "en": "Your draft regional law"
+ },
+ {
+  "it": "Un assessore non interroga la giunta di cui fa parte.",
+  "en": "A department head does not question the executive committee they belong to."
+ },
+ {
+  "it": "Vicepresidente della commissione {}",
+  "en": "Vice-chair of the {} committee"
+ },
+ {
+  "it": "chi ha una delega ne segue tre",
+  "en": "whoever has a delegation follows three"
+ },
+ {
+  "it": "due valutazioni negative di fila",
+  "en": "two negative evaluations in a row"
+ },
+ {
+  "it": "esercizio provvisorio: niente nuove spese finché non passa il bilancio",
+  "en": "provisional budgeting: no new spending until the budget passes"
+ },
+ {
+  "it": "manca il numero legale",
+  "en": "quorum missing"
+ },
+ {
+  "it": "manca la copertura finanziaria (servono {} punti di margine più la riserva minima di {}, ce ne sono {})",
+  "en": "financial coverage missing ({} points of margin plus the minimum reserve of {} are needed, there are {})"
+ },
+ {
+  "it": "manca la copertura finanziaria (servono {} punti di margine, ce ne sono {})",
+  "en": "financial coverage missing ({} points of margin are needed, there are {})"
+ },
+ {
+  "it": "un consigliere ne segue due",
+  "en": "a councillor follows two"
+ },
+ {
+  "it": "un eurodeputato ne segue due",
+  "en": "an MEP follows two"
+ },
+ {
+  "it": "{}: inizia il mandato ({}).",
+  "en": "{}: the term begins ({})."
+ },
+ {
+  "it": "{}: lo statuto non ha i due terzi ({} sì, ne servivano {}); ora servono due voti a maggioranza assoluta entro trenta giorni.",
+  "en": "{}: the statute does not have the two thirds ({} yes, {} were needed); now two absolute-majority votes are needed within thirty days."
+ },
+ {
+  "it": "{}: prima deliberazione su “{}” ({} sì su {}); la seconda tra almeno due mesi.",
+  "en": "{}: first reading of “{}” ({} yes out of {}); the second at least two months later."
+ },
+ {
+  "it": "{}: primo voto a maggioranza assoluta sullo statuto ({} sì); ne serve un secondo.",
+  "en": "{}: first absolute-majority vote on the statute ({} yes); a second is needed."
+ },
+ {
+  "it": "{}: “{}” adottato ({} sì, {} no); otto settimane per le osservazioni dei cittadini.",
+  "en": "{}: “{}” adopted ({} yes, {} no); eight weeks for citizens' comments."
+ },
+ {
+  "it": "È già la tua relazione.",
+  "en": "It is already your report."
+ },
+ {
+  "it": "Ci sono già troppi cantieri aperti per riaprirne uno.",
+  "en": "There are already too many open building sites to reopen one."
+ },
+ {
+  "it": "Il Parlamento europeo non costruisce opere locali.",
+  "en": "The European Parliament does not build local works."
+ },
+ {
+  "it": "Il contributo degli altri enti supera il nuovo costo: il progetto non può scendere tanto.",
+  "en": "The contribution of the other bodies exceeds the new cost: the project cannot fall that much."
+ },
+ {
+  "it": "Il margine di bilancio ({}) non basta per riaprire il cantiere (servono {} punti).",
+  "en": "The budget margin ({}) is not enough to reopen the building site ({} points needed)."
+ },
+ {
+  "it": "Il margine di bilancio ({}) non basta: servono {} punti.",
+  "en": "The budget margin ({}) is not enough: {} points are needed."
+ },
+ {
+  "it": "Il margine di bilancio non basta per i ristori (servono {} punti).",
+  "en": "The budget margin is not enough for the compensation ({} points needed)."
+ },
+ {
+  "it": "Il margine di bilancio non basta per la manutenzione (servono {} punti).",
+  "en": "The budget margin is not enough for the maintenance ({} points needed)."
+ },
+ {
+  "it": "Il progetto è già a questo livello.",
+  "en": "The project is already at this level."
+ },
+ {
+  "it": "Il {} non ha opere in catalogo su questo tema: scegli il tipo di opera.",
+  "en": "The {} has no works in the catalogue on this subject: choose the type of work."
+ },
+ {
+  "it": "L’opera non è in corso.",
+  "en": "The work is not under way."
+ },
+ {
+  "it": "L’opera non è sospesa.",
+  "en": "The work is not suspended."
+ },
+ {
+  "it": "L’opera è troppo avanti per essere ridimensionata.",
+  "en": "The work is too far along to be scaled down."
+ },
+ {
+  "it": "Opera non trovata.",
+  "en": "Work not found."
+ },
+ {
+  "it": "Scegli il tipo di opera.",
+  "en": "Choose the type of work."
+ },
+ {
+  "it": "cantiere fermo per mancanza di fondi",
+  "en": "building site stopped for lack of funds"
+ },
+ {
+  "it": "ci sono già {} cantieri aperti: ne serve uno chiuso prima di aprirne un altro",
+  "en": "there are already {} open building sites: one must be closed before another is opened"
+ },
+ {
+  "it": "con questo ente c’è già un accordo per l’opera",
+  "en": "there is already an agreement for the work with this body"
+ },
+ {
+  "it": "esercizio provvisorio: niente nuove opere finché non passa il bilancio",
+  "en": "provisional budgeting: no new works until the budget passes"
+ },
+ {
+  "it": "i contributi degli altri enti non possono superare il {}% del costo",
+  "en": "the contributions of the other bodies cannot exceed {}% of the cost"
+ },
+ {
+  "it": "il bilancio dell’altro ente non ha la copertura (servono {} punti di margine più la riserva minima di {}, ce ne sono {})",
+  "en": "the other body's budget lacks coverage ({} points of margin plus the minimum reserve of {} are needed, there are {})"
+ },
+ {
+  "it": "il cofinanziamento si concorda prima che il cantiere apra",
+  "en": "co-financing is agreed before the building site opens"
+ },
+ {
+  "it": "la quota ({}) è sotto quello che il bilancio {} riesce a rappresentare (almeno {}): serve un’opera più grande o una quota maggiore",
+  "en": "the share ({}) is below what the {} budget can represent (at least {}): a bigger work or a bigger share is needed"
+ },
+ {
+  "it": "la quota va dal {}% al {}% del costo",
+  "en": "the share goes from {}% to {}% of the cost"
+ },
+ {
+  "it": "la richiesta non risulta più",
+  "en": "the request no longer appears"
+ },
+ {
+  "it": "l’ente che costruisce non c’è più o l’opera è cambiata",
+  "en": "the body that builds no longer exists or the work has changed"
+ },
+ {
+  "it": "l’ente non ha più la copertura",
+  "en": "the body no longer has coverage"
+ },
+ {
+  "it": "l’ente non è più in carica",
+  "en": "the body is no longer in office"
+ },
+ {
+  "it": "manca la copertura finanziaria per l’opera (servono {} punti più {} per i cantieri già aperti, ce ne sono {})",
+  "en": "financial coverage missing for the work ({} points plus {} for the building sites already open are needed, there are {})"
+ },
+ {
+  "it": "un {} non ha competenza su questo tema",
+  "en": "a {} has no competence on this subject"
+ },
+ {
+  "it": "{} settimane di ritardo",
+  "en": "{} weeks of delay"
+ },
+ {
+  "it": "{}: non è di competenza del {}.",
+  "en": "{}: it is not within the competence of the {}."
+ },
+ {
+  "it": "Dato compresso non valido.",
+  "en": "Invalid compressed data."
+ },
+ {
+  "it": "D.Lgs. 267/2000 (TUEL), art. 37 e disciplina elettorale dei comuni: la fascia dipende dalla popolazione del censimento ufficiale",
+  "en": "Legislative Decree 267/2000 (TUEL), art. 37 and electoral rules of the municipalities: the band depends on the population of the official census"
+ },
+ {
+  "it": "Fascia dedotta dalla popolazione di riferimento prevista per le regole elettorali.",
+  "en": "Band deduced from the reference population provided for by the electoral rules."
+ },
+ {
+  "it": "I dati demografici dei comuni non sono ancora stati importati (o questo comune non è nel file): si applicano le regole dei comuni fino a 15.000 abitanti, come ripiego dichiarato.",
+  "en": "The demographic data of the municipalities has not been imported yet (or this municipality is not in the file): the rules for municipalities up to 15,000 inhabitants apply, as a declared fallback."
+ },
+ {
+  "it": "Il sindaco è eletto al primo turno solo se supera la metà dei voti validi; altrimenti c’è il ballottaggio tra i due più votati. La ripartizione dei seggi in consiglio è semplificata nel gioco e non riproduce tutte le soglie di legge.",
+  "en": "The mayor is elected in the first round only if they exceed half of the valid votes; otherwise there is a runoff between the two most voted. The allocation of seats on the council is simplified in the game and does not reproduce all the legal thresholds."
+ },
+ {
+  "it": "Il sindaco è eletto in un solo turno: vince chi ha più voti, senza ballottaggio. La ripartizione dei seggi in consiglio è semplificata nel gioco e non riproduce tutte le soglie di legge.",
+  "en": "The mayor is elected in a single round: whoever has the most votes wins, without a runoff. The allocation of seats on the council is simplified in the game and does not reproduce all the legal thresholds."
+ },
+ {
+  "it": "La popolazione di riferimento legale non è ancora nei dati: la fascia usa la popolazione residente ISTAT, solo come indicazione.",
+  "en": "The legal reference population is not yet in the data: the band uses the ISTAT resident population, only as an indication."
+ },
+ {
+  "it": "Riferimento indicato; il testo vigente non è stato verificato su Normattiva in questo progetto",
+  "en": "Reference given; the text in force has not been verified on Normattiva in this project"
+ },
+ {
+  "it": "Soglia di 15.000 abitanti: popolazione di riferimento prevista dalla legge per le regole elettorali (ultimo censimento), non la residente di oggi",
+  "en": "Threshold of 15,000 inhabitants: reference population provided by law for the electoral rules (last census), not today's resident one"
+ },
+ {
+  "it": "data non indicata",
+  "en": "date not given"
+ },
+ {
+  "it": "popolazione non disponibile",
+  "en": "population not available"
+ },
+ {
+  "it": "A tu per tu con {}, tra ambizioni e cautele",
+  "en": "Face to face with {1}, between ambitions and caution"
+ },
+ {
+  "it": "A {} i residenti accolgono {} con le proteste",
+  "en": "In {1} residents greet {2} with protests"
+ },
+ {
+  "it": "Accordo di governo: il Governo prende tempo",
+  "en": "Government agreement: the Government buys time"
+ },
+ {
+  "it": "Accordo di governo: il Governo risponde agli alleati",
+  "en": "Government agreement: the Government answers the allies"
+ },
+ {
+  "it": "Accordo di governo: impegni chiari con gli alleati",
+  "en": "Government agreement: clear commitments with the allies"
+ },
+ {
+  "it": "Accordo di governo: promesse con scadenza",
+  "en": "Government agreement: promises with a deadline"
+ },
+ {
+  "it": "Archiviata per fare spazio a vicende più calde.",
+  "en": "Shelved to make room for hotter stories."
+ },
+ {
+  "it": "Borsa e titoli di Stato: settimana di tensione",
+  "en": "Stock market and government bonds: a week of tension"
+ },
+ {
+  "it": "Bruxelles apre la procedura per deficit eccessivo",
+  "en": "Brussels opens the excessive deficit procedure"
+ },
+ {
+  "it": "Bufera social su {}: il messaggio cancellato dopo poche ore",
+  "en": "Social media storm over {1}: the message deleted after a few hours"
+ }
+]

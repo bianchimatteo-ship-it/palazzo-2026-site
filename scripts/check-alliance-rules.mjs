@@ -198,7 +198,16 @@ const allied = until(n => { const w = reseed(base(), n); const out = W.proposeAl
   assert.throws(() => W.proposeTerm(three, alliance.id, { kind: 'guida', partyId: 'fdi', electionId: politiche.id }, day(CLOSES, 2), { election: politiche }), /si sono chiuse/, '13. A liste depositate le trattative sono chiuse.');
   // the terms are kept or betrayed at the vote
   const settled = W.settleElectoralTerms(gotOffice.world, { coalitions: [{ id: 'c', partyIds: ['io', 'fdi', 'lega'], leaderId: 'fdi' }], quotas: {}, date: VOTE });
-  assert.ok(settled.settled.some(item => item.term.kind === 'incarico' && item.outcome === 'mantenuto'), '13. L’incarico concordato è verificato al voto.');
+  // P2-ALL-3: at the vote the office only waits for its appointment; it is kept when the new Government really gives that portfolio to the promised party
+  const waitingOffice = W.playerAlliance(settled.world).terms.find(item => item.kind === 'incarico' && item.status === 'nomina-attesa');
+  assert.ok(waitingOffice && !settled.settled.some(item => item.term.kind === 'incarico'), '13. Al voto l’incarico concordato attende la nomina (non è già «mantenuto»).');
+  const appointed = W.settleOfficeTerms(settled.world, { date: day(VOTE, 30), government: { id: 'g1', proposedAt: day(VOTE, 20), majorityPartyIds: ['io', 'fdi', 'lega'], ministers: [{ portfolio: W.OFFICE_PORTFOLIO[waitingOffice.office], partyId: 'io', label: 'Ministro simulato' }] } });
+  assert.ok(appointed.settled[0]?.outcome === 'mantenuto' && appointed.settled[0].term.evidence.governmentId === 'g1', '13. Nomina effettuata al partito previsto: l’impegno è mantenuto.');
+  const givenAway = W.settleOfficeTerms(settled.world, { date: day(VOTE, 30), government: { id: 'g1', proposedAt: day(VOTE, 20), majorityPartyIds: ['io', 'fdi', 'lega'], ministers: [{ portfolio: W.OFFICE_PORTFOLIO[waitingOffice.office], partyId: 'fdi', label: 'Ministro simulato' }] } });
+  assert.ok(givenAway.settled[0]?.outcome === 'tradito', '13. Ministero dato a un altro partito della maggioranza: l’impegno non è rispettato.');
+  const opposition = W.settleOfficeTerms(settled.world, { date: day(VOTE, 30), government: { id: 'g2', proposedAt: day(VOTE, 20), majorityPartyIds: ['pd'], ministers: [{ portfolio: W.OFFICE_PORTFOLIO[waitingOffice.office], partyId: 'pd' }] } });
+  assert.ok(opposition.settled[0]?.outcome === 'decaduto', '13. Il partito beneficiario non governa: l’impegno decade.');
+  assert.ok(W.settleOfficeTerms(settled.world, { date: day(VOTE, 7), government: null }).settled.length === 0, '13. Prima della nomina nessun esito.');
   assert.deepEqual(checkInvariants({ world: settled.world }, { scope: 'world' })?.errors ?? [], [], '13. Nessuna incoerenza dopo le trattative.');
   lines.push('trattative: guida, candidature con peso sulla quota, incarichi, punto comune, richieste respinte bloccate sette giorni, storico delle richieste, termini verificati al voto');
 }

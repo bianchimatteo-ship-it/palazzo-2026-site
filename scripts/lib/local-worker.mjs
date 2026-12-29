@@ -6,10 +6,23 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { numberedToPlain } from './d1-params.mjs';
+import { nameKey } from '../../src/data/cosmetics.js';
+
+export function nameLikeLogin(sqlite) {
+  const has = name => sqlite.prepare("SELECT 1 AS yes FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+  if (!has('users') || !has('profiles')) return;
+  sqlite.function('name_key', { deterministic: true }, name => nameKey(name));
+  const insert = "INSERT OR IGNORE INTO profiles (user_id, display_name, name_norm, named, updated_at)";
+  sqlite.exec(`${insert} SELECT id, username, name_key(username), 1, '2026-01-01T00:00:00.000Z' FROM users`);
+  sqlite.exec(`CREATE TRIGGER IF NOT EXISTS test_name_like_login AFTER INSERT ON users BEGIN ${insert} VALUES (NEW.id, NEW.username, name_key(NEW.username), 1, '2026-01-01T00:00:00.000Z'); END`);
+}
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 
-export function createStandIns() {
+// The Multiplayer shows the PUBLIC name of a profile, never the login (worker-profile.js). The suites written on the login keep reading it because here every new account receives a profile called like it;
+// `publicNames: false` gives the real behaviour (a neutral name until one is chosen): scripts/check-profile.mjs.
+export function createStandIns({ publicNames = true } = {}) {
   const kvData = new Map();
   const kv = {
     async get(key, type) { const entry = kvData.get(key); if (!entry || (entry.expires && entry.expires < Date.now())) return null; return type === 'json' ? JSON.parse(entry.value) : entry.value; },
@@ -18,13 +31,20 @@ export function createStandIns() {
     async list({ prefix = '' } = {}) { return { keys: [...kvData.keys()].filter(name => name.startsWith(prefix)).map(name => ({ name })) }; }
   };
   const sqlite = new DatabaseSync(':memory:');
-  const statement = (sql, params = []) => ({
-    bind: (...values) => statement(sql, values),
-    first: async () => sqlite.prepare(sql).get(...params) ?? null,
-    all: async () => ({ results: sqlite.prepare(sql).all(...params) }),
-    run: async () => ({ success: true, meta: sqlite.prepare(sql).run(...params) })
-  });
-  const d1 = { prepare: sql => statement(sql), batch: async list => Promise.all(list.map(item => item.run())), exec: async sql => sqlite.exec(sql) };
+  const statement = (sql, params = []) => {
+    const prepared = () => numberedToPlain(sql, params);
+    return {
+      bind: (...values) => statement(sql, values),
+      first: async () => { const [text, values] = prepared(); return sqlite.prepare(text).get(...values) ?? null; },
+      all: async () => { const [text, values] = prepared(); return { results: sqlite.prepare(text).all(...values) }; },
+runNow: () => { const [text, values] = prepared(); const shown = /^\s*SELECT/i.test(text) ? { results: sqlite.prepare(text).all(...values), meta: { changes: 0 } } : null; if (shown) return { success: true, ...shown }; const out = sqlite.prepare(text).run(...values); if (publicNames && /^CREATE TABLE IF NOT EXISTS (profiles|users) /.test(text)) nameLikeLogin(sqlite); return { success: true, meta: out }; },
+      run: async () => statement(sql, params).runNow()
+    };
+  };
+  const d1 = { prepare: sql => statement(sql), batch: async list => {   // like D1: one transaction, everything or nothing
+    sqlite.exec('BEGIN');
+    try { const out = list.map(item => item.runNow()); sqlite.exec('COMMIT'); return out; } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+  }, exec: async sql => sqlite.exec(sql) };
   // R2 stand-in (a Map of key → bytes) with the interface the Worker uses: put, get, delete, list by prefix with a cursor. `fail` lets a test make the bucket fail the next calls (an outage).
   const r2Data = new Map();
   const r2Control = { failPut: 0, failDelete: 0, failList: 0, failGet: 0 };
@@ -44,8 +64,8 @@ export function createStandIns() {
 }
 
 // Serves the project folder (with the headers of `_headers`, as Cloudflare would) and the Worker on `port` (127.0.0.1). Returns { origin, env, kvData, sqlite, close }.
-export async function startLocalWorker({ port = 8791, root = fileURLToPath(new URL('../..', import.meta.url)), setupCode = 'attivazione-di-prova', withLogos = true } = {}) {
-  const { kv, kvData, sqlite, d1, r2, r2Data, r2Control } = createStandIns();
+export async function startLocalWorker({ port = 8791, root = fileURLToPath(new URL('../..', import.meta.url)), setupCode = 'attivazione-di-prova', withLogos = true, publicNames = true } = {}) {
+  const { kv, kvData, sqlite, d1, r2, r2Data, r2Control } = createStandIns({ publicNames });
   const worker = (await import(`../../worker.js?local=${port}-${Date.now()}`)).default;
   // What Workers static assets would not publish: the patterns of .assetsignore (gitignore style: a name without a slash matches at any depth, `**/name`, `*.ext`, `dir/file`).
   const ignoreRules = (await readFile(join(root, '.assetsignore'), 'utf8').catch(() => '')).split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
@@ -100,6 +120,10 @@ export async function startLocalWorker({ port = 8791, root = fileURLToPath(new U
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) { res.writeHead(500, { 'content-type': 'text/plain' }); res.end(String(error?.message ?? error)); }
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
+  // Many checks need this very port (the game knows it): when another one is using it, this one waits for its turn (three minutes at most) instead of failing.
+  for (const from = Date.now(); ;) {
+    const error = await new Promise(resolve => { const failed = problem => { server.off('listening', done); resolve(problem); }, done = () => { server.off('error', failed); resolve(null); }; server.once('error', failed); server.once('listening', done); server.listen(port, '127.0.0.1'); });
+    if (!error) break; if (error.code !== 'EADDRINUSE' || Date.now() - from > 180_000) throw error; await new Promise(resolve => setTimeout(resolve, 400));
+  }
   return { origin, port, env, kvData, sqlite, r2Data, r2Control, worker, close: () => new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); }) };
 }

@@ -1,11 +1,11 @@
 // AGENDA — the time of the career: this week's decisions and days, the calendar of every dated commitment
 // (votes, candidacies, congresses, promises, decrees, consequences), the weekly activities and the register.
-import { AGENDA_KINDS, agendaByMonth, agendaCalendar } from '../core/agenda-engine.js?v=20261117-3';
-import { ADVANCE_RULES, STAT_LABELS } from '../data/simulation/career-rules.js?v=20261117-3';
-import { advanceDays, formatDate } from '../core/time.js?v=20261117-3';
-import { glyph } from './visuals.js?v=20261117-3';
-import { renderInbox, renderPlanner } from './game-mode.js?v=20261117-3';
-import { arrow, badge, card, esc, euro, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261117-3';
+import { AGENDA_KINDS, agendaByMonth, agendaCalendar } from '../core/agenda-engine.js?v=20261228-2';
+import { ADVANCE_RULES, STAT_LABELS } from '../data/simulation/career-rules.js?v=20261228-2';
+import { advanceDays, formatDate } from '../core/time.js?v=20261228-2';
+import { glyph } from './visuals.js?v=20261228-2';
+import { renderInbox, renderPlanner } from './game-mode.js?v=20261228-2';
+import { arrow, badge, card, esc, euro, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261228-2';
 
 export const AGENDA_TABS = Object.freeze([['settimana', 'Questa settimana'], ['calendario', 'Calendario'], ['attivita', 'Attività'], ['registro', 'Registro']]);
 // Filters of the calendar: groups of kinds, kept across redraws by the caller.
@@ -19,7 +19,7 @@ export const AGENDA_FILTERS = Object.freeze([
   ['risorse', 'Risorse', ['investimento']]
 ]);
 // The family of a dated commitment, for its colour and its icon (the label is always written): elections, candidacies, party, institutions, decisions, promises and deadlines, resources.
-const CATEGORY_OF = { elezione: 'elezioni', candidature: 'candidature', campagna: 'candidature', selezione: 'partito', congresso: 'partito', decreto: 'istituzioni', alleato: 'istituzioni', legislatura: 'istituzioni', quirinale: 'istituzioni', decisione: 'decisioni', promessa: 'impegni', conseguenza: 'impegni', investimento: 'risorse' };
+const CATEGORY_OF = { elezione: 'elezioni', candidature: 'candidature', campagna: 'candidature', selezione: 'partito', congresso: 'partito', decreto: 'istituzioni', alleato: 'istituzioni', legislatura: 'istituzioni', referendum: 'istituzioni', quirinale: 'istituzioni', decisione: 'decisioni', promessa: 'impegni', conseguenza: 'impegni', investimento: 'risorse' };
 export const agendaCategory = kind => CATEGORY_OF[kind] ?? 'impegni';
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 const toneBadge = tone => tone === 'bad' ? 'bad' : tone === 'warn' ? 'warn' : tone === 'good' ? 'good' : 'neutral';
@@ -67,7 +67,7 @@ function weekStrip(state) {
   const game = state.game;
   const dots = Array.from({ length: game.week.maxAp }, (_, index) => `<i class="${index < game.week.ap ? 'on' : ''}"></i>`).join('');
   const used = game.week.categoriesUsed ?? [];
-  return `<div class="ag-week"><div><small>GIORNI DISPONIBILI</small><span class="hq-dots" aria-label="${game.week.ap} giorni su ${game.week.maxAp}">${dots}</span><strong>${game.week.ap} / ${game.week.maxAp}</strong></div><div><small>AMBITI GIÀ SEGUITI</small><strong>${used.length ? esc(used.join(', ')) : 'nessuno'}</strong><em>Variare gli ambiti evita la stanchezza del pubblico.</em></div><div class="ag-week-action"><button class="secondary-button" data-section-tab="agenda" data-section-tab-value="attivita">Pianifica i giorni</button><button class="primary-button" data-action="advance" ${game.status === 'ended' ? 'disabled' : ''}>${state.campaign?.status === 'active' ? 'Avanza la campagna' : 'Chiudi la settimana'} ${arrow}</button></div></div>`;
+  return `<div class="ag-week"><div><small>GIORNI DISPONIBILI</small><span class="hq-dots" aria-label="${game.week.ap} giorni su ${game.week.maxAp}">${dots}</span><strong>${game.week.ap} / ${game.week.maxAp}</strong></div><div><small>AMBITI GIÀ SEGUITI</small><strong>${used.length ? esc(used.join(', ')) : 'nessuno'}</strong><em>Variare gli ambiti evita la stanchezza del pubblico.</em></div><div class="ag-week-action"><button class="secondary-button" data-section-tab="agenda" data-section-tab-value="attivita">Pianifica i giorni</button><button class="primary-button cta-main" data-action="advance" ${game.status === 'ended' ? 'disabled' : ''}>${state.campaign?.status === 'active' ? 'Avanza la campagna' : 'Chiudi la settimana'} ${arrow}</button></div></div>`;
 }
 
 function lastWeek(state) {
@@ -94,7 +94,7 @@ function hero(state, calendar) {
     kicker: `AGENDA · SETTIMANA ${game.week.index}`, icon: 'clock', tone: urgent ? 'campaign' : 'default',
     title: `Dal ${formatDate(start, { day: 'numeric', month: 'long' })} al ${formatDate(end, { day: 'numeric', month: 'long', year: 'numeric' })}`,
     lead: `${game.inbox.length ? `${game.inbox.length} ${game.inbox.length === 1 ? 'decisione' : 'decisioni'} da prendere entro fine settimana` : 'Nessuna decisione in sospeso'}${next ? ` · prossimo appuntamento ${whenLabel(next.days)}: “${next.title}”` : ''}.`,
-    actions: `<button class="primary-button" data-action="advance" ${game.status === 'ended' ? 'disabled' : ''}>${state.campaign?.status === 'active' ? 'Avanza la campagna' : 'Chiudi la settimana'} ${arrow}</button><button class="secondary-button" data-section-tab="agenda" data-section-tab-value="calendario">Calendario</button>`,
+    actions: `<button class="primary-button cta-main" data-action="advance" ${game.status === 'ended' ? 'disabled' : ''}>${state.campaign?.status === 'active' ? 'Avanza la campagna' : 'Chiudi la settimana'} ${arrow}</button><button class="secondary-button" data-section-tab="agenda" data-section-tab-value="calendario">Calendario</button>`,
     kpis: [
       { label: 'Giorni disponibili', value: `${game.week.ap} / ${game.week.maxAp}`, bar: game.week.ap / Math.max(1, game.week.maxAp) * 100, tone: game.week.ap === 0 ? 'bad' : '' },
       { label: 'Decisioni in sospeso', value: num(game.inbox.length, 0), note: urgent ? `${urgent} urgenti` : 'nessuna urgente', tone: urgent ? 'bad' : '' },

@@ -98,7 +98,8 @@ assert.equal(T('un testo mai visto prima'), 'un testo mai visto prima', 'Ciò ch
   assert.ok(partial.includes('Programme') || partial.includes('PROGRAMME'), 'Senza traduttore, ciò che è noto resta tradotto.');
 }
 assert.equal(T('Z'.repeat(5000)), 'Z'.repeat(5000), 'Un testo lungo non passa dai confronti costosi.');
-const t0 = Date.now(); for (let i = 0; i < 2000; i++) T(`Un testo qualunque ${i} che non ha corrispondenze, con ${i} numeri e (parentesi) · e altro: ancora`); assert.ok(Date.now() - t0 < 8000, `La ricerca è rapida (${Date.now() - t0} ms).`);
+// (processor time, not the clock: the limit says how much work the search costs, whatever else the computer is doing)
+const t0 = process.cpuUsage(); for (let i = 0; i < 2000; i++) T(`Un testo qualunque ${i} che non ha corrispondenze, con ${i} numeri e (parentesi) · e altro: ancora`); { const { user, system } = process.cpuUsage(t0), spent = Math.round((user + system) / 1000); assert.ok(spent < 8000, `La ricerca è rapida (${spent} ms).`); }
 assert.equal(I.t('language.label', 'Lingua'), 'Language');
 assert.equal(I.t('chiave.inesistente', 'Testo {n}', { n: 3 }), 'Testo 3', 'Una chiave mancante ricade sull’italiano.');
 await I.setLanguage('it');
@@ -134,8 +135,8 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.ok(await evaluate(`Boolean(document.querySelector('.language-gate [data-language-choice="it"]')) && Boolean(document.querySelector('.language-gate [data-language-choice="en"]'))`), 'La prima schermata è la scelta della lingua.');
   await evaluate(`document.querySelector('.language-gate [data-language-choice="it"]').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".main-menu .menu-lang"))'));
   const sw = await evaluate(`(() => { const box = document.querySelector('.menu-lang'); const r = box.getBoundingClientRect(); const b = [...box.querySelectorAll('button')].map(x => [(x.querySelector('.menu-lang-label')?.textContent ?? x.textContent).trim(), x.getAttribute('aria-pressed'), Math.round(x.getBoundingClientRect().height)]); return { r: [r.left, r.right, r.top, r.bottom], b, w: innerWidth, over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
-  assert.deepEqual(sw.b.map(x => x.slice(0, 2)), [['Italiano', 'true'], ['English', 'false']], 'Il selettore Italiano / English è sulla schermata iniziale.');
-  assert.ok(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.querySelector('.menu-lang-flag')?.textContent).join('')`) === '🇮🇹🇬🇧' && await evaluate(`Boolean(document.querySelector('.menu-lang button.active .menu-lang-check'))`), 'Bandiere italiana e britannica, con la lingua attiva evidente.');
+  assert.deepEqual(sw.b.map(x => x.slice(0, 2)), [['Italiano', 'true'], ['English', 'false'], ['Français', 'false'], ['Español', 'false'], ['Русский', 'false']], 'Il selettore delle cinque lingue è sulla schermata iniziale.');
+  assert.ok(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.querySelector('.menu-lang-flag')?.textContent).join('')`) === '🇮🇹🇬🇧🇫🇷🇪🇸🇷🇺' && await evaluate(`Boolean(document.querySelector('.menu-lang button.active .lang-check'))`), 'Bandiere italiana e britannica, con la lingua attiva evidente.');
   assert.ok(sw.r[0] >= 0 && sw.r[1] <= sw.w && sw.r[2] >= 0 && sw.r[3] <= 160 && sw.b.every(x => x[2] >= 40) && !sw.over, `Il selettore è visibile e toccabile (${JSON.stringify(sw)}).`);
   await createCareerInPage({ evaluate, version: v }, { weeks: 4, name: ['Anna', 'Bianchi'] });
   await viewport(1280, 900, false);
@@ -146,7 +147,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await wait(() => evaluate(`document.documentElement.lang === 'en' && /New game/i.test(document.querySelector('.menu-new strong')?.textContent ?? '')`), 20000);
   assert.equal(await saves(), before, 'Cambiare lingua non crea né cancella salvataggi.');
   assert.equal(await evaluate(`JSON.parse(localStorage.getItem('politicando.settings.v1')).language`), 'en', 'La scelta è salvata tra le preferenze.');
-  assert.equal(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.getAttribute('aria-pressed')).join()`), 'false,true');
+  assert.equal(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.getAttribute('aria-pressed')).join()`), 'false,true,false,false,false');
   assert.deepEqual(italianLines(await evaluate(`document.querySelector('.menu-column').innerText`)), [], 'La schermata iniziale è in inglese.');
   // persistence after a reload, before any render
   await goto(); await wait(() => evaluate('Boolean(document.querySelector(".main-menu"))'));
@@ -157,6 +158,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await pause(1500);
   await evaluate(`[...document.querySelectorAll('button')].filter(b => /^(Chiudi|Close)$/.test(b.textContent.trim()) && b.closest('aside,[role=dialog]')).forEach(b => b.click()); location.hash = '#finanze'; true`); await pause(900);
   await evaluate(`document.querySelector('details[data-remember="fin-investimenti"] > summary')?.click(); window.scrollTo(0, 240); true`); await pause(300);
+  const foldBefore = await evaluate(`document.querySelector('details[data-remember="fin-investimenti"]')?.open`);
   const snapshot = () => evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${v}'); const s = store.getState(); return JSON.stringify({ week: s.game.week.index, date: s.clock.currentDate, funds: s.game.resources.funds, player: s.career.playerId, elections: s.game.elections.map(e => e.electionDate), page: s.ui.activePage }); })()`);
   const dataBefore = await snapshot();
   assert.deepEqual(italianLines(await evaluate(`document.querySelector('.page-wrap').innerText`)), [], 'Finanze è in inglese.');
@@ -164,7 +166,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(await evaluate(`document.documentElement.lang`), 'it');
   assert.equal(await snapshot(), dataBefore, 'Passando all’italiano la carriera, la data e il calendario non cambiano.');
   assert.equal(await evaluate(`location.hash`), '#finanze', 'La schermata resta la stessa.');
-  assert.equal(await evaluate(`document.querySelector('details[data-remember="fin-investimenti"]')?.open`), false, 'Le selezioni (la tendina chiusa dal giocatore) restano.');
+  assert.equal(await evaluate(`document.querySelector('details[data-remember="fin-investimenti"]')?.open`), foldBefore, 'Le selezioni (la tendina chiusa dal giocatore) restano.');
   assert.ok(/Bilancio e andamento/.test(await evaluate(`document.querySelector('.page-wrap').innerText`)), 'Tornato l’italiano, i testi sono quelli di prima.');
   await evaluate(`(async () => { const { setLanguage } = await import('/src/core/i18n.js?v=${v}'); await setLanguage('en'); return true; })()`); await pause(900);
   assert.equal(await snapshot(), dataBefore, 'E di nuovo in inglese i dati sono gli stessi.');
@@ -242,7 +244,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   for (const mode of ['register', 'recover']) { await evaluate(`document.querySelector('[data-account-mode="${mode}"]')?.click(); true`); await pause(400); await record(`menu/account-${mode}`); }
   await evaluate(`document.querySelector('.menu-popup-foot [data-menu-close]')?.click(); true`); await pause(300);
   await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard"))')); await pause(600);
-  await record('wizard/modo'); await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=\\"firstName\\"]"))')); await pause(300);
+  await record('wizard/modo'); await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=\\"firstName\\"]"))')); await pause(300);
   const setField = (selector, value, event = 'input') => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true })); return true; })()`);
   const nextStep = async () => { await evaluate(`document.querySelector('.wizard-footer [data-wizard-action="next"]').click(); true`); await pause(500); };
   await record('wizard/1');

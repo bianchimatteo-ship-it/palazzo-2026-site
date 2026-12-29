@@ -1,0 +1,197 @@
+[
+ {
+  "view": "percorso",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 4010
+ },
+ {
+  "view": "attivita",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 10368
+ },
+ {
+  "view": "persone",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 5501
+ },
+ {
+  "view": "organizzazione",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 1605
+ },
+ {
+  "view": "attuazione",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 1160
+ },
+ {
+  "view": "camere",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 15720
+ },
+ {
+  "view": "governo",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 8664
+ },
+ {
+  "view": "leggi",
+  "width": 320,
+  "overflowX": true,
+  "textLength": 3217
+ },
+ {
+  "view": "percorso",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 4010
+ },
+ {
+  "view": "attivita",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 10368
+ },
+ {
+  "view": "persone",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 5501
+ },
+ {
+  "view": "organizzazione",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 1605
+ },
+ {
+  "view": "attuazione",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 1160
+ },
+ {
+  "view": "camere",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 15720
+ },
+ {
+  "view": "governo",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 8664
+ },
+ {
+  "view": "leggi",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 3217
+ },
+ {
+  "view": "percorso",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 4010
+ },
+ {
+  "view": "attivita",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 10368
+ },
+ {
+  "view": "persone",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 5501
+ },
+ {
+  "view": "organizzazione",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 9395
+ },
+ {
+  "view": "attuazione",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 1160
+ },
+ {
+  "view": "camere",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 15823
+ },
+ {
+  "view": "governo",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 8664
+ },
+ {
+  "view": "leggi",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 3332
+ },
+ {
+  "view": "percorso",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 4010
+ },
+ {
+  "view": "attivita",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 10368
+ },
+ {
+  "view": "persone",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 5501
+ },
+ {
+  "view": "organizzazione",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 9395
+ },
+ {
+  "view": "attuazione",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 1160
+ },
+ {
+  "view": "camere",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 15823
+ },
+ {
+  "view": "governo",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 8664
+ },
+ {
+  "view": "leggi",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 3332
+ },
+ {
+  "jsErrors": []
+ }
+]

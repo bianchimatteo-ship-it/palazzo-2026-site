@@ -7,8 +7,8 @@ export const RACE_RULES = Object.freeze({
   horizonDays: 380,
   windowDays: 14,
   maxPerLevel: Object.freeze({ regionale: 5, provinciale: 5, comunale: 6 }),
-  // How many of the party's known politicians are put in front of the leader for a race (the ones rooted where it is held come first; the one already chosen always stays).
-  maxPoliticians: 16,
+  // How many of the party's known politicians are put in front of the leader for a race: ALL of them (the ones rooted where it is held come first; the page shows the best few and keeps the rest one tap away, with the reason when one cannot stand).
+  maxPoliticians: 400,
   // No number of days between two votes of a person: a person stands in one race at a time (a campaign is a full-time job), so only campaigns that overlap in time exclude each other.
   // What each kind of candidate brings to a campaign (the campaign stats), before the territory. The staff and the cadres are known
   // where they work, the politicians of the Parliament everywhere a little, a new figure is nobody yet.

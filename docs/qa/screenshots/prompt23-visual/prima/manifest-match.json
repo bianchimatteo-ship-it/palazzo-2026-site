@@ -1,0 +1,422 @@
+{
+ "mp-pvp-sala-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-sala-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-regole-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-regole-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-turno-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-turno-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-turno-intero-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-turno-intero-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-classifica-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-classifica-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-classifica-intero-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-classifica-intero-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-trattative-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-trattative-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-trattative-intero-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-trattative-intero-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-partito-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-partito-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-partito-intero-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-partito-intero-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-cronaca-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-cronaca-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-cronaca-intero-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-cronaca-intero-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-turno-320": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "320×700",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-turno-768": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "768×1024",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-turno-1440": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1440×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-dialogo-uscita-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-dialogo-uscita-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-risultato-1280": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-pvp-risultato-390": {
+  "route": "Multiplayer › partita partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-sala-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-sala-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-regole-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-regole-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-turno-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-turno-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-turno-intero-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-turno-intero-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-classifica-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-classifica-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-classifica-intero-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-classifica-intero-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-trattative-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-trattative-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-trattative-intero-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-trattative-intero-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-partito-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-partito-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-partito-intero-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-partito-intero-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-cronaca-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-cronaca-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-cronaca-intero-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-cronaca-intero-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-turno-320": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "320×700",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-turno-768": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "768×1024",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-turno-1440": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1440×900",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-risultato-1280": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ },
+ "mp-corsa-risultato-390": {
+  "route": "Multiplayer › partita corsa",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "partita asincrona fra due account di prova",
+  "date": "2026-12-21"
+ }
+}

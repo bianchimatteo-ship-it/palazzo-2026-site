@@ -116,5 +116,21 @@ const old = JSON.parse(store.exportSave()); delete old.diplomacy; store.loadGame
 assert.equal(store.diplomacyView(), null, 'Un salvataggio senza diplomazia si carica (parte alla prima settimana).');
 store.advance(7);
 assert.ok(store.diplomacyView(), 'E la diplomazia riparte.');
+// the second wave of countries: at least twenty, each with a bloc and valid interests, deterministic starting relations, and a save from before (ten countries) gets the new ones without touching the old
+{
+  assert.ok(COUNTRIES.length >= 20, `Almeno venti Paesi (${COUNTRIES.length}).`);
+  const INTERESTS = new Set(Object.values(TREATY_TYPES).map(item => item.interest).concat('sicurezza', 'finanze', 'industria'));
+  for (const country of COUNTRIES) { assert.ok(['ue', 'alleato', 'partner', 'vicino'].includes(country.bloc), `${country.id}: blocco valido.`); assert.ok(country.interests.length >= 2 && country.interests.every(item => INTERESTS.has(item)), `${country.id}: interessi validi.`); assert.ok(country.base >= 30 && country.base <= 75, `${country.id}: rapporto di partenza plausibile.`); }
+  assert.equal(new Set(COUNTRIES.map(item => item.id)).size, COUNTRIES.length, 'Nessun Paese duplicato.');
+  assert.deepEqual(createDiplomacy({ date: day(0), seed: 'x' }).countries, createDiplomacy({ date: day(0), seed: 'x' }).countries, 'Rapporti iniziali deterministici.');
+  const old = fresh(); const tenOnly = { ...old, countries: Object.fromEntries(COUNTRIES.slice(0, 10).map(item => [item.id, { ...old.countries[item.id], relation: 77 }])) };
+  const view = diplomacyView(tenOnly);
+  assert.equal(view.countries.length, COUNTRIES.length, 'Il salvataggio vecchio mostra tutti i Paesi.');
+  assert.ok(view.countries.every(item => Number.isFinite(item.relation) && Number.isFinite(item.trust) && Number.isFinite(item.tension)), 'I Paesi aggiunti hanno valori numerici.');
+  assert.ok(COUNTRIES.slice(0, 10).every(item => view.countries.find(row => row.id === item.id).relation === 77), 'I rapporti già esistenti non cambiano.');
+  assert.deepEqual(diplomacyView(tenOnly).countries, view.countries, 'L’aggiunta è deterministica.');
+  const weeks = Array.from({ length: 80 }, (_, index) => index).reduce((acc, week) => advanceDiplomacy(acc.diplomacy ?? acc, { date: day(week), week, rand: rng(week + 1), playerPremier: false, stability: 60 }), tenOnly);
+  assert.ok(Object.keys((weeks.diplomacy ?? weeks).countries).length === COUNTRIES.length, 'Il motore continua con tutti i Paesi.');
+}
 void before;
 console.log('Diplomazia verificata: negoziati a round (concessioni, fallimento), ratifica automatica o del Presidente (ratifica, rinvio, rifiuto), trattati che pagano e scadono, crisi (mediazione, schierarsi, attesa, esaurimento), vertici (allineamento, negoziato, veto) con effetti duraturi, governo simulato autonomo, determinismo, salvataggio e vecchi salvataggi.');

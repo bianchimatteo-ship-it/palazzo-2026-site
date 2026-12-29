@@ -118,6 +118,9 @@ store.advanceLaw(law.id, 'final-vote');
 law = store.getState().parliament.laws.find(item => item.id === law.id);
 assert.equal(law.stage, 'approved');
 assert.equal(law.votes.length, 2);
+// The decisive votes leave the player one card each, with the count of the vote (core/celebration.js).
+const cardsNow = () => { const out = []; for (let guard = 0; store.getState().game.celebrations?.outcome && guard < 9; guard++) { out.push(store.getState().game.celebrations.outcome); store.dismissOutcome(); } return out; };
+{ const cards = cardsNow().filter(card => card.kind === 'parlamento'); assert.equal(cards.length, 1, 'Una legge approvata, una scheda.'); assert.equal(cards[0].verdict, 'approvazione'); assert.equal(cards[0].data.yes, law.votes[1].yes, 'I voti della scheda sono quelli contati.'); assert.equal(cards[0].data.needed, law.votes[1].needed); }
 // The player's own vote counts: in favour of the own bill unless decided otherwise, only in the player's Chamber.
 assert.equal(law.votes[0].playerChoice, 'favorevole', 'Alla Camera il giocatore vota la sua proposta.');
 const ownRow = law.votes[0].byGroup.find(row => row.playerChoice);
@@ -149,7 +152,9 @@ assert.ok(store.getState().dataset.laws.every(item => item.source === 'simulatio
 }
 const coalition = ['cam-xix-01','cam-xix-02','cam-xix-03','senato-xix-gruppo-85','senato-xix-gruppo-49','senato-xix-gruppo-33'];
 store.formGovernment(coalition);
+cardsNow();
 store.voteGovernmentConfidence();
+assert.deepEqual(cardsNow().filter(card => card.kind === 'governo').map(card => [card.verdict, card.data.yes >= card.data.needed]), [['fiducia', true]], 'La fiducia ottenuta: una scheda, con i voti.');
 state = store.getState();
 assert.equal(state.parliament.government.status, 'active');
 store.assignMinister('Economia e finanze', 'cam-xix-01');
@@ -160,7 +165,9 @@ assert.equal(store.getState().parliament.government.status, 'active');
 
 // A narrow government loses confidence in both Houses.
 store.reviseGovernmentCoalition(['cam-xix-10','senato-xix-gruppo-9']);
+cardsNow();
 store.voteGovernmentConfidence();
+assert.deepEqual(cardsNow().filter(card => card.kind === 'governo').map(card => [card.verdict, card.tone, card.data.yes < card.data.needed]), [['sfiducia', 'loss', true]], 'La sfiducia: una scheda, con i voti che mancano.');
 assert.equal(store.getState().parliament.government.status, 'fallen');
 assert.ok(store.getState().parliament.history.some(item => item.type === 'crisi-governo'));
 assert.ok(store.getState().dataset.events.every(item => item.source === 'simulation'));
@@ -174,6 +181,7 @@ store.advanceLaw(rejected.id, 'present');
 store.advanceLaw(rejected.id, 'complete-commission');
 voteOwn(rejected.id, 'force-vote');
 assert.equal(store.getState().parliament.laws.find(item => item.id === rejected.id).stage, 'rejected');
+assert.deepEqual(cardsNow().filter(card => card.kind === 'parlamento').map(card => card.verdict), ['bocciatura'], 'La proposta respinta: una scheda.');
 store.save();
 module = await import('../src/core/store.js?parliament-law-reload=' + Date.now());
 assert.equal(module.store.getState().parliament.laws.find(item => item.id === rejected.id).stage, 'rejected');

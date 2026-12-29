@@ -1,0 +1,242 @@
+[
+ {
+  "it": "#% dei voti",
+  "en": "#% of the votes"
+ },
+ {
+  "it": "#% del peso · andamento stabile · area contendibile",
+  "en": "#% of the weight · stable trend · contestable area"
+ },
+ {
+  "it": "#% dell’elettorato",
+  "en": "#% of the electorate"
+ },
+ {
+  "it": "#% di chi vota Il tuo partito oggi",
+  "en": "#% of those who vote for Your party today"
+ },
+ {
+  "it": "#% di indecisi, la forza è al #%",
+  "en": "#% undecided, the force is at #%"
+ },
+ {
+  "it": "#% · # scelte",
+  "en": "#% · # choices"
+ },
+ {
+  "it": "#% · collegi # · proporzionale #",
+  "en": "#% · constituencies # · proportional #"
+ },
+ {
+  "it": "#% · collegi # · proporzionale # · estero #",
+  "en": "#% · constituencies # · proportional # · abroad #"
+ },
+ {
+  "it": "#% · collegi # · proporzionale # · estero # · maggioranza",
+  "en": "#% · constituencies # · proportional # · abroad # · majority"
+ },
+ {
+  "it": "#% · rapporti # · distanza #",
+  "en": "#% · relations # · distance #"
+ },
+ {
+  "it": "#% · Supermedia YouTrend/Agi",
+  "en": "#% · Supermedia YouTrend/Agi"
+ },
+ {
+  "it": "#%: due ministri si scontrano e la lite finisce sui giornali",
+  "en": "#%: two ministers clash and the row ends up in the papers"
+ },
+ {
+  "it": "#%: il ministro risponde bene e la tua domanda si ritorce contro di te",
+  "en": "#%: the minister answers well and your question backfires"
+ },
+ {
+  "it": "#%: il progetto si arena negli uffici",
+  "en": "#%: the project stalls in the offices"
+ },
+ {
+  "it": "#%: il tavolo si chiude senza accordo",
+  "en": "#%: the table closes without an agreement"
+ },
+ {
+  "it": "#%: il tuo testo viene riscritto dal relatore ombra · il testo potrebbe arrivare al voto della plenaria",
+  "en": "#%: your text is rewritten by the shadow rapporteur · the text could reach the plenary vote"
+ },
+ {
+  "it": "#%: la candidatura non supera la valutazione tecnica · la candidatura potrebbe essere finanziata a mesi di distanza",
+  "en": "#%: the application fails the technical assessment · the application could be funded months later"
+ },
+ {
+  "it": "#%: la leadership ti riceve con freddezza",
+  "en": "#%: the leadership receives you coldly"
+ },
+ {
+  "it": "#%: la replica rilancia la polemica: i titoli sono contro di te · la polemica potrebbe spegnersi o essere ripresa",
+  "en": "#%: the reply reignites the controversy: the headlines are against you · the controversy could die down or be revived"
+ },
+ {
+  "it": "#%: la visita viene letta come una gita a spese pubbliche",
+  "en": "#%: the visit is read as a junket at public expense"
+ },
+ {
+  "it": "#%: l’audizione si perde in un’aula semivuota · le tue osservazioni potrebbero entrare nel testo in commissione",
+  "en": "#%: the hearing is lost in a half-empty room · your remarks could enter the text in committee"
+ },
+ {
+  "it": "#%: l’incontro finisce sui giornali",
+  "en": "#%: the meeting ends up in the papers"
+ },
+ {
+  "it": "#%: l’incontro resta formale",
+  "en": "#%: the meeting stays formal"
+ },
+ {
+  "it": "#%: maltempo e organizzazione in affanno: costi in più (−# €)",
+  "en": "#%: bad weather and poor organisation: extra costs (−# €)"
+ },
+ {
+  "it": "#%: pochi donatori: la raccolta diventa un caso",
+  "en": "#%: few donors: the fundraiser becomes a story"
+ },
+ {
+  "it": "#%: polemica su tessere gonfiate",
+  "en": "#%: controversy over inflated membership"
+ },
+ {
+  "it": "#%: polemica sui finanziatori",
+  "en": "#%: controversy over funders"
+ },
+ {
+  "it": "#%: scontro in diretta",
+  "en": "#%: clash on live TV"
+ },
+ {
+  "it": "#%: ti rinfacciano promesse non mantenute",
+  "en": "#%: they throw your broken promises back at you"
+ },
+ {
+  "it": "#%: un alleato alza il prezzo e la trattativa si sa · gli alleati potrebbero chiedere qualcosa in cambio",
+  "en": "#%: an ally raises the price and the negotiation leaks · allies might ask for something in return"
+ },
+ {
+  "it": "#%: un cantiere annunciato slitta e l’opposizione lo ricorda · le opere seguite possono arrivare a consegna prima del previsto",
+  "en": "#%: an announced site slips and the opposition recalls it · the works you follow could be delivered earlier than expected"
+ },
+ {
+  "it": "#%: un collega usa la tua idea come bandiera propria",
+  "en": "#%: a colleague uses your idea as their own banner"
+ },
+ {
+  "it": "#%: un comitato ti accusa di fare passerella",
+  "en": "#%: a committee accuses you of grandstanding"
+ },
+ {
+  "it": "#%: un contro-presidio e qualche tafferuglio rovinano le immagini",
+  "en": "#%: a counter-demonstration and some scuffles ruin the images"
+ },
+ {
+  "it": "#%: un invitato fa discutere e ne parlano i giornali",
+  "en": "#%: a guest causes a stir and the papers talk about it"
+ },
+ {
+  "it": "#%: un post scatena una polemica",
+  "en": "#%: a post sparks a controversy"
+ },
+ {
+  "it": "#%: un sindaco chiede un impegno che non puoi mantenere · le richieste dei sindaci potrebbero trovare un finanziamento",
+  "en": "#%: a mayor asks for a commitment you cannot keep · the mayors' requests could find funding"
+ },
+ {
+  "it": "#%: un titolo travisa le tue parole",
+  "en": "#%: a headline distorts your words"
+ },
+ {
+  "it": "#%: una contestazione rovina l’incontro",
+  "en": "#%: a protest ruins the meeting"
+ },
+ {
+  "it": "#%: una critica sulla trasparenza dei conti del progetto",
+  "en": "#%: criticism of the transparency of the project accounts"
+ },
+ {
+  "it": "#%: una domanda scomoda sui tuoi finanziatori",
+  "en": "#%: an awkward question about your funders"
+ },
+ {
+  "it": "#%: una frase sul territorio fa discutere la stampa locale · i referenti locali potrebbero chiederti di tornare",
+  "en": "#%: a remark about the territory stirs the local press · local contacts might ask you to come back"
+ },
+ {
+  "it": "#%: una pagina del libro fa discutere",
+  "en": "#%: a page of the book causes a stir"
+ },
+ {
+  "it": "#%: una polemica sui toni dell’appello",
+  "en": "#%: controversy over the tone of the appeal"
+ },
+ {
+  "it": "#%: una polemica sui toni di un articolo",
+  "en": "#%: controversy over the tone of an article"
+ },
+ {
+  "it": "#%: una risposta in conferenza stampa fa discutere",
+  "en": "#%: an answer at the press conference causes a stir"
+ },
+ {
+  "it": "#%: un’area esclusa fa trapelare i veti ai giornali · la chiusura delle liste dirà se le aree si sentono riconosciute",
+  "en": "#%: an excluded area leaks the vetoes to the papers · the closing of the lists will show whether the areas feel recognised"
+ },
+ {
+  "it": "#/# incarichi",
+  "en": "#/# posts"
+ },
+ {
+  "it": "#/# · neutro",
+  "en": "#/# · neutral"
+ },
+ {
+  "it": "#k",
+  "en": "#k"
+ },
+ {
+  "it": "#ª Commissione · Affari della Presidenza del Consiglio e dell'Interno",
+  "en": "#th Committee · Affairs of the Presidency of the Council and of the Interior"
+ },
+ {
+  "it": "#ª Commissione · Ambiente, transizione ecologica, energia, lavori pubblici, comunicazioni, innovazione tecnologica",
+  "en": "#th Committee · Environment, ecological transition, energy, public works, communications, technological innovation"
+ },
+ {
+  "it": "#ª Commissione · Industria, commercio, turismo, agricoltura e produzione agroalimentare",
+  "en": "#th Committee · Industry, trade, tourism, agriculture and agri-food production"
+ },
+ {
+  "it": "#ª forza della regione su #",
+  "en": "#th strongest force in the region out of #"
+ },
+ {
+  "it": "#ª posizione tra tutte le candidature",
+  "en": "#th position among all candidacies"
+ },
+ {
+  "it": "#×# # (reale)",
+  "en": "#×# # (real)"
+ },
+ {
+  "it": "#×# (stima di gioco)",
+  "en": "#×# (game estimate)"
+ },
+ {
+  "it": "#–# caratteri: a-z, #-#, . _ -",
+  "en": "#–# characters: a-z, #-#, . _ -"
+ },
+ {
+  "it": "#–# interviste · ultima: #, margine ±#",
+  "en": "#–# interviews · latest: #, margin ±#"
+ },
+ {
+  "it": "#–# nuovi iscritti (# € di quota ciascuno) — non è garantito: l’esito più debole può restare sotto la spesa ·",
+  "en": "#–# new members (# € in dues each) — not guaranteed: the weakest outcome can fall short of the cost ·"
+ }
+]

@@ -1,0 +1,58 @@
+{
+ "mp-hub-1280": {
+  "route": "menu › Multiplayer",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ },
+ "mp-hub-390": {
+  "route": "menu › Multiplayer",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ },
+ "mp-hub-1280-en": {
+  "route": "menu › Multiplayer",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ },
+ "mp-hub-390-en": {
+  "route": "menu › Multiplayer",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ },
+ "mp-hub-320": {
+  "route": "menu › Multiplayer",
+  "viewport": "320×700",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ },
+ "mp-hub-430": {
+  "route": "menu › Multiplayer",
+  "viewport": "430×932",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ },
+ "mp-hub-768": {
+  "route": "menu › Multiplayer",
+  "viewport": "768×1024",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ },
+ "mp-hub-1440": {
+  "route": "menu › Multiplayer",
+  "viewport": "1440×900",
+  "lang": "it",
+  "data": "account di prova giulia, server locale vuoto",
+  "date": "2026-12-22"
+ }
+}

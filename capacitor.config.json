@@ -2,7 +2,31 @@
   "appId": "it.matteobianchi.politicando2026",
   "appName": "Politicando 2026",
   "webDir": "www",
+  "backgroundColor": "#0A1410",
   "ios": {
-    "includePlugins": []
+    "includePlugins": [
+      "politicando-appodeal-ads",
+      "politicando-billing",
+      "politicando-secure-session",
+      "@capacitor/push-notifications"
+    ]
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover",
+      "insetsHandling": "css"
+    },
+    "PushNotifications": {
+      "presentationOptions": []
+    }
+  },
+  "android": {
+    "includePlugins": [
+      "politicando-appodeal-ads",
+      "politicando-billing",
+      "politicando-secure-session",
+      "@capacitor/push-notifications"
+    ]
   }
 }

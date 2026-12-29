@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No permission: the vault uses the Android Keystore and a private SharedPreferences file (politicando_secure_session.xml), excluded from backups by the app (res/xml/backup_rules.xml). -->
+</manifest>

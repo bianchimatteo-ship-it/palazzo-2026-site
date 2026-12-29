@@ -13,6 +13,24 @@ import { ALLOWED_ITALIAN } from './i18n-allowlist.mjs';
 import { bookPairs, realProperNames } from './i18n-detect.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+// The simulated people of the game get names from the generators (core/identity.js, core/seat-roster.js, core/campaign-engine.js): «Daniela Villa» is a person, not the Italian word «villa».
+// Only whole names «first last» are taken out (a first name of a list with a surname of a list), so a lone «villa» in a sentence still counts as Italian.
+export function generatedPersonNames() {
+  const read = file => { try { return readFileSync(join(root, 'src/core', file), 'utf8'); } catch { return ''; } };
+  const list = (source, name) => { const m = source.match(new RegExp(`const ${name} = (?:Object\\.freeze\\()?\\[([^\\]]*)\\]`)); return m ? [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]) : []; };
+  const identity = read('identity.js'), seats = read('seat-roster.js'), campaign = read('campaign-engine.js');
+  const regional = (identity.match(/const IT_REGIONAL = \{([\s\S]*?)\n\};/)?.[1] ?? '').match(/\[[^\]]*\]/g)?.flatMap(group => [...group.matchAll(/'([^']+)'/g)].map(x => x[1])) ?? [];
+  const firsts = [...list(identity, 'IT_M'), ...list(identity, 'IT_F'), ...list(seats, 'FIRST_NAMES'), ...list(campaign, 'FIRST_NAMES')];
+  const lasts = [...list(identity, 'IT_L'), ...regional, ...list(seats, 'LAST_NAMES'), ...list(campaign, 'SURNAMES')];
+  const out = new Set(['Prova Verifica']);   /* the politician of the suites */ for (const first of new Set(firsts)) for (const last of new Set(lasts)) out.add(`${first} ${last}`);
+  // the people met in the activities of the week, written whole in the cast of each scene («Enzo Dalla Valle»)
+  let scenes = ''; try { scenes = readFileSync(join(root, 'src/data/activity-scene-lines.js'), 'utf8'); } catch { /* a copy without them */ }
+  for (const group of scenes.matchAll(/names: \[([^\]]*)\]/g)) for (const name of group[1].matchAll(/'([^']+)'/g)) if (/^\p{Lu}\S+ \p{Lu}/u.test(name[1])) out.add(name[1]);
+  // the members of the European Parliament: first names and surnames of each country («Élodie Lefèvre», «Gábor Németh»)
+  const europe = identity.match(/const EU = \{([\s\S]*?)\n\};/)?.[1] ?? '', pool = (row, name) => [...(row.match(new RegExp(`\\b${name}: \\[([^\\]]*)\\]`))?.[1] ?? '').matchAll(/'([^']+)'/g)].map(x => x[1]);
+  for (const row of europe.split('\n')) for (const first of [...pool(row, 'm'), ...pool(row, 'f')]) for (const last of pool(row, 'l')) out.add(`${first} ${last}`);
+  return [...out];
+}
 export const STOPWORDS = new Set(`il lo gli del dello della dei degli delle al allo alla ai agli alle dal dallo dalla dai dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle col coi
 per con che non sono sei siamo siete hai abbiamo avete hanno era erano sarà saranno sarebbe essere avere fare fatto puoi possono vuoi vuole voglio devi deve devono tuo tua tuoi suo sua suoi sue nostro nostra nostri nostre
 vostro vostra questo questa questi queste quello quella quelli quelle come dove quando perché perche cosa chi quale quali anche ancora già sempre mai più meno molto poco troppo tutto tutti tutte ogni altro altra altri altre
@@ -49,15 +67,17 @@ export function createIndependentDetector({ extraNames = [] } = {}) {
   const walkProse = dir => { for (const name of readdirSync(dir)) { const full = join(dir, name); if (name === 'node_modules' || name === 'www' || name === '.git') continue; if (statSync(full).isDirectory()) walkProse(full); else if (/\.(js|mjs|md)$/.test(name) || name.endsWith('-en.html')) readProse(full); } };
   for (const dir of ['src', 'scripts', 'docs']) walkProse(join(root, dir));
   for (const w of prose) if (w.length >= 3) english.add(w);
+  // the comments of the code quote the texts of the screen («Settimana 3 di 20»): a word that the book always translates and never keeps is Italian, whatever a comment says
+  for (const [w, times] of away) if (times >= 3 && !kept.has(w) && !seenEnglish.has(w)) english.delete(w);
   // the Italian lexicon: the Italian strings of the source (those with an Italian function word or an accent) + the Italian side of the book
   const walk = dir => { for (const name of readdirSync(dir)) { const full = join(dir, name); if (statSync(full).isDirectory()) { if (name !== 'i18n') walk(full); } else if (/\.(js|html)$/.test(name)) harvest(readFileSync(full, 'utf8')); } };
   const harvest = source => { for (const m of source.matchAll(/(['"`])((?:\\.|(?!\1)[^\\\n]){6,200})\1/g)) { const text = m[2]; if (/[àèéìòù]/i.test(text) || words(text).some(w => STOPWORDS.has(w) && !STOP_EXCEPTIONS.has(w))) for (const w of words(text)) italian.add(w); } };
   walk(join(root, 'src'));
   for (const [it] of pairs) for (const w of words(it)) italian.add(w);
-  const names = realProperNames(extraNames);
+  const names = realProperNames([...extraNames, ...generatedPersonNames()]);
   const lexicon = new Set([...italian].filter(w => w.length >= 3 && !english.has(w)));
   // words of the lexicon that are ordinary English too (a loanword, a name) never flag
-  const ENGLISH_OK = new Set('idea slogan slogans accuse indicate parole medico voucher rush era asl rail serve emerge mon tue wed thu fri sat sun pie vda lom taa ven fvg lig emr tos umb mar laz abr mol cam pug bas cal sic sar app mail email online offline login logout account password username web wifi sms pdf zip png json url http https api ios android google apple instagram facebook youtube tiktok radio sport welfare budget leader dossier summit premier team staff social media video audio file smartphone pop rock jazz menu bar hub meme blog chat link'.split(' '));
+  const ENGLISH_OK = new Set('pts dedicate fate conclude associate dare severe azzurri paritarie idea slogan slogans accuse indicate parole medico voucher rush era asl rail serve emerge mon tue wed thu fri sat sun pie vda lom taa ven fvg lig emr tos umb mar laz abr mol cam pug bas cal sic sar app mail email online offline login logout account password username web wifi sms pdf zip png json url http https api ios android google apple instagram facebook youtube tiktok radio sport welfare budget leader dossier summit premier team staff social media video audio file smartphone pop rock jazz menu bar hub meme blog chat link'.split(' '));
   const fold = t => t.replace(/[’']/g, "'").toLowerCase();
   const stripNames = text => {
     // whole names (n-grams up to 8 words) removed first, any case
@@ -76,9 +96,12 @@ export function createIndependentDetector({ extraNames = [] } = {}) {
   // proper names the data and the game give (kept in Italian on purpose): the invented newspapers and channels of the game, the official sub-divisions of the electoral map («TORINO: CIRCOSCRIZIONE 2 - …»),
   // the official denominations of parliamentary groups and constituencies
   const INTENTIONAL = [
+    /\bMovimento Associativo Italiani all['’]Estero\b/g,
     /\b(Il Meridiano|La Gazzetta del Territorio|La Politica \d*|LA POLITICA \d*|Radio La Politica \d*|Piazza Digitale|Rete Quartiere|Più Europa|Alleanza dei Territori|Rifondazione Comu…|Misto|Autonomie e Territori|Rete Civica|Voce del Popolo|Il Corriere del Territorio)\b/gi,
     /\b[A-ZÀ-Ù' .]{3,}: (?:CIRCOSCRIZIONE|MUNICIPIO|QUARTIERE|NIL|MUNICIPALITÀ|ZONA|CIRC\.|CONSIGLIO DI ZONA|UNITÀ URBANISTICA|AREA STATISTICA)[^·(]*(?:\([A-ZÀ-Ù0-9' .-]+\))?/g,
     /\b(?:Senate|Chamber of Deputies)\b[^·]*\bDemocrazia Ambiente Futuro\b|\bDemocrazia Ambiente Futuro\b|Rifondazione Comu…|Solidarietà - Lib…|Partito (?:Democrati|Socialist)…/g,
+    // a name cut to fit a chart («Autonomie e Terri…», «Progetto… and allies») is still a name
+    /\bAutonomie e T[^\s·,]*…/g, /\bLega Nord…/g, /\(Fare!\)/g, /\bIDEA - Identità e…/g, /^[\p{L}’' +]{2,11}… and allies\b/gu, /^[\p{L}’' +]{2,12}…? – [\p{L}’' +]{2,12}…?$/gu,
     /^(?:Delega al Governo|Misure di |Norme |Interventi |Disciplina |Nuove norme |ESTRADIZIONE)[^·]*/,
     /\b(?:Verdi del Sudtirolo|Per le Autonomie|Vallée d’Aoste|America (?:Settentrionale|Meridionale)(?: E Centrale)?|Estero|Africa-Asia-Oceania-Antartide|Europa)\b[^·]*/g
   ];

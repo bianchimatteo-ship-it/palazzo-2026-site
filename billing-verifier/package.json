@@ -1,0 +1,11 @@
+{
+  "name": "politicando-billing-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloud Run service that verifies Google Play purchases for the Politicando Worker. It credits nothing: the Worker does.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "google-auth-library": "^9.15.0" }
+}

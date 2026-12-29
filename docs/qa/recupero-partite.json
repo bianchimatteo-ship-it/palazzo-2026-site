@@ -1,0 +1,895 @@
+{
+ "carriera": [],
+ "V1 a turni": [
+  {
+   "quando": "all’apertura",
+   "match": "459b7d594d26f43f",
+   "api": {
+    "http": 200,
+    "partite": [
+     "aca316f77ba665b3",
+     "ee995b1d8a4175b9",
+     "459b7d594d26f43f"
+    ],
+    "stato": "running",
+    "settimana": 1
+   },
+   "mp_matches": {
+    "id": "459b7d594d26f43f",
+    "status": "running",
+    "week": 1,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "aca316f77ba665b3",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "ee995b1d8a4175b9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "459b7d594d26f43f",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "459b7d594d26f43f",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "ee995b1d8a4175b9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "aca316f77ba665b3",
+     "testo": "Partito Anna contro Patto per il Territorio"
+    }
+   ]
+  },
+  {
+   "quando": "senza rete, cambiando pagina",
+   "match": "459b7d594d26f43f",
+   "api": {
+    "http": 200,
+    "partite": [
+     "aca316f77ba665b3",
+     "ee995b1d8a4175b9",
+     "459b7d594d26f43f"
+    ],
+    "stato": "running",
+    "settimana": 1
+   },
+   "mp_matches": {
+    "id": "459b7d594d26f43f",
+    "status": "running",
+    "week": 1,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "aca316f77ba665b3",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "ee995b1d8a4175b9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "459b7d594d26f43f",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "459b7d594d26f43f",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "ee995b1d8a4175b9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "aca316f77ba665b3",
+     "testo": "Partito Anna contro Patto per il Territorio"
+    }
+   ]
+  },
+  {
+   "quando": "dopo il rinnovo della sessione e il ricaricamento",
+   "match": "459b7d594d26f43f",
+   "api": {
+    "http": 200,
+    "partite": [
+     "aca316f77ba665b3",
+     "ee995b1d8a4175b9",
+     "459b7d594d26f43f"
+    ],
+    "stato": "running",
+    "settimana": 1
+   },
+   "mp_matches": {
+    "id": "459b7d594d26f43f",
+    "status": "running",
+    "week": 1,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "aca316f77ba665b3",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "ee995b1d8a4175b9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "459b7d594d26f43f",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "459b7d594d26f43f",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "ee995b1d8a4175b9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "aca316f77ba665b3",
+     "testo": "Partito Anna contro Patto per il Territorio"
+    }
+   ]
+  },
+  {
+   "quando": "chiusa la pagina e riaperta",
+   "match": "459b7d594d26f43f",
+   "api": {
+    "http": 200,
+    "partite": [
+     "aca316f77ba665b3",
+     "ee995b1d8a4175b9",
+     "459b7d594d26f43f"
+    ],
+    "stato": "running",
+    "settimana": 1
+   },
+   "mp_matches": {
+    "id": "459b7d594d26f43f",
+    "status": "running",
+    "week": 1,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "aca316f77ba665b3",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "ee995b1d8a4175b9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "459b7d594d26f43f",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "459b7d594d26f43f",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "ee995b1d8a4175b9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "aca316f77ba665b3",
+     "testo": "Partito Anna contro Patto per il Territorio"
+    }
+   ]
+  }
+ ],
+ "V2 asincrona": [
+  {
+   "quando": "all’apertura",
+   "match": "209a5825c4932288",
+   "api": {
+    "http": 200,
+    "partite": [
+     "3403034a01ed4c3e",
+     "209a5825c4932288",
+     "4780195f6845efa9"
+    ],
+    "stato": "running",
+    "settimana": 1
+   },
+   "mp_matches": {
+    "id": "209a5825c4932288",
+    "status": "running",
+    "week": 1,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "3403034a01ed4c3e",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "209a5825c4932288",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "4780195f6845efa9",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "4780195f6845efa9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "209a5825c4932288",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "3403034a01ed4c3e",
+     "testo": "Partito Anna contro Primavera Italiana"
+    }
+   ]
+  },
+  {
+   "quando": "senza rete, cambiando pagina",
+   "match": "209a5825c4932288",
+   "api": {
+    "http": 200,
+    "partite": [
+     "209a5825c4932288",
+     "3403034a01ed4c3e",
+     "4780195f6845efa9"
+    ],
+    "stato": "running",
+    "settimana": 2
+   },
+   "mp_matches": {
+    "id": "209a5825c4932288",
+    "status": "running",
+    "week": 2,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "3403034a01ed4c3e",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "209a5825c4932288",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "4780195f6845efa9",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "4780195f6845efa9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "209a5825c4932288",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "3403034a01ed4c3e",
+     "testo": "Partito Anna contro Primavera Italiana"
+    }
+   ]
+  },
+  {
+   "quando": "dopo il rinnovo della sessione e il ricaricamento",
+   "match": "209a5825c4932288",
+   "api": {
+    "http": 200,
+    "partite": [
+     "209a5825c4932288",
+     "3403034a01ed4c3e",
+     "4780195f6845efa9"
+    ],
+    "stato": "running",
+    "settimana": 2
+   },
+   "mp_matches": {
+    "id": "209a5825c4932288",
+    "status": "running",
+    "week": 2,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "209a5825c4932288",
+     "status": "running",
+     "week": 2
+    },
+    {
+     "id": "3403034a01ed4c3e",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "4780195f6845efa9",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "4780195f6845efa9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "3403034a01ed4c3e",
+     "testo": "Partito Anna contro Primavera Italiana"
+    },
+    {
+     "stato": "running",
+     "apri": "209a5825c4932288",
+     "testo": "Partito Anna contro Partito Bruno"
+    }
+   ]
+  },
+  {
+   "quando": "chiusa la pagina e riaperta",
+   "match": "209a5825c4932288",
+   "api": {
+    "http": 200,
+    "partite": [
+     "209a5825c4932288",
+     "3403034a01ed4c3e",
+     "4780195f6845efa9"
+    ],
+    "stato": "running",
+    "settimana": 2
+   },
+   "mp_matches": {
+    "id": "209a5825c4932288",
+    "status": "running",
+    "week": 2,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "209a5825c4932288",
+     "status": "running",
+     "week": 2
+    },
+    {
+     "id": "3403034a01ed4c3e",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "4780195f6845efa9",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "4780195f6845efa9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "3403034a01ed4c3e",
+     "testo": "Partito Anna contro Primavera Italiana"
+    },
+    {
+     "stato": "running",
+     "apri": "209a5825c4932288",
+     "testo": "Partito Anna contro Partito Bruno"
+    }
+   ]
+  }
+ ],
+ "V2 contro l’AI": [
+  {
+   "quando": "all’apertura",
+   "match": "c2b183d280f09ebd",
+   "api": {
+    "http": 200,
+    "partite": [
+     "c2b183d280f09ebd",
+     "d2f3306505551bc9",
+     "262ab3aca08ecb53"
+    ],
+    "stato": "running",
+    "settimana": 1
+   },
+   "mp_matches": {
+    "id": "c2b183d280f09ebd",
+    "status": "running",
+    "week": 1,
+    "revision": 2
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "ai",
+     "collegato": 0,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "c2b183d280f09ebd",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "d2f3306505551bc9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "262ab3aca08ecb53",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "262ab3aca08ecb53",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "d2f3306505551bc9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "c2b183d280f09ebd",
+     "testo": "Partito Anna contro Nuova Alleanza Civica"
+    }
+   ]
+  },
+  {
+   "quando": "senza rete, cambiando pagina",
+   "match": "c2b183d280f09ebd",
+   "api": {
+    "http": 200,
+    "partite": [
+     "c2b183d280f09ebd",
+     "d2f3306505551bc9",
+     "262ab3aca08ecb53"
+    ],
+    "stato": "running",
+    "settimana": 2
+   },
+   "mp_matches": {
+    "id": "c2b183d280f09ebd",
+    "status": "running",
+    "week": 2,
+    "revision": 2
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "ai",
+     "collegato": 0,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "c2b183d280f09ebd",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "d2f3306505551bc9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "262ab3aca08ecb53",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "262ab3aca08ecb53",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "d2f3306505551bc9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "c2b183d280f09ebd",
+     "testo": "Partito Anna contro Nuova Alleanza Civica"
+    }
+   ]
+  },
+  {
+   "quando": "dopo il rinnovo della sessione e il ricaricamento",
+   "match": "c2b183d280f09ebd",
+   "api": {
+    "http": 200,
+    "partite": [
+     "c2b183d280f09ebd",
+     "d2f3306505551bc9",
+     "262ab3aca08ecb53"
+    ],
+    "stato": "running",
+    "settimana": 2
+   },
+   "mp_matches": {
+    "id": "c2b183d280f09ebd",
+    "status": "running",
+    "week": 2,
+    "revision": 2
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "ai",
+     "collegato": 0,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "c2b183d280f09ebd",
+     "status": "running",
+     "week": 2
+    },
+    {
+     "id": "d2f3306505551bc9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "262ab3aca08ecb53",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "262ab3aca08ecb53",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "d2f3306505551bc9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "c2b183d280f09ebd",
+     "testo": "Partito Anna contro Nuova Alleanza Civica"
+    }
+   ]
+  },
+  {
+   "quando": "chiusa la pagina e riaperta",
+   "match": "c2b183d280f09ebd",
+   "api": {
+    "http": 200,
+    "partite": [
+     "c2b183d280f09ebd",
+     "d2f3306505551bc9",
+     "262ab3aca08ecb53"
+    ],
+    "stato": "running",
+    "settimana": 2
+   },
+   "mp_matches": {
+    "id": "c2b183d280f09ebd",
+    "status": "running",
+    "week": 2,
+    "revision": 2
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "ai",
+     "collegato": 0,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "c2b183d280f09ebd",
+     "status": "running",
+     "week": 2
+    },
+    {
+     "id": "d2f3306505551bc9",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "262ab3aca08ecb53",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "262ab3aca08ecb53",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "d2f3306505551bc9",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "c2b183d280f09ebd",
+     "testo": "Partito Anna contro Nuova Alleanza Civica"
+    }
+   ]
+  }
+ ],
+ "elenco e sessione": [
+  {
+   "quando": "dopo un nuovo accesso",
+   "match": "982234fc63d7ad19",
+   "api": {
+    "http": 200,
+    "partite": [
+     "f55b133853881ca0",
+     "982234fc63d7ad19",
+     "442f9eb6a0f8d189"
+    ],
+    "stato": "running",
+    "settimana": 1
+   },
+   "mp_matches": {
+    "id": "982234fc63d7ad19",
+    "status": "running",
+    "week": 1,
+    "revision": 3
+   },
+   "mp_players": [
+    {
+     "seat": "A",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    },
+    {
+     "seat": "B",
+     "kind": "human",
+     "collegato": 1,
+     "start_confirmed": 1
+    }
+   ],
+   "S_matches": [
+    {
+     "id": "f55b133853881ca0",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "982234fc63d7ad19",
+     "status": "running",
+     "week": 1
+    },
+    {
+     "id": "442f9eb6a0f8d189",
+     "status": "running",
+     "week": 1
+    }
+   ],
+   "pagina": [
+    {
+     "stato": "running",
+     "apri": "442f9eb6a0f8d189",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "982234fc63d7ad19",
+     "testo": "Partito Anna contro Partito Bruno"
+    },
+    {
+     "stato": "running",
+     "apri": "f55b133853881ca0",
+     "testo": "Partito Anna contro Nuova Alleanza Civica"
+    }
+   ]
+  }
+ ]
+}

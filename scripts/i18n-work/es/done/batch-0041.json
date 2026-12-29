@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Prelievo dalla riserva di emergenza",
+  "en": "Withdrawal from the emergency reserve"
+ },
+ {
+  "it": "Questa operazione è già in corso: aspetta l’esito prima di ripeterla.",
+  "en": "This operation is already under way: wait for the outcome before repeating it."
+ },
+ {
+  "it": "Rimborso del debito",
+  "en": "Debt repayment"
+ },
+ {
+  "it": "Serve un partito: questa operazione è del partito.",
+  "en": "A party is needed: this operation belongs to the party."
+ },
+ {
+  "it": "Serve un partito: senza partito non c’è una tesoreria a cui chiedere.",
+  "en": "A party is needed: without a party there is no treasury to ask."
+ },
+ {
+  "it": "Serve un partito: senza partito non c’è una tesoreria a cui versare.",
+  "en": "A party is needed: without a party there is no treasury to pay into."
+ },
+ {
+  "it": "Sostegno a un eletto o candidato",
+  "en": "Support for an elected member or candidate"
+ },
+ {
+  "it": "Versamento volontario di un eletto",
+  "en": "Voluntary payment by an elected member"
+ },
+ {
+  "it": "Voce di bilancio non riconosciuta.",
+  "en": "Budget item not recognised."
+ },
+ {
+  "it": "Accolta la richiesta di {}: {}",
+  "en": "Request of {} granted: {}"
+ },
+ {
+  "it": "Accolta una richiesta di {}: {}.",
+  "en": "A request of {} granted: {}."
+ },
+ {
+  "it": "Accordo: il tuo emendamento entra nel testo, il tuo voto sarà favorevole.",
+  "en": "Agreement: your amendment enters the text, your vote will be in favour."
+ },
+ {
+  "it": "Adottato d’urgenza per {}: è in vigore da subito, ma decade se le Camere non lo convertono in legge entro 60 giorni.",
+  "en": "Adopted as an emergency for {}: it is in force immediately, but lapses if the Chambers do not convert it into law within 60 days."
+ },
+ {
+  "it": "Approvato un emendamento del giocatore",
+  "en": "An amendment by the player approved"
+ },
+ {
+  "it": "Approvato un tuo emendamento.",
+  "en": "One of your amendments was approved."
+ },
+ {
+  "it": "Audizione dei sindacati",
+  "en": "Hearing of the trade unions"
+ },
+ {
+  "it": "Audizione della Conferenza delle Regioni",
+  "en": "Hearing of the Conference of the Regions"
+ },
+ {
+  "it": "Audizione delle associazioni dei cittadini",
+  "en": "Hearing of citizens' associations"
+ },
+ {
+  "it": "Audizione di esperti e università",
+  "en": "Hearing of experts and universities"
+ },
+ {
+  "it": "Decreto-legge: misure urgenti per {}",
+  "en": "Decree-law: urgent measures for {}"
+ },
+ {
+  "it": "Disegno di legge o decreto del Consiglio dei ministri",
+  "en": "Bill or decree of the Council of Ministers"
+ },
+ {
+  "it": "Gli emendamenti si presentano in commissione, prima del voto.",
+  "en": "Amendments are tabled in committee, before the vote."
+ },
+ {
+  "it": "Il governo pone la questione di fiducia.",
+  "en": "The government puts the question of confidence."
+ },
+ {
+  "it": "Iter sospeso troppo a lungo durante la crisi di governo: la proposta decade e può essere ripresentata.",
+  "en": "Process suspended for too long during the government crisis: the proposal lapses and can be tabled again."
+ },
+ {
+  "it": "La commissione",
+  "en": "The committee"
+ },
+ {
+  "it": "La proposta non è più in discussione.",
+  "en": "The proposal is no longer under discussion."
+ },
+ {
+  "it": "La proposta ora è all’esame {}: potrai intervenire quando arriva nella tua Camera.",
+  "en": "The proposal is now being examined {}: you will be able to speak when it reaches your Chamber."
+ },
+ {
+  "it": "La tua proposta è già stata votata nella tua Camera.",
+  "en": "Your proposal has already been voted in your Chamber."
+ },
+ {
+  "it": "Legge di bilancio {}",
+  "en": "Budget law {}"
+ },
+ {
+  "it": "Più proposte di gruppi diversi riunite in un solo testo ({}), firmato da maggioranza e opposizione.",
+  "en": "Several proposals from different groups merged into a single text ({}), signed by majority and opposition."
+ },
+ {
+  "it": "Priorità di spesa, entrate e saldi del {}: va approvata dalle due Camere entro il 31 dicembre, altrimenti scatta l’esercizio provvisorio.",
+  "en": "Spending priorities, revenues and balances of the {}: it must be approved by both Chambers by 31 December, otherwise provisional budgeting applies."
+ },
+ {
+  "it": "Proposta di un gruppo della maggioranza",
+  "en": "Proposal from a majority group"
+ },
+ {
+  "it": "Respinto un tuo emendamento.",
+  "en": "One of your amendments was rejected."
+ },
+ {
+  "it": "Scegli se sostenere o contrastare la proposta.",
+  "en": "Choose whether to support or oppose the proposal."
+ },
+ {
+  "it": "Scelta di voto non valida.",
+  "en": "Invalid voting choice."
+ },
+ {
+  "it": "Testo unificato della commissione, firmato da più gruppi",
+  "en": "Unified committee text, signed by several groups"
+ },
+ {
+  "it": "Voti la tua proposta quando è all’esame della tua Camera.",
+  "en": "You vote on your proposal when it is under examination in your Chamber."
+ },
+ {
+  "it": "Voto rinviato: il governo non ha la fiducia delle Camere.",
+  "en": "Vote postponed: the government does not have the confidence of the Chambers."
+ },
+ {
+  "it": "nome del gruppo",
+  "en": "group name"
+ },
+ {
+  "it": "{}: {} con {} voti favorevoli (soglia {}).",
+  "en": "{}: {} with {} votes in favour (threshold {})."
+ },
+ {
+  "it": "{}; si aprono gli emendamenti.",
+  "en": "{}; amendments open."
+ },
+ {
+  "it": "Anni di lavoro e un posto nelle istituzioni.",
+  "en": "Years of work and a place in the institutions."
+ },
+ {
+  "it": "Autore di leggi",
+  "en": "Author of laws"
+ },
+ {
+  "it": "Concludi la campagna in corso prima di lasciare.",
+  "en": "Finish the campaign under way before leaving."
+ },
+ {
+  "it": "Dal nome che porti: {}",
+  "en": "From the name you bear: {}"
+ },
+ {
+  "it": "Erede di una carriera conclusa",
+  "en": "Heir to a concluded career"
+ },
+ {
+  "it": "Ha cambiato più partiti",
+  "en": "Has changed several parties"
+ },
+ {
+  "it": "Ha concluso la carriera",
+  "en": "Has ended their career"
+ },
+ {
+  "it": "Ha fondato e guidato un partito",
+  "en": "Founded and led a party"
+ },
+ {
+  "it": "Ha fondato un partito",
+  "en": "Founded a party"
+ },
+ {
+  "it": "Ha governato come ministro",
+  "en": "Governed as a minister"
+ },
+ {
+  "it": "Ha guidato il governo",
+  "en": "Led the government"
+ },
+ {
+  "it": "Ha guidato il partito",
+  "en": "Led the party"
+ },
+ {
+  "it": "Ha guidato un partito",
+  "en": "Led a party"
+ },
+ {
+  "it": "Ha lasciato la politica",
+  "en": "Left politics"
+ },
+ {
+  "it": "Ha mantenuto la parola data",
+  "en": "Kept their word"
+ },
+ {
+  "it": "Ha segnato un periodo della vita politica.",
+  "en": "Marked a period of political life."
+ },
+ {
+  "it": "Ha servito al Quirinale",
+  "en": "Served at the Quirinale"
+ },
+ {
+  "it": "Hai lasciato la politica",
+  "en": "You left politics"
+ },
+ {
+  "it": "Il Presidente della Repubblica si dimette dal Quirinale (sezione Elezioni → Quirinale) prima di lasciare.",
+  "en": "The President of the Republic resigns from the Quirinale (Elections → Quirinale section) before leaving."
+ },
+ {
+  "it": "Il pensionamento si sceglie a {} anni, dopo {} anni di carriera o da ex Presidente della Repubblica: prima puoi solo lasciare la politica.",
+  "en": "Retirement is chosen at {} years of age, after {} years of career or as a former President of the Republic: before that you can only leave politics."
+ },
+ {
+  "it": "La carriera è già conclusa.",
+  "en": "The career is already over."
+ },
+ {
+  "it": "Presidente della Repubblica in carica",
+  "en": "President of the Republic in office"
+ },
+ {
+  "it": "Un congedo dignitoso",
+  "en": "A dignified farewell"
+ },
+ {
+  "it": "Un nome che conta nel suo partito e nel suo territorio.",
+  "en": "A name that counts in their party and in their territory."
+ },
+ {
+  "it": "Un nome che non pesa né aiuta",
+  "en": "A name that neither weighs nor helps"
+ },
+ {
+  "it": "Una carriera che la storia politica ricorda.",
+  "en": "A career that political history remembers."
+ },
+ {
+  "it": "{}: {} · {} {} di carriera · {} ({}/100)",
+  "en": "{}: {} · {} {} of career · {} ({}/100)"
+ },
+ {
+  "it": "(non puoi: sei nel semestre bianco)",
+  "en": "(you cannot: you are in the white semester)"
+ },
+ {
+  "it": "Anche il secondo tentativo fallisce: il Presidente della Repubblica scioglie le Camere.",
+  "en": "The second attempt fails too: the President of the Republic dissolves the Chambers."
+ },
+ {
+  "it": "Camera dei deputati",
+  "en": "Chamber of Deputies"
+ },
+ {
+  "it": "Campagna di coalizione",
+  "en": "Coalition campaign"
+ },
+ {
+  "it": "Campagna di {} contro {}",
+  "en": "Campaign of {} against {}"
+ },
+ {
+  "it": "Composizione simulata dopo il voto",
+  "en": "Simulated composition after the vote"
+ },
+ {
+  "it": "Consultazioni al Quirinale: i partiti dicono se sostengono un nuovo governo; quello caduto resta per gli affari correnti.",
+  "en": "Consultations at the Quirinale: the parties say whether they support a new government; the fallen one stays for ordinary business."
+ },
+ {
+  "it": "Contro il primo avversario",
+  "en": "Against the first opponent"
+ },
+ {
+  "it": "Fine della legislatura",
+  "en": "End of the legislature"
+ },
+ {
+  "it": "Governo del Presidente",
+  "en": "Government of the President"
+ },
+ {
+  "it": "Hai deciso di sciogliere le Camere: si torna al voto.",
+  "en": "You decided to dissolve the Chambers: it is back to the vote."
+ },
+ {
+  "it": "Il governo che hai provato a formare non ottiene la fiducia: il Presidente della Repubblica scioglie le Camere.",
+  "en": "The government you tried to form does not win confidence: the President of the Republic dissolves the Chambers."
+ },
+ {
+  "it": "Il governo è caduto e le Camere restano le stesse.",
+  "en": "The government has fallen and the Chambers stay the same."
+ },
+ {
+  "it": "Il partito parla ai propri elettori: cresce, ma gli alleati perdono qualcosa.",
+  "en": "The party speaks to its own voters: it grows, but the allies lose something."
+ },
+ {
+  "it": "Il voto del {} elegge le nuove Camere: la prima seduta è fissata per il {}.",
+  "en": "The vote on {} elects the new Chambers: the first sitting is set for {}."
+ },
+ {
+  "it": "La coalizione in campagna",
+  "en": "The coalition in campaign"
+ },
+ {
+  "it": "La fiducia non arriva: nuovo giro di consultazioni per una maggioranza più larga.",
+  "en": "Confidence does not come: a new round of consultations for a wider majority."
+ },
+ {
+  "it": "Le consultazioni non trovano una maggioranza in entrambe le Camere: il Presidente della Repubblica scioglie le Camere, si torna al voto.",
+  "en": "The consultations do not find a majority in both Chambers: the President of the Republic dissolves the Chambers, it is back to the vote."
+ },
+ {
+  "it": "Le nuove Camere sono insediate.",
+  "en": "The new Chambers are installed."
+ },
+ {
+  "it": "Maggioranza con sostegno esterno",
+  "en": "Majority with external support"
+ },
+ {
+  "it": "Presidente del Consiglio (simulato) di {}",
+  "en": "(Simulated) Prime Minister of {}"
+ },
+ {
+  "it": "Presidente del Consiglio tecnico (simulato)",
+  "en": "Technical (simulated) Prime Minister"
+ },
+ {
+  "it": "Prima seduta delle nuove Camere ({}): eletti i presidenti, costituiti i gruppi. Il governo uscente resta per gli affari correnti; al Quirinale si aprono le consultazioni.",
+  "en": "First sitting of the new Chambers ({}): presidents elected, groups formed. The outgoing government stays for ordinary business; consultations open at the Quirinale."
+ },
+ {
+  "it": "Senato della Repubblica",
+  "en": "Senate of the Republic"
+ },
+ {
+  "it": "Si chiude la {}: dopo il voto del {} nascono le Camere della {} (simulata). Le proposte ancora in esame decadono.",
+  "en": "The {} closes: after the vote on {} the Chambers of the {} (simulated) are born. Proposals still under examination lapse."
+ },
+ {
+  "it": "Sostegno esterno di {}, senza ministri.",
+  "en": "External support from {}, without ministers."
+ },
+ {
+  "it": "Tour nei collegi in bilico della tua regione: pesa sul voto locale più che sui sondaggi.",
+  "en": "Tour of the marginal constituencies of your region: it weighs on the local vote more than on the polls."
+ },
+ {
+  "it": "Tu, presidente del Consiglio incaricato",
+  "en": "You, Prime Minister-designate"
+ },
+ {
+  "it": "Tutta la campagna contro la forza più grande del campo opposto: la indebolisce, ma i toni duri possono ritorcersi contro.",
+  "en": "The whole campaign against the largest force of the opposing camp: it weakens it, but harsh tones can backfire."
+ },
+ {
+  "it": "Voto utile verso le coalizioni",
+  "en": "Tactical vote towards the coalitions"
+ },
+ {
+  "it": "iscritti alle liste delle politiche 2022 (ultimo dato reale della mappa)",
+  "en": "registered on the 2022 general-election lists (last real figure of the map)"
+ },
+ {
+  "it": "la maggioranza",
+  "en": "the majority"
+ },
+ {
+  "it": "la nuova maggioranza",
+  "en": "the new majority"
+ },
+ {
+  "it": "regola di gioco",
+  "en": "rule of the game"
+ },
+ {
+  "it": "un presidente del Consiglio tecnico",
+  "en": "a technical Prime Minister"
+ },
+ {
+  "it": "una maggioranza",
+  "en": "a majority"
+ },
+ {
+  "it": "{} ha perso la fiducia: il Presidente della Repubblica apre le consultazioni nelle stesse Camere.",
+  "en": "{} has lost confidence: the President of the Republic opens consultations in the same Chambers."
+ },
+ {
+  "it": "{} ottiene la fiducia in entrambe le Camere.",
+  "en": "{} wins confidence in both Chambers."
+ },
+ {
+  "it": "{} ottiene la fiducia: sei Presidente del Consiglio.",
+  "en": "{} wins confidence: you are Prime Minister."
+ },
+ {
+  "it": "{}: giura e chiede la fiducia alle Camere.{}",
+  "en": "{}: is sworn in and asks the Chambers for confidence.{}"
+ },
+ {
+  "it": "{}: giura il governo e si presenta alle Camere per la fiducia.",
+  "en": "{}: the government is sworn in and goes to the Chambers for confidence."
+ },
+ {
+  "it": "{}: {} con il gruppo {} nella nuova legislatura (simulazione).",
+  "en": "{}: {} with the {} group in the new legislature (simulation)."
+ },
+ {
+  "it": "Assestamento generale di bilancio {}: fondi per {}",
+  "en": "General budget adjustment {}: funds for {}"
+ },
+ {
+  "it": "Attuato ma inefficace",
+  "en": "Implemented but ineffective"
+ },
+ {
+  "it": "Bilancio di previsione",
+  "en": "Budget forecast"
+ },
+ {
+  "it": "Bilancio respinto per la seconda volta: il Prefetto nomina un commissario, il consiglio è sciolto e si torna al voto (art. 141 TUEL).",
+  "en": "Budget rejected for the second time: the Prefect appoints a commissioner, the council is dissolved and it is back to the vote (art. 141 TUEL)."
+ },
+ {
+  "it": "Bilancio respinto: esercizio provvisorio; il Prefetto diffida il consiglio ad approvarlo entro venti giorni.",
+  "en": "Budget rejected: provisional budgeting; the Prefect warns the council to approve it within twenty days."
+ },
+ {
+  "it": "Con il tuo gruppo",
+  "en": "With your group"
+ },
+ {
+  "it": "Coordinatore del gruppo in commissione",
+  "en": "Group coordinator in committee"
+ },
+ {
+  "it": "Coordinatore del gruppo in commissione {}",
+  "en": "Group coordinator in committee {}"
+ },
+ {
+  "it": "C’è già una proposta sulle aliquote in discussione.",
+  "en": "There is already a proposal on the rates under discussion."
+ },
+ {
+  "it": "Decreto del Presidente",
+  "en": "Decree of the President"
+ }
+]

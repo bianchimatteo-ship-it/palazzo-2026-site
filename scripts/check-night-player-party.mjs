@@ -15,7 +15,7 @@ for (const [name, level, draft] of cases) {
   const partyLabel = store.getState().game.party.label ?? store.getState().game.party.name;
   let checked = 0, under = 0;
   for (let week = 0; week < 52 * 5 && store.getState().game?.status !== 'ended' && checked < 3; week++) {
-    playWeek({ store, db, decide });
+    playWeek({ store, db, decide, approve: true });
     const campaign = store.getState().campaign;
     if (campaign?.status !== 'finished' || !campaign.result || campaign.__qaSeen) continue;
     campaign.__qaSeen = true;

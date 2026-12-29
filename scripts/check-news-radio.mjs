@@ -154,7 +154,7 @@ else {
     await click('[data-news-filter="giornale"]');
     const front = await evaluate(`({ masthead: document.querySelector('.lp24-masthead h2')?.textContent, lead: Boolean(document.querySelector('.news-card.is-lead')), cards: document.querySelectorAll('.news-card').length, logo: Boolean(document.querySelector('.lp24-logo')) })`);
     check(front.masthead === 'La Politica 24' && front.logo && front.cards >= 1, `Il giornale ha la testata e il logo (${JSON.stringify(front)}).`);
-    check(paper.tabs.join() === 'giornale,radio', 'Le schede «Il giornale» e «La radio» sono le prime.');
+    check(paper.tabs.join() === 'giornale,articoli', 'Le schede «Prima pagina» e «Articoli» sono le prime.');
     await click('[data-news-filter="radio"]');
     const radio = await evaluate(`({ masthead: document.querySelector('.lp24-masthead h2')?.textContent, bulletins: document.querySelectorAll('.radio-bulletin').length, play: Boolean(document.querySelector('[data-radio-play]')), goto: document.querySelectorAll('[data-news-goto]').length, art: Boolean(document.querySelector('.radio-art')) })`);
     check(radio.masthead === 'Radio La Politica 24' && radio.bulletins >= 1 && radio.play && radio.art, `La radio ha i suoi notiziari e la sigla (${JSON.stringify(radio)}).`);

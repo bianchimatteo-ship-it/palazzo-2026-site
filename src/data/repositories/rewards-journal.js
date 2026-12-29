@@ -38,6 +38,12 @@ export function createRewardsJournal(storage = globalThis.localStorage) {
     daily(scope, day) { const record = read().accounts[scope]; return record?.day === day ? { ...record } : { day, ms: 0, state: 'counting', claim: null }; },
     addDailyMs(scope, day, ms) { return edit(data => { const record = data.accounts[scope]?.day === day ? data.accounts[scope] : (data.accounts[scope] = { day, ms: 0, state: 'counting', claim: null }); record.ms += Math.max(0, Math.floor(ms)); return { ...record }; }); },
     setDaily(scope, day, patch) { return edit(data => { const record = data.accounts[scope]?.day === day ? data.accounts[scope] : (data.accounts[scope] = { day, ms: 0, state: 'counting', claim: null }); Object.assign(record, patch); return { ...record }; }); },
+    // ----- the prizes of the day earned and not taken yet (the last week): kept until «Riscatta»; and the ones whose window was already shown once -----
+    ready(scope) { return [...(read().ready?.[scope] ?? [])]; },
+    readyAdd(scope, day) { return edit(data => { const bag = (data.ready ??= {}); bag[scope] = [...new Set([...(bag[scope] ?? []), day])].sort().slice(-7); }); },
+    readyDone(scope, day) { return edit(data => { const list = data.ready?.[scope]; if (list) data.ready[scope] = list.filter(item => item !== day); }); },
+    popupSeen(scope, day) { return (read().popups?.[scope] ?? []).includes(day); },
+    popupShown(scope, day) { return edit(data => { const bag = (data.popups ??= {}); bag[scope] = [...new Set([...(bag[scope] ?? []), day])].slice(-14); }); },
     // ----- the time not yet sent to the Worker (accounts): spans of real time played, in wall-clock milliseconds, each with its own number (never reused) and one career. The queue survives a refresh. -----
     // A span leaves the queue only when the Worker acknowledges it (queueAck); a span that has been sent is never changed again (its number is what the Worker remembers), so the time that follows goes into a new span.
     queued(scope) { return queueOf(read(), scope).spans.map(span => ({ ...span })); },
@@ -83,6 +89,10 @@ export function createRewardsJournal(storage = globalThis.localStorage) {
     setCareerMs(careerId, playMs) { return edit(data => { const record = careerOf(data, careerId); if (playMs > record.playMs) record.playMs = Math.floor(playMs); return record.playMs; }); },
     recordDailyCredit(careerId, entry) { return edit(data => { const record = careerOf(data, careerId); if (!record.daily.some(item => item.id === entry.id)) record.daily = [...record.daily, { id: entry.id, day: entry.day, at: entry.at }].slice(-60); }); },
     recordAd(careerId, entry) { return edit(data => { const record = careerOf(data, careerId); if (!record.ads.some(item => item.id === entry.id)) record.ads = [...record.ads, { id: entry.id, at: entry.at }].slice(-60); }); },
+    // ----- a video completed whose claim had no answer (offline, a busy service): kept with its id and its kind and claimed again; the Worker books the id once, so repeating it is safe -----
+    adPending(scope) { return (read().adPending ?? []).filter(item => item.scope === scope).map(item => ({ ...item })); },
+    adPend(entry) { return edit(data => { const list = (data.adPending ??= []); if (!list.some(item => item.id === entry.id)) list.push({ ...entry }); if (list.length > 60) list.splice(0, list.length - 60); }); },
+    adSettled(id) { return edit(data => { data.adPending = (data.adPending ?? []).filter(item => item.id !== id); }); },
     // ----- the videos already completed on this device (a completion is paid once) -----
     adSeen(id) { return Boolean(read().ads[id]); },
     adRemember(id, at = new Date().toISOString()) { return edit(data => { if (data.ads[id]) return false; data.ads[id] = at; const cut = Date.now() - KEEP_DAYS * 86400000; for (const [key, value] of Object.entries(data.ads)) if (Date.parse(value) < cut) delete data.ads[key]; return true; }); },

@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Alle consultazioni il tuo partito si dice disponibile a sostenere il nuovo governo.",
+  "en": "At the consultations your party says it is ready to support the new government."
+ },
+ {
+  "it": "Annulla la nuova carriera, poi apri Menu → Carica partita → Esporta su file; puoi quindi liberare spazio eliminando uno slot manuale e riprovare.",
+  "en": "Cancel the new career, then open Menu → Load game → Export to file; you can then free space by deleting a manual slot and try again."
+ },
+ {
+  "it": "Arriva un commissario; si torna al voto in anticipo (simulazione).",
+  "en": "A commissioner arrives; it is back to an early vote (simulation)."
+ },
+ {
+  "it": "Atto ritirato: hai di nuovo un posto libero",
+  "en": "Act withdrawn: you have a free place again"
+ },
+ {
+  "it": "Avanzamento interrotto: il tempo non scorre",
+  "en": "Progress interrupted: time does not run"
+ },
+ {
+  "it": "Azione non valida.",
+  "en": "Invalid action."
+ },
+ {
+  "it": "Azione sul dossier non valida.",
+  "en": "Invalid action on the dossier."
+ },
+ {
+  "it": "Bilancio aggiornato: vale dalla prossima chiusura di settimana",
+  "en": "Budget updated: it applies from the next week close"
+ },
+ {
+  "it": "Bilancio del programma di governo",
+  "en": "Balance sheet of the government programme"
+ },
+ {
+  "it": "Bruxelles accoglie la candidatura: {} punti da spendere in opere cofinanziate, con rendiconti periodici.",
+  "en": "Brussels accepts the application: {} points to spend on co-financed works, with periodic reports."
+ },
+ {
+  "it": "Bruxelles prende atto: i rapporti con la Commissione migliorano.",
+  "en": "Brussels takes note: relations with the Commission improve."
+ },
+ {
+  "it": "Cambio di gruppo in Parlamento",
+  "en": "Group change in Parliament"
+ },
+ {
+  "it": "Cambio di gruppo registrato",
+  "en": "Group change recorded"
+ },
+ {
+  "it": "Camere sciolte: si va alle elezioni anticipate",
+  "en": "Chambers dissolved: it is early elections"
+ },
+ {
+  "it": "Carica prima i dati delle Camere e dei gruppi.",
+  "en": "First load the data of the Chambers and the groups."
+ },
+ {
+  "it": "Carriera iniziata: la tua prima settimana è in agenda",
+  "en": "Career started: your first week is on the agenda"
+ },
+ {
+  "it": "Coalizione aggiornata: serve una nuova fiducia",
+  "en": "Coalition updated: a new confidence is needed"
+ },
+ {
+  "it": "Cofinanziamento richiesto a {}: {}% del costo",
+  "en": "Co-financing requested from {}: {}% of the cost"
+ },
+ {
+  "it": "Comincia la campagna: la guidi tu.",
+  "en": "The campaign begins: you lead it."
+ },
+ {
+  "it": "Commissione {}: il tuo voto è decisivo su “{}”.",
+  "en": "Committee {}: your vote is decisive on “{}”."
+ },
+ {
+  "it": "Completa i dati del nuovo partito.",
+  "en": "Complete the data of the new party."
+ },
+ {
+  "it": "Composizione simulata dopo la scissione",
+  "en": "Simulated composition after the split"
+ },
+ {
+  "it": "Con questo gruppo hai già un tavolo aperto: si può riconvocare tra {} settimane.",
+  "en": "You already have a table open with this group: it can be reconvened in {} weeks."
+ },
+ {
+  "it": "Con un seggio lasciato vacante",
+  "en": "With a seat left vacant"
+ },
+ {
+  "it": "Concessione fatta: il gruppo ci pensa",
+  "en": "Concession made: the group is thinking about it"
+ },
+ {
+  "it": "Concludi o riprendi la campagna già in corso.",
+  "en": "Finish or resume the campaign already under way."
+ },
+ {
+  "it": "Concludi prima la campagna in corso.",
+  "en": "First finish the campaign under way."
+ },
+ {
+  "it": "Condizioni di partenza: {}",
+  "en": "Starting conditions: {}"
+ },
+ {
+  "it": "Copia caricata come carriera separata: quella più avanzata resta nel suo slot",
+  "en": "Copy loaded as a separate career: the more advanced one stays in its slot"
+ },
+ {
+  "it": "Crisi di governo aperta",
+  "en": "Government crisis opened"
+ },
+ {
+  "it": "Crisi di governo: {}",
+  "en": "Government crisis: {}"
+ },
+ {
+  "it": "Data non valida.",
+  "en": "Invalid date."
+ },
+ {
+  "it": "Dati della mappa elettorale non disponibili: percentuali su una scala di 100.000 schede, non sono elettori",
+  "en": "Electoral map data not available: percentages on a scale of 100,000 ballots, they are not voters"
+ },
+ {
+  "it": "Decidi di affidare l’incarico alla maggioranza più solida.",
+  "en": "You decide to entrust the post to the most solid majority."
+ },
+ {
+  "it": "Decidi di sciogliere le Camere.",
+  "en": "You decide to dissolve the Chambers."
+ },
+ {
+  "it": "Decidi di tentare un governo del Presidente.",
+  "en": "You decide to try a President's government."
+ },
+ {
+  "it": "Decisione del Presidente del Consiglio",
+  "en": "Decision of the Prime Minister"
+ },
+ {
+  "it": "Decreto non emanato",
+  "en": "Decree not issued"
+ },
+ {
+  "it": "Decreto-legge in vigore: da convertire entro il {}",
+  "en": "Decree-law in force: to be converted by {}"
+ },
+ {
+  "it": "Deficit alto e margini di bilancio ridotti: ogni nuova spesa diventa difficile.",
+  "en": "High deficit and reduced budget margins: every new expense becomes difficult."
+ },
+ {
+  "it": "Dimissioni chieste dal Presidente del Consiglio",
+  "en": "Resignation requested by the Prime Minister"
+ },
+ {
+  "it": "Disegno di legge del governo: {}.",
+  "en": "Government bill: {}."
+ },
+ {
+  "it": "Dopo il passaggio di {}",
+  "en": "After the passage of {}"
+ },
+ {
+  "it": "Dopo le europee",
+  "en": "After the European elections"
+ },
+ {
+  "it": "Eletto Presidente della Repubblica",
+  "en": "Elected President of the Republic"
+ },
+ {
+  "it": "Eletto Presidente della Repubblica: ogni carica di partito è incompatibile",
+  "en": "Elected President of the Republic: every party post is incompatible"
+ },
+ {
+  "it": "Eletto il Presidente della Repubblica",
+  "en": "The President of the Republic is elected"
+ },
+ {
+  "it": "Elezioni europee del {}: {}.",
+  "en": "European elections of {}: {}."
+ },
+ {
+  "it": "Elezioni politiche del {}: {}. {}.",
+  "en": "General election of {}: {}. {}."
+ },
+ {
+  "it": "Emendamento approvato: il testo cambia",
+  "en": "Amendment approved: the text changes"
+ },
+ {
+  "it": "Epurazione nel partito: i dissidenti fuori",
+  "en": "Purge in the party: the dissidents out"
+ },
+ {
+  "it": "Esecutivo di scenario (simulazione)",
+  "en": "Scenario executive (simulation)"
+ },
+ {
+  "it": "Esercizio provvisorio nel {}",
+  "en": "Provisional budgeting in {}"
+ },
+ {
+  "it": "Esercizio provvisorio: solo le spese obbligatorie finché il consiglio non approva il bilancio (simulazione).",
+  "en": "Provisional budgeting: only compulsory spending until the council approves the budget (simulation)."
+ },
+ {
+  "it": "Esprime riserve nel merito: il tema non è tra le sue priorità.",
+  "en": "Expresses reservations on the merits: the subject is not among its priorities."
+ },
+ {
+  "it": "Europee: 76 seggi, soglia nazionale del 4% (dato reale verificato), riparto nazionale e circoscrizioni in proporzione agli elettori; nelle circoscrizioni contano le preferenze. Voto e seggi simulati.",
+  "en": "European elections: 76 seats, national threshold of 4% (verified real data), national allocation and constituencies in proportion to voters; in the constituencies preference votes count. Vote and seats simulated."
+ },
+ {
+  "it": "Fiducia non ottenuta: il governo cade",
+  "en": "Confidence not obtained: the government falls"
+ },
+ {
+  "it": "Fiducia ottenuta: sei Presidente del Consiglio",
+  "en": "Confidence obtained: you are Prime Minister"
+ },
+ {
+  "it": "Fine della legislatura: rieletto{}",
+  "en": "End of the legislature: re-elected{}"
+ },
+ {
+  "it": "Finestra non raggiunta",
+  "en": "Window not reached"
+ },
+ {
+  "it": "Finisce il mandato da Presidente della Repubblica",
+  "en": "The term as President of the Republic ends"
+ },
+ {
+  "it": "Finisce il tuo mandato di Presidente della Repubblica: {}{}",
+  "en": "Your term as President of the Republic ends: {}{}"
+ },
+ {
+  "it": "Finora {} {} senza un eletto.",
+  "en": "So far {} {} without an elected candidate."
+ },
+ {
+  "it": "Fondi trasferiti alla campagna: {}",
+  "en": "Funds transferred to the campaign: {}"
+ },
+ {
+  "it": "Giornata di campagna",
+  "en": "Campaign day"
+ },
+ {
+  "it": "Gli slot di questo browser non si leggono ({}): la carriera in corso non può essere conservata.",
+  "en": "The slots of this browser cannot be read ({}): the career in progress cannot be kept."
+ },
+ {
+  "it": "Gli slot sono pieni ({}): la carriera in corso non può essere conservata e per questo la nuova carriera non parte. Esportala su file, poi libera uno slot dal menu Carica partita (nessuno slot viene eliminato da sé).",
+  "en": "The slots are full ({}): the career in progress cannot be kept and so the new career does not start. Export it to a file, then free a slot from the Load game menu (no slot is deleted on its own)."
+ },
+ {
+  "it": "Governo della Repubblica",
+  "en": "Government of the Republic"
+ },
+ {
+  "it": "Governo della Repubblica (scenario di gioco)",
+  "en": "Government of the Republic (game scenario)"
+ },
+ {
+  "it": "Governo iniziale del giocatore",
+  "en": "Player's initial government"
+ },
+ {
+  "it": "Gruppo di riferimento aggiornato",
+  "en": "Reference group updated"
+ },
+ {
+  "it": "Hai aperto una crisi di governo",
+  "en": "You opened a government crisis"
+ },
+ {
+  "it": "Hai già nominato {} senatori a vita: è il massimo previsto.",
+  "en": "You have already appointed {} senators for life: that is the maximum provided."
+ },
+ {
+  "it": "Hai lasciato il partito",
+  "en": "You left the party"
+ },
+ {
+  "it": "Hai sciolto le Camere",
+  "en": "You dissolved the Chambers"
+ },
+ {
+  "it": "I lavori si fermano: la regione protesta.",
+  "en": "Work stops: the region protests."
+ },
+ {
+  "it": "I toni duri della campagna nazionale si ritorcono contro il partito.",
+  "en": "The harsh tones of the national campaign backfire on the party."
+ },
+ {
+  "it": "I toni duri della campagna si ritorcono contro",
+  "en": "The harsh tones of the campaign backfire"
+ },
+ {
+  "it": "Il Consiglio dei ministri approva il disegno di legge: ora decide il Parlamento",
+  "en": "The Council of Ministers approves the bill: now Parliament decides"
+ },
+ {
+  "it": "Il Parlamento conferma il decreto: gli effetti diventano definitivi.",
+  "en": "Parliament confirms the decree: the effects become definitive."
+ },
+ {
+  "it": "Il Presidente del Consiglio non ti affida il ministero",
+  "en": "The Prime Minister does not give you the ministry"
+ },
+ {
+  "it": "Il Presidente del Consiglio è eletto Presidente della Repubblica",
+  "en": "The Prime Minister is elected President of the Republic"
+ },
+ {
+  "it": "Il Presidente della Repubblica scioglie le Camere e indice elezioni anticipate (simulazione).",
+  "en": "The President of the Republic dissolves the Chambers and calls early elections (simulation)."
+ },
+ {
+  "it": "Il Presidente nomina senatore a vita: {}",
+  "en": "The President appoints a senator for life: {}"
+ },
+ {
+  "it": "Il Presidente scioglie le Camere: si torna al voto.",
+  "en": "The President dissolves the Chambers: it is back to the vote."
+ },
+ {
+  "it": "Il Quirinale divide la maggioranza: il governo ne esce indebolito.",
+  "en": "The Quirinale divides the majority: the government comes out weakened."
+ },
+ {
+  "it": "Il browser non ha confermato la scrittura: la carriera è solo in memoria. Esportala su file prima di chiudere la pagina.",
+  "en": "The browser did not confirm the write: the career is only in memory. Export it to a file before closing the page."
+ },
+ {
+  "it": "Il candidato del tuo gruppo è eletto al Quirinale ({})",
+  "en": "The candidate of your group is elected to the Quirinale ({})"
+ },
+ {
+  "it": "Il cantiere riparte con le risorse necessarie.",
+  "en": "The building site restarts with the necessary resources."
+ },
+ {
+  "it": "Il decreto-legge del governo va convertito in legge.",
+  "en": "The government's decree-law must be converted into law."
+ },
+ {
+  "it": "Il decreto-legge richiede necessità e urgenza: su {} non c’è un’emergenza aperta. Presenta un disegno di legge.",
+  "en": "A decree-law requires necessity and urgency: on {} there is no open emergency. Present a bill."
+ },
+ {
+  "it": "Il deficit resta sopra la soglia di riferimento da mesi: Bruxelles apre la procedura, lo spread sale e ogni spesa costa di più.",
+  "en": "The deficit has stayed above the reference threshold for months: Brussels opens the procedure, the spread rises and every expense costs more."
+ },
+ {
+  "it": "Il file non contiene una partita di POLITICANDO 2026.",
+  "en": "The file does not contain a POLITICANDO 2026 game."
+ },
+ {
+  "it": "Il governo difende il ministro {}",
+  "en": "The government defends minister {}"
+ },
+ {
+  "it": "Il governo e una parte della magistratura sono ai ferri corti: dichiarazioni incrociate, accuse di invasione di campo.",
+  "en": "The government and part of the judiciary are at daggers drawn: crossed statements, accusations of overstepping."
+ },
+ {
+  "it": "Il governo ha posto la fiducia: il testo non è stato emendato in Aula.",
+  "en": "The government put confidence on it: the text was not amended on the floor."
+ },
+ {
+  "it": "Il governo ha posto la questione di fiducia: se il voto fallisce, cade.",
+  "en": "The government put the question of confidence: if the vote fails, it falls."
+ },
+ {
+  "it": "Il governo supera la crisi",
+  "en": "The government overcomes the crisis"
+ },
+ {
+  "it": "Il governo è in crisi e torna alle Camere.",
+  "en": "The government is in crisis and goes back to the Chambers."
+ },
+ {
+  "it": "Il gruppo respinge la richiesta",
+  "en": "The group rejects the request"
+ },
+ {
+  "it": "Il gruppo rifiuta di sostenere il governo",
+  "en": "The group refuses to support the government"
+ },
+ {
+  "it": "Il gruppo rifiuta di trattare: migliora prima i rapporti",
+  "en": "The group refuses to negotiate: improve relations first"
+ },
+ {
+  "it": "Il mandato del Governo termina con le elezioni politiche; il Governo resta in ordinaria amministrazione fino alla nuova formazione.",
+  "en": "The Government's mandate ends with the general election; the Government stays in ordinary administration until the new one is formed."
+ },
+ {
+  "it": "Il mandato è finito: sei senatore a vita di diritto",
+  "en": "The term is over: you are a senator for life by right"
+ },
+ {
+  "it": "Il nuovo governo si presenta alle Camere.",
+  "en": "The new government presents itself to the Chambers."
+ },
+ {
+  "it": "Il partito correrà da solo",
+  "en": "The party will run alone"
+ },
+ {
+  "it": "Il partito ricorda rotture e sconfitte: la candidatura è più contesa.",
+  "en": "The party remembers splits and defeats: the candidacy is more contested."
+ },
+ {
+  "it": "Il partito selezionato non è disponibile.",
+  "en": "The selected party is not available."
+ },
+ {
+  "it": "Il piano non è valido.",
+  "en": "The plan is not valid."
+ },
+ {
+  "it": "Il piano è stato annullato, nulla è cambiato: {}",
+  "en": "The plan was cancelled, nothing changed: {}"
+ },
+ {
+  "it": "Il piano è vuoto.",
+  "en": "The plan is empty."
+ },
+ {
+  "it": "Il seggio c’è, ma non per la via di una vittoria.",
+  "en": "The seat is there, but not by way of a victory."
+ },
+ {
+  "it": "Il successore è stato eletto",
+  "en": "The successor has been elected"
+ },
+ {
+  "it": "Il tasso di disoccupazione simulato supera la soglia di guardia: sindacati e imprese chiedono misure.",
+  "en": "The simulated unemployment rate exceeds the warning threshold: unions and businesses ask for measures."
+ },
+ {
+  "it": "Il testo unificato della commissione arriva al voto.",
+  "en": "The committee's unified text reaches the vote."
+ },
+ {
+  "it": "Il tuo candidato al Quirinale è stato bruciato",
+  "en": "Your candidate for the Quirinale has been burned"
+ },
+ {
+  "it": "Il tuo governo perde la fiducia",
+  "en": "Your government loses confidence"
+ },
+ {
+  "it": "Il tuo gruppo entra nella maggioranza",
+  "en": "Your group enters the majority"
+ },
+ {
+  "it": "Il tuo gruppo esce dalla maggioranza: il governo deve verificare la fiducia",
+  "en": "Your group leaves the majority: the government must verify confidence"
+ },
+ {
+  "it": "Il tuo gruppo oggi {}.",
+  "en": "Your group today {}."
+ }
+]

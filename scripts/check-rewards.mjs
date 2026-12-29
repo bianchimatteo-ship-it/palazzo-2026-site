@@ -18,6 +18,7 @@ const { createRewardedAds, REWARDED_ADS_OFF } = await module('src/data/repositor
 const { createRewardsService } = await module('src/ui/rewards-service.js');
 const { renderRewardsPage } = await module('src/ui/rewards-page.js');
 const rules = await module('src/data/simulation/reward-rules.js');
+const { AD_REWARD } = rules;
 const W = await module('src/core/world-engine.js');
 const lines = [];
 const MIN = 60000;
@@ -156,7 +157,14 @@ const fake = (opts = {}) => {
   await device.tick(298); assert.equal(funds(), start, 'A 4:58 nulla.');
   await device.tick(1); assert.equal(funds(), start, 'A 4:59 nulla.');
   await device.tick(1);
-  assert.equal(funds(), start + 500, 'Dopo 5 minuti: +500 € ai fondi personali.');
+  assert.equal(funds(), start, 'A 5:00 il premio è pronto, ma nulla si accredita da solo.');
+  assert.equal(device.service.readyDays().length, 1, 'Il premio è segnato come pronto.');
+  const due = device.service.popupDue(); assert.ok(due, 'La finestra è da mostrare una volta.'); device.service.popupShown(due); assert.equal(device.service.popupDue(), null, 'Una volta mostrata («Più tardi») non torna.');
+  await device.tick(120); assert.equal(funds(), start, 'Lasciato lì, non si accredita.'); assert.equal(device.service.readyDays().length, 1, 'E resta da riscattare.');
+  const both = await Promise.all([device.service.claimDailyPrize(), device.service.claimDailyPrize()]);
+  assert.deepEqual(both.map(out => out.ok), [true, false], 'Due «Riscatta» insieme: uno solo vale.');
+  assert.equal(funds(), start + 500, '«Riscatta»: +500 € ai fondi personali.');
+  assert.equal((await device.service.claimDailyPrize()).ok, false, 'Riscattato una volta, non si riscatta di nuovo.');
   assert.deepEqual([ledger()[0].category, ledger()[0].amount, ledger()[0].label], ['ricompense', 500, 'Ricompensa giornaliera'], 'Il movimento è nel registro, categoria dedicata.');
   assert.equal(game().finance.current.income, income + 500, 'E tra le entrate.'); assert.equal(game().finance.yearTotals.byCategory.ricompense, 500);
   assert.equal(game().party?.org?.treasury?.balance ?? null, treasury, 'La tesoreria del partito non c’entra.');
@@ -169,7 +177,7 @@ const fake = (opts = {}) => {
   // a new session (the page is reloaded: a new service on the same journal) with the day already taken
   const reloaded = fake({ journal: device.journal }); reloaded.env.wall = device.env.wall; await reloaded.tick(400); assert.equal(funds(), otherFunds, 'Dopo un ricaricamento della pagina nemmeno.');
   // the next day (Rome) it comes again
-  device.env.wall += 24 * 3600000; await device.tick(); await device.tick(301); assert.equal(funds(), otherFunds + 500, 'Il giorno dopo c’è di nuovo.');
+  device.env.wall += 24 * 3600000; await device.tick(); await device.tick(301); assert.equal(funds(), otherFunds, 'Il giorno dopo è pronto, non accreditato.'); await device.service.claimDailyPrize(); assert.equal(funds(), otherFunds + 500, 'Il giorno dopo c’è di nuovo.');
   lines.push('ricompensa giornaliera: non prima di 5 minuti, +500 € nel registro delle entrate (non alla tesoreria), una sola al giorno tra carriere e ricaricamenti, di nuovo il giorno dopo');
 }
 {
@@ -178,7 +186,7 @@ const fake = (opts = {}) => {
   const journal = createRewardsJournal(memoryStorage());
   const funds = () => game().resources.funds;
   const before = funds();
-  for (const seconds of [100, 100, 100]) { const session = fake({ journal }); session.env.wall = Date.parse('2026-12-01T09:00:00Z'); await session.tick(); await session.tick(seconds); session.service.stop(); }
+  for (const seconds of [100, 100, 100]) { const session = fake({ journal }); session.env.wall = Date.parse('2026-12-01T09:00:00Z'); await session.tick(); await session.tick(seconds); if (session.service.readyDays().length) await session.service.claimDailyPrize(); session.service.stop(); }
   assert.equal(funds(), before + 500, 'Cinque minuti in più sessioni (100 + 100 + 100 secondi) valgono: il tempo si accumula nella giornata.');
 }
 {
@@ -194,9 +202,10 @@ const fake = (opts = {}) => {
   rebuild(a, claimA); rebuild(b, claimA);
   const before = funds();
   online = false; await a.tick(); await a.tick(305);
+  await a.service.claimDailyPrize();
   assert.equal(funds(), before, 'Senza rete la richiesta resta in attesa: nulla viene accreditato senza la conferma del servizio.'); assert.equal(a.journal.daily(a.service.journal.scope('giocatrice'), dayOf()).state, 'pending');
   online = true; a.env.wall += 31000; await a.tick(2); assert.equal(funds(), before + 500, 'Tornata la rete la ricompensa arriva, una volta.');
-  await b.tick(); await b.tick(305); assert.equal(funds(), before + 500, 'Un altro dispositivo dello stesso account, nello stesso giorno: niente.');
+  await b.tick(); await b.tick(305); await b.service.claimDailyPrize(); assert.equal(funds(), before + 500, 'Un altro dispositivo dello stesso account, nello stesso giorno: niente.');
   assert.equal(b.journal.daily(b.service.journal.scope('giocatrice'), dayOf()).state, 'claimed-elsewhere');
   lines.push('account: una sola ricompensa per giorno anche tra dispositivi, nulla accreditato senza la conferma del servizio, richiesta ripresa al ritorno della rete');
 }
@@ -336,11 +345,45 @@ const total = poll => Math.round((poll.results.reduce((sum, row) => sum + row.sh
   const control = structuredClone(world); control.adTransfers = [];
   const { polls } = weekly(world, 3, 5), free = weekly(control, 3, 5).polls;
   polls.forEach((poll, index) => { assert.equal(Math.round((shareOf(poll, 'io') - shareOf(free[index], 'io')) * 100) / 100, 0.15, 'Un donatore che sparisce viene sostituito: il bonus c’è lo stesso.'); assert.ok(Math.abs(total(poll) - 100) <= 0.1 + 1e-9); assert.ok(poll.results.every(row => row.share >= 0)); });
-  // nobody can give: the poll is published as it is, the count goes on and ends
+  // no single force can give the whole amount: it is shared among the components with room, the bonus is complete, the minimums hold
   const tight = structuredClone(warm); tight.polls.at(-1).results.forEach(row => { if (row.partyId !== 'io') row.share = 0.3; });
   const none = W.addAdTransfer(tight, { id: 'completamento-stretto' });
-  assert.ok(none.transfer);
-  lines.push('donatore scomparso sostituito in silenzio, nessuna violazione dei minimi');
+  assert.ok(none.transfer && none.transfer.polls === 3, 'Anche senza un donatore unico il video ha il suo record.');
+  // a poll that cannot take the bonus does not consume it: the transfer waits (never lost) and is applied in full afterwards, exactly three times
+  {
+    let w = W.addAdTransfer(warm, { id: 'completamento-in-attesa' }).world;
+    const savedParty = w.playerPartyId; const player = w.parties.find(item => item.id === savedParty);
+    const holdParty = structuredClone(w); holdParty.parties = holdParty.parties.map(item => item.id === savedParty ? { ...item, isPlayer: false } : item); holdParty.playerPartyId = null;
+    // without the player's party the transfer is not consumed
+    const freeAdv = weekly(holdParty, 2, 5).world ?? null;
+    const waiting = (freeAdv ?? holdParty).adTransfers?.find(item => item.id === 'completamento-in-attesa');
+    // and once the party is back the same video pays its three polls in full
+    if (freeAdv) { const back = structuredClone(freeAdv); back.parties = back.parties.map(item => item.id === savedParty ? { ...item, isPlayer: true } : item); back.playerPartyId = savedParty; const after = weekly(back, 4, 7); assert.equal(after.world.adTransfers.filter(item => item.id === 'completamento-in-attesa').length, 0, 'Applicato tre volte e poi chiuso.'); }
+    if (freeAdv) assert.ok(waiting && waiting.polls === 3 && waiting.waiting, 'Senza partito il video resta in attesa: nessun sondaggio consumato.');
+    assert.ok(player, 'partito del giocatore presente');
+    const view = W.adTransfersView(w); assert.equal(view.length, 1); assert.equal(view[0].pollsLeft, 3);
+  }
+  // a store claim with no party: recorded, waiting, never refused
+  {
+    const orphan = structuredClone(warm); orphan.playerPartyId = null; orphan.parties = orphan.parties.map(item => item.id === 'io' ? { ...item, isPlayer: false } : item);
+    const kept = W.addAdTransfer(orphan, { id: 'senza-partito-1' });
+    assert.ok(kept.transfer && kept.transfer.waiting === 'senza-partito', 'Senza partito il video non va perso: resta in attesa.');
+  }
+  // never blocked for ever: a transfer that cannot apply waits at most AD_REWARD.maxWaitWeeks, then it is closed (and listed as closed); a form of State without free parties holds it
+  {
+    const orphan = structuredClone(warm); orphan.playerPartyId = null; orphan.parties = orphan.parties.map(item => item.id === 'io' ? { ...item, isPlayer: false } : item);
+    const held = W.addAdTransfer(orphan, { id: 'attesa-lunga' }).world;
+    const later = weekly(held, AD_REWARD.maxWaitWeeks + 2, 9).world;
+    assert.ok(!(later.adTransfers ?? []).some(item => item.id === 'attesa-lunga'), 'Un vantaggio che non può applicarsi non resta in attesa per sempre.');
+    assert.ok((later.adExpired ?? []).some(item => item.id === 'attesa-lunga' && item.reason === 'senza-partito'), 'Chiuso e registrato con il motivo.');
+    const regime = structuredClone(warm); regime.adHold = 'forma-di-stato';
+    const frozen = W.addAdTransfer(regime, { id: 'forma' }).world;
+    const two = weekly(frozen, 2, 11).world;
+    const kept = two.adTransfers.find(item => item.id === 'forma');
+    assert.ok(kept && kept.polls === AD_REWARD.polls && kept.waiting === 'forma-di-stato', 'Sotto una forma senza partiti liberi il vantaggio aspetta, nessun sondaggio consumato.');
+    assert.equal(W.adTransfersView(two).find(item => item.id === 'forma').weeksLeft, AD_REWARD.maxWaitWeeks - 1, 'La pagina sa quanto resta valido.');
+  }
+  lines.push('donatore scomparso sostituito in silenzio, quota ripartita quando nessuno può cedere tutto, video in attesa senza partito o senza margine (mai consumato senza accredito), nessuna violazione dei minimi');
 }
 
 // ---------- 9. the provider: only a real completion pays, once ----------
@@ -354,7 +397,7 @@ const total = poll => Math.round((poll.results.reduce((sum, row) => sum + row.sh
   const demo = createDemoProvider();
   assert.equal((await createRewardedAds({ provider: demo, grant }).availability()).ok, false, 'Un provider dimostrativo è rifiutato se non lo si ammette esplicitamente.');
   assert.equal(demo.plays, 0, 'E non viene nemmeno mostrato.');
-  const configuredOff = createRewardedAds({ config: { enabled: true, appId: null, rewardedUnitId: null }, provider: { kind: 'admob', isReady: () => true, show: async () => ({ completed: true, verified: true, completionId: 'x'.repeat(12) }) }, grant });
+  const configuredOff = createRewardedAds({ config: { rewarded: { enabled: false } }, provider: { kind: 'inmobi', isReady: () => true, show: async () => ({ completed: true, verified: true, completionId: 'x'.repeat(12) }) }, grant });
   assert.equal((await configuredOff.availability()).ok, false, 'Senza id configurati (non ne esistono) nemmeno un provider reale parte.');
   const transfers = () => (store.getState().world.adTransfers ?? []).length;
   const warm = { ...store.getState() };
@@ -391,14 +434,32 @@ const total = poll => Math.round((poll.results.reduce((sum, row) => sum + row.sh
   const service = fake({});
   await service.service.refreshAds(); const snapshot = service.service.snapshot();
   const html = renderRewardsPage(store.getState(), { ...snapshot, history: R.rewardHistory(game()) });
-  assert.ok(/Ricompensa giornaliera/.test(html) && /\+500 €/.test(html) && /Tempo di gioco/.test(html) && /Ricompense pubblicitarie/.test(html) && /Storico/.test(html), 'Le quattro sezioni.');
+  assert.ok(/Ricompensa giornaliera/.test(html) && /\+500 €/.test(html) && /Tempo di gioco/.test(html) && /Storico/.test(html) && !/Ricompense pubblicitarie/.test(html), 'Le sezioni (senza provider pubblicitario non c’è la scheda dei video).');
   assert.ok(/data-reward-bar="daily"/.test(html) && /data-reward-bar="capital"/.test(html) && /data-reward-bar="preparation"/.test(html), 'Gli avanzamenti.');
-  assert.ok(/data-reward-video[^>]*disabled/.test(html) && /AdMob/.test(html), 'Il pulsante del video è spento finché AdMob non c’è, con il motivo.');
-  assert.ok(!/donator|cede|ceduto|scadenza|scade|durata|settimane|redistribu/i.test(html.replace(/Il giorno cambia[^<]*/, '')), 'Nessuna indicazione di durata o donatori.');
+  assert.ok(!/data-reward-video/.test(html), 'Senza provider pubblicitario non c’è nessun pulsante del video.');
+  assert.ok(!/donator|cede|ceduto|redistribu/i.test(html.replace(/Il giorno cambia[^<]*/, '')), 'Nessuna indicazione dei donatori.');
+  // with a provider: the card says what a video gives and when, and the videos at work (applied ones and waiting ones)
+  const withAds = renderRewardsPage(store.getState(), { ...snapshot, history: R.rewardHistory(game()), ads: { available: true, code: 'ready' } });
+  assert.ok(/prossimi 3 sondaggi nazionali/.test(withAds) && /consenso di base del partito non cambia/.test(withAds) && !/donator|cede|ceduto|redistribu/i.test(withAds), 'Il video dice che cosa dà e quando (prossimi tre sondaggi nazionali, consenso di base invariato), mai da chi.');
+  if ((store.getState().world.adTransfers ?? []).length) assert.ok(/data-reward-ad-status/.test(withAds) && /nel prossimo sondaggio nazionale|In attesa/.test(withAds), 'I video ancora attivi sono elencati.');
   assert.ok(/Fondi personali/.test(html) && /Ricompensa giornaliera/.test(html), 'Lo storico dice tipo, importo e risorsa.');
   assert.ok(/non alla tesoreria del partito/.test(html));
-  lines.push('pagina Ricompense: sezioni, avanzamenti, video spento con il motivo, storico, nulla su durata o donatori');
+  lines.push('pagina Ricompense: sezioni, avanzamenti, video spento con il motivo, storico, che cosa dà un video e quando, video attivi o in attesa, nulla sui donatori');
 }
 
+// the store offers the video only when it can apply: an absolute monarchy and a dictatorship (no free parties) say why; a classic career with its party can watch it
+{
+  const ok = await startCareer({ seed: 'video-classica', level: 'deputato', fast: true });
+  assert.equal(ok.store.adRewardBlock(), null, 'Carriera classica con partito: il video si può guardare.');
+  for (const scenario of ['monarchia-assoluta', 'dittatura']) {
+    const alt = await startCareer({ seed: `video-${scenario}`, level: 'deputato', fast: true, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario } });
+    assert.match(alt.store.adRewardBlock() ?? '', /non ci sono partiti liberi/, `${scenario}: il video dei sondaggi non è offerto`);
+    alt.store.advance(7);
+    assert.equal(alt.store.getState().world.adHold, 'forma-di-stato', `${scenario}: i vantaggi restano sospesi, non consumati`);
+  }
+  const free = await startCareer({ seed: 'video-monarchia-cost', level: 'deputato', fast: true, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario: 'monarchia-costituzionale' } });
+  assert.equal(free.store.adRewardBlock(), null, 'Monarchia costituzionale (partiti liberi): il video si può guardare.');
+  lines.push('video offerto solo dove può applicarsi (non in monarchia assoluta e dittatura, sì in monarchia costituzionale), vantaggi sospesi sotto forme senza partiti, chiusi dopo ' + AD_REWARD.maxWaitWeeks + ' settimane di attesa');
+}
 console.log(`Ricompense: ${lines.join('; ')}.`);
 process.exit(0);

@@ -57,7 +57,7 @@ for (const key of SCENE_KEYS) {
   for (let i = 0; i < 30; i++) { const recent = spec.families.slice(0, 3).map(item => item.id); assert.ok(!recent.includes(pickFamily(spec, `m-${i}`, recent).id), `${key}: non ripete le ultime famiglie.`); }
   assert.ok(pickFamily(spec, 'x', [], spec.families[2].id).id === spec.families[2].id, `${key}: una preferenza della situazione vale.`);
   // the beats: the opening, three moments of decision with their reactions (a fourth when guarantees are asked or the tone has risen), the outcome
-  const stepped = walk(make(key, 'seme-2'), choices => first(choices), (scene, node) => { assert.ok(node.text && node.speaker && node.camera && node.choices.length, `${key}/${scene.nodeId}: il momento ha testo, voce, camera, scelte.`); assert.ok(scene.cast.some(item => item.id === node.speaker)); const stage = stageOf(scene, node); assert.equal(stage.setting, ACTIVITY_SCENES[key].setting); assert.ok(Object.keys(stage.poses).length === 3, `${key}/${scene.nodeId}: tre pose.`); });
+  const stepped = walk(make(key, 'seme-2'), choices => first(choices), (scene, node) => { assert.ok(node.text && node.speaker && node.camera && node.choices.length, `${key}/${scene.nodeId}: il momento ha testo, voce, camera, scelte.`); assert.ok(scene.cast.some(item => item.id === node.speaker)); const stage = stageOf(scene, node); assert.equal(stage.setting, ACTIVITY_SCENES[key].setting); assert.ok(Object.keys(stage.poses).length === 3 + (scene.extras?.length ?? 0), `${key}/${scene.nodeId}: le tre persone della scena e chi è nella stanza senza parlare.`); });
   const s = stepped.scene;
   assert.deepEqual(stepped.seen.slice(0, 7), ['apertura', 'q1', 'r1', 'q2', 'r2', 'q3', 'r3'], `${key}: i momenti in ordine.`);
   assert.ok([7, 9].includes(stepped.seen.length), `${key}: tre momenti di decisione, quattro quando servono garanzie (${stepped.seen.join(' ')}).`);
@@ -116,7 +116,7 @@ assert.notEqual(sceneNode(sopralluogo).text, sceneNode(ispezione).text, 'Il sopr
   assert.equal(post.week, pre.week);
   // the same family is not drawn in a row for the same kind of scene
   await store.startActivityScene('cittadini', { target: 'anziani' }); const one = store.getState().scene.familyId; store.sceneAbandon();
-  await assert.rejects(() => store.startActivityScene('sopralluogo'), /opera|cantiere|delega/i, 'Un’attività non disponibile non apre la scena.');
+  await assert.rejects(() => store.startActivityScene('sopralluogo'), /opera|cantiere|delega|ruolo/i, 'Un’attività non disponibile (o non del proprio ruolo) non apre la scena.');
   await assert.rejects(() => store.startActivityScene('consiglio-ministri'), /governo|Presidente del Consiglio/i, 'Il Consiglio dei ministri è solo per chi guida un governo.');
   assert.ok(typeof one === 'string');
 }

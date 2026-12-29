@@ -1,0 +1,269 @@
+[
+ {
+  "view": "percorso",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 4607
+ },
+ {
+  "view": "attivita",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 10869
+ },
+ {
+  "view": "persone",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 7159
+ },
+ {
+  "view": "organizzazione",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 2203
+ },
+ {
+  "view": "attuazione",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 1250
+ },
+ {
+  "view": "camere",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 15954
+ },
+ {
+  "view": "governo",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 8770
+ },
+ {
+  "view": "leggi",
+  "width": 320,
+  "overflowX": true,
+  "textLength": 3205
+ },
+ {
+  "view": "sondaggi-tipi",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 2885
+ },
+ {
+  "view": "vita-personale",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 1740
+ },
+ {
+  "view": "territori",
+  "width": 320,
+  "overflowX": false,
+  "textLength": 889
+ },
+ {
+  "view": "percorso",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 4607
+ },
+ {
+  "view": "attivita",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 10869
+ },
+ {
+  "view": "persone",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 7159
+ },
+ {
+  "view": "organizzazione",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 2203
+ },
+ {
+  "view": "attuazione",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 1250
+ },
+ {
+  "view": "camere",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 15954
+ },
+ {
+  "view": "governo",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 8770
+ },
+ {
+  "view": "leggi",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 3205
+ },
+ {
+  "view": "sondaggi-tipi",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 2885
+ },
+ {
+  "view": "vita-personale",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 1740
+ },
+ {
+  "view": "territori",
+  "width": 390,
+  "overflowX": false,
+  "textLength": 889
+ },
+ {
+  "view": "percorso",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 4607
+ },
+ {
+  "view": "attivita",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 10869
+ },
+ {
+  "view": "persone",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 7159
+ },
+ {
+  "view": "organizzazione",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 10643
+ },
+ {
+  "view": "attuazione",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 1250
+ },
+ {
+  "view": "camere",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 16057
+ },
+ {
+  "view": "governo",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 8770
+ },
+ {
+  "view": "leggi",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 3320
+ },
+ {
+  "view": "sondaggi-tipi",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 2885
+ },
+ {
+  "view": "vita-personale",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 1740
+ },
+ {
+  "view": "territori",
+  "width": 820,
+  "overflowX": false,
+  "textLength": 1006
+ },
+ {
+  "view": "percorso",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 4607
+ },
+ {
+  "view": "attivita",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 10869
+ },
+ {
+  "view": "persone",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 7159
+ },
+ {
+  "view": "organizzazione",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 10643
+ },
+ {
+  "view": "attuazione",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 1250
+ },
+ {
+  "view": "camere",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 16057
+ },
+ {
+  "view": "governo",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 8770
+ },
+ {
+  "view": "leggi",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 3320
+ },
+ {
+  "view": "sondaggi-tipi",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 2885
+ },
+ {
+  "view": "vita-personale",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 1740
+ },
+ {
+  "view": "territori",
+  "width": 1280,
+  "overflowX": false,
+  "textLength": 1006
+ },
+ {
+  "jsErrors": []
+ }
+]

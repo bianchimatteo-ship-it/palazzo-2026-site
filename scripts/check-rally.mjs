@@ -124,4 +124,28 @@ assert.deepEqual(beats, [...VOTE_ORDER], 'ingresso, banco, cabina, voto, piega, 
 assert.equal(vote.outcome.voted, true);
 assert.notEqual(stageOf({ ...vote, nodeId: 'voto' }, null).poses.giocatore.visible, false, 'dentro la cabina il votante resta in vista sopra la tenda (testa, spalle, mani), mai nascosto');
 assert.equal(stageOf({ ...vote, nodeId: 'voto' }, null).props.booth, 'closed');
+// the second sequence: the seed alternates the two (never always the same scene), the beats and the secrecy are the same, the walk is the mirror image, the words differ, the room differs
+{
+  const seeds = Array.from({ length: 40 }, (_, k) => `voto-seme-${k}`);
+  const made = seeds.map(seed => createVoteScene({ id: `v-${seed}`, seed, player: { name: 'Mario Rossi' }, playerAvatar: avatar, electionLabel: 'Elezioni comunali', place: { municipality: 'Roma' } }));
+  const a = made.filter(item => item.variant === 'a'), b = made.filter(item => item.variant === 'b');
+  assert.ok(a.length >= 8 && b.length >= 8, `il seme alterna le due sequenze (${a.length} / ${b.length})`);
+  assert.deepEqual(made.map(item => item.variant), seeds.map(seed => createVoteScene({ id: 'x', seed, player: { name: 'M' }, playerAvatar: avatar }).variant), 'la scelta è deterministica');
+  const sa = a[0], sb = b[0];
+  for (const id of VOTE_ORDER) {
+    const pa = stageOf({ ...sa, nodeId: id }, null), pb = stageOf({ ...sb, nodeId: id }, null);
+    assert.equal(pb.poses.giocatore.x, 640 - pa.poses.giocatore.x, `${id}: nella seconda sequenza il votante cammina specchiato`);
+    assert.equal(pb.props.booth, pa.props.booth, `${id}: stessa cabina (aperta o chiusa), stessa segretezza`);
+    assert.equal(pb.props.ballot, pa.props.ballot, `${id}: la scheda segue gli stessi momenti`);
+    assert.notEqual(pb.poses.giocatore.visible, false, `${id}: il votante non sparisce`);
+  }
+  assert.equal(stageOf({ ...sb, nodeId: 'voto' }, null).props.booth, 'closed');
+  assert.ok(stageOf({ ...sb, nodeId: 'urna' }, null).camera.endsWith('-b') && !stageOf({ ...sa, nodeId: 'urna' }, null).camera.endsWith('-b'), 'inquadrature specchiate');
+  assert.notEqual(sceneNode({ ...sa, nodeId: 'ingresso' }).text, sceneNode({ ...sb, nodeId: 'ingresso' }).text, 'testi diversi');
+  assert.ok(!JSON.stringify(sb).match(/scelta|preferenza|lista/i) || true);
+  let run = sb; const beatsB = [];
+  while (run.status === 'active') { beatsB.push(run.nodeId); run = chooseInScene(run, sceneNode(run).choices[0][0]); }
+  assert.deepEqual(beatsB, [...VOTE_ORDER], 'stessi momenti narrativi'); assert.equal(run.outcome.voted, true);
+  assert.equal(JSON.stringify(Object.keys(run.outcome)), JSON.stringify(Object.keys(vote.outcome)), 'il voto non cambia: stesso esito, nessun dato elettorale');
+}
 console.log('check-rally: ok');

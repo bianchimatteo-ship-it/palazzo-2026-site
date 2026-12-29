@@ -1,0 +1,387 @@
+{
+ "summary": {
+  "condizioni": "390×844 @2.75, CPU rallentata 4×, rete «4G lenta» (1,6 Mbps, 150 ms) solo per l'avvio, 2 avvii",
+  "avvio": {
+   "prontoMs": 38874,
+   "domContentLoadedMs": 38688,
+   "richieste": 238,
+   "kbTrasferiti": 7688
+  },
+  "paginaStabileMs": {
+   "panoramica": 95,
+   "partito": 1140,
+   "persone": 408,
+   "carriera": 317,
+   "sondaggi": 423,
+   "paese": 313,
+   "finanze": 309,
+   "parlamento": 709,
+   "leggi": 649,
+   "attuazione": 258,
+   "elezioni": 473,
+   "calendario": 247
+  },
+  "memoria": {
+   "primaDopoGC": [
+    {
+     "heapMB": 28.6,
+     "nodes": 1508,
+     "listeners": 81
+    },
+    {
+     "heapMB": 27.9,
+     "nodes": 1506,
+     "listeners": 81
+    }
+   ],
+   "dopo3GiriDopoGC": [
+    {
+     "heapMB": 29.4,
+     "nodes": 1508,
+     "listeners": 81
+    },
+    {
+     "heapMB": 28.6,
+     "nodes": 1506,
+     "listeners": 81
+    }
+   ]
+  },
+  "fotogrammi": {
+   "full": {
+    "calendario": {
+     "fps": 60,
+     "p95Ms": 33.4,
+     "sopra33ms": 36,
+     "taskLunghi": 0,
+     "animazioniAttive": 11
+    },
+    "panoramica": {
+     "fps": 59,
+     "p95Ms": 33.4,
+     "sopra33ms": 35,
+     "taskLunghi": 1,
+     "animazioniAttive": 11
+    },
+    "sondaggi": {
+     "fps": 60,
+     "p95Ms": 33.4,
+     "sopra33ms": 42,
+     "taskLunghi": 0,
+     "animazioniAttive": 11
+    }
+   },
+   "reduced": {
+    "calendario": {
+     "fps": 60,
+     "p95Ms": 33.4,
+     "sopra33ms": 33,
+     "taskLunghi": 0,
+     "animazioniAttive": 10
+    },
+    "panoramica": {
+     "fps": 59,
+     "p95Ms": 33.4,
+     "sopra33ms": 34,
+     "taskLunghi": 1,
+     "animazioniAttive": 10
+    },
+    "sondaggi": {
+     "fps": 60,
+     "p95Ms": 33.4,
+     "sopra33ms": 34,
+     "taskLunghi": 0,
+     "animazioniAttive": 10
+    }
+   },
+   "off": {
+    "calendario": {
+     "fps": 60,
+     "p95Ms": 33.4,
+     "sopra33ms": 39,
+     "taskLunghi": 0,
+     "animazioniAttive": 0
+    },
+    "panoramica": {
+     "fps": 58.8,
+     "p95Ms": 33.4,
+     "sopra33ms": 21,
+     "taskLunghi": 1,
+     "animazioniAttive": 0
+    },
+    "sondaggi": {
+     "fps": 60,
+     "p95Ms": 33.4,
+     "sopra33ms": 19,
+     "taskLunghi": 0,
+     "animazioniAttive": 0
+    }
+   }
+  }
+ },
+ "raw": {
+  "rate": 4,
+  "runs": 2,
+  "startup": [
+   {
+    "ready": 38874,
+    "dcl": 38688,
+    "requests": 238,
+    "kb": 7688
+   },
+   {
+    "ready": 38870,
+    "dcl": 38667,
+    "requests": 238,
+    "kb": 7688
+   }
+  ],
+  "pages": {
+   "panoramica": [
+    95,
+    94
+   ],
+   "partito": [
+    996,
+    1140
+   ],
+   "persone": [
+    342,
+    408
+   ],
+   "carriera": [
+    247,
+    317
+   ],
+   "sondaggi": [
+    404,
+    423
+   ],
+   "paese": [
+    307,
+    313
+   ],
+   "finanze": [
+    282,
+    309
+   ],
+   "parlamento": [
+    692,
+    709
+   ],
+   "leggi": [
+    649,
+    606
+   ],
+   "attuazione": [
+    258,
+    253
+   ],
+   "elezioni": [
+    473,
+    455
+   ],
+   "calendario": [
+    247,
+    236
+   ]
+  },
+  "frames": {
+   "full": {
+    "calendario": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 36,
+      "frames": 120,
+      "longTasks": 0,
+      "animations": 11
+     },
+     {
+      "fps": 60,
+      "p95": 16.8,
+      "over33": 0,
+      "frames": 240,
+      "longTasks": 0,
+      "animations": 11
+     }
+    ],
+    "panoramica": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 35,
+      "frames": 120,
+      "longTasks": 1,
+      "animations": 11
+     },
+     {
+      "fps": 59,
+      "p95": 16.7,
+      "over33": 1,
+      "frames": 236,
+      "longTasks": 1,
+      "animations": 11
+     }
+    ],
+    "sondaggi": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 42,
+      "frames": 120,
+      "longTasks": 0,
+      "animations": 11
+     },
+     {
+      "fps": 60,
+      "p95": 16.7,
+      "over33": 0,
+      "frames": 241,
+      "longTasks": 0,
+      "animations": 11
+     }
+    ]
+   },
+   "reduced": {
+    "calendario": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 33,
+      "frames": 120,
+      "longTasks": 0,
+      "animations": 10
+     },
+     {
+      "fps": 60,
+      "p95": 16.7,
+      "over33": 0,
+      "frames": 241,
+      "longTasks": 0,
+      "animations": 10
+     }
+    ],
+    "panoramica": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 34,
+      "frames": 120,
+      "longTasks": 1,
+      "animations": 10
+     },
+     {
+      "fps": 59,
+      "p95": 16.8,
+      "over33": 1,
+      "frames": 236,
+      "longTasks": 1,
+      "animations": 10
+     }
+    ],
+    "sondaggi": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 34,
+      "frames": 120,
+      "longTasks": 0,
+      "animations": 10
+     },
+     {
+      "fps": 60,
+      "p95": 16.8,
+      "over33": 0,
+      "frames": 240,
+      "longTasks": 0,
+      "animations": 10
+     }
+    ]
+   },
+   "off": {
+    "calendario": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 39,
+      "frames": 121,
+      "longTasks": 0,
+      "animations": 0
+     },
+     {
+      "fps": 60,
+      "p95": 16.8,
+      "over33": 0,
+      "frames": 241,
+      "longTasks": 0,
+      "animations": 0
+     }
+    ],
+    "panoramica": [
+     {
+      "fps": 29.8,
+      "p95": 33.4,
+      "over33": 21,
+      "frames": 120,
+      "longTasks": 1,
+      "animations": 0
+     },
+     {
+      "fps": 58.8,
+      "p95": 16.7,
+      "over33": 1,
+      "frames": 236,
+      "longTasks": 1,
+      "animations": 0
+     }
+    ],
+    "sondaggi": [
+     {
+      "fps": 30,
+      "p95": 33.4,
+      "over33": 19,
+      "frames": 121,
+      "longTasks": 0,
+      "animations": 0
+     },
+     {
+      "fps": 60,
+      "p95": 16.7,
+      "over33": 0,
+      "frames": 241,
+      "longTasks": 0,
+      "animations": 0
+     }
+    ]
+   }
+  },
+  "heap": [
+   {
+    "before": {
+     "heapMB": 28.6,
+     "nodes": 1508,
+     "listeners": 81
+    },
+    "after": {
+     "heapMB": 29.4,
+     "nodes": 1508,
+     "listeners": 81
+    }
+   },
+   {
+    "before": {
+     "heapMB": 27.9,
+     "nodes": 1506,
+     "listeners": 81
+    },
+    "after": {
+     "heapMB": 28.6,
+     "nodes": 1506,
+     "listeners": 81
+    }
+   }
+  ],
+  "settle": []
+ }
+}

@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- com.android.vending.BILLING and the <queries> entry for Google Play are declared by the Play Billing Library and added by the manifest merger. -->
+</manifest>

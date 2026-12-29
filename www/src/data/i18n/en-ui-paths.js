@@ -1,0 +1,28 @@
+// English of the road without a party (core/independent-path.js, ui/independent-view.js and the lines of the store about the preparation of a candidacy).
+export const PHRASES = [
+  ['SENZA PARTITO · SIMULAZIONE', 'NO PARTY · SIMULATION'], ['Tre strade, tutte aperte', 'Three roads, all open'],
+  ['Puoi fare politica senza tessera: scegli una strada, cambiala quando vuoi o lascia per dopo.', 'You can do politics without a party card: choose a road, change it when you like or leave it for later.'],
+  ['Candidatura personale', 'Personal candidacy'], ['Ti presenti da solo, senza liste: comitato, volontari, firme e fondi sono tuoi.', 'You stand alone, with no list: committee, volunteers, signatures and funds are yours.'],
+  ['Lista civica, movimento o alleanza', 'Civic list, movement or alliance'], ['Costruisci una lista attorno a te o tratti il sostegno di un partito. Nessun partito nasce da solo.', 'You build a list around yourself or negotiate the support of a party. No party is created on its own.'],
+  ['Entrare in un partito o fondarne uno', 'Join a party or found one'], ['Puoi farlo quando vuoi, anche dopo una candidatura. Con la tessera arrivano liste e incarichi interni, ma anche una leadership.', 'You can do it whenever you like, even after a candidacy. A party card brings lists and internal posts, but also a leadership.'],
+  ['Nessun voto in calendario ammette questa strada.', 'No vote in the calendar allows this road.'],
+  ['{}: candidature aperte', '{}: candidacies open'], ['{}: candidature tra # settimane', '{}: candidacies in # weeks'], ['{}: candidature tra # settimana', '{}: candidacies in # week'],
+  ['Fondare un partito: requisiti raggiunti.', 'Founding a party: requirements met.'], ['Fondare un partito: servono # € e # di capitale politico (ne hai # € e #).', 'Founding a party: you need €# and # political capital (you have €# and #).'],
+  ['Vedi i partiti', 'See the parties'], ['Continua la preparazione', 'Continue the preparation'], ['Prepara la candidatura', 'Prepare the candidacy'],
+  ['candidatura pronta: puoi aprire la campagna', 'candidacy ready: you can open the campaign'], ['candidatura pronta: la campagna si apre tra # settimane', 'candidacy ready: the campaign opens in # weeks'], ['candidatura pronta: la campagna si apre tra # settimana', 'candidacy ready: the campaign opens in # week'],
+  ['Presenta le liste per completare la candidatura.', 'File the lists to complete the candidacy.'], ['Preparazione al #%', 'Preparation at #%'],
+  ['Adesso puoi', 'What you can do now'], ['Cercare sostenitori e volontari, raccogliere fondi e costituire il comitato, in qualsiasi settimana.', 'Look for supporters and volunteers, raise funds and set up the committee, in any week.'],
+  ['Fare attività sul territorio e nei media: notorietà e radicamento pesano sulla candidatura.', 'Work in the territory and in the media: name recognition and local roots weigh on the candidacy.'],
+  ['Cambiare strada: metà della rete costruita resta con te.', 'Change road: half of the network you built stays with you.'],
+  ['Si sblocca più avanti', 'What unlocks later'], ['La campagna per {}: appena la candidatura è presentata.', 'The campaign for {}: as soon as the candidacy is filed.'], ['La campagna per {}: dal {}.', 'The campaign for {}: from {}.'],
+  ['Incarichi di partito e correnti: solo con una tessera.', 'Party posts and factions: only with a party card.'],
+  ['Obiettivi facoltativi', 'Optional goals'], ['Nessuna sequenza obbligata: servono solo a orientarti.', 'No compulsory order: they are only there to guide you.'],
+  ['Costituisci un comitato attorno a te', 'Set up a committee around yourself'], ['Trova 20 sostenitori sul territorio', 'Find 20 supporters in the territory'], ['Presenta una candidatura senza tessera', 'File a candidacy without a party card'], ['Ottieni un mandato da indipendente o con una tua lista', 'Win a mandate as an independent or with your own list'],
+  ['Hai già raccolto quanto basta per questa candidatura (# €).', 'You have already raised enough for this candidacy (€#).'],
+  ['Corri solo nel tuo collegio uninominale: contano notorietà, popolarità e la rete che hai costruito. Vince chi arriva primo.', 'You stand only in your own single-member district: name recognition, popularity and the network you built count. Whoever comes first wins.'],
+  ['Il movimento parte quasi da zero in tutto il Paese, un po’ meglio nella tua regione: senza superare la soglia non elegge nessuno.', 'The movement starts almost from zero across the country, a little better in your region: below the threshold it elects nobody.'],
+  ['Ti candidi nelle liste del partito alleato, senza prenderne la tessera: i suoi voti contano per te.', 'You stand on the lists of the allied party without joining it: its votes count for you.'],
+  ['Collegio di {}', 'District of {}'], ['{} (indipendente)', '{} (independent)'],
+  ['Tutela del patrimonio: controlli e sanzioni contro furti e abusi', 'Heritage protection: checks and penalties against theft and abuse'], ['Controlli e sanzioni: Tutela del patrimonio: controlli e sanzioni contro furti e abusi', 'Checks and penalties: Heritage protection: checks and penalties against theft and abuse'],
+  ['Preparazione della candidatura conclusa', 'Preparation of the candidacy over'], ['Ora ti candidi con la lista del partito.', 'You now stand on the party’s list.'], ['Le candidature sono chiuse: metà della rete costruita resta con te.', 'Candidacies are closed: half of the network you built stays with you.']
+];

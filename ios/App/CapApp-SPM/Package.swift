@@ -11,14 +11,22 @@ let package = Package(
             targets: ["CapApp-SPM"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.5.3")
+        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.5.3"),
+        .package(name: "PoliticandoAppodealAds", path: "../../../plugins/appodeal-ads"),
+        .package(name: "PoliticandoBilling", path: "../../../plugins/politicando-billing"),
+        .package(name: "PoliticandoSecureSession", path: "../../../plugins/secure-session"),
+        .package(name: "CapacitorPushNotifications", path: "../../../node_modules/@capacitor/push-notifications")
     ],
     targets: [
         .target(
             name: "CapApp-SPM",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
-                .product(name: "Cordova", package: "capacitor-swift-pm")
+                .product(name: "Cordova", package: "capacitor-swift-pm"),
+                .product(name: "PoliticandoAppodealAds", package: "PoliticandoAppodealAds"),
+                .product(name: "PoliticandoBilling", package: "PoliticandoBilling"),
+                .product(name: "PoliticandoSecureSession", package: "PoliticandoSecureSession"),
+                .product(name: "CapacitorPushNotifications", package: "CapacitorPushNotifications")
             ]
         )
     ]

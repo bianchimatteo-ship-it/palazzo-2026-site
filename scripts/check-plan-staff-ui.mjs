@@ -92,7 +92,7 @@ await withBrowser(async browser => {
   // ---------- Finanze: the treasury operations ----------
   await evaluate(`document.querySelector('[data-nav="finanze"]')?.click(), true`); await pause(600);
   const ops = await evaluate(`(() => { const cards = [...document.querySelectorAll('.invest-card')].filter(card => card.querySelector('[data-treasury-start]')); return { n: cards.length, texts: cards.map(card => card.textContent.replace(/\\s+/g, ' ')), ready: cards.filter(card => !card.querySelector('[data-treasury-start]').disabled).length, plans: document.querySelectorAll('[data-treasury-start] ~ .plan-add').length }; })()`);
-  check(ops.n === 9 && ops.texts.every(text => /Costo/.test(text) && /Tempi/.test(text) && /non è garantito/.test(text) && /Rischio/.test(text)), 'Nove operazioni (quattro raccolte del partito, cinque entrate dichiarate della persona), ognuna con costo, tempi, risultato possibile non garantito e rischio.');
+  check(ops.n === 22 && ops.texts.every(text => /Costo/.test(text) && /Tempi/.test(text) && /non è garantito/i.test(text) && /Rischio/.test(text)), 'Ventidue operazioni di tesoreria (raccolte del partito, entrate dichiarate della persona, iniziative sul territorio), ognuna con costo, tempi, risultato possibile non garantito e rischio.');
   const f0 = (await game()).funds;
   await click('[data-treasury-start="cena-raccolta"]');
   const f1 = await game();
