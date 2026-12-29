@@ -1,13 +1,13 @@
 # Che cosa è cambiato dall’AAB Android 1.0.18
 
-Punto di partenza: commit `dec46506`. Punto di arrivo: `bf234223` sul ramo `feature/inmobi-integrazione`. 225 commit. Il documento si rigenera con `node scripts/cronologia.mjs`; l’elenco completo riga per riga resta in Git (`git log dec46506..bf234223`).
+Punto di partenza: commit `dec46506`. Punto di arrivo: `47936326` sul ramo `feature/inmobi-integrazione`. 227 commit. Il documento si rigenera con `node scripts/cronologia.mjs`; l’elenco completo riga per riga resta in Git (`git log dec46506..47936326`).
 
 ## Dove si trova ogni cosa
 
 | Dove | Che cosa contiene |
 | --- | --- |
 | Repository (ramo di lavoro) | tutto ciò che è descritto qui |
-| Sito TEST (`politicando-test`) | le consegne del ramo, l’ultima del 28/12/2026: 248ef10e-b493-4444-b322-0d7254b6e059 (commit `bf234223`) |
+| Sito TEST (`politicando-test`) | le consegne del ramo, l’ultima del 29/12/2026: 56041653-6724-4be9-8c05-5eb801003814 (commit `47936326`) |
 | Production (sito e Worker) | la versione del 7/12/2026 (`393bff42-ef48-46f4-9b7d-da75aa9cae0a`): **nulla di quanto segue** |
 | AAB Android distribuibile | 1.0.18 (20), creato dal commit `dec46506`: **nulla di quanto segue** |
 | IPA iOS | 1.0.6 (8), codice del commit `85fca0c0` (07/12): le modifiche successive non ci sono |
@@ -28,17 +28,17 @@ Non si può stabilire da qui: se la 1.0.18 (20) sia stata distribuita e a chi (s
 
 | Parte | Differenza |
 | --- | --- |
-| Gioco (`src/`) | 538 file, 73654 righe aggiunte, 3903 tolte |
-| Worker | 37 file, 7195 righe aggiunte, 83 tolte |
+| Gioco (`src/`) | 543 file, 74067 righe aggiunte, 3920 tolte |
+| Worker | 37 file, 7273 righe aggiunte, 87 tolte |
 | Motore dei duelli (`duel/`) | 10 file, 4960 righe aggiunte |
-| Prove (`scripts/`) | 698 file, 97372 righe aggiunte, 586 tolte |
-| Android | 13 file, 105 righe aggiunte, 1 tolte |
+| Prove (`scripts/`) | 702 file, 97694 righe aggiunte, 589 tolte |
+| Android | 15 file, 130 righe aggiunte, 4 tolte |
 | iOS | 7 file, 57 righe aggiunte, 15 tolte |
-| Plugin nativi | 9 file, 360 righe aggiunte, 42 tolte |
-| Sorgenti Blender (`art/`) | 70 file, 1770 righe aggiunte |
-| Database | 25 migrazioni nuove, solo additive |
+| Plugin nativi | 10 file, 390 righe aggiunte, 43 tolte |
+| Sorgenti Blender (`art/`) | 75 file, 1806 righe aggiunte |
+| Database | 26 migrazioni nuove, solo additive |
 
-Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplayer_friends.sql`, `0016_push_notifications.sql`, `0017_multiplayer_social.sql`, `0018_multiplayer_tracks.sql`, `0019_session_renewals.sql`, `0020_reward_center_pass.sql`, `0021_pass_save_events.sql`, `0022_multiplayer_searches.sql`, `0023_chests_chat.sql`, `0024_season_one.sql`, `0025_season_history.sql`, `0026_party_logos.sql`, `0027_promo_daily.sql`, `0028_season_one_dates.sql`, `0029_multiplayer_career.sql`, `0030_season_one_final_dates.sql`, `0031_wheel_and_bundle.sql`, `0032_multiplayer_turns.sql`, `0033_recovery_and_jobs.sql`, `0034_campaigns.sql`, `0035_club_seasons.sql`, `0036_chest_quotes.sql`, `0037_club_life.sql`.
+Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplayer_friends.sql`, `0016_push_notifications.sql`, `0017_multiplayer_social.sql`, `0018_multiplayer_tracks.sql`, `0019_session_renewals.sql`, `0020_reward_center_pass.sql`, `0021_pass_save_events.sql`, `0022_multiplayer_searches.sql`, `0023_chests_chat.sql`, `0024_season_one.sql`, `0025_season_history.sql`, `0026_party_logos.sql`, `0027_promo_daily.sql`, `0028_season_one_dates.sql`, `0029_multiplayer_career.sql`, `0030_season_one_final_dates.sql`, `0031_wheel_and_bundle.sql`, `0032_multiplayer_turns.sql`, `0033_recovery_and_jobs.sql`, `0034_campaigns.sql`, `0035_club_seasons.sql`, `0036_chest_quotes.sql`, `0037_club_life.sql`, `0038_account_recovery.sql`.
 
 ## Funzioni eliminate o sostituite
 
@@ -56,7 +56,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Finanze, Organizzazione, Segreteria, Persone e liste, Territori, Diplomazia e Vita personale ridisegnate e ampliate; attività con rischi, costi e limiti settimanali; carriere di trent’anni più leggere.
 - **Risolto:** Valori bloccati al massimo, incarichi che restavano dopo l’uscita dal partito, attività del Quirinale che nessuno poteva svolgere, Quirinale presente sotto la Corona, partita in corso che spariva.
 - **Stato:** REV9: da una carriera classica si arriva giocando alla monarchia (assoluta o costituzionale, con editti e successione) e alla crisi di regime con una congiura propria fino al colpo di Stato. Completo nel repository, coperto dalle prove automatiche in locale.
-- **Tappe:** `c33b39ef` (09/12), `1f398caa` (10/12), `22510898` (22/12), `aa3cff85` (24/12), `b76c7c97` (24/12), `971e81bd` (25/12). Commit che toccano l’area: 146.
+- **Tappe:** `c33b39ef` (09/12), `1f398caa` (10/12), `22510898` (22/12), `aa3cff85` (24/12), `b76c7c97` (24/12), `971e81bd` (25/12). Commit che toccano l’area: 147.
 
 ### 2. Elezioni, Parlamento e Governo
 
@@ -64,7 +64,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Calendario reale di voti e mandati, quadro nazionale con la provenienza dei dati, mappa d’Italia nella nuova partita, «Avanza fino alle candidature» con lo stile dei pulsanti principali.
 - **Risolto:** Seggi chiusi prima del voto, mandati che non finivano, percentuali arrotondate nei sondaggi, scadenze delle candidature.
 - **Stato:** Completo nel repository; verificato in locale.
-- **Tappe:** `6da5024c` (19/12), `070f5025` (19/12), `d19009d2` (22/12), `c4a57970` (22/12), `3df13536` (22/12), `c9be32d9` (24/12). Commit che toccano l’area: 79.
+- **Tappe:** `6da5024c` (19/12), `070f5025` (19/12), `d19009d2` (22/12), `c4a57970` (22/12), `3df13536` (22/12), `c9be32d9` (24/12). Commit che toccano l’area: 80.
 
 ### 3. Multiplayer, duelli, Social e Club
 
@@ -72,7 +72,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Due sole modalità con le pagine della carriera, lobby con ricerche vere, durata illimitata con legislature, turni di 7 giorni, avvio e fine partita in una sola scrittura, barra più distanziata (REV8).
 - **Risolto:** Ricerca che non trovava avversari, settimane senza scrittura, partenza Live diversa per i giocatori, partite non valide in classifica (registro unico delle partite valide).
 - **Stato:** Completo nel repository, attivo sul sito di prova; spento sul sito pubblico. Mai collaudato con molte persone e dispositivi reali.
-- **Tappe:** `d20c2789` (15/12), `f3c8f7fb` (18/12), `39939dc3` (22/12), `ce6762cc` (24/12), `e886525f` (24/12), `5f7988a4` (25/12). Commit che toccano l’area: 93.
+- **Tappe:** `d20c2789` (15/12), `f3c8f7fb` (18/12), `39939dc3` (22/12), `ce6762cc` (24/12), `e886525f` (24/12), `5f7988a4` (25/12). Commit che toccano l’area: 94.
 
 ### 4. Politicando Pass, XP e stagioni
 
@@ -80,7 +80,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Percorso sotto il titolo della stagione, barra argento o oro riempita di verde, bianco e rosso in tre terzi uguali, più spazio fra numeri e premi (REV8, controllato di nuovo in REV9).
 - **Risolto:** Stesso salvataggio contato più volte (migrazione 0021); date della stagione spostate fino a quelle attuali: dal 28/12/2026 alle 23:59 al 27/01/2027 alle 23:59, ora di Roma (30 giorni).
 - **Stato:** REV9: stagione di 31 giorni (fino al 28/01/2027), stagioni successive (la 2 senza premi e non in vendita), «Stagioni precedenti» con riscatto verificato dal server al posto del deposito automatico, invito al Pass che a volte non compariva, prodotto `politicando_pass_premium` nel catalogo (vendita spenta, da creare nelle Console).
-- **Tappe:** `e1184d45` (22/12), `843cc19c` (22/12), `9d257165` (22/12), `d09deb16` (24/12), `d0fd733d` (27/12). Commit che toccano l’area: 72.
+- **Tappe:** `e1184d45` (22/12), `843cc19c` (22/12), `9d257165` (22/12), `d09deb16` (24/12), `d0fd733d` (27/12). Commit che toccano l’area: 73.
 
 ### 5. Ricompense, deposito, casse e Ruota
 
@@ -88,7 +88,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Apertura delle casse rifatta, niente doppioni, premio del giorno da riscattare con raddoppio facoltativo con video, deposito in cinque stati.
 - **Risolto:** Casse mostrate prima dell’apertura, gettoni della Ruota non legati alla richiesta, accrediti doppi.
 - **Stato:** Completo nel repository; estrazioni decise dal server. La vendita delle casse a pagamento è spenta.
-- **Tappe:** `037d2539` (22/12), `07a09230` (23/12), `97f0418f` (24/12), `9b314dde` (24/12), `0585801e` (27/12). Commit che toccano l’area: 81.
+- **Tappe:** `037d2539` (22/12), `07a09230` (23/12), `97f0418f` (24/12), `9b314dde` (24/12), `0585801e` (27/12). Commit che toccano l’area: 82.
 
 ### 6. Negozio, acquisti e pagamenti
 
@@ -96,7 +96,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Ogni acquisto si accredita a una sola carriera e una volta sola; rimborso, revoca e ripristino su tutti i diritti; verificatore Google (nel repository, non distribuito). I prezzi non sono mai nel codice.
 - **Risolto:** Probabilità che si potevano aggirare o si ripetevano: ora un solo pannello prima di ogni pagamento con premi casuali.
 - **Stato:** Vendite nuove spente. Acquisti mai provati con un pagamento reale. Prodotti da creare nelle Console: vedi [catalogo e prezzi](../negozio-catalogo-prezzi.md). REV9: Pass, due modalità e bundle «Consigliato» in catalogo, Worker, verificatore e StoreKit; [elenco per le Console](../negozio-console-2026-12-28.md).
-- **Tappe:** `0e6a6842` (22/12), `6053e2f9` (25/12), `f26b7c22` (25/12), `de5c94c3` (25/12). Commit che toccano l’area: 85.
+- **Tappe:** `0e6a6842` (22/12), `6053e2f9` (25/12), `f26b7c22` (25/12), `de5c94c3` (25/12). Commit che toccano l’area: 86.
 
 ### 7. Pubblicità e consenso
 
@@ -104,7 +104,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Caricamento anticipato, banner e MREC mai insieme, nessun annuncio automatico durante partite, scene, casse e Carriera Multiplayer; Ad-Free spegne tutti i formati automatici, i video volontari restano.
 - **Risolto:** Annunci su due pagine vicine, premio senza video completato, richiesta del consenso sopra l’animazione di apertura.
 - **Stato:** Verificato solo con un plugin finto. Annunci e consenso reali da provare su telefono. InMobi resta nel codice ma non è il fornitore attivo.
-- **Tappe:** `5b752bd1` (20/12), `5bad090f` (23/12), `6afd9d97` (27/12). Commit che toccano l’area: 67.
+- **Tappe:** `5b752bd1` (20/12), `5bad090f` (23/12), `6afd9d97` (27/12). Commit che toccano l’area: 68.
 
 ### 8. Account, profili e salvataggi
 
@@ -112,7 +112,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Collegamento dell’account veritiero con archivio pieno, «Carica partita» e «Account» separati, revoche anche senza rete, controllo completo dei backup.
 - **Risolto:** Sessioni rinnovate in parallelo, partita che spariva, salvataggi lenti.
 - **Stato:** Completo; le carriere vecchie si aprono e ricevono i campi nuovi. Cambio di dispositivo reale non provato.
-- **Tappe:** `922f817d` (19/12), `ce74af0a` (20/12), `906499ae` (20/12), `f1a81041` (22/12), `0e6a6842` (22/12). Commit che toccano l’area: 92.
+- **Tappe:** `922f817d` (19/12), `ce74af0a` (20/12), `906499ae` (20/12), `f1a81041` (22/12), `0e6a6842` (22/12). Commit che toccano l’area: 93.
 
 ### 9. Grafica, UI/UX, animazioni e asset
 
@@ -120,7 +120,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Home e pagine ridisegnate e poi riportate dove richiesto (Home iniziale nel layout precedente), movimento dell’interfaccia con impostazione ridotto o spento, da 320 a 1440 px.
 - **Risolto:** Testi tagliati, teste fuori inquadratura, braccia e mani dei personaggi, grande cerchio e riquadro «In breve» rimossi, fondi marroni tolti.
 - **Stato:** Completo nel repository; verificato in Chrome.
-- **Tappe:** `34969830` (17/12), `13354e0f` (23/12), `2ea69bb6` (24/12), `a8bb6c8a` (24/12), `1a1e08d5` (25/12), `e062a201` (27/12). Commit che toccano l’area: 146.
+- **Tappe:** `34969830` (17/12), `13354e0f` (23/12), `2ea69bb6` (24/12), `a8bb6c8a` (24/12), `1a1e08d5` (25/12), `e062a201` (27/12). Commit che toccano l’area: 147.
 
 ### 10. Avvio e schermata iniziale
 
@@ -136,7 +136,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Ricerca delle traduzioni più veloce, testi composti a parti intere, circa 1.800 frasi rifatte a mano (REV7).
 - **Risolto:** Testi italiani rimasti nelle altre lingue, parole tagliate nelle lingue lunghe, lingua persa se mancava un file del dizionario.
 - **Stato:** Cinque lingue controllate in automatico; francese, spagnolo e russo non riletti da madrelingua.
-- **Tappe:** `4649d2ae` (22/12), `6f5bd78f` (24/12), `b33ac336` (24/12), `0e1d6caf` (27/12). Commit che toccano l’area: 116.
+- **Tappe:** `4649d2ae` (22/12), `6f5bd78f` (24/12), `b33ac336` (24/12), `0e1d6caf` (27/12). Commit che toccano l’area: 117.
 
 ### 12. Backend, Worker, API e database
 
@@ -144,7 +144,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Scritture atomiche e idempotenti, percorso unico delle migrazioni con backup ([d1-migrazioni.md](../d1-migrazioni.md)).
 - **Risolto:** Parametri numerati diversi su D1, richieste doppie, riconciliazione che chiedeva tabelle assenti.
 - **Stato:** Migrazioni solo additive; applicate al database di TEST, non a quello di Production da questo ramo.
-- **Tappe:** `07a09230` (23/12), `e9740f9a` (23/12), `e4d1c1d1` (25/12), `36110cc1` (25/12). Commit che toccano l’area: 57.
+- **Tappe:** `07a09230` (23/12), `e9740f9a` (23/12), `e4d1c1d1` (25/12), `36110cc1` (25/12). Commit che toccano l’area: 58.
 
 ### 13. Android, iOS e plugin nativi
 
@@ -152,7 +152,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Colore e immagine di avvio coerenti con la schermata iniziale; l’identità iOS non viene più sovrascritta dalla copia (`npm run cap:sync:ios`).
 - **Risolto:** Schermata di avvio nera su iPhone, controllo di rilascio di Android sulle regole di backup.
 - **Stato:** Codice nel repository. Android resta 1.0.18 (20): nessun AAB o IPA creato dopo quelli di partenza.
-- **Tappe:** `85fca0c0` (07/12), `922f817d` (19/12), `01a4547d` (26/12), `6afd9d97` (27/12). Commit che toccano l’area: 9.
+- **Tappe:** `85fca0c0` (07/12), `922f817d` (19/12), `01a4547d` (26/12), `6afd9d97` (27/12). Commit che toccano l’area: 10.
 
 ### 14. Sicurezza, privacy e conformità
 
@@ -160,7 +160,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Informativa e termini aggiornati per Multiplayer, chat, club, casse e notifiche; casse a pagamento chiuse in Brasile e Belgio.
 - **Risolto:** Accessi e rotte del sito di prova ristretti, segnalazioni illeggibili nell’area riservata.
 - **Stato:** Testi legali e classificazione d’età da decidere e far controllare dal titolare.
-- **Tappe:** `ae4a5e6b` (22/12), `80a7c699` (23/12), `d6fac49b` (27/12). Commit che toccano l’area: 68.
+- **Tappe:** `ae4a5e6b` (22/12), `80a7c699` (23/12), `d6fac49b` (27/12). Commit che toccano l’area: 69.
 
 ### 15. QA, prestazioni e test
 
@@ -168,7 +168,7 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 - **Migliorato:** Risposta al tocco in un fotogramma, solo la pagina aperta viene costruita, menu più pronto sui telefoni lenti, limiti di tempo per ogni prova.
 - **Risolto:** Controlli rimasti indietro rispetto a decisioni nuove, porte condivise fra browser, prove che si bloccavano.
 - **Stato:** Risultati aggiornati nel [rapporto REV9](rapporto-rev9-bundle-pass-2026-12-28.md). Restano esterne le prove su telefoni, acquisti e annunci veri.
-- **Tappe:** `83380c1f` (21/12), `97f40fcd` (25/12), `3a412cdb` (23/12). Commit che toccano l’area: 166.
+- **Tappe:** `83380c1f` (21/12), `97f40fcd` (25/12), `3a412cdb` (23/12). Commit che toccano l’area: 168.
 
 ## Tappe principali
 
@@ -196,7 +196,8 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 | 27/12 | `d6fac49b` | REV7: bandiera in tessuto, Paesi senza casse a pagamento |
 | 27/12 | `e062a201` | Avvio, Pass e premio del giorno |
 | 27/12 | `d0fd733d` | REV8: barra del Pass, stagione dal 28/12, pulsanti principali |
-| 28/12 | `bf234223` | REV9: bundle delle modalità, apertura senza bandiera, Pass Stagione 2 e stagioni precedenti |
+| 28/12 | `8e6cb29b` | REV9: bundle delle modalità, apertura senza bandiera, Pass Stagione 2 e stagioni precedenti |
+| 29/12 | `47936326` | REV10: sicurezza dell’account, Gran Gala nelle Casse, monete dei fondi, classifica stagionale, correzioni Android e AAB 1.0.19 (21); [rapporto](rapporto-rev10-2026-12-29.md) |
 
 ## Giorno per giorno
 
@@ -220,11 +221,12 @@ Migrazioni: `0013_multiplayer.sql`, `0014_reward_ad_extra.sql`, `0015_multiplaye
 | 25/12 | 39 | `a82201ba` | `986da4f5` | ZIP59, ZIP60, ZIP61, REV4, Video TikTok |
 | 26/12 | 7 | `b93408e3` | `ebff11cd` | Video TikTok, REV5, REV6 |
 | 27/12 | 10 | `0585801e` | `fa247c56` | REV7, REV8 |
-| 28/12 | 1 | `bf234223` | `bf234223` | REV9 |
+| 28/12 | 2 | `bf234223` | `8e6cb29b` | REV9 |
+| 29/12 | 1 | `47936326` | `47936326` | REV10 |
 
 ## Tutte le modifiche, commit per commit
 
-Ogni commit compare una volta sola, nell’area indicata dal suo titolo (assegnazione automatica: un commit che tocca più temi sta sotto il primo nominato); 3 aggiornamenti di questo documento sono solo contati.
+Ogni commit compare una volta sola, nell’area indicata dal suo titolo (assegnazione automatica: un commit che tocca più temi sta sotto il primo nominato); 4 aggiornamenti di questo documento sono solo contati.
 
 ### 1. Motore di gioco e modalità (24)
 
@@ -434,12 +436,13 @@ Ogni commit compare una volta sola, nell’area indicata dal suo titolo (assegna
 - `85fca0c0` 07/12 · iOS 1.0.6 (build 8)
 - `b2a13308` 24/12 · ZIP57: spunta della scheda scelta lontana dal testo; schermate di Android e dei riquadri prima e dopo
 
-### 14. Sicurezza, privacy e conformità (4)
+### 14. Sicurezza, privacy e conformità (5)
 
 - `80a7c699` 23/12 · Termini di utilizzo: Multiplayer, chat, casse e acquisti (italiano e inglese)
 - `5c50e1fc` 23/12 · ZIP56: termini, probabilità della Cassa Argento come nella pagina delle casse
 - `c5e7c8d7` 23/12 · ZIP57: mini-mappa delle regioni toccabile sul telefono, privacy con i loghi del Multiplayer e la promozione del giorno, frasi inglesi mancanti, prove allineate ai colori del Negozio
 - `06cad379` 24/12 · ZIP58: termini delle casse corretti, riquadro del programma a 320 px, audit responsive completabile a pezzi, simulazione economica con le casse nuove, prove più solide
+- `47936326` 29/12 · REV10: sicurezza dell'account, Gran Gala nelle Casse, monete dei fondi, classifica stagionale, correzioni Android e AAB 1.0.19 (21)
 
 ### 15. QA, prestazioni e test (49)
 

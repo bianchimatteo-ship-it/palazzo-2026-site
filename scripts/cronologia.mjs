@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) ?? 'dec46506', git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 
 // ---- what cannot be read from the repository: to update by hand at every delivery
-const TEST = { version: '248ef10e-b493-4444-b322-0d7254b6e059 (commit `bf234223`)', date: '28/12/2026' };
+const TEST = { version: '56041653-6724-4be9-8c05-5eb801003814 (commit `47936326`)', date: '29/12/2026' };
 const PRODUCTION = { version: '393bff42-ef48-46f4-9b7d-da75aa9cae0a', date: '7/12/2026' };
 
 // ---- the commits
@@ -103,6 +103,8 @@ const MILESTONES = [
 ];
 const rev9 = [...all].reverse().find(c => c.title.startsWith('REV9:'));
 if (rev9) MILESTONES.push([rev9.sha, 'REV9: bundle delle modalità, apertura senza bandiera, Pass Stagione 2 e stagioni precedenti']);
+const rev10 = [...all].reverse().find(c => c.title.startsWith('REV10:'));
+if (rev10) MILESTONES.push([rev10.sha, 'REV10: sicurezza dell’account, Gran Gala nelle Casse, monete dei fondi, classifica stagionale, correzioni Android e AAB 1.0.19 (21); [rapporto](rapporto-rev10-2026-12-29.md)']);
 
 // ---- every commit once, under the area that holds most of its files (the changelog's own updates are only counted)
 const listed = AREAS.map(() => []), own = [];
