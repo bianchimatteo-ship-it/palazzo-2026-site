@@ -89,3 +89,6 @@
 @media (forced-colors: active) { .save-path, .sp-mark, .sp-link span { border: 1px solid CanvasText; background: Canvas; color: CanvasText; } }
 
 .load-section .slot-list:empty { display: none; } .load-section .slot-list { margin-block: 0; } .menu-popup:has(.save-path) .load-places { margin-bottom: 14px; }
+
+/* the recovery code of the account: large, spaced, easy to copy by hand or with a long press */
+.account-code{display:grid;gap:6px;padding:12px;border:1px dashed currentColor;border-radius:10px;margin:8px 0}.account-code strong{font:700 1.2rem/1.4 ui-monospace,Menlo,monospace;letter-spacing:.06em;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}

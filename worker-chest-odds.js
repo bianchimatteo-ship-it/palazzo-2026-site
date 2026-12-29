@@ -5,9 +5,9 @@
 //   tricolore      its three resources, each in its range, and one of the bonuses still missing (same chance for each family)
 //   presidenziale  its four resources, each in its range, and two different objects still missing (same chance for every pair)
 // While the collection misses something an object always comes out, and it is one the account does not have; once the collection is complete objects are out of the draw for good and the prize is a resource.
-import { COLLE_EACH, COLLE_ITEMS, PALAZZO_INSTEAD, PRESIDENTIAL, SILVER_FIXED, SILVER_ITEMS, THIRD, TRICOLORE, alternativeOf, bonusesOf, givenBy, lackingOf, objectOf, piecesOf } from './src/data/chests.js';
+import { COLLE_EACH, COLLE_ITEMS, PALAZZO_INSTEAD, PRESIDENTIAL, SILVER_FIXED, SILVER_ITEMS, THIRD, TRICOLORE, alternativeOf, bonusesOf, givenBy, lackingOf, objectOf, partsOf, piecesOf } from './src/data/chests.js';
 
-export const RULES = '2026-12-27';   // changes whenever an amount, a list or a weight changes: a quote made with other rules is no longer valid
+export const RULES = '2026-12-29';   // changes whenever an amount, a list or a weight changes: a quote made with other rules is no longer valid
 // Weights out of 100 of the third prize of the Argento, in the order of THIRD (capital, preparation, treasury) and then a second Silver object. With fewer than two objects missing that share goes to the resources.
 export const POOL = Object.freeze([28, 28, 24, 20]), RESOURCES_ONLY = Object.freeze([35, 35, 30]);
 const pick = (prize, random) => { if (prize.min === undefined) return { ...prize }; const { min, max, step, ...rest } = prize; return { ...rest, amount: min + step * random((max - min) / step + 1) }; };
@@ -42,7 +42,7 @@ export function contentsOf(chest, { owned = new Set(), random, edition = null })
 // A drawn object that the account received from somewhere else before the delivery: another one still missing from the same collection takes its place; with nothing missing, the resource that would have been there.
 // `taken`: what the account owns and what is already in this chest. A piece that only this chest holds (the collections of the Pass, the old «Palazzo») has no other: its own resource. `place`: how many resources of that kind the chest already has.
 export function insteadOf(prize, { chest, taken, random, place = 0 }) {
-  const piece = prize.set ?? prize.id, only = chest === 'presidenziale' ? Boolean(PALAZZO_INSTEAD[piece]) : chest === 'tricolore' && !prize.bonus;
+  const piece = prize.set ?? prize.id, only = chest === 'presidenziale' ? Boolean(PALAZZO_INSTEAD[piece]) && !COLLE_ITEMS.includes(piece) : chest === 'tricolore' && !prize.bonus;
   const list = only ? [] : chest === 'argento' ? lackingOf(SILVER_ITEMS, taken) : bonusesOf(chest, taken), next = list.length ? objectOf(list[random(list.length)], chest, taken) : alternativeOf(chest, only ? piece : null, Math.min(place, 1));
   return prize.bonus ? { ...next, bonus: true } : next;
 }
@@ -58,7 +58,7 @@ export function oddsOf(chest, { owned = new Set(), edition = null, ahead = 0 } =
   let states = new Map([['', { p: 1, extra: [] }]]);
   for (let k = 0; k < Math.min(ahead, all.length + 1); k++) {
     const next = new Map();
-    for (const { p, extra } of states.values()) { const branches = branchesOf(chest, new Set([...owned, ...extra])), total = totalOf(branches); for (const item of branches) { const more = [...extra, ...item.ids].sort(), key = more.join('|'), seen = next.get(key); if (seen) seen.p += p * item.weight / total; else next.set(key, { p: p * item.weight / total, extra: more }); } }
+    for (const { p, extra } of states.values()) { const branches = branchesOf(chest, new Set([...owned, ...extra])), total = totalOf(branches); for (const item of branches) { const more = [...extra, ...item.ids.flatMap(partsOf)].sort(), key = more.join('|'), seen = next.get(key); if (seen) seen.p += p * item.weight / total; else next.set(key, { p: p * item.weight / total, extra: more }); } }
     states = next;
   }
   const objects = new Map(), others = new Map(), count = new Map(), add = (map, key, p, prize) => map.set(key, { p: (map.get(key)?.p ?? 0) + p, prize });

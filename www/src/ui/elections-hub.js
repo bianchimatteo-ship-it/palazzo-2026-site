@@ -1,28 +1,28 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261228-1';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261228-1';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261228-1';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261228-1';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261228-1';
-import { formatDate } from '../core/time.js?v=20261228-1';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261228-1';
-import { societyMood } from '../core/society-engine.js?v=20261228-1';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261228-1';
-import { rewardOffer } from './funds-ad.js?v=20261228-1';
-import { politicalPhase } from './game-mode.js?v=20261228-1';
-import { lineChart, SERIES } from './charts.js?v=20261228-1';
-import { glyph } from './visuals.js?v=20261228-1';
-import { faceOf, playerOf } from './candidacy-cards.js?v=20261228-1';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261228-1';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261228-1';
-import { renderNationalView } from './national-view.js?v=20261228-1';
-import { renderQuirinale } from './presidency-view.js?v=20261228-1';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261228-1';
-import { renderActionFirst } from './action-first.js?v=20261228-1';
-import { donut } from './chart-kit.js?v=20261228-1';
-import { FORMS, electoralModeOf, formHasPresident, formOf } from '../core/game-modes.js?v=20261228-1';
-import { ballotPanel } from './regime-view.js?v=20261228-1';
-import { ballotStage } from '../core/regime-course.js?v=20261228-1';
+import { renderProgram } from './program-view.js?v=20261228-2';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261228-2';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261228-2';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261228-2';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261228-2';
+import { formatDate } from '../core/time.js?v=20261228-2';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261228-2';
+import { societyMood } from '../core/society-engine.js?v=20261228-2';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261228-2';
+import { rewardOffer } from './funds-ad.js?v=20261228-2';
+import { politicalPhase } from './game-mode.js?v=20261228-2';
+import { lineChart, SERIES } from './charts.js?v=20261228-2';
+import { glyph } from './visuals.js?v=20261228-2';
+import { faceOf, playerOf } from './candidacy-cards.js?v=20261228-2';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261228-2';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261228-2';
+import { renderNationalView } from './national-view.js?v=20261228-2';
+import { renderQuirinale } from './presidency-view.js?v=20261228-2';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261228-2';
+import { renderActionFirst } from './action-first.js?v=20261228-2';
+import { donut } from './chart-kit.js?v=20261228-2';
+import { FORMS, electoralModeOf, formHasPresident, formOf } from '../core/game-modes.js?v=20261228-2';
+import { ballotPanel } from './regime-view.js?v=20261228-2';
+import { ballotStage } from '../core/regime-course.js?v=20261228-2';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -226,7 +226,7 @@ function raceRow(race, { state, leader, options }) {
   const stand = !leader && race.round && ['planned', 'confirmed'].includes(race.status) && today <= race.windowClosesAt && options?.player
     ? (candidacyOf?.kind === 'player'
       ? `<button type="button" class="secondary-button" data-race-action="withdraw" data-race-id="${esc(race.id)}">Ritira la candidatura</button>`
-      : options.player.available ? `<button type="button" class="primary-button is-hero" data-race-action="stand" data-race-id="${esc(race.id)}">Mi candido</button>` : `<small class="sx-note">Non puoi candidarti: ${esc(options.player.reason ?? '')}</small>`) : '';
+      : options.player.available ? `<button type="button" class="primary-button is-hero cta-main" data-race-action="stand" data-race-id="${esc(race.id)}">Mi candido</button>` : `<small class="sx-note">Non puoi candidarti: ${esc(options.player.reason ?? '')}</small>`) : '';
   const picker = choosing && options ? `${roster(state, race, options, current)}<div class="eh-race-pick"><label><span>Candidato scelto</span><select data-race-pick="${esc(race.id)}" aria-label="Candidato per ${esc(race.label)}"><option value="none" ${current === 'none' ? 'selected' : ''}>Nessun candidato</option>${groups}</select></label><button type="button" class="primary-button" data-race-action="confirm" data-race-id="${esc(race.id)}">Conferma</button></div>` : '';
   const play = race.status === 'confirmed' && candidacyOf?.kind === 'player' && open && state.campaign?.status !== 'active' ? `<button type="button" class="secondary-button" data-race-action="play" data-race-id="${esc(race.id)}" data-race-level="${esc(race.level)}">Guida la campagna ${arrow}</button>` : '';
   // the candidacy of the player stays valid after the candidacies close: until the vote it is filed, and the party runs the campaign he does not lead

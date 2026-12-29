@@ -19,7 +19,7 @@ import { searchPairing, sweepRunningMatches, tickLive, handleMultiplayer, ensure
 import { reportsForStaff } from './worker-mp-chat.js';
 import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
 import { handlePush, pushSweep, deliverPending, forgetSession, purgeUserPush, cleanupPush } from './worker-push.js';
-import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
+import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS, RECOVERY_SCHEMA } from './worker-constants.js';
 import { resolveAds, resolveAppodeal, appodealKillSwitch, APPODEAL_MODE, PLATFORMS, IOS_APPODEAL_ENABLED } from './src/data/ads-config.js';
 const ARCHIVE_KEY = 'archivio-condiviso';
 const PIN_KEY = 'pin-amministratore';
@@ -145,6 +145,8 @@ const MAX_UNPACKED_CHARS = 14_000_000;
 const MAX_SAVES = 12;
 const HISTORY_KEEP = 6;
 const ACCOUNT_FAILURES = 10;
+// Wrong passwords for ONE account, whatever the address they come from and whatever else that address did well: the limit of the address alone is cleared by any successful sign-in from it.
+const LOGIN_FAILURES_PER_ACCOUNT = 30;
 // New accounts from one address in 15 minutes: counted on their own, so that creating an account is never booked as a failed attempt.
 const ACCOUNT_CREATIONS = 10;
 // Password recovery and e-mail checks: few requests from one address and few for one address of mail.
@@ -443,6 +445,26 @@ async function accountGuard(db, request, scope, limit = ACCOUNT_FAILURES, clean 
   const count = () => db.prepare('INSERT INTO attempts (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN ? - window_start > 900000 THEN 1 ELSE count + 1 END, window_start = CASE WHEN ? - window_start > 900000 THEN ? ELSE window_start END').bind(key, now, now, now, now).run();
   return { blocked: !fresh && row.count >= limit, fail: count, record: count, clear: () => db.prepare('DELETE FROM attempts WHERE key = ?').bind(key).run() };
 }
+// ---------- account security: recovery code, change of password, other devices ----------
+// The code is shown once and only its SHA-256 is kept (80 random bits: nothing to guess). One per account; a new password, however it was chosen, cancels it.
+const ensureRecovery = db => db.prepare(RECOVERY_SCHEMA[0]).run();
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 32 letters and figures that cannot be mistaken for one another
+const newRecoveryCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte, index) => `${index && index % 4 === 0 ? '-' : ''}${RECOVERY_ALPHABET[byte % 32]}`).join('');
+const recoveryCodeOf = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+const subjectOf = async value => (await sha256(value)).slice(0, 32);
+// A new password: the hash changes, every other session ends, pending reset links and the recovery code stop working. `keep`: the session that asked (none after a recovery).
+async function setPassword(db, userId, proof, keep = null) {
+  const salt = randomToken(16);
+  await db.batch([db.prepare('UPDATE users SET salt = ?, hash = ?, iterations = ? WHERE id = ?').bind(salt, await proofHash(proof, salt, 5000), 5000, userId), db.prepare('DELETE FROM email_tokens WHERE user_id = ? AND purpose = ?').bind(userId, 'reset')]);
+  await ensureRecovery(db); await db.prepare('DELETE FROM account_recovery WHERE user_id = ?').bind(userId).run();
+  return endSessions(db, userId, keep);
+}
+async function endSessions(db, userId, keep = null) {
+  const { results } = await db.prepare('SELECT token_hash AS tokenHash FROM sessions WHERE user_id = ?').bind(userId).all();
+  const gone = (results ?? []).map(row => row.tokenHash).filter(hash => hash !== keep);
+  for (const hash of gone) { await db.batch([db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash), db.prepare('DELETE FROM session_renewals WHERE new_hash = ? OR old_hash = ?').bind(hash, hash)]); await forgetSession(db, hash); }
+  return gone.length;
+}
 async function openSession(db, userId) {
   const token = randomToken(32);
   await db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), userId, new Date().toISOString(), Date.now() + ACCOUNT_SESSION_DAYS * 86_400_000).run();
@@ -658,6 +680,7 @@ async function sendMail(env, { to, subject, text }) {
 // Everything of one account, in one D1 batch (all or nothing): saves, their history, the address, tokens, sessions, the notice of inactivity and the account. Used by the deletion the player asks for
 // and by the retention of inactive accounts (which is switched off, see below).
 async function deleteAccountData(db, userId) {
+  await ensureRecovery(db); await db.prepare('DELETE FROM account_recovery WHERE user_id = ?').bind(userId).run();
   await db.batch([
     db.prepare('DELETE FROM saves WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM save_history WHERE user_id = ?').bind(userId),
@@ -936,7 +959,7 @@ async function handleAccounts(request, env, url) {
   const path = url.pathname.replace(/\/+$/, '');
   const mail = mailConfigured(env);
   // The game asks whether the service answers before offering the account (no data, no session needed). `email` says whether messages can really be sent from here.
-  if (path === '/api/account/status' && request.method === 'GET') return json(request, { ok: true, service: 'accounts', features: ['account-delete', 'save-protocol-2', 'save-history', 'daily-reward', 'reward-time', 'reward-center', 'reward-blocks', 'reward-community', ...(wheelEnabled(env) ? ['wheel'] : []), ...(env.LOGOS ? ['logo-sync'] : []), ...(mail ? ['email-recovery'] : [])], email: mail, emailRequired: env.ACCOUNT_EMAIL_REQUIRED === '1' });
+  if (path === '/api/account/status' && request.method === 'GET') return json(request, { ok: true, service: 'accounts', features: ['account-delete', 'save-protocol-2', 'save-history', 'password-change', 'recovery-code', 'daily-reward', 'reward-time', 'reward-center', 'reward-blocks', 'reward-community', ...(wheelEnabled(env) ? ['wheel'] : []), ...(env.LOGOS ? ['logo-sync'] : []), ...(mail ? ['email-recovery'] : [])], email: mail, emailRequired: env.ACCOUNT_EMAIL_REQUIRED === '1' });
   // Advertising, no account needed: the remote configuration (short cache) and the booking of a rewarded video of a device without an account (its id as the owner of the row).
   if (path === '/api/account/ads/config' && request.method === 'GET') { const response = json(request, { ok: true, ...adsPublic(env), ...appodealRemote(env) }); response.headers.set('cache-control', 'public, max-age=300'); return response; }
   if (path === '/api/account/ads/reward' && request.method === 'POST') {
@@ -975,9 +998,11 @@ async function handleAccounts(request, env, url) {
       await noteActivity(env, db, id);
       return json(request, { username, token: await openSession(db, id), expiresInDays: ACCOUNT_SESSION_DAYS, ...(verification ? { emailVerification: verification } : {}) }, 201);
     }
+    const own = await accountGuard(db, request, 'accesso-utente', LOGIN_FAILURES_PER_ACCOUNT, false, await subjectOf(username));
+    if (own.blocked) return json(request, { error: 'Troppi tentativi: riprova tra 15 minuti.' }, 429);
     const user = await db.prepare('SELECT id, username, salt, hash, iterations FROM users WHERE username = ?').bind(username).first();
-    if (!user || !equalStrings(await proofHash(proof, user.salt, user.iterations), user.hash)) { await guard.fail(); return json(request, { error: 'Nome utente o password non corretti.' }, 401); }
-    await guard.clear();
+    if (!user || !equalStrings(await proofHash(proof, user.salt, user.iterations), user.hash)) { await guard.fail(); await own.fail(); return json(request, { error: 'Nome utente o password non corretti.' }, 401); }
+    await guard.clear(); await own.clear();
     await noteActivity(env, db, user.id);
     return json(request, { username: user.username, token: await openSession(db, user.id), expiresInDays: ACCOUNT_SESSION_DAYS });
   }
@@ -1002,6 +1027,25 @@ async function handleAccounts(request, env, url) {
     }
     return json(request, answer);
   }
+  // The recovery code instead of the e-mail: the same answer for an unknown name, a missing code and a wrong one.
+  if (path === '/api/account/recover-code' && request.method === 'POST') {
+    const guard = await accountGuard(db, request, 'codice', RECOVERY_PER_IP);
+    const body = await request.json().catch(() => ({}));
+    const username = String(body.username ?? '').trim().toLowerCase();
+    const own = await accountGuard(db, request, 'codice-utente', ACCOUNT_FAILURES, false, await subjectOf(username));
+    if (guard.blocked || own.blocked) return json(request, { error: 'Troppi tentativi: riprova tra 15 minuti.' }, 429);
+    if (!/^[\da-f]{64}$/.test(String(body.proof ?? ''))) return json(request, { error: 'Password non valida.' }, 400);
+    await ensureRecovery(db);
+    const user = await db.prepare('SELECT id FROM users WHERE username = ?').bind(username).first();
+    const row = user ? await db.prepare('SELECT code_hash AS hash FROM account_recovery WHERE user_id = ?').bind(user.id).first() : null;
+    const given = await sha256(recoveryCodeOf(body.code));
+    if (!row || !equalStrings(given, row.hash)) { await guard.fail(); await own.fail(); return json(request, { error: 'Nome utente o codice di recupero non corretti.' }, 401); }
+    // used once: the line is taken before the password changes, so that two requests with the same code cannot both pass
+    if (!(await db.prepare('DELETE FROM account_recovery WHERE user_id = ? AND code_hash = ?').bind(user.id, row.hash).run()).meta?.changes) return json(request, { error: 'Nome utente o codice di recupero non corretti.' }, 401);
+    await setPassword(db, user.id, body.proof);
+    await guard.clear(); await own.clear(); await (await accountGuard(db, request, 'accesso-utente', LOGIN_FAILURES_PER_ACCOUNT, false, await subjectOf(username))).clear();
+    return json(request, { ok: true, message: 'Password cambiata: accedi con la nuova password. Il codice usato non vale più.' });
+  }
   if ((path === '/api/account/reset/check' || path === '/api/account/reset') && request.method === 'POST') {
     const guard = await accountGuard(db, request, 'reimposta', RECOVERY_PER_IP * 2);
     if (guard.blocked) return json(request, { error: 'Troppi tentativi: riprova tra 15 minuti.' }, 429);
@@ -1020,6 +1064,7 @@ async function handleAccounts(request, env, url) {
     if (!row) return invalid();
     const salt = randomToken(16);
     // The new password replaces the old one; every session of the account ends (a stolen session does not survive the change) and no other recovery link stays valid.
+    await ensureRecovery(db); await db.prepare('DELETE FROM account_recovery WHERE user_id = ?').bind(row.userId).run();
     await db.batch([
       db.prepare('UPDATE users SET salt = ?, hash = ?, iterations = ? WHERE id = ?').bind(salt, await proofHash(body.proof, salt, 5000), 5000, row.userId),
       db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(row.userId),
@@ -1060,10 +1105,31 @@ async function handleAccounts(request, env, url) {
     await db.prepare('INSERT INTO session_renewals (new_hash, old_hash, user_id, at) VALUES (?, ?, ?, ?)').bind(fresh, account.tokenHash, account.id, new Date().toISOString()).run();
     return json(request, { renewed: true, username: account.username, token, expiresInDays: ACCOUNT_SESSION_DAYS });
   }
+  // Security of the account, each one with the password proved again: change it (the other devices are signed out), sign out the other devices, make a recovery code.
+  if (['/api/account/password', '/api/account/sessions/end', '/api/account/recovery-code'].includes(path) && request.method === 'POST') {
+    const guard = await accountGuard(db, request, 'sicurezza', ACCOUNT_FAILURES, false, account.id);
+    if (guard.blocked) return json(request, { error: 'Troppi tentativi: riprova tra 15 minuti.' }, 429);
+    const body = await request.json().catch(() => ({}));
+    if (!/^[\da-f]{64}$/.test(String(body.proof ?? ''))) return json(request, { error: 'Inserisci la password per confermare.' }, 400);
+    const user = await db.prepare('SELECT salt, hash, iterations FROM users WHERE id = ?').bind(account.id).first();
+    if (!user || !equalStrings(await proofHash(body.proof, user.salt, user.iterations), user.hash)) { await guard.fail(); return json(request, { error: 'Password non corretta.' }, 403); }
+    await guard.clear();
+    if (path === '/api/account/password') {
+      if (!/^[\da-f]{64}$/.test(String(body.next ?? ''))) return json(request, { error: 'Password non valida.' }, 400);
+      return json(request, { ok: true, ended: await setPassword(db, account.id, body.next, account.tokenHash) });
+    }
+    if (path === '/api/account/sessions/end') return json(request, { ok: true, ended: await endSessions(db, account.id, account.tokenHash) });
+    const code = newRecoveryCode();
+    await ensureRecovery(db);
+    await db.prepare('INSERT INTO account_recovery (user_id, code_hash, created_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, created_at = excluded.created_at').bind(account.id, await sha256(recoveryCodeOf(code)), new Date().toISOString()).run();
+    return json(request, { ok: true, code });
+  }
   if (path === '/api/account/me' && request.method === 'GET') {
     const count = await db.prepare('SELECT COUNT(*) AS saves FROM saves WHERE user_id = ?').bind(account.id).first();
     const email = await db.prepare('SELECT email, verified_at AS verifiedAt FROM user_emails WHERE user_id = ?').bind(account.id).first();
-    return json(request, { username: account.username, createdAt: account.createdAt, saves: count?.saves ?? 0, maxSaves: MAX_SAVES, email: email ? { masked: maskEmail(email.email), verified: Boolean(email.verifiedAt) } : null });
+    await ensureRecovery(db);
+    const recovery = await db.prepare('SELECT created_at AS createdAt FROM account_recovery WHERE user_id = ?').bind(account.id).first();
+    return json(request, { recoveryCode: recovery ? { createdAt: recovery.createdAt } : null, username: account.username, createdAt: account.createdAt, saves: count?.saves ?? 0, maxSaves: MAX_SAVES, email: email ? { masked: maskEmail(email.email), verified: Boolean(email.verifiedAt) } : null });
   }
   // Add or change the address of an account (also an old one, without email): the password is proved again, the address stays unverified until the link in the message is opened.
   if ((path === '/api/account/email' || path === '/api/account/email/resend') && request.method === 'POST') {

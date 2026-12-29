@@ -214,4 +214,63 @@ await flushing; globalThis.fetch = baseFetch;
 ok(vault.pendingRevocations().includes(t2), 'La revoca aggiunta durante lo svuotamento della coda non viene persa.');
 ok(await account.flushRevocations() >= 1 && await statusOf(t2) === 401 && await statusOf(t1) === 401, 'Alla fine tutte le sessioni in sospeso sono chiuse sul server.');
 
+// 14. Il deposito non risponde: non è «nessuna sessione». Nulla si cancella, si riprova, la sessione torna
+asNative(true); native.broken = false; webFull = false; map.clear(); nativeStore.clear(); vault.__resetVaultForTests({ pauses: [0, 0, 0] });
+await vault.hydrateSession();
+await account.login('vault.uno', 'password-del-deposito');
+const kept = account.currentAccount().token;
+const realGet = native.get;
+let failures = 1;
+native.get = async args => { if (args.key === 'session' && failures-- > 0) throw new Error('Keystore occupato'); return realGet(args); };
+vault.__resetVaultForTests(); asNative(true); await vault.hydrateSession();
+ok(account.currentAccount()?.token === kept && vault.vaultIssue() === null, 'Un errore momentaneo di lettura: al nuovo tentativo la sessione c’è.');
+native.get = async args => { if (args.key === 'session') throw new Error('Keystore occupato'); return realGet(args); };
+const beforeRecord = map.get(KEY);
+vault.__resetVaultForTests(); asNative(true); await vault.hydrateSession();
+ok(account.currentAccount() === null && vault.vaultIssue() === 'session-unreadable', 'Lettura sempre fallita: il problema è dichiarato.');
+ok(map.get(KEY) === beforeRecord && nativeStore.has('session'), 'Né il record né il deposito vengono toccati.');
+vault.continueWithoutSession();
+ok(map.get(KEY) === beforeRecord && nativeStore.has('session'), '«Continua senza account» non cancella una sessione che non si è potuta leggere.');
+ok(await account.retryRestore() === false, 'Finché il deposito non risponde il ripristino dice di no.');
+native.get = realGet;
+ok(await account.retryRestore() === true && account.currentAccount()?.token === kept && await me() === 200, 'Quando il deposito risponde la stessa sessione torna.');
+
+// 15. Deposito vuoto con un record «secure»: dichiarato, e il record cambia solo se il giocatore sceglie di continuare senza account
+const saved = nativeStore.get('session'); nativeStore.delete('session');
+vault.__resetVaultForTests(); asNative(true); await vault.hydrateSession();
+ok(vault.vaultIssue() === 'session-missing' && record().vault === 'secure', 'La sessione mancante non viene data per chiusa da sola.');
+nativeStore.set('session', saved);
+ok(await account.retryRestore() === true, 'Se ricompare, il nuovo tentativo la riprende.');
+nativeStore.delete('session');
+vault.__resetVaultForTests(); asNative(true); await vault.hydrateSession();
+vault.continueWithoutSession();
+ok(record().vault === 'signed-out' && record().username === 'vault.uno', 'Scelta «continua senza account»: resta solo il nome.');
+
+// 16. Android: accesso appena fatto e app chiusa a forza prima che il WebView scrivesse il record: fa fede il deposito
+const asAndroid = () => { asNative(true); globalThis.Capacitor.getPlatform = () => 'android'; };
+asAndroid(); map.clear(); nativeStore.clear(); vault.__resetVaultForTests(); await vault.hydrateSession();
+await account.login('vault.uno', 'password-del-deposito');
+const written = account.currentAccount().token;
+map.clear(); vault.__resetVaultForTests(); asAndroid(); await vault.hydrateSession();
+ok(account.currentAccount()?.token === written && record()?.vault === 'secure', 'Android: record perso, la sessione del deposito è ripresa.');
+// ma un logout resta un logout, anche se lo svuotamento del deposito non è riuscito
+const realRemove = native.remove;
+native.remove = async () => { throw new Error('chiusura a metà'); };
+await account.logout();
+native.remove = realRemove;
+ok(nativeStore.has('session'), '(il deposito è rimasto pieno, come dopo una chiusura a metà)');
+vault.__resetVaultForTests(); asAndroid(); await vault.hydrateSession();
+ok(account.currentAccount() === null && !nativeStore.has('session'), 'Android: dopo il logout la vecchia sessione non torna.');
+
+// 17. Un 401 che non viene dal servizio (pagina di accesso di una rete) non disconnette
+await account.login('vault.uno', 'password-del-deposito');
+globalThis.fetch = async () => new Response('<html>accedi alla rete</html>', { status: 401, headers: { 'content-type': 'text/html' } });
+await account.accountInfo().catch(() => null);
+globalThis.fetch = async () => { throw new TypeError('offline'); };
+await account.accountInfo().catch(() => null);
+globalThis.fetch = async () => new Response('{}', { status: 503, headers: { 'content-type': 'application/json' } });
+await account.accountInfo().catch(() => null);
+globalThis.fetch = baseFetch;
+ok(account.currentAccount()?.username === 'vault.uno' && await me() === 200, 'Errori di rete e risposte estranee non toccano la sessione.');
+
 console.log(`check-session-vault: PASS (${passed} verifiche)`);

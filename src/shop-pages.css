@@ -165,3 +165,7 @@
 .shop-bundle-modes > .shop-badge { z-index: 1; left: 18px; background: var(--sh-gold, #c4a66a); }
 @media (max-width: 760px) { .shop-overlay .shop-bundle-modes { grid-template-columns: minmax(0, 1fr); } .shop-bundle-modes > .sm-art { min-height: 200px; border-radius: 14px 14px 0 0; } .shop-bundle-modes > .sm-text { padding: 18px 16px; } }
 @media (forced-colors: active) { .shop-overlay .shop-bundle-modes { border-color: CanvasText; background: Canvas; } }
+
+/* On a phone the preview sits above the catalogue: a longer or shorter name must not change its height and move the page */
+@media (max-width: 820px) { .sf-now b, .sf-now p { min-height: 2lh; } .sf-now p { margin: 0; } }
+@media (max-width: 340px) { .sf-now b { min-height: 1lh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }

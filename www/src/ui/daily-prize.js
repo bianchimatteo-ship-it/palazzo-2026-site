@@ -1,7 +1,7 @@
 // The prize of the day as the player sees it: ready and not taken («Riscatta», «Più tardi»), just taken, and the one video that can double it. Drawings only, from the snapshot of rewards-service.js; used by the
 // window of ui/app.js, the page of the rewards and the deposit (hub). The button of the video stays wherever the prize is, until it is doubled.
-import { RESOURCE } from '../data/rewards-center.js?v=20261228-1';
-import { esc } from './charts.js?v=20261228-1';
+import { RESOURCE } from '../data/rewards-center.js?v=20261228-2';
+import { esc } from './charts.js?v=20261228-2';
 
 const value = option => (option.type === 'funds' || option.type === 'treasury' ? `+${Number(option.amount).toLocaleString('it-IT')} €` : `+${option.amount}`);
 export const prizeLine = option => `<b class="daily-value">${esc(value(option))}</b> <span>${esc(RESOURCE[option.type]?.label ?? '')}</span>`;

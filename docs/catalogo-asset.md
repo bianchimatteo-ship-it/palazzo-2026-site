@@ -1,6 +1,6 @@
 # Catalogo degli asset e delle icone
 
-Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 72 voci, 1546 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 24,1 MB, nel repository e non pubblicate col gioco.
+Scritto da `node scripts/check-assets.mjs --write` dal registro `src/data/assets.js`: non modificarlo a mano. 76 voci, 1631 KB in tutto (ognuna si scarica solo quando serve); sorgenti Blender 25,3 MB, nel repository e non pubblicate col gioco.
 
 Per rifare un'immagine (Blender 5.3): `Blender -b --factory-startup -P art/blender/<script> -- <cartella> <scena>`, poi il comando di esportazione del gruppo (serve Pillow, solo qui). I pezzi comuni sono in `art/blender/comune.py` e `art/blender/pezzi.py`. Il gioco non dipende da Blender.
 
@@ -27,6 +27,17 @@ Sorgente: `art/blender/ruota.py`. Dove si vede: Ruota, premi, depositi. Componen
 | `premio-capitale` | Capitale politico | `premio-capitale` (`premio-capitale.blend`) | `src/art/premio-capitale.webp` | 260×194 | 15,3 KB |
 | `premio-preparazione` | Preparazione elettorale | `premio-preparazione` (`premio-preparazione.blend`) | `src/art/premio-preparazione.webp` | 260×248 | 9,5 KB |
 | `premio-tesoreria` | Tesoreria del partito | `premio-tesoreria` (`premio-tesoreria.blend`) | `src/art/premio-tesoreria.webp` | 241×260 | 10,5 KB |
+
+## Pacchetti di fondi del Negozio
+
+Sorgente: `art/blender/fondi.py`. Dove si vede: Negozio, Fondi: una moneta ogni 1.000 €. Componenti: `src/ui/shop-view.js`, `src/shop.css`. Senza il file: il disegno a tratto dei fondi. Movimento: ferma. Esportazione: `python3 scripts/build-fondi.py <cartella dei PNG>`.
+
+| ID | Nome | Scena e sorgente | File | Misure | Peso |
+| --- | --- | --- | --- | --- | --- |
+| `fondi-6000` | Fondi personali | `fondi-6000` (`fondi-6000.blend`) | `src/art/fondi-6000.webp` | 420×265 | 6,5 KB |
+| `fondi-15000` | Fondi personali | `fondi-15000` (`fondi-15000.blend`) | `src/art/fondi-15000.webp` | 420×265 | 11,7 KB |
+| `fondi-40000` | Fondi personali | `fondi-40000` (`fondi-40000.blend`) | `src/art/fondi-40000.webp` | 420×265 | 26,3 KB |
+| `fondi-100000` | Fondi personali | `fondi-100000` (`fondi-100000.blend`) | `src/art/fondi-100000.webp` | 420×265 | 40,6 KB |
 
 ## Ruota: cornici e gettone
 

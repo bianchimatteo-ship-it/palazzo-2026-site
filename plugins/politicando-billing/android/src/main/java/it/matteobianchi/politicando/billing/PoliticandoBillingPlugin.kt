@@ -152,7 +152,8 @@ class PoliticandoBillingPlugin : Plugin() {
         out.put("type", if (product.productType == BillingClient.ProductType.SUBS) "subs" else "inapp")
         out.put("title", product.title)
         out.put("description", product.description)
-        val one = product.oneTimePurchaseOfferDetails
+        // (a one-time product created with purchase options may have no «legacy» offer: the first of its offers carries the price)
+        val one = product.oneTimePurchaseOfferDetails ?: product.oneTimePurchaseOfferDetailsList?.firstOrNull()
         if (one != null) {
             out.put("formattedPrice", one.formattedPrice)
             out.put("priceMicros", one.priceAmountMicros)
@@ -215,6 +216,8 @@ class PoliticandoBillingPlugin : Plugin() {
                 val token = call.getString("offerToken")
                 if (token.isNullOrEmpty()) { answer(call, "state" to "ERROR", "purchases" to JSArray(), "code" to "no-offer"); return }
                 part.setOfferToken(token)
+            } else if (product.oneTimePurchaseOfferDetails == null) {
+                product.oneTimePurchaseOfferDetailsList?.firstOrNull()?.offerToken?.let { part.setOfferToken(it) }
             }
             val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(part.build()))
             val ref = call.getString("accountRef")

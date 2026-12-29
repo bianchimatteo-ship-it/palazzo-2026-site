@@ -1,10 +1,10 @@
 // What the pages of the shop share: the state of a product and its one action, the price returned by the store, the character on its stage, the two packs of the avatar.
-import { AD_FREE, getProduct, missingInstead } from '../data/billing-catalog.js?v=20261228-1';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261228-1';
-import { avatarFullSvg } from './stage-art.js?v=20261228-1';
-import { niche } from './profile-art.js?v=20261228-1';
-import { glyph } from './visuals.js?v=20261228-1';
-import { esc } from './charts.js?v=20261228-1';
+import { AD_FREE, getProduct, missingInstead } from '../data/billing-catalog.js?v=20261228-2';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261228-2';
+import { avatarFullSvg } from './stage-art.js?v=20261228-2';
+import { niche } from './profile-art.js?v=20261228-2';
+import { glyph } from './visuals.js?v=20261228-2';
+import { esc } from './charts.js?v=20261228-2';
 
 export const RECOMMENDED = Object.freeze({ adfree: 'six-months', fondi: 'politicando_funds_40000', archivio: 'politicando_archive_plus', personalizzazione: 'politicando_wardrobe_presidential' });
 export const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
@@ -14,17 +14,17 @@ export const SAMPLE = { ...DEFAULT_AVATAR, face: 'maschile', skin: 'chiara', hai
 export const TYPE = Object.freeze({ once: ['Una tantum', 'shop-type is-once'], sub: ['Abbonamento', 'shop-type is-sub'], funds: ['Fondi personali', 'shop-type is-funds'], free: ['Gratis', 'shop-type is-free'], mode: ['Modalità', 'shop-type is-mode'], day: ['Una giornata', 'shop-type is-free'], season: ['Stagione', 'shop-type is-season'] });
 export const type = key => `<span class="${TYPE[key][1]}">${TYPE[key][0]}</span>`;
 // the line under a button that cannot be pressed: why, and what to expect (the price above stays visible: it is the store's)
-export const WHY_TEXT = Object.freeze({ closed: 'Acquisti non ancora attivi. Il prezzo è quello dello store.', soon: 'Questo prodotto non è ancora disponibile sullo store.', web: 'Si acquista dall’app per Android e iPhone.', partial: 'Ne possiedi già una parte: ti basta quello che manca.' });
+export const WHY_TEXT = Object.freeze({ closed: 'Acquisti non ancora attivi. Il prezzo è quello dello store.', soon: 'Questo prodotto non è ancora disponibile sullo store.', web: 'Si acquista dall’app per Android e iPhone.', offline: 'Il servizio non ha risposto: controlla la rete e riapri il Negozio.', partial: 'Ne possiedi già una parte: ti basta quello che manca.' });
 // the word on a button that cannot be pressed: what is missing, when it is known
-const NOT_NOW = Object.freeze({ web: 'Nell’app', closed: 'Non ancora attivo' });
+const NOT_NOW = Object.freeze({ web: 'Nell’app', closed: 'Non ancora attivo', offline: 'Non raggiungibile' });
 export const whyLine = why => (WHY_TEXT[why] ? `<p class="shop-why">${esc(WHY_TEXT[why])}</p>` : '');
 export const owned = id => `<span class="shop-owned" data-shop-product="${esc(id)}">${glyph('shield', 16)}<span>Posseduto</span></span>`;
 // the button follows WHY the product can or cannot be bought (service.reason): never a buy button for a product the service does not offer
 export const buyButton = (id, why, { offer = null, label = 'Acquista' } = {}) => why === 'owned' ? owned(id)
   : why === 'partial' ? partialButton(id)
-  : why === 'login' ? `<button type="button" class="shop-buy" data-shop-login data-shop-product="${esc(id)}">Accedi per acquistare</button>`
-  : why === 'available' ? `<button type="button" class="shop-buy" data-shop-buy="${esc(id)}" data-shop-product="${esc(id)}"${offer ? ` data-shop-offer="${esc(offer)}"` : ''}>${esc(label)}</button>`
-  : `<button type="button" class="shop-buy" disabled aria-disabled="true" data-shop-product="${esc(id)}">${NOT_NOW[why] ?? 'Non disponibile'}</button>`;
+  : why === 'login' ? `<button type="button" class="shop-buy cta-main" data-shop-login data-shop-product="${esc(id)}">Accedi per acquistare</button>`
+  : why === 'available' ? `<button type="button" class="shop-buy cta-main" data-shop-buy="${esc(id)}" data-shop-product="${esc(id)}"${offer ? ` data-shop-offer="${esc(offer)}"` : ''}>${esc(label)}</button>`
+  : `<button type="button" class="shop-buy cta-main" disabled aria-disabled="true" data-shop-product="${esc(id)}">${NOT_NOW[why] ?? 'Non disponibile'}</button>`;
 export const priceBlock = (price, per = '') => (price ? `<p class="shop-price">${esc(price)}${per ? `<small>${esc(per)}</small>` : ''}</p>` : '');
 export const list = items => `<ul class="shop-list">${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
 export const facts = rows => `<div class="shop-facts">${rows.map(([title, items]) => `<section><h4>${esc(title)}</h4>${list(items)}</section>`).join('')}</div>`;
@@ -49,7 +49,7 @@ export const BUNDLE = 'politicando_presidential_bundle', COMPLETE = 'politicando
 // who already owns a part of a bundle is led to the product that holds what is missing (data/billing-catalog.js missingInstead), with its own page and its own price from the store
 const PAGE_OF = Object.freeze({ politicando_wardrobe_presidential: ['data-shop-detail="wardrobe_presidential"', 'Vedi il Guardaroba'], politicando_accessories: ['data-shop-detail="accessories"', 'Vedi gli Accessori'], politicando_mode_monarchia: ['data-shop-tab="modalita"', 'Vedi la Monarchia assoluta'], politicando_mode_crisi: ['data-shop-tab="modalita"', 'Vedi la Crisi di regime'], politicando_presidential_bundle: ['data-shop-detail="bundle"', 'Vedi il Pacchetto Avatar'], politicando_archive_plus: ['data-shop-tab="archivio"', 'Vedi Archivio Plus'] });
 let rightsNow = () => false;
-const partialButton = id => { const next = missingInstead(getProduct(id), rightsNow) ?? []; return next.map(item => `<button type="button" class="shop-buy" ${PAGE_OF[item][0]} data-shop-missing="${item}">${PAGE_OF[item][1]}</button>`).join(''); };
+const partialButton = id => { const next = missingInstead(getProduct(id), rightsNow) ?? []; return next.map(item => `<button type="button" class="shop-buy cta-main" ${PAGE_OF[item][0]} data-shop-missing="${item}">${PAGE_OF[item][1]}</button>`).join(''); };
 export const setShopRights = snap => { rightsNow = key => Boolean(snap.entitlements?.[key]?.active); };
 export const priceOf = (snap, id) => snap.products[id]?.formattedPrice ?? null;
 export const packOwned = (snap, pack) => Boolean(snap.entitlements?.[PREMIUM_ENTITLEMENT[PREMIUM_PACKS[pack][0]]]?.active);

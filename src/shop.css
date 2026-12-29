@@ -73,7 +73,10 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-price small { color: var(--sh-ink-3); font: 500 12.5px/1.2 var(--font-ui); }
 .shop-section .shop-amount { font: 700 25px/1.1 var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .shop-card .shop-buy, .shop-card .shop-owned { margin-top: auto; }
-.shop-coins ellipse { fill: #d8bf88; stroke: #6f5a2e; stroke-width: 1.2; } .shop-coins path { fill: #a98a50; stroke: #6f5a2e; stroke-width: 1.2; }
+.shop-money { display: block; object-fit: contain; max-width: 100%; }
+.shop-fund > .shop-money { height: 88px; width: auto; justify-self: center; align-self: center; }
+.shop-get, .shop-pay { display: grid; gap: 2px; } .shop-get > span, .shop-pay > span { color: var(--sh-ink-2); font: 600 13px/1.3 var(--font-ui); }
+.shop-pay { padding-top: 10px; border-top: 1px solid var(--sh-line-2); }
 /* actions: one gold button to buy, an outline to look, a flat plate when nothing can be done */
 .shop-cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .shop-buy { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 13px 22px 11px; overflow: hidden; border-radius: 11px; border: 1.5px solid var(--sh-gold); color: #1d1a14; background: var(--sh-gold); font: 700 15px/1.2 var(--font-ui); cursor: pointer; transition: border-color .14s ease, transform .14s ease; }
@@ -194,3 +197,9 @@ html:lang(en) .mrec-slot.is-open::before { content: "Advertisement"; }
 @media (max-width: 400px) { .menu-rw-main { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 11px; padding: 13px 12px; } .menu-rw-wheel img { width: 54px; height: 54px; } .menu-rw-main .menu-shop-go { display: none; } }
 @media (prefers-reduced-motion: reduce) { .menu-rewards { transition: none; } .menu-rewards:hover { transform: none; } }
 .shop-odds { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 10px 0 0; color: var(--sh-ink-3); font-size: 13.5px; line-height: 1.4; }
+
+/* The purchase buttons have the look of «Nuova partita» (theme.css .cta-main: its colours are the variables used here). */
+.shop-buy.cta-main, .shop-buy.cta-main:hover:not(:disabled) { border: 1.5px solid var(--cta-gold-line); background: var(--cta-ground); color: var(--cta-ink); font-weight: 800; }
+.shop-buy.cta-main:hover:not(:disabled) { border-color: var(--sh-gold); }
+.shop-buy.cta-main:disabled { border: 1.5px dashed var(--cta-gold-line); background: var(--cta-ground); color: var(--cta-ink); opacity: .6; filter: saturate(.45); }
+@media (forced-colors: active) { .shop-buy.cta-main { border: 2px solid CanvasText; background: Canvas; color: CanvasText; } }

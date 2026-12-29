@@ -3,8 +3,9 @@
 // (CHEST_PRODUCTS of data/billing-catalog.js); what is inside never reaches a Multiplayer match.
 //   argento        5.000 € of personal funds and TWO more prizes. While a Silver object is missing the first of the two is always one of those missing; the second is a resource or another missing object
 //   tricolore      three resources, always, each in a declared range (TRICOLORE), and one object of the collection «Bandiera»
-//   presidenziale  four resources, always, each in a declared range (PRESIDENTIAL: its lowest value is above the highest of the Tricolore), and TWO different objects of the collection «Colle» (four objects). With one missing: that one and a
-//                  resource; with none missing: two resources (PRESIDENTIAL_INSTEAD). Until 26/12/2026 it held the four pieces of «Palazzo»: who has them keeps them, no chest gives them any more (RETIRED_ITEMS)
+//   presidenziale  four resources, always, each in a declared range (PRESIDENTIAL: its lowest value is above the highest of the Tricolore), and TWO different objects of the collection «Colle» (five objects, every pair equally likely). With one missing: that one and a
+//                  resource; with none missing: two resources (PRESIDENTIAL_INSTEAD). Until 26/12/2026 it held the four pieces of «Palazzo»: who has them keeps them. The outfit «Gran Gala del Palazzo» is back since
+//                  29/12/2026, inside «Colle»; no chest gives the other three pieces (RETIRED_ITEMS)
 // The two Tricolori of the Pass have an `edition` and hold the three objects declared by their level: nothing is drawn.
 // ONE RULE FOR ALL: an object already owned is out of the draw. While the collection misses something the chest gives something missing; when it is complete it gives no more objects, and in their place a resource (ALTERNATIVE), said before the
 // opening. A whole outfit is owned piece by piece: who has only its trousers receives the jacket and the shoes.
@@ -26,7 +27,7 @@ export const TRICOLORE = Object.freeze([range('capital', 20, 30), range('prep', 
 const top = (type, min, max, step = 1) => Object.freeze({ kind: 'buono', type, min, max, step, rarity: 'esclusivo' });
 export const PRESIDENTIAL = Object.freeze([top('capital', 40, 60), top('prep', 30, 50), top('treasury', 15_000, 25_000, 500), top('funds', 30_000, 50_000, 1000)]);
 // The objects of the Presidenziale and how many of them, all different, come out of one chest while they are missing.
-export const COLLE_ITEMS = Object.freeze(['badge-stella-colle', 'frame-torrino', 'win-luci-colle', 'title-alta-rappresentanza']), COLLE_EACH = 2;
+export const COLLE_ITEMS = Object.freeze(['badge-stella-colle', 'frame-torrino', 'win-luci-colle', 'title-alta-rappresentanza', 'avatar-outfit-gran-gala']), COLLE_EACH = 2;
 // The object that closes the Tricolore: three families that alternate, one for each opening. Each family gives its first piece not owned; a family already complete is skipped.
 export const BONUS = Object.freeze({
   tricolore: Object.freeze([Object.freeze(['room-loggia', 'card-notte-repubblica']), Object.freeze(['frame-tricolore', 'badge-coccarda']), Object.freeze(['win-frecce', 'title-alfiere'])])
@@ -48,10 +49,11 @@ export const COLLECTIONS = Object.freeze({
   colle: Object.freeze({ name: 'Colle', items: COLLE_ITEMS })
 });
 export const SETS = Object.freeze({ 'avatar-outfit-gran-gala': Object.freeze(['avatar-trousers-gran-gala', 'avatar-shoes-gran-gala']) });
-export const CHEST_ITEMS = Object.freeze([...new Set(Object.values(COLLECTIONS).flatMap(c => c.items))]);
-// Given by a chest once and by none any more: who has it keeps it and wears it, nobody else is shown it.
+// every id a chest can give, the trousers and the shoes of an outfit included
+export const CHEST_ITEMS = Object.freeze([...new Set(Object.values(COLLECTIONS).flatMap(c => c.items.flatMap(id => [id, ...(SETS[id] ?? [])])))]);
+// PALAZZO_ITEMS: what the first Presidenziali held. RETIRED_ITEMS: given by a chest once and by none any more: who has it keeps it and wears it, nobody else is shown it.
 export const PALAZZO_ITEMS = Object.freeze(['avatar-outfit-gran-gala', 'frame-alta-carica', 'room-salone-feste', 'card-quirinale']);
-export const RETIRED_ITEMS = Object.freeze(['room-salone-specchi', ...PALAZZO_ITEMS, ...Object.values(SETS).flat()]);
+export const RETIRED_ITEMS = Object.freeze(['room-salone-specchi', ...PALAZZO_ITEMS.filter(id => !COLLE_ITEMS.includes(id))]);
 // What a voucher of a chest becomes in the Reward Center: a party without a treasury takes the same value as personal funds, a resource already full stays in the deposit until there is room.
 export const voucherPayload = prize => ({ options: prize.type === 'treasury' ? [{ type: 'treasury', amount: prize.amount }, { type: 'funds', amount: prize.amount }] : [{ type: prize.type, amount: prize.amount }], ...(prize.type === 'treasury' ? { alternative: true } : {}) });
 

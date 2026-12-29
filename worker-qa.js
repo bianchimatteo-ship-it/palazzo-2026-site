@@ -6,7 +6,7 @@
 // Every row carries the mark «qa-test» and is not a purchase: nothing is written in `purchases`, and the prizes claimed with it, chests included, stay in the deposit of that account of TEST. `revoke` takes all of it back, claims and waiting vouchers included,
 // so that the claims can be tried again. No migration, no catalogue and no table of its own: only a note in the KV of TEST says since when an account has it.
 import { PROFILE_ITEMS, isFree } from './src/data/cosmetics.js';
-import { COLLECTIONS, RETIRED_ITEMS } from './src/data/chests.js';
+import { COLLECTIONS, COLLE_ITEMS, RETIRED_ITEMS, partsOf } from './src/data/chests.js';
 import { ACHIEVEMENTS, tierItems } from './src/data/achievements.js';
 import { FREE, LEVELS, PREMIUM, configOf, xpAt } from './src/data/pass-season.js';
 import { MODE_PRODUCTS } from './src/data/mode-access.js';
@@ -32,7 +32,7 @@ export const QA_ENTITLEMENTS = Object.freeze([...MODE_PRODUCTS.map(item => item.
 const LAST = Object.freeze(['win-argento', 'win-frecce', 'title-alfiere', 'frame-torrino', 'title-alta-rappresentanza']);
 const QA_CHESTS = Object.freeze([['tricolore', 3], ['argento', 2], ['presidenziale', 1]]);
 const inside = new Set([...['onori', 'picchetto'].flatMap(key => COLLECTIONS[key].items), ...LAST, ...RETIRED_ITEMS]);
-export const qaItems = () => [...new Set([...PROFILE_ITEMS.filter(item => !isFree(item.id) && !inside.has(item.id)).map(item => item.id), ...[...FREE, ...PREMIUM].flatMap(item => item.items ?? []), ...ACHIEVEMENTS.flatMap(def => [0, 1, 2, 3].flatMap(tier => tierItems(def, tier)))])];
+export const qaItems = () => [...new Set([...PROFILE_ITEMS.filter(item => !isFree(item.id) && !inside.has(item.id)).map(item => item.id), ...[...FREE, ...PREMIUM].flatMap(item => item.items ?? []), ...ACHIEVEMENTS.flatMap(def => [0, 1, 2, 3].flatMap(tier => tierItems(def, tier))), ...COLLE_ITEMS.flatMap(partsOf).filter(id => !inside.has(id))])];   // the outfit of «Colle» is not a profile item: named here
 const noteKey = userId => `qa:${userId}`;
 
 async function grant(env, db, userId, now) {

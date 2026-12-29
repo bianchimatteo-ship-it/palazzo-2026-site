@@ -18,3 +18,6 @@ export const MAIL_SUBJECTS = Object.freeze({
 export const RETENTION = Object.freeze({ inactivityMonths: 12, noticeDays: 30, batch: 50 });
 
 export const PORTAL_PATHS = /^\/(?:index\.html|portal\.(?:js|css)|privacy(?:-en)?\.html|support(?:-en)?\.html|termini\.html|terms-en\.html|elimina-account\.html|delete-account-en\.html|favicon\.(?:ico|svg)|app-ads\.txt|src\/legal\.css|src\/legal\/delete-account\.js|src\/data\/repositories\/(?:account-sync|career-visibility|session-vault)\.js)?$/;
+
+// The one-time recovery code of an account (migrations/0038_account_recovery.sql); the Worker creates the table on first use.
+export const RECOVERY_SCHEMA = Object.freeze(['CREATE TABLE IF NOT EXISTS account_recovery (user_id TEXT PRIMARY KEY, code_hash TEXT NOT NULL, created_at TEXT NOT NULL)']);

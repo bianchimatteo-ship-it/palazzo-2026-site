@@ -1,5 +1,5 @@
 // THE LOGO OF A CLUB, drawn: the shape, the field, the symbol and the three colours of src/data/club-logo.js become one picture (an SVG inside an <img>, so nothing in it is ever a part of the page). The uploaded one, when there is one and it is already here, takes its place.
-import { cleanCrest, defaultCrest } from '../data/club-logo.js?v=20261228-1';
+import { cleanCrest, defaultCrest } from '../data/club-logo.js?v=20261228-2';
 const f = n => Number(n.toFixed(2)), esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const seal = () => Array.from({ length: 96 }, (_, i) => { const a = i / 96 * Math.PI * 2, r = 45 + 3.4 * Math.cos(a * 16); return `${i ? 'L' : 'M'}${f(50 + r * Math.sin(a))} ${f(56 - r * Math.cos(a))}`; }).join('') + 'Z';
 const SHAPE = { scudo: 'M50 5 92 18V56C92 82 75 99 50 108 25 99 8 82 8 56V18Z', tondo: 'M50 9a47 47 0 1 0 .01 0Z', esagono: 'M50 6 93 31V81L50 106 7 81V31Z', stendardo: 'M12 6H88V91L50 106 12 91Z', rombo: 'M50 5 96 56 50 107 4 56Z', sigillo: seal() };

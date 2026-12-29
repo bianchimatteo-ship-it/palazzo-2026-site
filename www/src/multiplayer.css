@@ -515,7 +515,7 @@ li.rk-row{content-visibility:auto;contain-intrinsic-size:auto 50px}
 .rk-more{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;padding:4px 12px}.rk-more button{min-height:44px}.rk-total{margin:8px 2px 0;color:var(--ink-2);font-size:13px}
 @media (max-width:620px){.rk-board{--rk:46px}.rk-row,.rk-own{grid-template-columns:38px 34px minmax(0,1fr) auto;gap:8px;padding:0 12px 0 4px}.rk-who strong{font-size:14px}}
 @media (max-width:340px){.rk-row,.rk-own{grid-template-columns:32px 34px minmax(0,1fr) auto;gap:7px}}
-.mp-rank-first .sx-tabs{margin-bottom:12px}@media (max-width:430px){.rk-who small{font-size:11.5px;letter-spacing:-.01em}}
+.mp-rank-first .sx-tabs{margin-bottom:12px}.mp-rank-first .rk-board{margin-top:0}.mp-root .mp-rank-first .sx-card-head h3{font-size:1.25rem;line-height:1.25}@media (max-width:430px){.rk-who small{font-size:11.5px;letter-spacing:-.01em}}
 /* seven destinations on one line: where the room is little the two long names have their short form (the button keeps the whole name for who listens) */
 .mpn-short{display:none}@media (min-width:601px) and (max-width:1860px){.mpn-long{display:none}.mpn-short{display:inline}}@media (min-width:1501px) and (max-width:1860px){.mpn-who strong{max-width:110px}}
 /* the places are never squeezed to fit: the strip scrolls sideways (topbar.css shows the arrows) and the open page is brought into view (ui/mp-shell.js) */

@@ -199,7 +199,7 @@ entitlements.set(account.username, {});
 const view = tab => renderShop(service.snapshot(), service, { tab, careerLabel: 'Mario Rossi' });
 for (const [tab] of SHOP_TABS) assert.ok(view(tab).length > 200);
 assert.match(view('adfree'), /Semestrale/); assert.equal((view('adfree').match(/data-shop-plan=/g) ?? []).length, 4); assert.match(view('adfree'), /FP-six-months/); ok('Ad-Free: four plans with the Google Play prices');
-const fondi = view('fondi'); for (const a of ['6.000 €', '15.000 €', '40.000 €', '100.000 €']) assert.ok(fondi.includes(a)); assert.match(fondi, /FP-politicando_funds_40000/); ok('Funds: the four packs');
+const fondi = view('fondi'); for (const a of ['6.000', '15.000', '40.000', '100.000']) { assert.ok(fondi.includes(`<span>Ricevi</span><h3 class="shop-amount">${a}</h3><span>fondi personali</span>`), a); assert.ok(!fondi.includes(`${a} €`), 'the money of the game is never written like a price'); } assert.match(fondi, /<span>Prezzo di acquisto<\/span><p class="shop-price">FP-politicando_funds_40000<\/p>/); ok('Funds: the four packs, what is received apart from the price of the store');
 for (const tab of ['adfree', 'fondi']) assert.equal((view(tab).match(/shop-badge/g) ?? []).length, 1, tab);
 assert.ok(/is-recommended[^>]*data-shop-plan="six-months"|data-shop-plan="six-months"[^>]*>.*?shop-badge/s.test(view('adfree')) || /shop-plan is-recommended" data-shop-plan="six-months"/.test(view('adfree'))); assert.equal(RECOMMENDED.fondi, 'politicando_funds_40000'); ok('one «CONSIGLIATO» badge for category on the right product');
 assert.match(view('archivio'), /Archivio Plus/); assert.match(view('personalizzazione'), /Guardaroba Presidenziale/); assert.match(view('personalizzazione'), /Accessori Politici/); { for (const [id, fields] of Object.entries(avatar.PREMIUM_PACKS)) for (const cat of fields) {   // the fitting room shows one category at a time: every piece of the pack is there, drawn
@@ -237,7 +237,7 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   entitlements.set(account.username, {});
   const web = createBillingService({ plugin, api, entitlements, store, account: () => account, native: false });
   await web.refresh(); const w = renderShop(web.snapshot(), web, { tab: 'fondi' });
-  assert.equal((w.match(/Prezzi e acquisti disponibili nell’app/g) ?? []).length, 1); assert.match(w, /class="shop-buy" disabled aria-disabled="true"[^>]*>Nell’app<\//); assert.ok(!/data-shop-buy=/.test(w) && !/FP-/.test(w)); assert.equal((renderShop(web.snapshot(), web, { tab: 'adfree' }).match(/Prezzi e acquisti disponibili/g) ?? []).length, 1);
+  assert.equal((w.match(/Prezzi e acquisti disponibili nell’app/g) ?? []).length, 1); assert.match(w, /class="shop-buy cta-main" disabled aria-disabled="true"[^>]*>Nell’app<\//); assert.ok(!/data-shop-buy=/.test(w) && !/FP-/.test(w)); assert.equal((renderShop(web.snapshot(), web, { tab: 'adfree' }).match(/Prezzi e acquisti disponibili/g) ?? []).length, 1);
   ok('web preview: no prices, no buy button, says that purchases are in the Android app');
   server.enabled = false; await service.refresh(); const closed = renderShop(service.snapshot(), service, { tab: 'fondi' });
   assert.match(closed, /Acquisti non ancora attivi/); assert.ok(!/data-shop-buy=/.test(closed)); assert.match(closed, /FP-politicando_funds_6000/); server.enabled = true; await service.refresh(); ok('purchases closed on the server: quiet note, prices shown, nothing buyable');
@@ -255,7 +255,7 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   assert.match(shopCss, /max-width: 820px[\s\S]*\.shop-tabs \{ display: grid; grid-template-columns: repeat\(auto-fit/); ok('mobile categories: a grid that wraps, nothing cut, no sideways scroll');
   { const have = { ...service.snapshot(), entitlements: { wardrobe_presidential: { active: true } } }, h = renderShop(have, service, { tab: 'personalizzazione' }); assert.ok(!/data-shop-buy="politicando_presidential_bundle"/.test(h)); assert.match(h, /ti basta quello che manca/); ok('the pair of packs is not sold to who already owns one of them'); }
   const arch = renderShop(service.snapshot(), service, { tab: 'archivio' }); assert.equal((arch.match(/<span class="shop-slot[ "]/g) ?? []).length, 10); assert.equal((arch.match(/shop-slot is-plus/g) ?? []).length, 5); ok('Archive: ten slots, five of them the Plus ones');
-  assert.match(renderShop(service.snapshot(), service, { tab: 'fondi' }), /class="shop-coins"/); ok('funds illustrated');
+  const coins = renderShop(service.snapshot(), service, { tab: 'fondi' }); for (const amount of [6000, 15000, 40000, 100000]) assert.match(coins, new RegExp(`data-shop-product="politicando_funds_${amount}">(?:<span class="shop-badge">[^<]*</span>)?<img class="shop-money" src="[^"]*fondi-${amount}\\.webp`)); ok('each funds pack shows its own pile of coins');
 }
 { // Google Play answers the weekly plan as "weekly-vs": the shop shows it as the logical "weekly", with the store price and offer token
   const original = plugin.queryProducts;

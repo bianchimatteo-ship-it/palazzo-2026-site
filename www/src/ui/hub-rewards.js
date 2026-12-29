@@ -1,9 +1,9 @@
 // «Ricompense»: the page of what comes every day, drawn first for a phone. The wheel in the middle (silver: the free spin; gold: the four of a Premium day), one action at a time under it, what can be won with its picture, the prize of the day with its
 // week, where the other prizes are, the last spins. A drawing from the snapshots of wheel-service.js and deposit-service.js: nothing is decided here, and no odds are written here: they are told where a purchase is confirmed (wheel-odds.js).
-import { WHEEL, PREMIUM_SPINS } from '../data/wheel.js?v=20261228-1';
-import { todayCard } from './hub-deposit.js?v=20261228-1';
-import { amountOf, artUrl, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, resourceName } from './hub-kit.js?v=20261228-1';
-import { assetUrl, RESOURCE_ASSET } from '../data/assets.js?v=20261228-1';
+import { WHEEL, PREMIUM_SPINS } from '../data/wheel.js?v=20261228-2';
+import { todayCard } from './hub-deposit.js?v=20261228-2';
+import { amountOf, artUrl, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, resourceName } from './hub-kit.js?v=20261228-2';
+import { assetUrl, RESOURCE_ASSET } from '../data/assets.js?v=20261228-2';
 
 const SLICES = WHEEL.free.length, TURN = 360 / SLICES, R = 206, rad = degrees => (degrees - 90) * Math.PI / 180, at = (degrees, radius) => `${(Math.cos(rad(degrees)) * radius).toFixed(2)} ${(Math.sin(rad(degrees)) * radius).toFixed(2)}`;
 export const leftText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), two = n => String(n).padStart(2, '0'); return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
@@ -43,7 +43,7 @@ function side(wheel, view, offer, rewards) {
   if (premium.tokens) return `<h4 id="wh-h">Giornata Premium</h4><div class="wh-token"><img src="${artUrl('gettone-ruota')}" width="72" height="72" alt=""><span><b>${premium.tokens === 1 ? 'Hai un gettone' : `Hai ${premium.tokens} gettoni`}</b><small>Vale una giornata: scegli tu quando usarlo.</small></span></div>${late}${go('Usa il gettone oggi', 'data-hub-wheel-day="activate"', ' is-gold')}`;
   if (premium.bought) return `<h4 id="wh-h">Giornata Premium</h4><p class="wh-fine">Oggi hai già comprato una giornata Premium: puoi comprarne un’altra domani.</p>${clock}`;
   const why = reason === 'web' ? ['Nell’app', 'Si acquista dall’app per Android e iPhone.'] : reason === 'closed' ? ['Non ancora attivo', 'Acquisti non ancora attivi.'] : ['Non disponibile', 'Questo prodotto non è ancora disponibile sullo store.'];
-  return `<h4 id="wh-h">Giornata Premium</h4>${perks}${price ? `<p class="wh-price"><b data-no-translate>${esc(price)}</b> <small>una giornata</small></p>` : ''}${late}${premium.test ? `${go('Prova senza pagare', 'data-hub-wheel-day="ask-test"', ' is-gold')}<p class="wh-fine">Solo su questo sito di TEST: nessun pagamento e nessun acquisto registrato.</p>` : reason === 'available' ? go('Attiva la giornata Premium', 'data-hub-wheel-day="ask-buy"', ' is-gold') : `<button type="button" class="hb-button wh-wide" disabled aria-disabled="true">${why[0]}</button><p class="wh-fine">${why[1]}</p>`}`;
+  return `<h4 id="wh-h">Giornata Premium</h4>${perks}${price ? `<p class="wh-price"><b data-no-translate>${esc(price)}</b> <small>una giornata</small></p>` : ''}${late}${reason === 'available' ? go('Attiva la giornata Premium', 'data-hub-wheel-day="ask-buy"', ' is-gold') : `<button type="button" class="hb-button wh-wide" disabled aria-disabled="true">${why[0]}</button><p class="wh-fine">${why[1]}</p>`}`;
 }
 export function wheelPanel(wheel, view, offer, rewards) {
   const { data } = wheel, kind = view.kind, dots = data.premium.active ? data.premium.left : data.premium.tokens, next = kind === 'premium' ? (data.premium.active && data.premium.left > 0 ? 'premium' : null) : data.free.left > 0 ? 'free' : data.bonus?.left > 0 ? 'bonus' : null, ready = !wheel.busy && next, tab = (id, name, n) => `<button type="button" class="wh-kind-b is-${id}${kind === id ? ' is-on' : ''}" aria-pressed="${kind === id}" data-hub-wheel="${id}"${wheel.busy ? ' disabled' : ''}><span>${name}</span>${n ? `<b>${n}</b>` : ''}</button>`;

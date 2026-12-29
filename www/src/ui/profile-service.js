@@ -32,8 +32,8 @@ export function createProfileService({ api, username = () => null, onChange = ()
       const [profile, pass] = await Promise.allSettled([api('/api/account/profile'), api('/api/account/pass')]);
       if (profile.status === 'fulfilled') accept(user, { profile: profile.value.profile }); else patch({ error: reason(profile.reason) });
       if (pass.status === 'fulfilled') accept(user, { pass: pass.value }); else if (pass.reason?.status === 404) patch({ passOn: false, pass: null });
-      // the QA fixture exists only on the private TEST site (worker-qa.js), where the Pass says `test`: nobody else asks
-      if (pass.status === 'fulfilled' && pass.value.test) { const qa = await api('/api/testlab/qa').catch(() => null); if (username() === user) patch({ qa: qa?.profile ? { profile: qa.profile, active: qa.active === true } : null }); }
+
+
       patch({ loading: false });
     })().finally(() => { running = null; }));
   }
@@ -56,7 +56,7 @@ export function createProfileService({ api, username = () => null, onChange = ()
     onRights(); say('ok', request.all ? 'Ricompense riscattate: gli oggetti sono nel tuo profilo, i premi nel deposito.' : 'Ricompensa riscattata.');
     return { ok: true, got };
   });
-  const test = kind => act(`prova-${kind}`, async user => { const out = await api('/api/account/pass/test', { method: 'POST', body: { kind } }); accept(user, { pass: out.pass }); onRights(); say('ok', kind === 'fine-abbonamento' ? 'Prova: l’abbonamento è terminato.' : 'Prova riuscita: Pass Premium attivo. Nessun pagamento.'); return { ok: true }; });
-  const qaAction = action => act(`qa-${action}`, async () => { const out = await api('/api/testlab/qa', { method: 'POST', body: { action } }); state = { ...state, busy: null, qa: { profile: out.profile, active: out.active === true } }; onRights(); await refresh(); say('ok', action === 'grant' ? 'Prova QA attiva: tutti i premi e le due modalità sono aperti su questo account di TEST.' : 'Prova QA chiusa: diritti, riscatti e buoni di prova sono stati tolti.'); return { ok: true }; });
-  return { refresh, save, claim, test, qaAction, snapshot: () => { current(); return state; }, clearMessage: () => { if (state.message) patch({ message: null }); }, say, forget: () => { forgetProfile(); state = { ...empty }; } };
+
+
+  return { refresh, save, claim, snapshot: () => { current(); return state; }, clearMessage: () => { if (state.message) patch({ message: null }); }, say, forget: () => { forgetProfile(); state = { ...empty }; } };
 }

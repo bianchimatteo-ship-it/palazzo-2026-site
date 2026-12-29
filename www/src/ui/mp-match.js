@@ -1,19 +1,19 @@
 // MULTIPLAYER — the pages of a match (Turno, Il tuo partito, Trattative, Classifica / Il tuo percorso, Cronaca), the room before it and the final screen. They are pages of the game: the header with the politician
 // and the main action, the resources of the week, the catalogue of the activities, the drawers, the section heroes and the cards are the markup of the career (game-mode.js, sections-kit.js), filled with what the
 // server says of this match. Nothing here computes a result: every figure comes from the Worker, and what the engine does not have is not shown.
-import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261228-1';
-import { CATEGORY_VISUALS, glyph, resText } from './visuals.js?v=20261228-1';
-import { localeOf } from '../core/i18n.js?v=20261228-1';
-import { avatarFullSvg } from './stage-art.js?v=20261228-1';
-import { avatarForGender } from '../core/avatar.js?v=20261228-1';
-import { finalScene, momentScene } from './mp-scene.js?v=20261228-1';
-import * as v2 from './multiplayer-v2.js?v=20261228-1';
-import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261228-1';
-import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261228-1';
-import { reactionSvg } from './prize-art.js?v=20261228-1';
-import { playedSvg } from './reaction-play.js?v=20261228-1';
-import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261228-1';
-import { decide, electionsPage, governmentPage, parliamentPage, pollsPage, programPage } from './mp-pages.js?v=20261228-1';
+import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261228-2';
+import { CATEGORY_VISUALS, glyph, resText } from './visuals.js?v=20261228-2';
+import { localeOf } from '../core/i18n.js?v=20261228-2';
+import { avatarFullSvg } from './stage-art.js?v=20261228-2';
+import { avatarForGender } from '../core/avatar.js?v=20261228-2';
+import { finalScene, momentScene } from './mp-scene.js?v=20261228-2';
+import * as v2 from './multiplayer-v2.js?v=20261228-2';
+import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261228-2';
+import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261228-2';
+import { reactionSvg } from './prize-art.js?v=20261228-2';
+import { playedSvg } from './reaction-play.js?v=20261228-2';
+import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261228-2';
+import { decide, electionsPage, governmentPage, parliamentPage, pollsPage, programPage } from './mp-pages.js?v=20261228-2';
 
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
 const ACTIVITY_ICON = { territorio: 'pin', media: 'mic', partito: 'flag', relazioni: 'link', risorse: 'money', elezioni: 'ballot', parlamento: 'dome' };
@@ -138,7 +138,7 @@ function rivalState(m) {
   return m.turn?.opponentConfirmed ? 'ha confermato la settimana' : rival ? 'sta ancora decidendo' : 'da trovare';
 }
 function mainAction(m) {
-  const o = m.options, g = m.game, done = doneWeek(m), close = () => `<button type="button" class="primary-button hq-close-week" data-mp-confirm${S.busy ? ' disabled' : ''}${S.busy === 'turn' ? ' aria-busy="true"' : ''}>${S.busy === 'turn' ? 'Invio…' : 'Chiudi la settimana'} ${arrow(15)}</button>`;
+  const o = m.options, g = m.game, done = doneWeek(m), close = () => `<button type="button" class="primary-button cta-main hq-close-week" data-mp-confirm${S.busy ? ' disabled' : ''}${S.busy === 'turn' ? ' aria-busy="true"' : ''}>${S.busy === 'turn' ? 'Invio…' : 'Chiudi la settimana'} ${arrow(15)}</button>`;
   const go = (id, label) => `<button type="button" class="primary-button" data-mp-goto="${id}">${label} ${arrow(15)}</button>`, tab = (id, label) => `<button type="button" class="primary-button" data-mp-tab="${id}">${label} ${arrow(15)}</button>`;
   const gov = g.govt?.phase === 'incarico' && g.govt.holder === m.me, offer = g.negotiations.find(n => n.status === 'proposta' && n.to === m.me);
   const stop = m.conclude?.status === 'pending' && m.conclude.seat !== m.me;
@@ -423,7 +423,7 @@ export function lobbyPage(m) {
   const wait = lobby ? `<div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>${m.visibility === 'open' ? 'La partita è fra quelle aperte' : 'Aspettiamo il secondo giocatore'}</strong><small>${m.visibility === 'open' ? `In attesa da ${waited} secondi: chiunque può accettarla.` : 'Quando entra, confermate le regole e si comincia.'}</small></div></div>` : '';
   const invite = lobby && m.owner ? `<div class="mp-code"><span class="section-kicker">CODICE D’INVITO</span>${code?.code ? `<strong data-mp-code>${esc(code.code)}</strong><small>Vale fino al ${esc(new Date(code.codeExpires).toLocaleString(localeOf(), { dateStyle: 'medium', timeStyle: 'short' }))} e si usa una volta sola.</small><div class="mp-actions"><button type="button" class="primary-button" data-mp-share="${esc(code.link)}">Condividi l’invito</button><button type="button" class="secondary-button" data-mp-copy="${esc(code.code)}">Copia il codice</button><button type="button" class="secondary-button" data-mp-copy="${esc(code.link)}">Copia il collegamento</button></div>` : '<small>Il codice si vede una volta sola, quando lo crei. Se l’hai perso, creane un altro: il vecchio smette di valere.</small>'}<div class="mp-actions"><button type="button" class="${code?.code ? 'ghost-button' : 'secondary-button'}" data-mp-invite>Crea un nuovo codice</button></div></div>` : '';
   const offer = lobby && m.owner && waited >= limit && !S.waitChoice[m.id] ? `<div class="mp-offer" role="alert"><strong>Non è ancora entrato nessuno</strong><p>Puoi continuare ad aspettare oppure cominciare subito contro l’AI: in quel caso la partita non conta per la classifica.</p><div class="mp-actions"><button type="button" class="secondary-button" data-mp-keep-waiting="${esc(m.id)}">Continua ad aspettare</button>${aiPick(`data-mp-to-ai="${esc(m.id)}"`)}</div></div>` : '';
-  const ready = m.status === 'ready' ? `<div class="mp-confirm"><p class="mp-note">${me?.startConfirmed ? 'Hai confermato.' : 'Leggi le regole e conferma: dopo non cambiano più.'} ${rival?.startConfirmed ? `${esc(rival.name)} ha già confermato.` : `${esc(rival?.name ?? 'L’avversario')} non ha ancora confermato.`}</p><div class="mp-actions"><button type="button" class="primary-button" data-mp-start="${esc(m.id)}"${me?.startConfirmed || S.busy ? ' disabled' : ''}${S.busy === 'start' ? ' aria-busy="true"' : ''}>${me?.startConfirmed ? 'In attesa dell’avversario…' : `Confermo e comincio ${arrow(15)}`}</button></div></div>` : '';
+  const ready = m.status === 'ready' ? `<div class="mp-confirm"><p class="mp-note">${me?.startConfirmed ? 'Hai confermato.' : 'Leggi le regole e conferma: dopo non cambiano più.'} ${rival?.startConfirmed ? `${esc(rival.name)} ha già confermato.` : `${esc(rival?.name ?? 'L’avversario')} non ha ancora confermato.`}</p><div class="mp-actions"><button type="button" class="primary-button cta-main" data-mp-start="${esc(m.id)}"${me?.startConfirmed || S.busy ? ' disabled' : ''}${S.busy === 'start' ? ' aria-busy="true"' : ''}>${me?.startConfirmed ? 'In attesa dell’avversario…' : `Confermo e comincio ${arrow(15)}`}</button></div></div>` : '';
   const live = cfg.format === 'live' && !gone ? `<p class="mp-note"><b>Partita in diretta:</b> comincia solo con entrambi collegati. La sala resta aperta ${S.rules.v2.liveLobbyMinutes} minuti.</p>` : '';
   return `${sectionHero({ kicker: cfg.game ? v2.modeLine(cfg, S.rules).toUpperCase() : `PRIMA VERSIONE · ${scenarioLabel(cfg.scenario).toUpperCase()}`, title: gone ? 'Partita annullata' : m.status === 'ready' ? 'Tutto pronto: conferma le regole' : 'Sala d’attesa', lead: gone ? 'Non è mai cominciata: non lascia tracce in classifica.' : 'Si comincia quando tutti e due avete confermato le regole.', icon: 'users' })}${facesCard(m)}<div class="mp-cols">${card({ kicker: 'LE REGOLE', title: v2.isEndless(cfg) ? 'Senza settimana finale' : S.rules.objectives.find(o => o.id === cfg.objective)?.label ?? 'La partita', body: `${rulesFacts(m)}${cfg.game ? `<details class="mp-fold" data-mp-fold="lobby-how"${S.expanded['lobby-how'] ? ' open' : ''}><summary><strong>Come si decide chi vince</strong></summary><div class="mp-fold-body">${v2.criteriaBlock(cfg, S.rules)}</div></details>` : ''}` })}${gone ? card({ kicker: 'E ADESSO', title: 'Un’altra partita', body: '<div class="mp-actions"><button type="button" class="primary-button" data-mp-view="home">Torna al Multiplayer</button></div>' }) : card({ kicker: m.status === 'ready' ? 'CONFERMA' : 'IN ATTESA', title: m.status === 'ready' ? 'Si parte insieme' : 'Invita e aspetta', body: `${wait}${live}${offer}${ready}${invite}<div class="mp-actions"><button type="button" class="ghost-button danger" data-mp-abandon="${esc(m.id)}">Annulla la partita</button></div>` })}</div>`;
 }

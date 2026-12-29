@@ -8,14 +8,19 @@ export const LOGIN_PATH = '/__test-login';
 export const LOGOUT_PATH = '/__test-logout';
 // Routes open WITHOUT the site password on the private TEST site. Two groups, nothing else (every other path, method or lookalike stays behind the password):
 //  1. Google Pub/Sub (RTDN): POST /api/billing/rtdn. Google cannot log in; the route refuses everything without a valid OIDC token (audience, service account, email_verified, expiry: worker-billing.js verifyPushToken).
-//  2. The TEST build of the Android app (the Internal Testing app declares this Worker as its API): only the account, save-sync, purchase, reward, profile and Pass routes it needs, and ONLY when TEST_APP_API_OPEN is exactly "1"
+//  2. The TEST build of the Android app (the Internal Testing app declares this Worker as its API): only the account, save-sync, purchase, reward, profile, Pass and Multiplayer routes it needs, and ONLY when TEST_APP_API_OPEN is exactly "1"
 //     (one variable closes them all again). Each of them keeps its own application authentication (account session, ownership checks, rate limits); the site password protects the web pages and the rest.
 // Matching is on the exact method and path (no trailing slash, no case folding, no query tricks: the query is not part of the pathname). OPTIONS (the CORS preflight, which carries no credentials and
 // returns no data) is open only for the paths of group 2.
 export const RTDN_PATH = '/api/billing/rtdn';
 const SLOT = '[a-z0-9-]{1,40}';
+// The Multiplayer: every route but «status» (which only says whether the service is on) asks for the account session and checks who is in the match (worker-multiplayer.js).
+const MP_PATH = /^\/api\/mp(\/[^/]{1,240}){1,5}$/;
 export const APP_API_ROUTES = Object.freeze([
+  ['GET', MP_PATH], ['POST', MP_PATH], ['PUT', MP_PATH],
   ['GET', '/api/account/status'], ['POST', '/api/account/register'], ['POST', '/api/account/login'], ['POST', '/api/account/logout'], ['GET', '/api/account/me'], ['DELETE', '/api/account'],
+  // the security of the account: password, other devices, recovery code (each asks for the password or the code again)
+  ['POST', '/api/account/password'], ['POST', '/api/account/sessions/end'], ['POST', '/api/account/recovery-code'], ['POST', '/api/account/recover-code'],
   ['GET', '/api/saves'], ['GET', new RegExp(`^/api/saves/${SLOT}$`)], ['PUT', new RegExp(`^/api/saves/${SLOT}$`)], ['DELETE', new RegExp(`^/api/saves/${SLOT}$`)],
   ['GET', new RegExp(`^/api/saves/${SLOT}/history$`)], ['GET', new RegExp(`^/api/saves/${SLOT}/history/[0-9]{1,9}$`)], ['POST', new RegExp(`^/api/saves/${SLOT}/restore$`)],
   ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'],

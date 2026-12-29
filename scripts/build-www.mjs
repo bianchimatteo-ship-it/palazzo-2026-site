@@ -89,6 +89,26 @@ if (LOCAL_API) {
 }
 
 // RELEASE build (POLITICANDO_RELEASE): the CSP of the app that goes to the stores does not list the ports of the local test harness (127.0.0.1:8791, localhost:8791): they exist for the site and the tests only.
+// ---------- 1b. the public build carries nothing that belongs to the testers ----------
+// A build that declares no Test or local Worker is the one for the stores: the code between /*<test>*/ and /*</test>*/ is left out, /*<public> … </public>*/ is switched on, and the two modules that only
+// draw and open the Test Lab are replaced by empty ones. The engine core/test-lab.js stays: the situations a new career starts in are made of its commands. A Test build keeps every source as it is.
+if (!TEST_ORIGIN && !LOCAL_API) {
+  const stubs = new Map([
+    ['src/core/lab-access.js', "const none = Object.freeze({ enabled: false, allowed: false, user: null, reason: null, checkedFor: null });\nexport const labAccess = () => none;\nexport const onLabAccess = () => () => {};\nexport async function refreshLabAccess() { return none; }\n"],
+    ['src/ui/lab-view.js', "export const labFilter = { cat: 'all', q: '' };\nexport function renderLabPage() { return ''; }\nexport function applyLabFilter() {}\n"]
+  ]);
+  for (const [name, content] of files) {
+    if (!name.endsWith('.js')) continue;
+    if (stubs.has(name)) { files.set(name, Buffer.from(stubs.get(name))); continue; }
+    const source = content.toString('utf8');
+    if (!/\/\*<\/?(test|public)>/.test(source)) continue;
+    const out = source.replace(/\/\*<test>\*\/[\s\S]*?\/\*<\/test>\*\//g, '').replace(/\/\*<public>\n?([\s\S]*?)<\/public>\*\//g, '$1');
+    if (/<\/?test>/.test(out)) fail(`Marcatore di prova non chiuso in ${name}.`);
+    files.set(name, Buffer.from(out));
+  }
+  for (const [name, content] of files) if (name.endsWith('.js') && /['`]\/api\/(testlab|account\/(pass\/test|deposit\/chest\/test-buy|bundle\/test-buy|wheel\/test-buy))/.test(content.toString('utf8'))) fail(`Chiamata riservata ai tester nella build pubblica: ${name}.`);
+}
+
 if (process.env.POLITICANDO_RELEASE && !LOCAL_API) files.set('index.html', Buffer.from(files.get('index.html').toString('utf8').replace(/ http:\/\/127\.0\.0\.1:8791 http:\/\/localhost:8791/, '')));
 
 // ---------- 2. one build stamp ----------

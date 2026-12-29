@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, missingInstead, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, hasRandomPrizes, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261228-1';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, missingInstead, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, hasRandomPrizes, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261228-2';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -36,11 +36,14 @@ const MESSAGES = {
   granted: 'Acquisto completato.'
 };
 
+// These two are not behind a sale switch of the server: a server that does not tell its switches («sales») is an older one that does not know them, and a payment made for them could not be verified.
+const NEWER_THAN_OLD_SERVER = new Set(['politicando_complete_bundle', 'politicando_reactions_pack']);
+
 export function createBillingService({ plugin, api, entitlements, store, account, native = true, storeName = STORE_GOOGLE, device = () => null, now = () => Date.now(), disclose = null }) {
   const apple = storeName === STORE_APPLE;
   const words = text => (apple ? text.replace('questo account Google Play', 'questo Apple ID').replace('Google Play', 'App Store') : text);
   const listeners = new Set();
-  let state = { passSeason: null, native, store: storeName, appleAccountToken: null, loggedIn: false, loaded: false, loading: false, purchasesEnabled: false, sales: {}, accountRef: null, products: {}, unavailable: [], credits: [], deliveries: [], purchases: [], busy: null, message: null };
+  let state = { passSeason: null, native, store: storeName, appleAccountToken: null, loggedIn: false, loaded: false, loading: false, purchasesEnabled: false, sales: {}, serverSales: false, overviewRead: false, overviewFailed: false, accountRef: null, products: {}, unavailable: [], credits: [], deliveries: [], purchases: [], busy: null, message: null };
   const emit = () => { for (const fn of listeners) { try { fn(snapshot()); } catch { /* a view never breaks the service */ } } };
   const patch = next => { state = { ...state, ...next }; emit(); };
   const say = (kind, text) => patch({ message: text ? { kind, text: words(text), at: now() } : null });
@@ -76,13 +79,13 @@ export function createBillingService({ plugin, api, entitlements, store, account
     patch({ products, unavailable: PRODUCT_IDS.filter(id => !products[id]) });
   }
   async function loadOverview() {
-    if (!loggedIn()) { entitlements.clear(); patch({ loggedIn: false, passSeason: null, credits: [], deliveries: [], purchases: [], purchasesEnabled: false, sales: {} }); return false; }
+    if (!loggedIn()) { entitlements.clear(); patch({ loggedIn: false, passSeason: null, credits: [], deliveries: [], purchases: [], purchasesEnabled: false, sales: {}, serverSales: false, overviewRead: false, overviewFailed: false }); return false; }
     try {
       const overview = await api.billingOverview();
       entitlements.set(account().username, overview.entitlements, Date.now(), overview.items ?? null, overview.pass === true);
-      patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, sales: overview.sales ?? {}, accountRef: overview.accountRef ?? null, appleAccountToken: overview.appleAccountToken ?? null, passSeason: overview.passSeason ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
+      patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, sales: overview.sales ?? {}, serverSales: Boolean(overview.sales), overviewRead: true, overviewFailed: false, accountRef: overview.accountRef ?? null, appleAccountToken: overview.appleAccountToken ?? null, passSeason: overview.passSeason ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
       return true;
-    } catch { patch({ loggedIn: true }); return false; }   // offline: what is cached stays
+    } catch { patch({ loggedIn: true, overviewFailed: true }); return false; }   // offline: what is cached stays
   }
   async function refresh() {
     if (state.loading) return snapshot();
@@ -100,7 +103,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!product) return 'soon';
     if (ownedAlready(product)) return 'owned';
     if (missingInstead(product, key => entitlements.has(key))) return 'partial';
-    if (!native || !state.purchasesEnabled || !saleOn(product) || !state.products[id]) return 'soon';
+    if (!native || !state.purchasesEnabled || !saleOn(product) || !state.products[id] || (NEWER_THAN_OLD_SERVER.has(id) && !state.serverSales)) return 'soon';
     if (product.kind === KIND.SUBSCRIPTION) return (state.products[id].offers ?? []).some(validOffer) ? 'available' : 'soon';
     return hasPrice(state.products[id]) ? 'available' : 'soon';
   }
@@ -113,7 +116,9 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (missingInstead(product, key => entitlements.has(key))) return 'partial';   // a part is already owned: the shop leads to what is missing, never to the whole again
     if (!native) return product.toCreate ? 'soon' : 'web';
     if (!loggedIn()) return 'login';
-    if (!state.purchasesEnabled || !saleOn(product)) return 'closed';
+    // the server has never answered: not «sales closed», just not known yet
+    if (state.overviewFailed && !state.overviewRead) return 'offline';
+    if (!state.purchasesEnabled || !saleOn(product) || (NEWER_THAN_OLD_SERVER.has(id) && !state.serverSales)) return 'closed';
     return availability(id) === 'available' ? 'available' : 'soon';
   }
 

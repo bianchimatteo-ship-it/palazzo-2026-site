@@ -20,7 +20,7 @@ const GATE = 'Accesso riservato.';
 const closedByGate = r => r.status === 401 && r.text === GATE;
 
 // ---- 1. the exact list
-const OPEN = [['GET', '/api/account/status'], ['POST', '/api/account/register'], ['POST', '/api/account/login'], ['POST', '/api/account/logout'], ['GET', '/api/account/me'], ['DELETE', '/api/account'],
+const OPEN = [['POST', '/api/account/password'], ['POST', '/api/account/sessions/end'], ['POST', '/api/account/recovery-code'], ['POST', '/api/account/recover-code'], ['GET', '/api/mp/status'], ['POST', '/api/mp/matches'], ['PUT', '/api/mp/matches/abc/turn'], ['GET', '/api/account/status'], ['POST', '/api/account/register'], ['POST', '/api/account/login'], ['POST', '/api/account/logout'], ['GET', '/api/account/me'], ['DELETE', '/api/account'],
   ['GET', '/api/saves'], ['GET', '/api/saves/c-uno'], ['PUT', '/api/saves/c-uno'], ['DELETE', '/api/saves/c-uno'], ['GET', '/api/saves/c-uno/history'], ['GET', '/api/saves/c-uno/history/3'], ['POST', '/api/saves/c-uno/restore'],
   ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'],
   ['POST', '/api/account/rewards/time'], ['POST', '/api/account/rewards/blocks'], ['POST', '/api/account/rewards/ad'], ['GET', '/api/account/rewards/daily'], ['POST', '/api/account/rewards/daily'],
@@ -33,11 +33,11 @@ ok(`the ${OPEN.length} routes of the app pass the site password (and are answere
 const CLOSED = [['GET', '/api/admin'], ['PUT', '/api/admin'], ['GET', '/api/admin/session'], ['POST', '/api/admin/session'], ['POST', '/api/admin/credential'], ['GET', '/api/admin/stats'], ['GET', '/api/admin/catalog-logos/x'],
   ['POST', '/api/translate'], ['GET', '/api/translate/status'], ['GET', '/api/logos'], ['PUT', '/api/logos/p1'], ['GET', '/api/ads/config'], ['GET', '/api/account/ads/config'], ['POST', '/api/account/ads/reward'],
   ['POST', '/api/account/email'], ['POST', '/api/account/email/resend'], ['POST', '/api/account/email/verify'], ['POST', '/api/account/recover'], ['POST', '/api/account/reset'], ['POST', '/api/account/reset/check'],
-  ['GET', '/api/account/rewards/community/x'], ['POST', '/api/account/rewards/community/tiktok'], ['GET', '/api/mp/status'], ['POST', '/api/mp/matches'], ['GET', '/api/push/status'], ['GET', '/api/testlab/status'],
+  ['GET', '/api/account/rewards/community/x'], ['POST', '/api/account/rewards/community/tiktok'], ['DELETE', '/api/mp/matches/abc'], ['GET', '/api/mp'], ['GET', '/api/mpx/status'], ['GET', '/api/mp/%2e%2e/admin'], ['GET', '/api/push/status'], ['GET', '/api/testlab/status'],
   ['POST', '/api/billing/apple/notifications'],
   ['GET', '/'], ['GET', '/index.html'], ['GET', '/src/main.js'], ['GET', '/sw.js'], ['GET', '/wrangler.test.local.jsonc'], ['GET', '/.dev.vars'], ['GET', '/__test-logout']];
 for (const [method, path] of CLOSED) { const r = await call(path, { method, raw: ['POST', 'PUT'].includes(method) ? '{}' : null }); assert.ok(closedByGate(r) || r.status === 200 && path === '/__test-logout', `${method} ${path} resta chiuso (stato ${r.status})`); }
-ok(`${CLOSED.length} routes stay behind the site password (admin, translate, logos, ads, e-mail and recovery, Multiplayer, push, Test Lab, Apple, pages and files)`);
+ok(`${CLOSED.length} routes stay behind the site password (admin, translate, logos, ads, e-mail and recovery, push, Test Lab, Apple, pages and files)`);
 for (const [method, path] of [['GET', '/api/account/register'], ['PUT', '/api/account/login'], ['GET', '/api/billing/verify'], ['POST', '/api/billing/entitlements'], ['HEAD', '/api/account/me'], ['PATCH', '/api/saves/c-uno'],
   ['GET', '/api/account/me/'], ['GET', '/api/account/ME'], ['GET', '/API/account/me'], ['GET', '/api/saves/C-UNO'], ['GET', '/api/saves/c_uno'], ['GET', '/api/saves/c-uno/history/x'], ['GET', '/api/saves/c-uno/history/1/2'], ['POST', '/api/saves/c-uno/restore/'],
   ['GET', '/api/saves/%2e%2e/admin'], ['GET', '/api/saves/c-uno%2fx'], ['POST', '/api/billing/verify/'], ['POST', '/api/billing/verifyx'], ['GET', '/api/account/me/../admin'], ['GET', `/api/saves/${'a'.repeat(41)}`],
@@ -64,10 +64,16 @@ local.env.TEST_ACCESS_PASSWORD = ''; assert.equal((await call('/api/account/stat
 // ---- 3. the routes keep their own authentication
 let r = await call('/api/account/me'); assert.equal(r.status, 401); assert.ok(!closedByGate(r)); ok('/api/account/me without an account session: 401 from the application, not from the gate');
 for (const [method, path] of [['GET', '/api/saves'], ['GET', '/api/billing/entitlements'], ['DELETE', '/api/account'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'], ['PUT', '/api/saves/c-uno'],
-  ...OPEN.slice(17)]) {
+  ...OPEN.slice(24)]) {
   for (const token of [null, 'inventato', `${'a'.repeat(64)}`]) { const x = await call(path, { method, token, raw: ['POST', 'PUT'].includes(method) ? '{}' : null }); assert.equal(x.status, 401, `${method} ${path} ${token ? 'with a fake token' : 'with no token'} → ${x.status}`); }
 }
 ok('saves, purchases, restore, deletion, rewards, deposit, profile and Pass refuse no token and invented tokens (401)');
+// the Multiplayer is past the site password for the app, never past the account
+local.env.MULTIPLAYER_ENABLED = '1';
+for (const [method, path] of [['GET', '/api/mp/matches'], ['GET', '/api/mp/open'], ['GET', '/api/mp/friends'], ['POST', '/api/mp/matches'], ['POST', '/api/mp/join'], ['GET', '/api/mp/matches/abc']]) {
+  for (const token of [null, 'inventato', `${'a'.repeat(64)}`]) { const x = await call(path, { method, token, raw: method === 'POST' ? '{}' : null }); assert.ok(!closedByGate(x)); assert.equal(x.status, 401, `${method} ${path} ${token ? 'with a fake token' : 'with no token'}`); }
+}
+ok('Multiplayer routes answer 401 from the application without a real account session');
 const register = async (username, password, ip) => { const proof = await client.passwordProof(username, password); const x = await call('/api/account/register', { method: 'POST', body: { username, proof }, ip }); assert.equal(x.status, 201, `${username}: ${x.status}`); return x.body.token; };
 const A = await register('prova.a', 'password-di-a', '203.0.113.21'), B = await register('prova.b', 'password-di-b', '203.0.113.22');
 const careerFor = slot => JSON.stringify({ career: { id: slot.replace(/^c-/, ''), electionHistory: [] }, clock: { currentDate: '2026-10-12' }, game: { week: { index: 1, number: 1 } } });

@@ -48,7 +48,8 @@ const helpers = ({ evaluate, waitFor, pause, version }) => {
       for (const row of document.querySelectorAll('.logo-row')) {
         row.scrollIntoView({ block: 'center' });
         const img = row.querySelector('.logo-row-mark img');
-        let decoded = false; if (img) { try { await img.decode(); decoded = img.naturalWidth > 0; } catch { decoded = false; } }
+        let decoded = false; if (img) { if (!img.complete) await new Promise(done => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 3000); });   // (a lazy picture starts when its row comes into view)
+          try { await img.decode(); decoded = img.naturalWidth > 0; } catch { decoded = false; } }
         out.push({ id: row.dataset.logoPartyId, custom: row.querySelector('[data-logo-state]')?.dataset.logoState === 'custom', decoded });
       }
       return out;

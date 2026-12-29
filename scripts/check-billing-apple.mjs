@@ -170,4 +170,36 @@ await local.close();
   local.env.CHEST_SALES_ENABLED = '1'; const t = put(tx({ transactionId: '2000000000079', originalTransactionId: '2000000000079', productId: 'politicando_chest_tricolore', appAccountToken: tokA, type: 'Consumable' })), signed = await sign(t), all = await Promise.all([1, 2].map(() => verify(A, signed, 'politicando_chest_tricolore')));
   assert.deepEqual([all.map(out => out.body.granted), new Set(all.map(out => out.body.chest.id)).size, rows('SELECT * FROM chest_draws').length], [[true, true], 1, 1]); ok('with the switch on, the same App Store transaction from two devices is one chest, drawn once');
 }
+// ---- every product of the App Store catalogue, one by one: one transaction verified with Apple = its own effect, written once. Each on a new account.
+{
+  const { STORE_PRODUCT_IDS, STORE_APPLE: APPLE, resolveStoreProduct, entitlementsOfProduct } = await import('../src/data/billing-catalog.js');
+  Object.assign(local.env, { BILLING_PURCHASES_ENABLED: 'true', CHEST_SALES_ENABLED: '1', MEGA_SALES_ENABLED: '1', PASS_ENABLED: '1', PASS_SALES_ENABLED: '1', MODES_SALES_ENABLED: '1', WHEEL_ENABLED: '1' });
+  const userIdOf = name => local.sqlite.prepare('SELECT id FROM users WHERE username = ?').get(name).id;
+  const count = (table, user) => { try { return local.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(user).n; } catch { return 0; } };
+  const TABLES = ['credit_ledger', 'reward_chests', 'pass_rights', 'wheel_days', 'entitlements', 'purchases'];
+  let k = 0;
+  for (const storeId of STORE_PRODUCT_IDS[APPLE]) {
+    const { product: item } = resolveStoreProduct(APPLE, storeId), name = `apple.catalogo.${++k}`, session = await register(name, 'password-del-catalogo'), id = userIdOf(name);
+    const appAccountToken = (await call('/api/billing/entitlements', { token: session })).body.appleAccountToken, number = `30000000000${String(k).padStart(2, '0')}`;
+    const type = item.kind === 'subscription' ? 'Auto-Renewable Subscription' : item.effect.type === 'pass' ? 'Non-Renewing Subscription' : item.kind === 'consumable' ? 'Consumable' : 'Non-Consumable';
+    const t = put(tx({ transactionId: number, originalTransactionId: number, productId: storeId, type, appAccountToken, ...(item.kind === 'subscription' ? { expiresDate: Date.now() + 20 * 86400000 } : {}) }));
+    if (item.kind === 'subscription') api.subs.set(number, { status: 1, tx: t, renewal: null });
+    const before = Object.fromEntries(TABLES.map(table => [table, count(table, id)]));
+    const first = await verify(session, await sign(t), storeId);
+    assert.equal(first.status, 200, `${storeId}: ${first.status} ${JSON.stringify(first.body)}`);
+    const after = Object.fromEntries(TABLES.map(table => [table, count(table, id)]));
+    const rights = JSON.stringify((await call('/api/billing/entitlements', { token: session })).body);
+    for (const key of entitlementsOfProduct(item)) assert.ok(rights.includes(key), `${storeId}: il diritto ${key} non risulta`);
+    const effect = item.effect.type;
+    if (effect === 'personal-funds') assert.equal(after.credit_ledger - before.credit_ledger, 1, `${storeId}: l’accredito`);
+    if (effect === 'chest') assert.equal(after.reward_chests - before.reward_chests, 1, `${storeId}: la cassa`);
+    if (effect === 'pass') assert.equal(after.pass_rights - before.pass_rights, 1, `${storeId}: il Pass`);
+    if (effect === 'wheel-day') assert.ok(after.wheel_days > before.wheel_days, `${storeId}: il giorno Premium`);
+    if (effect === 'mega-bundle') assert.ok(after.reward_chests - before.reward_chests === item.effect.chests.length && after.pass_rights > before.pass_rights && after.credit_ledger > before.credit_ledger, `${storeId}: tutto il pacchetto`);
+    const again = await verify(session, await sign(t), storeId);
+    assert.equal(again.status, 200, `${storeId} ripetuto: ${again.status} ${JSON.stringify(again.body)}`);
+    assert.deepEqual(Object.fromEntries(TABLES.map(table => [table, count(table, id)])), after, `${storeId}: la stessa transazione due volte non aggiunge niente`);
+  }
+  ok(`every App Store product of the catalogue (${k}), one by one: verified, given once, never twice (Apple simulated with a test certificate chain, no payment)`);
+}
 console.log(`billing apple: ${n} checks passed`);

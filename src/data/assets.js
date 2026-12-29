@@ -5,6 +5,8 @@ export const ASSETS = Object.freeze({
   // the four resources, small (beside a number or a word) and large (a prize, the wheel): the same object everywhere
   'risorsa-fondi': A('icona-fondi', 72, 72, 'money', 'Fondi personali'), 'risorsa-capitale': A('icona-capitale', 72, 72, 'scales', 'Capitale politico'),
   'risorsa-preparazione': A('icona-preparazione', 72, 72, 'megaphone', 'Preparazione elettorale'), 'risorsa-tesoreria': A('icona-tesoreria', 72, 72, 'ministry', 'Tesoreria del partito'),
+  // the funds packs of the shop: one coin is 1.000 € (art/blender/fondi.py), one size of coin in all four
+  ...Object.fromEntries([6000, 15000, 40000, 100000].map(amount => [`fondi-${amount}`, A(`fondi-${amount}`, 420, 265, 'money', 'Fondi personali')])),
   'premio-fondi': A('premio-fondi', 260, 166, 'money', 'Fondi personali'), 'premio-capitale': A('premio-capitale', 260, 194, 'scales', 'Capitale politico'), 'premio-preparazione': A('premio-preparazione', 260, 248, 'megaphone', 'Preparazione elettorale'), 'premio-tesoreria': A('premio-tesoreria', 241, 260, 'ministry', 'Tesoreria del partito'),
   'gettone-ruota': A('gettone-ruota', 240, 240, 'star', 'Gettone della ruota'), 'ruota-cornice': A('ruota-cornice', 760, 760, null, 'Cornice della ruota Premium'), 'ruota-cornice-argento': A('ruota-cornice-argento', 760, 760, null, 'Cornice della ruota gratuita'),
   // the three chests: closed and open for the lists, and the strip with the seven moments of the opening (ui/chest-scene.js)

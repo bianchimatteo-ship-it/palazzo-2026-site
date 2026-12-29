@@ -1,13 +1,14 @@
-import { mountApp } from './ui/app.js?v=20261228-1';
-import { hydrateSession } from './data/repositories/session-vault.js?v=20261228-1';
-import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261228-1';
-import { isNativeApp } from './data/repositories/account-sync.js?v=20261228-1';
-import { store } from './core/store.js?v=20261228-1';
-import { MATCH, leaveMatch } from './core/match-guest.js?v=20261228-1';
-import { ensureEngines } from './core/late-engines.js?v=20261228-1';
-import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261228-1';
-import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261228-1';
-import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261228-1';
+import { mountApp } from './ui/app.js?v=20261228-2';
+import { watchTree } from './core/i18n.js?v=20261228-2';
+import { hydrateSession, vaultIssue, retryRestore, continueWithoutSession, rememberedUsername } from './data/repositories/session-vault.js?v=20261228-2';
+import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261228-2';
+import { isNativeApp } from './data/repositories/account-sync.js?v=20261228-2';
+import { store } from './core/store.js?v=20261228-2';
+import { MATCH, leaveMatch } from './core/match-guest.js?v=20261228-2';
+import { ensureEngines } from './core/late-engines.js?v=20261228-2';
+import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261228-2';
+import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261228-2';
+import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261228-2';
 
 const BUILD = new URL(import.meta.url).searchParams.get('v');
 // iPhone and iPad (WKWebView, viewport-fit=cover): the content may run under the notch, the Dynamic Island and the home indicator, so the iOS-only rules of theme.css (class platform-ios) keep it inside the safe area.
@@ -134,20 +135,59 @@ try {
     refreshReference: () => store.setRealReference(reference(loaded(INSTITUTION_COLLECTIONS) ? governingEntityIds() : [])),
     retryData: () => retryMissingData().finally(refresh),
     // The creator of a career and the first game need the institutions and the documents: they are asked for at once and waited for.
-    needBackground: () => loadBackground()
+    needBackground: () => loadBackground(),
+    openAccount
   });
   window.__politicandoBooted = true;   // the start-up guard (boot-guard.js) stops watching: the screen is mounted
   window.__bootLeave?.(splash);
 } catch (error) { bootError(error); throw error; }
 }
 // The session of the account is read from the native vault (Keychain/Keystore) before the interface asks who is signed in: one call to the app, nothing on the web.
-const sessionReady = hydrateSession().catch(() => 'local');
+// A saved session that could not be restored is never passed over in silence (the game would open without account): the player is told, the restore is tried again, and going on
+// without the account is a choice made with a button. Nothing of the account is erased here.
+let openAccount = false;
+const sessionLost = () => ['session-unreadable', 'session-missing'].includes(vaultIssue());
+function sessionGate() {
+  if (!sessionLost()) return null;
+  return new Promise(resolve => {
+    window.__politicandoBooted = true;   // the screen is up and waits for the player: not a start that failed
+    const name = String(rememberedUsername() ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+    root.innerHTML = `<main class="session-gate" role="alertdialog" aria-labelledby="session-gate-title" aria-describedby="session-gate-text"><img src="./icons/logo-politicando-240.webp" alt="" width="120" height="120">
+      <h1 id="session-gate-title">Sessione non ripristinata</h1>
+      <p id="session-gate-text">Non sono riuscito a riaprire la sessione${name ? ` dell’account «${name}»` : ''} su questo telefono. L’account e le partite salvate non sono stati toccati.</p>
+      <p class="session-gate-note" data-gate-note role="status"></p>
+      <button type="button" class="primary-button cta-main" data-gate="retry">Riprova</button>
+      <button type="button" class="secondary-button" data-gate="login">Accedi di nuovo</button>
+      <button type="button" class="ghost-button" data-gate="guest">Continua senza account</button></main>`;
+    watchTree(root);   // the screen comes before the app: the phrase book translates it here
+    let done = false, busy = false;
+    const leave = () => { done = true; removeEventListener('visibilitychange', again); resolve(); };
+    const retry = async byHand => {
+      if (done || busy) return;
+      busy = true;
+      const note = root.querySelector('[data-gate-note]');
+      if (note && byHand) note.textContent = 'Riprovo…';
+      const back = await retryRestore().catch(() => false);
+      busy = false;
+      if (done) return;
+      if (back) leave();
+      else if (note && byHand) note.textContent = 'Ancora niente. Puoi riprovare tra poco, o accedere di nuovo con nome utente e password.';
+    };
+    const again = () => { if (!document.hidden) retry(false); };
+    addEventListener('visibilitychange', again);
+    setTimeout(() => retry(false), 2500);
+    root.querySelector('[data-gate="retry"]').addEventListener('click', () => retry(true));
+    root.querySelector('[data-gate="login"]').addEventListener('click', () => { openAccount = true; leave(); });
+    root.querySelector('[data-gate="guest"]').addEventListener('click', () => { continueWithoutSession(); leave(); });
+  });
+}
+const sessionReady = hydrateSession().catch(() => 'local').then(sessionGate);
 // A Multiplayer career (core/match-guest.js): everything it needs is loaded first, then the career comes from the server and the same pages open on it.
 async function bootMatch() {
   document.documentElement.classList.add('in-match');
   await Promise.all([sessionReady, ensureEngines(), loadRealDatabase().then(() => loadRealCollectionsSettled(WORLD_COLLECTIONS))]);
   store.setRealReference(reference()); await loadBackground();
-  const view = await import('./ui/match-page.js?v=20261228-1');
+  const view = await import('./ui/match-page.js?v=20261228-2');
   await view.openMatch(store, MATCH);
   boot.phase = 'ready'; mountTheApp(); view.settle(() => refresh());
 }

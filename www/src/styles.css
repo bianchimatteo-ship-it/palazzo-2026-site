@@ -9,7 +9,9 @@ body .boot-splash[aria-busy="true"] { opacity: 1; }   /* (what is loading is dim
 .boot-logo, .boot-lamp.is-logo { left: 23.143%; top: 26.328%; width: 53.714%; height: 53.509%; z-index: 1; transform-origin: 50% 88%; }
 .boot-lamp.is-logo { z-index: 2; }
 .boot-logo, .boot-lamp.is-logo { transform: scale(1.05); }
-.boot-logo { filter: drop-shadow(0 0 14px rgba(232,208,150,.32)) drop-shadow(0 8px 18px rgba(0,0,0,.55)); }
+/* the logo keeps its own gold: what makes it readable over the pictures is a soft dark shadow, close to the letters and wider behind, never a light around it */
+.boot-logo { filter: drop-shadow(0 1px 3px rgba(0,0,0,.85)) drop-shadow(0 4px 12px rgba(0,0,0,.72)) drop-shadow(0 12px 30px rgba(0,0,0,.55)); }
+.boot-lamp.is-logo { filter: drop-shadow(0 3px 10px rgba(0,0,0,.6)); }
 .boot-hall, .boot-lamp:not(.is-logo) { inset: 0; width: 100%; height: 100%; transform-origin: 50% 62%; }
 .boot-hall, .boot-lamp { opacity: 0; }
 .boot-hall.is-on { opacity: 1; transition: opacity .5s ease-out; }
@@ -36,7 +38,7 @@ body .boot-splash[aria-busy="true"] { opacity: 1; }   /* (what is loading is dim
 .boot-out .boot-line { visibility: hidden; }
 /* depth: a soft shade behind the logo so that it stands out from the hall, shafts of light from the dome, dust in them, and two columns in the foreground that move apart more than the hall comes closer */
 .boot-splash { position: relative; }
-.boot-stage::before { content: ''; position: absolute; left: 14%; top: 22%; width: 72%; height: 62%; border-radius: 50%; background: radial-gradient(closest-side, rgba(5,12,9,.72), rgba(5,12,9,.42) 60%, transparent); z-index: 1; opacity: 0; }
+.boot-stage::before { content: ''; position: absolute; left: 12%; top: 20%; width: 76%; height: 66%; border-radius: 50%; background: radial-gradient(closest-side, rgba(3,8,6,.82), rgba(3,8,6,.55) 56%, transparent); z-index: 1; opacity: .85; }
 .is-near.boot-stage::before { opacity: 1; transition: opacity .7s ease-out; }
 .boot-rays, .boot-dust { position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: screen; -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent); mask-image: radial-gradient(closest-side, #000 45%, transparent); }
 .boot-rays { background: repeating-conic-gradient(from 160deg at 50% -8%, transparent 0 4deg, rgba(232,208,150,.11) 6deg, transparent 9deg 13deg); animation: boot-rays 5.5s ease-in-out var(--near, 0ms) infinite alternate; transform-origin: 50% -8%; }

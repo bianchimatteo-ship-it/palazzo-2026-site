@@ -40,10 +40,15 @@ public class PoliticandoSecureSessionPlugin extends Plugin {
         return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private SecretKey secretKey() throws Exception {
+    /** The key already in the Keystore, or null. Reading never creates one: a new key could not open what the old one closed. */
+    private SecretKey existingKey() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        if (store.containsAlias(KEY_ALIAS)) return ((KeyStore.SecretKeyEntry) store.getEntry(KEY_ALIAS, null)).getSecretKey();
+        if (!store.containsAlias(KEY_ALIAS)) return null;
+        return ((KeyStore.SecretKeyEntry) store.getEntry(KEY_ALIAS, null)).getSecretKey();
+    }
+
+    private SecretKey newKey() throws Exception {
         KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
         generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -51,6 +56,15 @@ public class PoliticandoSecureSessionPlugin extends Plugin {
             .setKeySize(256)
             .build());
         return generator.generateKey();
+    }
+
+    private String seal(String value) throws Exception {
+        SecretKey key = existingKey();
+        if (key == null) key = newKey();
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, key);
+        byte[] data = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+        return Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(data, Base64.NO_WRAP);
     }
 
     private String keyOf(PluginCall call) {
@@ -71,14 +85,14 @@ public class PoliticandoSecureSessionPlugin extends Plugin {
             byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
             byte[] data = Base64.decode(parts[1], Base64.NO_WRAP);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, secretKey(), new GCMParameterSpec(128, iv));
+            cipher.init(Cipher.DECRYPT_MODE, existingKey(), new GCMParameterSpec(128, iv));
             answer.put("value", new String(cipher.doFinal(data), StandardCharsets.UTF_8));
+            call.resolve(answer);
         } catch (Exception error) {
-            // a value this phone cannot read (key lost, file copied from another phone): it is not a session
-            prefs().edit().remove(key).commit();
-            answer.put("value", JSObject.NULL);
+            // The Keystore can refuse for a moment (just after a restart, under pressure). The value is NEVER erased here: the game tries again and,
+            // if it still cannot read it, says so. A new sign-in writes over it.
+            call.reject("Sessione non leggibile adesso", "UNREADABLE");
         }
-        call.resolve(answer);
     }
 
     @PluginMethod
@@ -87,15 +101,27 @@ public class PoliticandoSecureSessionPlugin extends Plugin {
         if (key == null) return;
         String value = call.getString("value");
         if (value == null || value.length() > 16384) { call.reject("Valore non valido"); return; }
+        String stored;
         try {
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey());
-            byte[] data = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
-            String stored = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(data, Base64.NO_WRAP);
-            if (prefs().edit().putString(key, stored).commit()) call.resolve(); else call.reject("Archivio non scrivibile");
+            try {
+                stored = seal(value);
+            } catch (Exception first) {
+                try {
+                    stored = seal(value);
+                } catch (Exception second) {
+                    // only a new session may replace a key that no longer works: what it protected is being written again
+                    if (!"session".equals(key)) throw second;
+                    KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+                    store.load(null);
+                    store.deleteEntry(KEY_ALIAS);
+                    stored = seal(value);
+                }
+            }
         } catch (Exception error) {
             call.reject("Keystore non disponibile");
+            return;
         }
+        if (prefs().edit().putString(key, stored).commit()) call.resolve(); else call.reject("Archivio non scrivibile");
     }
 
     @PluginMethod

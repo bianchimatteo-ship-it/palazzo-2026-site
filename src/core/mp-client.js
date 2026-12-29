@@ -1,6 +1,6 @@
 // The browser's side of the multiplayer service (worker-multiplayer.js). It sends only PLANS and PROPOSALS: the server holds the state, checks every request and answers with what the player may see.
 // Every writing request carries an Idempotency-Key, so that a retry after a lost answer is never applied twice.
-import { accountApiBase, currentAccount } from '../data/repositories/account-sync.js?v=20261228-1';
+import { accountApiBase, currentAccount } from '../data/repositories/account-sync.js?v=20261228-2';
 
 const newKey = () => `${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')}`;
 export const mpAvailable = () => Boolean(accountApiBase());
@@ -54,6 +54,8 @@ export async function mpStatus({ timeout = 6000 } = {}) {
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const response = await fetch(`${accountApiBase() ?? ''}/api/mp/status`, { cache: 'no-store', signal: controller.signal });
+    // a server that does not know the route has no Multiplayer at all (an older one): not active there, which is not a failure to retry
+    if (response.status === 404) return { enabled: false, state: 'disabled', status: 404 };
     if (!response.ok) return { enabled: false, state: 'error', status: response.status };
     const data = await response.json().catch(() => null);
     if (!data || typeof data !== 'object') return { enabled: false, state: 'error' };

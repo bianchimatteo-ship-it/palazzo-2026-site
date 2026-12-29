@@ -1,15 +1,15 @@
 // THE MULTIPLAYER CAREERS in the pages of the mode: the choice of a match, its rules, the creator of the character (the one of the career), the room that waits for its players, the matches in progress, the
 // invitations, the ladders, the matches one may watch. Once a match runs it is played inside the career (core/match-guest.js).
-import { mpCall } from '../core/mp-client.js?v=20261228-1';
-import { enterMatch } from '../core/match-guest.js?v=20261228-1';
-import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261228-1';
-import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_START, SCENARIOS, TURN_DAYS } from '../data/match-rules.js?v=20261228-1';
-import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261228-1';
-import { group, S } from './mp-state.js?v=20261228-1';
-import { boardHtml, setBoard } from './mp-board.js?v=20261228-1';
-import { playerFace } from './mp-shell.js?v=20261228-1';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261228-1';
-import { glyph } from './visuals.js?v=20261228-1';
+import { mpCall } from '../core/mp-client.js?v=20261228-2';
+import { enterMatch } from '../core/match-guest.js?v=20261228-2';
+import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261228-2';
+import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, MATCH_GAMES, MATCH_PLACE, MATCH_START, SCENARIOS, TURN_DAYS } from '../data/match-rules.js?v=20261228-2';
+import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261228-2';
+import { group, S } from './mp-state.js?v=20261228-2';
+import { boardHtml, setBoard } from './mp-board.js?v=20261228-2';
+import { playerFace } from './mp-shell.js?v=20261228-2';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261228-2';
+import { glyph } from './visuals.js?v=20261228-2';
 const KEEP = 'politicando.mp.person.v1';
 export const C = { data: null, at: 0, form: null, room: null, code: '', preview: null, ladder: null, ladderId: '', ladderScope: 'season', stats: null, error: '', busy: '', ui: { tab: 'confronto', metric: 's', error: '' }, watch: false };
 // where the page goes back to: the lobby of the mode when the player came from there
@@ -48,7 +48,7 @@ function row(room) {
   const [label, tone] = state(room), mine = room.seats.find(item => item.seat === room.seat), left = room.status !== 'running' ? '' : room.turnDue ? `il tuo turno scade fra ${clockText(Date.parse(room.turnDue) - Date.now())}` : room.deadline ? `scade fra ${clockText(Date.parse(room.deadline) - Date.now())}` : '';
   return `<article data-mc-room-row="${room.id}">${face(mine ?? room.seats[0], 44)}<div><strong>${people(room)}</strong><small>${esc(modeText(room.config))}</small><small>${[mine && room.status === 'running' ? `Settimana ${Math.min(mine.week, room.config.weeks)} di ${room.config.weeks}` : '', room.status !== 'lobby' && mine ? `${mine.score} punti` : '', left].filter(Boolean).join(' · ')}</small></div>${badge(label, tone)}<span class="mc-actions">${room.status === 'running' ? button('primary-button', `data-mc-enter="${room.id}"`, 'Gioca') : button('secondary-button', `data-mc-room="${room.id}"`, room.status === 'lobby' ? 'Apri la stanza' : 'Rivedi')}</span></article>`;
 }
-const inviteRow = room => `<article>${face(room.seats[0], 44)}<div><strong><span data-no-translate>${esc(room.from)}</span> ti invita</strong><small>${esc(modeText(room.config))}</small>${room.substitute ? '<small>Prendi il posto di chi ha lasciato, con la carriera com’è</small>' : ''}${lockNote(room.config.scenario)}</div><span class="mc-actions">${button(lockOf(room.config.scenario) ? 'secondary-button' : 'primary-button', `data-mc-accept="${room.id}"${room.substitute ? ' data-substitute' : ''}`, lockOf(room.config.scenario) ? 'Leggi le regole' : 'Accetta', Boolean(room.substitute && lockOf(room.config.scenario)))}</span></article>`;
+const inviteRow = room => `<article>${face(room.seats[0], 44)}<div><strong><span data-no-translate>${esc(room.from)}</span> ti invita</strong><small>${esc(modeText(room.config))}</small>${room.substitute ? '<small>Prendi il posto di chi ha lasciato, con la carriera com’è</small>' : ''}${lockNote(room.config.scenario)}</div><span class="mc-actions">${button(lockOf(room.config.scenario) ? 'secondary-button' : 'primary-button cta-main', `data-mc-accept="${room.id}"${room.substitute ? ' data-substitute' : ''}`, lockOf(room.config.scenario) ? 'Leggi le regole' : 'Accetta', Boolean(room.substitute && lockOf(room.config.scenario)))}</span></article>`;
 const openRow = room => `<article>${face(room.seats[0], 44)}<div><strong data-no-translate>${esc(room.seats.map(item => item.name).join(', '))}</strong><small>${esc(modeText(room.config))}</small><small>${room.places - room.seats.length} ${room.places - room.seats.length === 1 ? 'posto libero' : 'posti liberi'}</small>${lockNote(room.config.scenario)}</div><span class="mc-actions">${button('secondary-button', `data-mc-join="${room.id}"`, lockOf(room.config.scenario) ? 'Leggi le regole' : 'Unisciti')}</span></article>`;
 const watchRow = room => `<article>${face(room.seats[0], 44)}<div><strong>${people(room)}</strong><small>${esc(modeText(room.config))}</small></div><span class="mc-actions">${button('ghost-button', `data-mc-watch="${room.id}"`, 'Guarda')}</span></article>`;
 

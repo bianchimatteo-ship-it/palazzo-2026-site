@@ -1,11 +1,11 @@
 // One prize of a chest, said and drawn the same way in the deposit, in the Pass and in the opening (ui/chest-scene.js): name, kind, rarity, what it is for, its picture. A prize is { kind: 'buono' | 'oggetto', … } of data/chests.js.
-import { BONUS, CHAMPION_ITEMS, COLLE_ITEMS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261228-1';
-import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261228-1';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261228-1';
-import { avatarFullSvg } from './stage-art.js?v=20261228-1';
-import { itemArt } from './profile-items.js?v=20261228-1';
-import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261228-1';
-import { amountOf, esc, glyph, resourceArt, resourceName } from './hub-kit.js?v=20261228-1';
+import { BONUS, CHAMPION_ITEMS, COLLE_ITEMS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261228-2';
+import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261228-2';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261228-2';
+import { avatarFullSvg } from './stage-art.js?v=20261228-2';
+import { itemArt } from './profile-items.js?v=20261228-2';
+import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261228-2';
+import { amountOf, esc, glyph, resourceArt, resourceName } from './hub-kit.js?v=20261228-2';
 
 export const CROP = { accessory: '-46 -210 92 84', wrist: '-78 -140 72 56', headwear: '-42 -314 84 84', trousers: '-62 -128 124 132', shoes: '-62 -30 124 38' };
 export const coin = option => `<span class="hb-coin is-${option.type}">${resourceArt(option.type, 56)}<b>${esc(amountOf(option))}</b></span>`;
@@ -32,7 +32,7 @@ export function originOf(id) {
   for (const [name, list] of [['gratuito', FREE], ['Premium', PREMIUM]]) { const row = list.find(item => item.items?.includes(id) || item.holds?.includes(id)); if (row) return { short: `Pass, livello ${row.level}`, long: `Livello ${row.level}, percorso ${name} del Politicando Pass`, pass: true, track: name === 'gratuito' ? 'free' : 'premium', level: row.level }; }
   if (CHAMPION_ITEMS.includes(id)) return { short: 'Primo in classifica', long: 'Solo a chi chiude al primo posto una stagione del Multiplayer', pass: false };
   if (RETIRED_ITEMS.includes(id)) return { short: 'Non più disponibile', long: 'Nelle prime Casse Presidenziali: oggi non si ottiene più', pass: false };
-  if (COLLE_ITEMS.includes(id)) return { short: 'Cassa Presidenziale', long: 'Nella Cassa Presidenziale: ogni cassa contiene due oggetti «Colle» diversi, finché ti mancano', pass: false, shop: 'casse' };
+  if (COLLE_ITEMS.some(item => item === id || SETS[item]?.includes(id))) return { short: 'Cassa Presidenziale', long: 'Nella Cassa Presidenziale: ogni cassa contiene due oggetti «Colle» diversi, finché ti mancano', pass: false, shop: 'casse' };
   if (BONUS.tricolore.flat().includes(id)) return { short: 'Cassa Tricolore', long: 'Nella Cassa Tricolore: ogni cassa contiene un oggetto «Bandiera» finché te ne manca uno', pass: false, shop: 'casse' };
   if (SILVER_ITEMS.includes(id)) return { short: 'Cassa Argento', long: 'Nella Cassa Argento: premi del giorno, Politicando Pass, classifica di stagione e Negozio', pass: false, shop: 'casse' };
   return { short: 'Traguardo', long: 'Un traguardo raggiunto', pass: false };

@@ -66,3 +66,9 @@ worker-rewards.js
 worker-*.js
 # The Blender sources (with the leading slash: the exported pictures of src/art/ are part of the game).
 /art
+
+# Local tool folders and Python caches are never part of the site.
+.claude
+**/__pycache__
+__pycache__
+*.pyc

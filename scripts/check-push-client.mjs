@@ -22,7 +22,9 @@ const plugin = {
   createChannel: async channel => { calls.push(`channel:${channel.id}`); },
   addListener: async (name, fn) => { listeners.set(name, fn); return { remove() {} }; }
 };
-globalThis.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { PushNotifications: plugin } };
+let firebaseConfigured = true;   // what the app says about its own build (PushConfigPlugin.java)
+const pushConfig = { status: async () => ({ configured: firebaseConfigured }) };
+globalThis.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { PushNotifications: plugin, PoliticandoPushConfig: pushConfig } };
 globalThis.document = { documentElement: { lang: 'it' } };
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Android' }, configurable: true });
 
@@ -146,5 +148,18 @@ void KEY;
   const state = await push.pushState();
   assert.equal(state.signedIn, false);
   assert.equal(requests.length, 0, 'Senza account nessuna chiamata al Worker.');
+}
+// An Android build without Firebase: the plugin of the notifications is never called (on the phone it would close the app), at start, at the log-out, from the settings.
+{
+  firebaseConfigured = false; prefs = { ...prefs, enabled: true }; permission = 'granted';
+  store.set('politicando.account.v1', JSON.stringify({ username: 'anna', token: 'SESSION-TOKEN-ANNA' }));
+  calls.length = 0;
+  assert.equal((await push.initPush()).state, 'unconfigured');
+  assert.equal((await push.pushState()).available, false, 'La pagina dice che il servizio non è attivo.');
+  await assert.rejects(push.enablePush(), error => error.code === 'unsupported');
+  await push.disablePush();
+  await accountSync.logout?.(); await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(calls.filter(call => call === 'register' || call === 'unregister' || call === 'request'), [], 'Nessuna chiamata a Firebase senza configurazione.');
+  firebaseConfigured = true;
 }
 console.log('Notifiche push (telefono) verificate con il plugin simulato: permesso mai chiesto all’avvio, permesso negato spiegato, token inviato con la sessione e ruotato senza comparire nei log, canali Android, categorie, rotta del tocco (una volta sola, solo pagine del gioco), disattivazione e uscita; nessuna consegna reale provata.');

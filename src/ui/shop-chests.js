@@ -1,13 +1,13 @@
 // «Casse» in the shop: three products, each with what it gives BEFORE the price is accepted: the certain part (with its range, when the amount is drawn), the kinds of prize that the service chooses, how the collections of this account stand (GET
 // /api/account/deposit/chest/shop; without an account the ones of a new account; the odds are one touch away, on «Informazioni e probabilità», ui/wheel-odds.js) and all the objects that can come out, each with its sheet and its animation. No price is written here: the store's, or on the private TEST site the trial one.
-import { CHEST_PRODUCTS } from '../data/billing-catalog.js?v=20261228-1';
-import { ALTERNATIVE, CHEST_KINDS, COLLECTIONS, PRESIDENTIAL_INSTEAD, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261228-1';
-import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261228-1';
-import { chestSvg } from './prize-art.js?v=20261228-1';
-import { collectionsHtml, itemPicture, kindsHtml, natureOf, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261228-1';
-import { pieceKind, pieceName } from './item-where.js?v=20261228-1';
-import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261228-1';
-import { LOCK } from './shop-kit.js?v=20261228-1';
+import { CHEST_PRODUCTS } from '../data/billing-catalog.js?v=20261228-2';
+import { ALTERNATIVE, CHEST_KINDS, COLLECTIONS, PRESIDENTIAL_INSTEAD, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261228-2';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261228-2';
+import { chestSvg } from './prize-art.js?v=20261228-2';
+import { collectionsHtml, itemPicture, kindsHtml, natureOf, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261228-2';
+import { pieceKind, pieceName } from './item-where.js?v=20261228-2';
+import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261228-2';
+import { LOCK } from './shop-kit.js?v=20261228-2';
 
 const PLAY = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/></svg>';
 const CERTAIN = Object.freeze({ argento: 'Il primo premio, sempre', tricolore: 'Tre risorse, sempre', presidenziale: 'Quattro risorse, sempre' });
@@ -32,7 +32,7 @@ function pool(product, promise, avatar) {
   return `<div class="sc-pool"><h4>${esc(title)}</h4><ul>${list.map(id => `<li><button type="button" data-shop-sheet="cassa:${product.chest}:${esc(id)}"${moves(id) ? ' data-shop-play' : ''} aria-label="${esc(`${pieceName(id)}, ${pieceKind(id)}`)}"><span>${itemPicture(id, avatar, 84)}${moves(id) ? `<i>${PLAY}</i>` : ''}</span><b>${esc(pieceName(id))}</b><small>${esc(pieceKind(id))}</small></button></li>`).join('')}</ul></div>`;
 }
 // price and button of a chest: bought from the store when its sale is open, tried without paying on the private TEST site, otherwise not on sale, with the ways to win one
-const cta = (label, extra = '', tone = '') => `<button type="button" class="primary-button is-hero sc-cta${tone}"${extra}>${label}</button>`;
+const cta = (label, extra = '', tone = '') => `<button type="button" class="primary-button is-hero sc-cta cta-main${tone}"${extra}>${label}</button>`;
 function action(product, offer, snap, view, buy) {
   // a chest of this kind already waits in the deposit: opening it comes first, whatever its origin
   const mine = (view.chestsWaiting ?? []).filter(item => item.kind === product.chest), own = mine.length ? `<div class="sc-own">${cta(mine[0].state === 'disponibile' ? 'Apri la tua cassa' : 'Guarda i premi', ` data-shop-chest-open="${esc(mine[0].id)}"`)}<p class="shop-why">${mine.length === 1 ? 'Ne hai una nel Deposito premi.' : `Ne hai ${mine.length} nel Deposito premi.`}</p></div>` : '';
@@ -41,7 +41,7 @@ function action(product, offer, snap, view, buy) {
 function sale(product, offer, snap, view, buy) {
   const price = snap.products?.[product.id]?.formattedPrice ?? null, busy = view.chestBusy === product.id;
   const full = offer.complete ? '<p class="shop-why">Hai già tutti gli oggetti di questa cassa: riceveresti solo risorse.</p>' : '';
-  if (view.chests?.test) return `${offer.trialPrice ? `<p class="shop-price">${esc(offer.trialPrice)}<small>prezzo di prova</small></p>` : ''}${cta(busy ? 'Registro la cassa…' : 'Prova l’acquisto', ` data-shop-chest-try="${product.id}"${view.chestBusy ? ' disabled aria-busy="true"' : ''}`, busy ? ' is-busy' : '')}<p class="shop-why">Ambiente di prova: nessun pagamento, prezzo non definitivo.</p>${full}`;
+/*<test>*/  if (view.chests?.test) return `${offer.trialPrice ? `<p class="shop-price">${esc(offer.trialPrice)}<small>prezzo di prova</small></p>` : ''}${cta(busy ? 'Registro la cassa…' : 'Prova l’acquisto', ` data-shop-chest-try="${product.id}"${view.chestBusy ? ' disabled aria-busy="true"' : ''}`, busy ? ' is-busy' : '')}<p class="shop-why">Ambiente di prova: nessun pagamento, prezzo non definitivo.</p>${full}`;/*</test>*/
   if (snap.loggedIn && snap.native && !snap.sales?.chests) return `${cta(`${LOCK}<span>Non ancora in vendita</span>`, ` disabled aria-disabled="true" data-shop-product="${product.id}"`, ' is-closed')}<p class="shop-why">${snap.sales?.country ? 'Nel tuo Paese le casse non si possono comprare: si vincono giocando.' : 'Le casse si vincono già giocando: la vendita non è attiva.'}</p>`;
   return `${price ? `<p class="shop-price">${esc(price)}<small>una cassa</small></p>` : ''}${buy(product.id)}${full}`;
 }

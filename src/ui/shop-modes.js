@@ -1,10 +1,10 @@
 // The two special modes in the shop: the bundle of the two first (the one advised, to who owns neither), then a page for each with its scene and what changes. Prices are the store's (never written here); a button buys only
 // when the service says the product can be bought (the Worker's switch is closed today, so none can).
-import { MODE_BUNDLE, MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261228-1';
-import { glyph } from './visuals.js?v=20261228-1';
-import { esc } from './charts.js?v=20261228-1';
-import { photoOver } from '../data/assets.js?v=20261228-1';
-import { buyButton, priceBlock, priceOf, whyLine } from './shop-kit.js?v=20261228-1';
+import { MODE_BUNDLE, MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261228-2';
+import { glyph } from './visuals.js?v=20261228-2';
+import { esc } from './charts.js?v=20261228-2';
+import { photoOver } from '../data/assets.js?v=20261228-2';
+import { buyButton, priceBlock, priceOf, whyLine } from './shop-kit.js?v=20261228-2';
 
 const wrap = (id, body) => `<svg class="sm-scene is-${id}" viewBox="0 0 480 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${photoOver(`modo-${id}`, 0, 0, 480, 265, body)}</svg>`;
 const column = (x, fill, dark) => `<path d="M${x} 52h30v8h-30zM${x + 3} 60h24v142h-24zM${x - 2} 202h34v10h-34z" fill="${fill}"/><path d="M${x + 9} 62v138M${x + 16} 62v138" stroke="${dark}" stroke-width="2" opacity=".5"/>`;

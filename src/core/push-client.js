@@ -3,7 +3,7 @@
 //   · the token is the phone's address for a message: it goes to the Worker with the session of the account and is never shown, kept in a page, or written in a log.
 //   · a message that arrives while the game is open is shown once, inside the game (the system shows nothing then); a tap on a notification opens the page of the event, also from a closed app.
 //   · «dialogs inside the game» (toasts, weekly report, news popup) and «push on the phone» are two different things, and the settings say so.
-import { accountApiBase, currentAccount, isNativeApp, onAccountEnd } from '../data/repositories/account-sync.js?v=20261228-1';
+import { accountApiBase, currentAccount, isNativeApp, onAccountEnd } from '../data/repositories/account-sync.js?v=20261228-2';
 
 export const PUSH_CATEGORY_LIST = Object.freeze([
   { id: 'friend_request', label: 'Richieste di amicizia', hint: 'Qualcuno vuole aggiungerti agli amici.' },
@@ -29,6 +29,14 @@ const SEEN_KEY = 'politicando.push.seen.v1';
 const plugin = () => globalThis.Capacitor?.Plugins?.PushNotifications ?? null;
 export const pushSupported = () => Boolean(isNativeApp() && plugin());
 const platformOf = () => (globalThis.Capacitor?.getPlatform?.() === 'ios' || /iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent ?? '')) ? 'ios' : 'android';
+// Firebase is optional on Android: a build without google-services.json must never call it (the native call closes the app). Asked to the app itself (PushConfigPlugin.java); no answer counts as «not configured».
+let firebase = null;
+async function pushConfigured() {
+  if (platformOf() !== 'android') return true;
+  try { firebase = (await globalThis.Capacitor?.Plugins?.PoliticandoPushConfig?.status())?.configured === true; } catch { firebase = false; }
+  return firebase;
+}
+const unregisterNative = () => { if (platformOf() !== 'android' || firebase === true) return plugin()?.unregister?.(); return undefined; };
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 export function deviceId() {
   try { let id = globalThis.localStorage?.getItem(DEVICE_KEY); if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) { id = `dev-${randomId()}`; globalThis.localStorage?.setItem(DEVICE_KEY, id); } return id; } catch { return `dev-${randomId()}`; }
@@ -88,6 +96,7 @@ export async function pushState() {
   const supported = pushSupported();
   const out = { supported, permission: 'unsupported', signedIn: Boolean(currentAccount()), available: false, enabled: false, categories: {}, quiet: null, providers: null, devices: 0, thisDevice: false, error: '' };
   if (!supported) return out;
+  if (!await pushConfigured()) return out;   // nothing to switch on in this build: the page says the service is not active yet
   try { const p = await plugin().checkPermissions(); out.permission = p.receive === 'granted' ? 'granted' : p.receive === 'denied' ? 'denied' : 'prompt'; } catch { out.permission = 'prompt'; }
   if (!out.signedIn) return out;
   try {
@@ -130,8 +139,10 @@ export async function wire(hooks = {}) {
 // Called at every start of the installed app: it only wires the listeners, and — when the player already switched push on and the system allows it — refreshes the token (it can change). It never asks for a permission.
 export async function initPush(hooks = {}) {
   if (!pushSupported()) return { state: 'unsupported' };
+  const configured = await pushConfigured();
   await wire(hooks);
-  onAccountEnd(() => { try { plugin()?.unregister?.(); } catch { /* none */ } lastToken = null; });
+  onAccountEnd(() => { try { unregisterNative()?.catch?.(() => {}); } catch { /* none */ } lastToken = null; });
+  if (!configured) return { state: 'unconfigured' };
   if (!currentAccount()) return { state: 'signed-out' };
   try {
     const p = await plugin().checkPermissions();
@@ -145,6 +156,7 @@ export async function initPush(hooks = {}) {
 export async function enablePush(hooks = {}) {
   if (!pushSupported()) throw Object.assign(new Error('Le notifiche push funzionano nell’app installata su Android e iPhone.'), { code: 'unsupported' });
   if (!currentAccount()) throw Object.assign(new Error('Accedi con il tuo account per attivare le notifiche.'), { code: 'login' });
+  if (!await pushConfigured()) throw Object.assign(new Error('Le notifiche push funzionano nell’app installata su Android e iPhone.'), { code: 'unsupported' });
   await wire(hooks);
   let p = await plugin().checkPermissions();
   if (p.receive === 'denied') throw Object.assign(new Error('Le notifiche sono bloccate nelle impostazioni del telefono. Aprile da lì per consentirle, poi torna qui.'), { code: 'denied' });
@@ -159,7 +171,8 @@ export async function enablePush(hooks = {}) {
 export async function disablePush() {
   await api('PUT', '/prefs', { enabled: false });
   try { await api('POST', '/unregister', { deviceId: deviceId() }); } catch { /* the preference is already off */ }
-  try { await plugin()?.unregister?.(); } catch { /* none */ }
+  await pushConfigured();
+  try { await unregisterNative(); } catch { /* none */ }
   return pushState();
 }
 export async function setPushCategory(id, value) {

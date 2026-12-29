@@ -117,7 +117,7 @@ assert.deepEqual([r.status, r.body.code], [409, 'refunded']); ok('a refunded cre
   const all = await Promise.all([buy('politicando_chest_presidenziale', C1), buy('politicando_chest_presidenziale', C1), buy('politicando_chest_presidenziale', C1)]); assert.equal(new Set(all.map(x => x.body.chest.id)).size, 1); assert.deepEqual(chests().map(c => [c.kind, c.edition, c.source, c.state]), [['presidenziale', 'colle', 'negozio', 'disponibile']]); ok('a pending purchase gives nothing; the same purchase three times at once is one chest');
   assert.equal(rows('SELECT * FROM credit_ledger').length, before); r = await buy('politicando_chest_presidenziale', C1, B); assert.equal(r.status, 409); ok('a chest is never funds, and never the chest of another account');
   r = await call('/api/billing/restore', { method: 'POST', token: A, body: { purchases: [{ productId: 'politicando_chest_presidenziale', purchaseToken: C1 }] } }); assert.deepEqual([r.body.results[0].chest?.state, chests().length], ['disponibile', 1]); ok('a lost answer: restoring says the chest is there, and adds none');
-  await call('/api/account/deposit/chest/open', { method: 'POST', token: A, body: { id: all[0].body.chest.id } }); google[C1] = product(1); r = await push(voided(C1)); assert.equal(r.status, 200); assert.equal(chests()[0].state, 'consegnata'); assert.equal(rows("SELECT * FROM cosmetic_grants WHERE source LIKE 'cassa:%'").length, 2); ok('a refund after the opening takes no prize back');
+  await call('/api/account/deposit/chest/open', { method: 'POST', token: A, body: { id: all[0].body.chest.id } }); const given = () => rows("SELECT * FROM cosmetic_grants WHERE source LIKE 'cassa:%' ORDER BY item_id"), won = given(); assert.ok(won.length >= 2); google[C1] = product(1); r = await push(voided(C1)); assert.equal(r.status, 200); assert.equal(chests()[0].state, 'consegnata'); assert.deepEqual(given(), won); ok('a refund after the opening takes no prize back');
   await buy('politicando_chest_argento', C2); google[C2] = product(1); await push(voided(C2)); const back = chests().find(c => c.kind === 'argento'); assert.equal(back.state, 'rimborsata'); r = await call('/api/account/deposit/chest/open', { method: 'POST', token: A, body: { id: back.id } }); assert.deepEqual([r.status, r.body.code], [409, 'refunded']); assert.ok(!(await call('/api/account/deposit', { token: A })).body.chests.some(c => c.id === back.id)); ok('a refund before the opening closes the chest for good');
   delete local.env.CHEST_SALES_ENABLED; }
 await push(voided(T.a));
@@ -266,5 +266,36 @@ await local.close();
   assert.equal((await overviewOf(B)).purchasesEnabled, true); ok('no tester list: purchases are open to everybody (the final state)');
   local.env.BILLING_PURCHASES_ENABLED = 'false'; local.env.BILLING_TESTER_ACCOUNTS = 'acquisti.a';
   assert.equal((await overviewOf(A)).purchasesEnabled, false); ok('the flag "false" closes everything, tester list or not');
+}
+// ---- every product of the Google catalogue, one by one: one verified purchase = its own effect, written once. Each on a new account, so that no right already owned hides the next one.
+{
+  const { STORE_PRODUCT_IDS, getProduct, entitlementsOfProduct } = await import('../src/data/billing-catalog.js');
+  Object.assign(local.env, { BILLING_PURCHASES_ENABLED: 'true', CHEST_SALES_ENABLED: '1', MEGA_SALES_ENABLED: '1', PASS_ENABLED: '1', PASS_SALES_ENABLED: '1', MODES_SALES_ENABLED: '1', WHEEL_ENABLED: '1' });
+  delete local.env.BILLING_TESTER_ACCOUNTS;
+  const count = (table, user) => { try { return local.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(user).n; } catch { return 0; } };
+  const TABLES = ['credit_ledger', 'reward_chests', 'pass_rights', 'wheel_days', 'entitlements', 'purchases'];
+  let k = 0; const report = [];
+  for (const sku of STORE_PRODUCT_IDS.google) {
+    const item = getProduct(sku), name = `catalogo.${++k}`, token = `tokenMATRICEMATRICE-${String(k).padStart(4, '0')}`, session = await register(name, 'password-del-catalogo'), id = userId(name), reference = await accountRef(id);
+    const before = Object.fromEntries(TABLES.map(t => [t, count(t, id)]));
+    google[token] = item.kind === 'subscription' ? sub('ACTIVE', Date.now() + 20 * 86400000, { externalAccountIdentifiers: { obfuscatedExternalAccountId: reference } }) : product(0, { obfuscatedExternalAccountId: reference });
+    const first = await call('/api/billing/verify', { method: 'POST', token: session, body: { productId: sku, purchaseToken: token } });
+    assert.equal(first.status, 200, `${sku}: ${first.status} ${JSON.stringify(first.body)}`);
+    const after = Object.fromEntries(TABLES.map(t => [t, count(t, id)])), added = TABLES.filter(t => after[t] > before[t]);
+    const rights = (await call('/api/billing/entitlements', { token: session })).body;
+    for (const key of entitlementsOfProduct(item)) assert.ok(JSON.stringify(rights).includes(key), `${sku}: il diritto ${key} non risulta`);
+    const type = item.effect.type;
+    if (type === 'personal-funds') assert.ok(added.includes('credit_ledger'), `${sku}: nessun accredito`);
+    if (type === 'chest') assert.equal(after.reward_chests - before.reward_chests, 1, `${sku}: la cassa`);
+    if (type === 'pass') assert.ok(added.includes('pass_rights'), `${sku}: il Pass`);
+    if (type === 'wheel-day') assert.ok(added.includes('wheel_days'), `${sku}: il giorno Premium`);
+    if (type === 'mega-bundle') { assert.equal(after.reward_chests - before.reward_chests, item.effect.chests.length, `${sku}: le casse`); assert.ok(added.includes('pass_rights') && added.includes('credit_ledger'), `${sku}: Pass e fondi`); }
+    const again = await call('/api/billing/verify', { method: 'POST', token: session, body: { productId: sku, purchaseToken: token } });
+    assert.equal(again.status, 200, `${sku} ripetuto: ${again.status} ${JSON.stringify(again.body)}`);
+    assert.deepEqual(Object.fromEntries(TABLES.map(t => [t, count(t, id)])), after, `${sku}: lo stesso acquisto due volte non aggiunge niente`);
+    report.push(sku);
+  }
+  assert.equal(report.length, STORE_PRODUCT_IDS.google.length);
+  ok(`every Google product of the catalogue (${report.length}), one by one: verified, given once, never twice (store simulated, no payment)`);
 }
 console.log(`billing worker: ${n} checks passed`);

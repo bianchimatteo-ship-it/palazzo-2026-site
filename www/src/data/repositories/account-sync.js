@@ -10,9 +10,9 @@
 // The last one is kept per CAREER (not per slot name and not per account) together with what the copy was when it was synced (its local revision and how far it had got). A copy
 // goes online only if it descends from that: an older copy with the same name does not inherit the newest revision. Without that proof (a copy that was never linked, a record written by
 // the old protocol) nothing is uploaded automatically: the player reconciles first.
-import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261228-1';
-import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, addPendingRevocation, removePendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261228-1';
-export { hydrateSession, vaultMode, vaultIssue, rememberedUsername };
+import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261228-2';
+import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, addPendingRevocation, removePendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername, retryRestore } from './session-vault.js?v=20261228-2';
+export { hydrateSession, vaultMode, vaultIssue, rememberedUsername, retryRestore };
 const PRODUCTION_ORIGIN = 'https://palazzo-2026-site.bianchimatteo657.workers.dev';
 // The old record (revision per slot and per account, with no provenance): never trusted again to authorize an upload; kept only so that nothing is erased.
 const REVISIONS_KEY = 'politicando.account.revisions.v1';
@@ -182,7 +182,8 @@ async function call(path, { method = 'GET', body = null, auth = true, timeout = 
     const response = await fetch(base + path, { method, signal: controller.signal, headers: { 'content-type': 'application/json', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, body: body === null ? undefined : JSON.stringify(body) });
     const data = await response.json().catch(() => ({}));
     // a late 401 belongs to the session the request was made with: if that one is no longer in use (logout, a new login) the new session is left alone
-    if (response.status === 401 && auth && !token) {
+    // only the service's own refusal ends a session (a JSON answer that says why): a 401 of something in between (a network's sign-in page) does not
+    if (response.status === 401 && auth && !token && typeof data?.error === 'string') {
       if (renewing) await renewing.catch(() => {});   // the refusal may only mean that the session is being renewed right now
       if (clearSession(bearer)) sessionEnded('session-expired');
     }
@@ -227,7 +228,7 @@ async function renewOnce() {
       return { renewed: false, unsaved: true };
     }
     return { renewed: false };
-  } catch (error) { if (error.status === 401 && clearSession(account.token)) sessionEnded('session-expired'); return { renewed: false, error: error.code ?? error.status ?? 'error' }; }
+  } catch (error) { if (error.status === 401 && typeof error.data?.error === 'string' && clearSession(account.token)) sessionEnded('session-expired'); return { renewed: false, error: error.code ?? error.status ?? 'error' }; }
 }
 export async function register(username, password, { email = '' } = {}) {
   checkCredentials(username, password);
@@ -291,6 +292,25 @@ export function forgetAccountIf(username) {
   return false;
 }
 export const accountInfo = () => call('/api/account/me');
+// Security of the account. The password never leaves the device: only its proof, as at sign-in. A new password signs out the other devices and cancels the recovery code; this session stays.
+async function ownProof(password) {
+  const account = currentAccount();
+  if (!account) throw new Error('Accedi di nuovo per continuare.');
+  if (String(password ?? '').length < PASSWORD_MIN) throw new Error(`La password deve avere almeno ${PASSWORD_MIN} caratteri.`);
+  return { username: account.username, proof: await passwordProof(account.username, password) };
+}
+// a wrong password here answers 403, never 401: it must not end the session
+export async function changePassword(current, next) {
+  const { username, proof } = await ownProof(current);
+  if (String(next ?? '').length < PASSWORD_MIN) throw new Error(`La password deve avere almeno ${PASSWORD_MIN} caratteri.`);
+  return call('/api/account/password', { method: 'POST', body: { proof, next: await passwordProof(username, next) } });
+}
+export async function endOtherSessions(password) { const { proof } = await ownProof(password); return call('/api/account/sessions/end', { method: 'POST', body: { proof } }); }
+export async function createRecoveryCode(password) { const { proof } = await ownProof(password); return call('/api/account/recovery-code', { method: 'POST', body: { proof } }); }
+export async function recoverWithCode(username, code, password) {
+  checkCredentials(username, password);
+  return call('/api/account/recover-code', { method: 'POST', auth: false, body: { username: normalizeUsername(username), code: String(code ?? '').trim(), proof: await passwordProof(username, password) } });
+}
 // The daily reward of the game: the Worker checks the 5 minutes of the day it holds for the account and gives the reward once for each account and day (Europe/Rome):
 // { claimed: true } the first time; { claimed: false, already: true, mine } afterwards (mine: the claim was this device's); { claimed: false, short: true, dayMs } while the minutes are not enough.
 // `deposit: true` (every call that earns a prize): the prize goes to the Reward Center of the account (worker-rewards.js); a Worker of before ignores it, answers without `deposit` and the career is credited as it was.
@@ -375,13 +395,20 @@ export const restoreFromHistory = (slot, historyId, expectedRevision) => call(`/
 export async function listSaveHistory(slot) { return (await call(`/api/saves/${encodeURIComponent(slot)}/history`)).history ?? []; }
 export async function downloadHistoryVersion(slot, id) {
   const body = await call(`/api/saves/${encodeURIComponent(slot)}/history/${Number(id)}`);
-  return { state: await unpack(body), revision: body.revision, name: body.name, meta: body.meta };
+  return { state: await readCopy(slot, body), revision: body.revision, name: body.name, meta: body.meta };
+}
+// A copy that cannot be read, or that is not the career of its slot, never reaches the game: what is on the device stays as it is and the way out is said.
+async function readCopy(slot, body) {
+  let state = null;
+  try { state = await unpack(body); } catch { state = null; }
+  if (!state || slotForCareer(careerIdOf(state)) !== slot) throw refusal('unreadable-copy', 'La copia online non è leggibile: la partita su questo dispositivo non è stata toccata. Dall’account puoi ripristinare una versione precedente.', 422);
+  return state;
 }
 // commit: false leaves the link as it is, for who commits it (commitRevision) only once the game has really replaced the running one: a download that
 // is refused (a newer version, a backup that failed) must not make this device believe it holds a revision it does not.
 export async function downloadSave(slot, { commit = true } = {}) {
   const body = await call(`/api/saves/${encodeURIComponent(slot)}`);
-  const state = await unpack(body);
+  const state = await readCopy(slot, body);
   if (commit) commitRevision(slot, body.revision, state);
   return { state, revision: body.revision, updatedAt: body.updatedAt, name: body.name, meta: body.meta, progress: body.progress ?? null };
 }
@@ -411,11 +438,10 @@ export const billingAck = (ledgerId, careerId, device = null) => call('/api/bill
 
 // ---------- Test Lab (the private TEST site only; the Worker decides: worker-testlab.js) ----------
 // «allowed» is whatever the server says for THIS session; the production Worker answers {enabled:false}. Items (scenarios of a career, Director sequences) live in the KV of the TEST site.
-export async function labStatus() {
-  try { const status = await call('/api/testlab/status', { timeout: 6000 }); return { enabled: status.enabled === true, allowed: status.allowed === true, reason: status.reason ?? null, user: status.user ?? null }; }
-  catch { return { enabled: false, allowed: false, reason: 'unreachable', user: null }; }
-}
-export const labItems = async type => (await call(`/api/testlab/items?type=${encodeURIComponent(type)}`)).items ?? [];
-export async function labPutItem(type, id, label, state) { const packed = await pack(state); await call(`/api/testlab/items/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, { method: 'PUT', body: { label, data: JSON.stringify(packed) } }); return id; }
-export async function labGetItem(type, id) { const item = await call(`/api/testlab/items/${encodeURIComponent(type)}/${encodeURIComponent(id)}`); return unpack(JSON.parse(item.data)); }
-export const labDeleteItem = (type, id) => call(`/api/testlab/items/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export async function labStatus() { return { enabled: false, allowed: false, reason: null, user: null }; }
+export const labItems = async () => [];
+export async function labPutItem() { throw new Error('Non disponibile.'); }
+export async function labGetItem() { throw new Error('Non disponibile.'); }
+export const labDeleteItem = async () => {};
+

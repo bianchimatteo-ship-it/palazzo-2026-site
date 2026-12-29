@@ -1,16 +1,16 @@
 // THE PAGE OF ONE'S OWN CLUB: the banner with its logo and one page at a time under it (the club, its members, the challenges, the tournaments, the ranking, the rules, the management). Drawn from what the server says and from nothing else
 // (worker-mp-clubs.js clubView); what is pressed is answered in ui/mp-clubs.js. The state of the pages is `K`, handed over by it.
-import { CLUB_SEASON_RULES, CLUB_TEXT, CLUB_TOUR } from '../data/club-rules.js?v=20261228-1';
-import { cleanCrest, CREST_FIELDS, CREST_SHAPES, CREST_SYMBOLS, defaultCrest } from '../data/club-logo.js?v=20261228-1';
-import { clubPrizeOf } from '../data/chests.js?v=20261228-1';
-import { localeOf } from '../core/i18n.js?v=20261228-1';
-import { romeMoment } from './season-text.js?v=20261228-1';
-import { chestSvg } from './prize-art.js?v=20261228-1';
-import { crest } from './club-crest.js?v=20261228-1';
-import { portrait } from './profile-items.js?v=20261228-1';
-import { glyph } from './visuals.js?v=20261228-1';
-import { group, S } from './mp-state.js?v=20261228-1';
-import { badge, card, empty, esc, table } from './sections-kit.js?v=20261228-1';
+import { CLUB_SEASON_RULES, CLUB_TEXT, CLUB_TOUR } from '../data/club-rules.js?v=20261228-2';
+import { cleanCrest, CREST_FIELDS, CREST_SHAPES, CREST_SYMBOLS, defaultCrest } from '../data/club-logo.js?v=20261228-2';
+import { clubPrizeOf } from '../data/chests.js?v=20261228-2';
+import { localeOf } from '../core/i18n.js?v=20261228-2';
+import { romeMoment } from './season-text.js?v=20261228-2';
+import { chestSvg } from './prize-art.js?v=20261228-2';
+import { crest } from './club-crest.js?v=20261228-2';
+import { portrait } from './profile-items.js?v=20261228-2';
+import { glyph } from './visuals.js?v=20261228-2';
+import { group, S } from './mp-state.js?v=20261228-2';
+import { badge, card, empty, esc, table } from './sections-kit.js?v=20261228-2';
 
 export const button = (kind, attrs, label) => `<button type="button" class="${kind}" ${attrs}>${label}</button>`;
 export const euro = n => `${Number(n).toLocaleString(localeOf(), { useGrouping: 'always' })} €`;

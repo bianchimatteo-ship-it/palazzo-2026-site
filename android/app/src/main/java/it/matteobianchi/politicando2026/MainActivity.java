@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PushConfigPlugin.class);
         super.onCreate(savedInstanceState);
         final WebView web = getBridge() == null ? null : getBridge().getWebView();
         final View content = findViewById(android.R.id.content);
